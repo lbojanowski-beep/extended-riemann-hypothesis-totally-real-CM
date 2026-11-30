@@ -1,89 +1,147 @@
-# riemann-hypothesis
+# Riemann Hypothesis for Dedekind zeta functions of totally real and CM fields
 
-A community-led effort to clean up and maintain a Lean formalization of the 2026 proofs of the Riemann Hypothesis and of GRH for Dirichlet L-functions.
+[![CI](https://github.com/liubaiying101/riemann-hypothesis-totally-real-CM/actions/workflows/ci.yml/badge.svg)](https://github.com/liubaiying101/riemann-hypothesis-totally-real-CM/actions/workflows/ci.yml)
 
-> [!CAUTION]
-> This repo recently moved to a highly condensed version on November 25, 2026. Prior progress is preserved on the `alpoge` branch.
+A Lean 4 formalization of the Extended Riemann Hypothesis for the Dedekind zeta functions
+`ζ_F(s)` of all **totally real** number fields `F` and all **CM** number fields `E`, built with
+[Mathlib](https://github.com/leanprover-community/mathlib4) and
+[Tau Ceti](https://github.com/TauCetiProject/TauCeti).
 
-The purpose of this repo is to create an artifact that is:
+## Target theorems
 
-- **accessible**: we want to improve build performance and modularity to enable researchers to feasibly engage with the proof even without access to massive amounts of compute.
-- **readable**: we want to improve code quality, aspirationally to Mathlib levels. This includes lemma organization, formatting and idiomatic style, eliminating linter warnings, slop-free documentation, and more.
-- **integrated with the community**: we would like to add bibliographic references to prior work where appropriate, and rely on existing formalization projects when possible.
-
-Please note: we are **not** looking for:
-
-- claims about your own machine's builds / comparator run
-- adding files which are not necessary for the Riemann Hypothesis proof
-
-This work is taking place on the `main` branch, which is based on a copy of the readable
-edition (`grh/`) of https://github.com/lsernau/grh-lean at commit 72fead102f663d5c7a407964a13dc0cf9d977207.
-
-The `alpoge` branch retains the progress the community made towards cleaning up the original version of the proof released by Levent Alpöge in the first few days before the aforementioned readable edition was released.
-
-The `original` branch preserves the first publicly-released version of the proof retrieved on 2026-11-20 from <https://alpo.ge/remark.pdf>.
-
-If you want to open the original proof without compiling it, see the repo
-[riemann-hypothesis-original](https://github.com/homeowmorphism/riemann-hypothesis-original).
-It keeps the published Lean source unchanged and provides a prebuilt cache for it.
-
-## Theorem Statements
-
-[`src/Main.lean`](src/Main.lean) proves the following theorems:
-
-| Theorem | Statement |
+| Theorem (`src/Main.lean`) | Statement (`src/Statements.lean`) |
 |---|---|
-| `riemannHypothesis` | Mathlib's `RiemannHypothesis` |
-| `riemannZeta_eq_zero_re` | the same statement as `riemannHypothesis` but spelled out without Mathlib's definition of the statement |
-| `LFunction_ne_zero_of_half_lt_re` | L(χ, s) ≠ 0 for Re s > 1/2, for every modulus and every Dirichlet character, except the trivial character at s = 1 |
-| `LFunction_eq_zero_re` | every zero of L(χ, s) with 0 < Re s < 1 has Re s = 1/2 |
-| `LFunction_eq_zero_re_of_isPrimitive` | the special case of `LFunction_eq_zero_re` for primitive characters |
+| `totallyReal_dedekindZeta_zerosOnLine` | `TotallyRealDedekindZetaZerosOnLine`: for every totally real number field `F`, every zero of `ζ_F(s)` with `Re s > 0` has `Re s = 1/2`. |
+| `cm_dedekindZeta_zerosOnLine` | `CMDedekindZetaZerosOnLine`: same, for every CM number field `E`. |
 
-[`src/Statements.lean`](src/Statements.lean) provides the statements of all of these theorems, and only imports Mathlib to state them. It is imported by both [`src/Main.lean`](src/Main.lean) and [`Challenge.lean`](Challenge.lean)
+Beyond `propext`, `Quot.sound` and `Classical.choice`, the proof uses exactly two external
+literature axioms (not yet formalized), both in `src/Lib/Unformalized.lean`:
 
-[`Challenge.lean`](Challenge.lean) imports *only* [`src/Statements.lean`](src/Statements.lean), and declares the same five theorems with `sorry` in place of the proofs.
+- `Lib.Unformalized.exists_brumerStark_unit`:
+  - *The Brumer–Stark conjecture over ℤ* by Samit Dasgupta, Mahesh Kakde, Jesse Silliman, Jiuya Wang
+  - Theorem 1.1, eq. (3)
+  - [arXiv:2310.16399v1](https://arxiv.org/abs/2310.16399v1)
+- `Lib.Unformalized.stickelberger_mem_fittingIdeal`:
+  - *On the Brumer–Stark conjecture* by Samit Dasgupta, Mahesh Kakde
+  - Theorem 1.3, eq. (6)
+  - [*Annals of Mathematics* 197 (2023), 289–388](https://doi.org/10.4007/annals.2023.197.1.5)
 
-Comparator checks that `Main.lean` proves exactly those statements, that it uses no axioms other than `propext`, `Quot.sound` and
-`Classical.choice`, and that Lean's kernel and nanoda both accept the proof.
+## Provenance
 
-## Cache
+- **Alpöge / Sernau / [leanprover-community/riemann-hypothesis](https://github.com/leanprover-community/riemann-hypothesis)**:
+  `U(n)` theta-lift, formal-group and determinant-covolume engine.
+- **Baiying Liu, [*On the Generalized Riemann Hypothesis for Totally Real and CM Fields*](https://github.com/liubaiying101/On-the-Generalized-Riemann-Hypothesis-for-Totally-Real-and-CM-Fields)**: reduction to totally
+  real / CM (Aramata–Brauer, Galois-CM enlargement + Kronecker–Weber tower, Seysen reduction,
+  effective split-prime counting, Mellin/Landau endgame).
+- **[AxiomMath/erh-totally-real](https://github.com/AxiomMath/erh-totally-real), Dasgupta–Kakde,
+  DKSW**: odd class-group bounds from Strong (odd ℓ) and Classical (ℓ = 2) Brumer–Stark, replacing
+  Liu's §10 Wiles–Kolyvagin/Rubin route.
+- **Formalization simplifications**: elementary Q ≥ x⁴ large sieve (not Heath-Brown 1995),
+  fixed-field Lagarias–Odlyzko PIT (not Siegel–Walfisz), relative-different discriminant
+  (bypasses §19), direct Deligne–Ribet + Tau Ceti class-group bridge.
 
-```
-lake exe cache get
+## Quickstart
+
+Needs [elan](https://github.com/leanprover/elan), git, Python ≥ 3.11 and curl ≥ 7.71; no
+credentials.
+
+```sh
+git clone https://github.com/liubaiying101/riemann-hypothesis-totally-real-CM
+cd riemann-hypothesis-totally-real-CM
+lake exe cache get   # Mathlib, then Tau Ceti, then the community riemann-hypothesis cache
 lake build
 ```
 
-This needs Python 3.11 or newer and curl 7.71 or newer, with no credentials. The command restores
-the Mathlib, Tau Ceti, and project caches in that order. Run it before editing the Lean sources
-or build configuration so it can match the published build inputs.
-`lake exe mathlib/cache get` fetches Mathlib alone.
+Run `lake exe cache get` before editing `src`, `lakefile.toml`, `lake-manifest.json` or
+`lean-toolchain`: the project cache is looked up by those inputs as committed at `HEAD`.
 
-See [`CACHE.md`](CACHE.md) for details.
+## Verification
+
+- `Challenge.lean` imports only `src/Statements.lean` (which imports only Mathlib) and states the
+  theorems with `sorry`; `src/Main.lean` proves them. `comparator.json` names the two modules, the
+  theorems and the permitted axioms for
+  [Comparator](https://github.com/leanprover/comparator), which checks that both sides state the
+  same propositions, that only permitted axioms are used, and that Lean's kernel and nanoda accept
+  the proof. `Challenge.lean`, `src/Statements.lean`, `src/Lib/Unformalized.lean` and
+  `comparator.json` define what is proved and what is assumed. These files are the trust
+  boundary: review every change to them.
+- `python3 scripts/check-axioms.py` (after `lake build` and `lake build Challenge`) checks, from
+  `comparator.json` alone, that each theorem is a theorem in both modules' Lean environments and
+  depends only on permitted axioms.
+- CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every push to `main`, every
+  pull request and on demand, on a standard `ubuntu-latest` runner with no secrets: it restores
+  the Mathlib and Tau Ceti caches, then this repository's `.lake/build` from the Actions cache (or,
+  if there is none yet, the community cache, see Build cache below), runs `lake build`, fails on any `sorry`,
+  builds `Challenge`, and runs `scripts/check-axioms.py`. It saves `.lake/build` whenever the run
+  compiled something, even after a failed or timed-out build, so that the next run resumes. Limits: 4 vCPU, 16 GB RAM, 6 h per job,
+  10 GB of Actions cache per repository (oldest entries evicted first). A cold build of ~800
+  modules takes 1–2 h there; a tree twice that size with most modules changed may need a rerun.
 
 ## Layout
 
-*For now, this section is copied from https://github.com/lsernau/grh-lean. It may be out of date and is subject to change.*
+- `src/Lib`: background results (known in the literature) that Mathlib lacks; imports nothing from
+  `src/New`.
+- `src/Lib/Unformalized.lean`: the unformalized external axioms (cited above), and nothing else.
+- `src/New`: the argument itself.
+- `src/Statements.lean`, `src/Main.lean`, `Challenge.lean`, `comparator.json`: statements, proofs,
+  and the Comparator configuration (see above).
+- `scripts/`: cache tools (`Cache.lean`, `lake-cache-get.sh`, `tauceti-cache-get.py`,
+  `ci-cache-get.py`, `fetch-artifacts.py`, `cache-baseline.json`) and checks (`check-axioms.py`,
+  `PrintAxioms.lean`).
 
-About 300,000 lines of code; 433,000 non-blank lines with comments; 477,000 lines in all.
-- `src/Lib` (495 files): background results, classed as known in the literature, that Mathlib lacks, with the steps of their proofs. It imports nothing from `src/New`.
-- `src/New` (306 files): the set-up and the steps of the argument, in folders that follow its order. The main inequality is in `src/New/Reduction/MainInequality.lean`, the theorem in half-plane form in `src/New/Reduction/OneSidedBound.lean`.
-- `src/Lib/Speed.lean` holds the main settings that apply to the whole development (instance priorities, `simp` lemmas taken out of the default set, one added `simp` lemma). With the file emptied, everything still compiled on Lean 4.33.1; on the current toolchain a few files rely on it (see its module note). `GUIDE.md` explains them.
-- `GUIDE.md`: start here. It gives the reading order, a glossary, sizes and conventions. `CONTENTS.md`: every file with its title. `INDEX.md`: the results, with sources or related work and files.
-- `REFERENCES.md` lists the citations and says which were compared with their sources.
+Upstream's reading guide, file index, results index and checked references (`GUIDE.md`,
+`CONTENTS.md`, `INDEX.md`, `REFERENCES.md`) describe the upstream tree and are not kept here; see
+them in
+[leanprover-community/riemann-hypothesis](https://github.com/leanprover-community/riemann-hypothesis).
 
-## Acknowledgements
+## Build cache
 
-Thanks to the Lean FRO and BAIF for providing resources to run CI here; others have contributed too, if you'd like acknowledgement here let @kim-em know.
+`lake exe cache get` (`scripts/Cache.lean` → `scripts/lake-cache-get.sh`) restores three public,
+read-only caches. **A cache verifies nothing**: to check the proof, build from source without it.
 
-[`CONTRIBUTORS.md`](CONTRIBUTORS.md) lists everyone with a merged pull request.
+1. **Mathlib**: `lake exe mathlib/cache get` (also usable on its own).
+2. **Tau Ceti**: `scripts/tauceti-cache-get.py` checks that Tau Ceti's manifest pins the same
+   Mathlib commit as ours (the two pins in `lakefile.toml` must move together) and that
+   `src/Statements.lean`, `src/Main.lean` and `Challenge.lean` import no Tau Ceti module, then
+   fetches Tau Ceti's mappings (~135 MB once) from its public cache (`tauceti-public` in
+   `lakefile.toml`) and the oleans of exactly the Tau Ceti modules imported under `src`. After
+   adding or changing Tau Ceti imports (committed or not), fetch them with
+   `LAKE_CACHE_DIR="$PWD/.lake/cache" python3 scripts/tauceti-cache-get.py`.
+3. **Community riemann-hypothesis**: `scripts/ci-cache-get.py` looks up the record that
+   `leanprover-community/riemann-hypothesis` CI published on `rh-cache.taucetiproject.org` for
+   the exact inputs (Git tree of `src`, SHA-256 of `lakefile.toml` and `lake-manifest.json`,
+   toolchain), downloads its artifacts with SHA-256 checks (`scripts/fetch-artifacts.py`),
+   unpacks them with `leantar`, and requires `lake build --no-build` to succeed. For a tree that
+   upstream never built (anything with changes in `src`), it automatically restores a
+   **baseline** instead (`--baseline HEAD`): the nearest of up to 200 first-parent ancestors of
+   `HEAD` with a record, else the inputs pinned in `scripts/cache-baseline.json` (upstream `main`
+   at `c22e15e`); `lake build` then compiles only what changed. Only candidates with the same
+   `lean-toolchain` and `lake-manifest.json` qualify; with none, it exits 3 and `lake build`
+   compiles everything.
 
-## License
+This repository publishes nothing to those caches. Modules new or changed here are cached only for
+CI, in the GitHub Actions cache (see Verification above); locally, Lake compiles them once.
 
-The proof belongs to its author Levent Alpöge with Claude and was originally published without a license. The repo https://github.com/lsernau/grh-lean uses Apache 2.0, and so does this repo; see [`LICENSE`](LICENSE), [`NOTICE`](NOTICE) and [`ATTRIBUTION.md`](ATTRIBUTION.md).
+## Credits, notices, and license
 
-*Soon, we will re-integrate Formal Conjectures. This is out of date.*
+This repository is licensed under the Apache License, Version 2.0 (see [`LICENSE`](LICENSE)). The
+notices below reproduce the attribution notices of the upstream `NOTICE` file
+(Apache-2.0 §4(d)).
 
-The declarations in `comparator/` that will be copied from
-[formal-conjectures](https://github.com/google-deepmind/formal-conjectures) are copyright The Formal
-Conjectures Authors, under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
-The files that hold them carry the notice.
+- **GRH: a Lean 4 proof of the Generalized Riemann Hypothesis for Dirichlet L-functions (readable
+  edition).** Copyright 2026 Anthropic, PBC. Licensed under the Apache License, Version 2.0. It is
+  a rewriting of Levent Alpöge's Lean proof; `src/Statements.lean` and the names and types of its
+  five theorems in `src/Main.lean` were taken from that proof unchanged, and `lakefile.toml` is
+  adapted from it. It is maintained by the contributors of
+  [leanprover-community/riemann-hypothesis](https://github.com/leanprover-community/riemann-hypothesis/graphs/contributors).
+- **Dependencies** (not included; fetched by Lake at the revisions pinned in
+  `lake-manifest.json`): Lean 4 (https://github.com/leanprover/lean4) and Mathlib
+  (https://github.com/leanprover-community/mathlib4), both under the Apache License, Version 2.0;
+  Mathlib's dependencies batteries, aesop, Qq, ProofWidgets4, import-graph, LeanSearchClient and
+  plausible under the Apache License, Version 2.0, and Cli (leanprover/lean4-cli) under the MIT
+  License (Copyright (c) 2021 mhuisi); and Tau Ceti (https://github.com/TauCetiProject/TauCeti),
+  under the Apache License, Version 2.0.
+- **Mathlib adaptations.** Some inherited declarations, or parts of their proofs, adapt
+  definitions, statements and proofs from Mathlib, with changes (copyright the Mathlib authors,
+  Apache License, Version 2.0); they are listed, with the Mathlib files' copyright notices, in
+  [`ATTRIBUTION.md` of leanprover-community/riemann-hypothesis](https://github.com/leanprover-community/riemann-hypothesis/blob/c22e15ed57763ccccdcbe488507dd02e553ca58c/ATTRIBUTION.md).

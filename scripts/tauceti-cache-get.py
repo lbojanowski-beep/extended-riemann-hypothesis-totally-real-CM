@@ -7,7 +7,7 @@ cache tool nor this project's cache covers it. This script, run by `lake exe cac
 Mathlib's cache and before the project's, does four things:
 
 0. checks that `src/Statements.lean`, `src/Main.lean` and `Challenge.lean` import no Tau Ceti
-   module, so that the five statements keep depending on Mathlib alone;
+   module, so that the target statements keep depending on Mathlib alone;
 1. checks that the Tau Ceti revision pinned in `lake-manifest.json` was built against the Mathlib
    commit pinned there, since otherwise none of Tau Ceti's cached oleans match and Lake would
    compile every imported Tau Ceti module from source;
@@ -56,7 +56,7 @@ def check_mathlib_pin():
         raise ValueError(
             f"Tau Ceti {tauceti['inputRev']} ({tauceti['rev'][:12]}) was built against Mathlib "
             f"{theirs_mathlib[:12]}, but this project pins Mathlib {ours_mathlib[:12]}. Its cached "
-            "oleans cannot be used; move the two pins together (see CACHE.md).")
+            "oleans cannot be used; move the two pins together (see README.md).")
     say(f"Tau Ceti {tauceti['inputRev']} ({tauceti['rev'][:12]}) uses this project's Mathlib "
         f"{ours_mathlib[:12]}")
 
