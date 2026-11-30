@@ -48,7 +48,8 @@ See `New.Congruences.FitTwistsExist` for related work.
 
 @[expose] public section
 
-namespace New.Data
+namespace New.General.Data
+open New
 
 /-!
 ## The ratio of twisted to untwisted Hecke L-values of a pair
@@ -99,7 +100,7 @@ Valuations at `ι : ℂ ≃ ℚ̄_ℓ` are written as norms: `v_ι (y) ≥ -β_�
 
 section FitTwists
 
-open Set Selmer
+open Set _root_.New.Selmer
 
 variable {P : Parameters} (D : Data P)
 
@@ -241,4 +242,4 @@ structure IsRegularFamily (θ : PrimePadicIso → D.MFoldTwist) : Prop extends D
 
 end FitTwists
 
-end New.Data
+end New.General.Data

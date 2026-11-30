@@ -1,10 +1,12 @@
 module
 
+public import TauCeti.RingTheory.MvPolynomial.JetPairing
 public import Lib.Weil.DualPair.Defs
 public import New.Derivatives.Divisibility.Count
-public import New.Derivatives.Vacuum.IntegralVacuum
+public import New.Derivatives.Vacuum.GeneralIntegralVacuum
+import Lib.Shimura.Uniformisation.HolomorphicFamilies
 import New.Derivatives.Vacuum.JetIntegrality
-import New.Derivatives.Vacuum.Scale
+import New.Derivatives.Vacuum.GeneralScale
 import New.Derivatives.Vacuum.StandardDataProducts
 
 /-!
@@ -38,6 +40,9 @@ homogeneous integral polynomials.
 
 @[expose] public section
 
+open MvPolynomial (jetPairing jetPairing_eq_sum jetPairing_monomial jetPairing_mul_X
+  map_jetPairing)
+
 /-!
 ## Integrality of the derivatives of standard data at all primes
 
@@ -46,13 +51,12 @@ a power of the product of copies of `θ` along a resolution of the identity time
 in copies of the parameter.
 -/
 
-open MvPolynomial (jetPairing map_jetPairing)
-
 section JetIntegrality
 
 open NumberField ComplexConjugate
 
-namespace New.Parameters
+namespace New.General.Parameters
+open New
 
 /-- **Integrality of the derivatives.** Let `E = P.E s` be the cyclotomic extension at level `s` of
 `K = P.K = ℚ(√-d)`, and `V` a hermitian space over `E` with all signs `+1` and the identity matrix
@@ -73,10 +77,11 @@ lemma norm_jet_jetSeries_le_one {P : Parameters} {s : ℕ} {n : Type} [Fintype n
   -- of `θ` along a resolution `u` times an integral series `H` in the parameters. Scaling `z` by
   -- `a = d * periodFactor` turns the forms `u† z` into `d` times integral forms `ν`. The exponent
   -- is `N = δ δ̄`, the degree of multiplication by `δ` on the curve.
-  obtain ⟨N, hδ_isog⟩ := exists_isIsogeny_of_mul_mem_lattice
+  obtain ⟨N, -, h_area_mul⟩ := exists_isIsogeny_of_mul_mem_lattice
     (P.cmCurve.mul_mem_of_quadInt (a := δ) ⟨δ, rfl⟩)
-  obtain ⟨J, _, u, m, -, hu, H, hH, h_series⟩ :=
-    exists_jetSeries_map_eq_thetaProd_pow_mul hδ hδ_isog.mul_conj_eq hf
+  have hN : δ * conj (δ : ℂ) = N :=
+    mul_right_cancel₀ (Complex.ofReal_ne_zero.2 (area_pos _).ne') h_area_mul
+  obtain ⟨J, _, u, m, -, hu, H, hH, h_series⟩ := exists_jetSeries_map_eq_thetaProd_pow_mul hδ hN hf
   let a : ℂ := P.d * P.periodFactor s
   let ν : J → InfinitePlace (P.E s) × n → ℂ_[p] := ιₚ (P.periodFactor s) • daggerForms u
   let H' : MvPowerSeries (InfinitePlace (P.E s) × n) ℂ_[p] := H.rescale fun _ ↦ ιₚ a
@@ -97,16 +102,6 @@ lemma norm_jet_jetSeries_le_one {P : Parameters} {s : ℕ} {n : Type} [Fintype n
   rw [map_jetPairing, h_scaled, MvPolynomial.map_map]
   exact P.cmCurve.norm_jet_thetaProd_pow_mul_le_one hν m N hH' (fun x : embValRing ↦ x.property) Q
 
-/-- Factor a scale `c * P.jetScale s` for `δ ≠ 0` as
-`(c / (star (δ : ℂ) * P.d)) * (star (δ : ℂ) * P.d * P.jetScale s)`. -/
-private lemma mul_jetScale_eq_div_mul {P : Parameters} {s : ℕ} {δ : 𝓞 P.K}
-    (hδ : δ ≠ 0) (c : ℂ) :
-    c * P.jetScale s =
-      c / (star (δ : ℂ) * P.d) * (star (δ : ℂ) * P.d * P.jetScale s) := by
-  have h_ne : star (δ : ℂ) * P.d ≠ 0 :=
-    mul_ne_zero (star_ne_zero.2 (mod_cast hδ)) (NeZero.ne _)
-  rw [← mul_assoc, div_mul_cancel₀ _ h_ne]
-
 /-- **Integrality at all primes.** Let `V` be a standard hermitian space over `E = P.E s`, and let
 `f` be standard data of level `δ ≠ 0` at `p` on it (`standardData V δ`): a `p`-integral combination
 of the translates of the integral vacuum by the points that `δ` makes integral above `p`. Let
@@ -122,12 +117,15 @@ theorem norm_jet_jetSeries_le_pow {P : Parameters} {s : ℕ} {n : Type} [Fintype
     ‖ιₚ (jetPairing (Q.map embValRing.subtype) (V.jetSeries (c * P.jetScale s) f))‖ ≤
       ‖ιₚ (c / (star (δ : ℂ) * P.d))‖ ^ l := by
   -- Scaling the variables by `c / (conj δ * d)` multiplies the derivative by the `l`-th power.
-  rw [mul_jetScale_eq_div_mul hδ c, V.jetSeries_mul_eq_rescale, jet_rescale (hQ.map _),
-    map_mul, map_pow, norm_mul,
+  have h_ne : star (δ : ℂ) * P.d ≠ 0 := mul_ne_zero (star_ne_zero.2 (mod_cast hδ)) (NeZero.ne _)
+  have h_scale : c * P.jetScale s =
+      c / (star (δ : ℂ) * P.d) * (star (δ : ℂ) * P.d * P.jetScale s) := by
+    rw [← mul_assoc, div_mul_cancel₀ _ h_ne]
+  rw [h_scale, V.jetSeries_mul_eq_rescale, jet_rescale (hQ.map _), map_mul, map_pow, norm_mul,
     norm_pow]
   exact mul_le_of_le_one_right (by positivity) (norm_jet_jetSeries_le_one hδ hf Q)
 
-end New.Parameters
+end New.General.Parameters
 
 end JetIntegrality
 
@@ -144,11 +142,12 @@ section StandardDataNormalForm
 
 open NumberField ComplexConjugate Finset Fintype
 
-namespace New.Parameters
+namespace New.General.Parameters
+open New
 variable {P : Parameters} {s : ℕ} {n : Type} {p : ℕ} [Fact p.Prime]
 
 /-- Let `α = P.α s` be the finite idele of `E = P.E s` that makes the integral adeles self-dual in
-the construction of the Weil representation; the product of `α` and the integer `P.q₁ s` is integral
+the construction of the Weil representation; the product of `α` and the integer `n₀ q₁` is integral
 at every place. Let `p` be a prime that does not divide `P.q₁ s`, and `y` a vector over `E`. If all
 coordinates of the adelic vector `finiteImage y = α⁻¹ y` are integral at the places above `p`, then
 so are all coordinates of `y`. -/
@@ -156,11 +155,15 @@ lemma isIntegralAbove_of_finiteImage_mem (hp_not_dvd : ¬p ∣ P.q₁ s) {y : n 
     (hy : finiteImage y ∈ integralAfter (1 : 𝓞 P.K) fun w : FinPlace (P.E s) ↦ ↑p ∈ w.asIdeal)
     (i : n) : IsIntegralAbove p (y i) := by
   intro w hw
-  have h_unit : Valued.v (P.q₁ s : LocField w) = 1 := by
+  have hp_not_nq : ¬p ∣ P.n₀ * P.q₁ s := (Fact.out : p.Prime).not_dvd_mul
+    (fun h ↦ hp_not_dvd ((P.toFieldData.dvd_q₀_of_dvd_n₀ Fact.out h).mul_right (towerDeg s)))
+    hp_not_dvd
+  have h_unit : Valued.v ((P.n₀ * P.q₁ s : ℕ) : LocField w) = 1 := by
     simpa using v_algebraMap_eq_one (w.isPrime.notMem_of_isCoprime_of_mem
-      ((Fact.out : p.Prime).coprime_iff_not_dvd.2 hp_not_dvd).cast hw)
+      ((Fact.out : p.Prime).coprime_iff_not_dvd.2 hp_not_nq).cast hw)
   have hα : Valued.v ((P.α s).val w) ≤ 1 := by
-    have h_int : Valued.v ((P.q₁ s : LocField w) * (P.α s).val w) ≤ 1 := mem_Ô.1 q₁_mul_alpha_mem w
+    have h_int : Valued.v (((P.n₀ * P.q₁ s : ℕ) : LocField w) * (P.α s).val w) ≤ 1 :=
+      mem_Ô.1 n₀_mul_q₁_mul_alpha_mem w
     rwa [map_mul, h_unit, one_mul] at h_int
   have h_global : algebraMap (P.E s) (𝔸f (P.E s)) (y i) = (P.α s).val * finiteImage y i := by
     simp [finiteImage, WeilData.α]
@@ -186,7 +189,7 @@ theorem exists_hasNormalForm_jetSeries [Fintype n] [DecidableEq n] {ε : n → �
     {V : Space (E P s) n ε} [V.IsStd] [PadicPlace p] (hp_nonsplit : chiK P.d p ≠ 1) {f : 𝒮 V}
     (hf : f ∈ standardData V 1) {c : ℂ} (hc : ‖ιₚ c‖ ≤ 1) :
     ∃ (ϖ : ℂ_[p]) (l : ℕ → ℕ → valRingCp p), ‖ϖ‖ = p ^ (-varpiValuation P.d p) ∧
-      HasNormalForm (partnerExponents P.d p) (P.partner s p) ϖ l
+      HasNormalForm (partnerExponents P.d p) (fun e τ ↦ P.partner s p e τ) ϖ l
         ((V.jetSeries (c * P.jetScale s) f).map ιₚ) := by
   -- A resolution writes the series as a theta product times an integral series; such series have
   -- the normal form, and scaling by a `p`-integral number keeps it.
@@ -235,7 +238,7 @@ theorem norm_jet_minorProd_jetSeries_le
     ‖jetPairing (minorProd i' fun (τ : P.Φ s) (a : n) (k : ℕ) ↦ (y τ a k : ℂ_[p]))
         ((((stdSpace (E P s) n).hom (stdSpace (E P s) n')).jetSeries
           (c * P.jetScale s) f).map ιₚ)‖ ≤
-      p ^ (-(predictedDivisibility P.d p (P.partner s p) κ N -
+      p ^ (-(predictedDivisibility P.d p (fun e τ ↦ P.partner s p e τ) κ N -
         card (P.Φ s) * N ^ 3 * (1 + Real.logb p (max (boxes κ N) 1 : ℕ))) : ℝ) := by
   obtain ⟨ϖ, l, hϖ, h_form⟩ := exists_hasNormalForm_jetSeries hp_nonsplit hf hc
   exact P.norm_jet_minorProd_le_of_hasNormalForm s hp_nonsplit hϖ h_form i' y
@@ -271,7 +274,7 @@ theorem norm_schurJet_jetSeries_le_of_charges
     ‖ιₚ (schurJet κ (((stdSpace (E P s) n).hom (stdSpace (E P s) n')).jetSeries
         (c * P.jetScale s) f) i' i)‖ ≤
       p ^ (fillingCharge chargeExp i' -
-        (predictedDivisibility P.d p (P.partner s p) (eraseHeightOne κ erasedPlaces) N +
+        (predictedDivisibility P.d p (fun e τ ↦ P.partner s p e τ) (eraseHeightOne κ erasedPlaces) N +
           gammaPrime P.d p * (B - boxes (eraseHeightOne κ erasedPlaces) N) -
           card (P.Φ s) * N ^ 3 * (1 + Real.logb p (max B 1 : ℕ))) : ℝ) := by
   -- Bound the Schur entry by a derivative along a product of minors, then use the normal form.
@@ -285,6 +288,6 @@ theorem norm_schurJet_jetSeries_le_of_charges
   exact h_le_minorProd.trans (P.norm_jet_minorProd_le_of_charges s hp_nonsplit hϖ h_form
     erasedPlaces chargeExp (fun e he τ h b _ _ ↦ h_charge e he τ h b) i' y)
 
-end New.Parameters
+end New.General.Parameters
 
 end StandardDataNormalForm

@@ -29,12 +29,14 @@ Notions from other files:
 -/
 
 @[expose] public section
+open New.IsSplitLevel
 
 noncomputable section
 
-namespace New.Data
+namespace New.General.Data
+open New
 
-open Matrix Finset Equiv IsSplitLevel
+open Matrix Finset Equiv _root_.New.IsSplitLevel _root_.New.General.IsSplitLevel
 
 variable {P : Parameters} (D : Data P)
 
@@ -107,6 +109,8 @@ lemma integralFormsAt_one_le :
     _ ≤ ‖ξ‖ := Rows.norm_schur_mulVec_le .refl hA ξ
     _ ≤ 1 := h_integral g
 
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.univ in
 /-- For every finite adelic point `c` there is a rational point `γ` such that `γ c δ_0^∨` is
 integral above `N` and `γ c δ_0` is `diag (1, …, 1, N)` at `Σ_N` times an element integral above
 `N`. Here `δ_0 = D.diagPointN 0` and `δ_0^∨ = D.dualPointN 0`. -/
@@ -115,9 +119,8 @@ lemma exists_mul_dualPointN_mem_integralAbove (c : Gf D.E (D.X 0)) :
       stdEmbFin γ * c * D.dualPointN 0 ∈ integralAbove (D.X 0) D.N ∧
       (D.diagPoint 0 D.nonInducedPlaces)⁻¹ * (stdEmbFin γ * c * D.diagPointN 0) ∈
         integralAbove (D.X 0) D.N := by
-  convert exists_mul_mem_integralAbove D.N (c * D.dualPointN 0)
-    (D.diagPoint 0 D.nonInducedPlaces)⁻¹ using 2
-  simp [mul_assoc]
+  simpa [mul_assoc] using exists_mul_mem_integralAbove D.N (c * D.dualPointN 0)
+    (D.diagPoint 0 D.nonInducedPlaces)⁻¹
 
 /-- Let `𝒜^L` and `𝒜^∨` be the modules of source forms `φ` integral at `δ_0 = D.diagPointN 0` and at
 `δ_0^∨ = D.dualPointN 0`. The colength (`ColengthDvd`) of `𝒜^L` in `𝒜^∨` divides `N ^ l`, with
@@ -178,6 +181,8 @@ lemma colengthDvd_integralFormsAt_diagPointN :
         star_inducedPlace_mem_nonInducedPlaces, -coe_units_inv]
     _ ≤ 1 := (pi_norm_le_iff_of_nonempty _).2 fun w ↦ (y (c, w)).prop
 
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.univ in
 /-- The operator `Up = upOperator (D.formRepAtN 0)`, a sum of right translates with roots of unity
 as coefficients (see `upOperator_mem_sourceForm`), maps `𝒜^L`, the source forms integral at
 `D.diagPointN 0`, to `𝒜^∨`, those integral at `D.dualPointN 0`. -/
@@ -188,8 +193,7 @@ lemma upOperator_mem_integralFormsAt {φ : D.FormX 0}
   refine ⟨D.upOperator_mem_sourceForm hφ.1, fun g ↦ ?_⟩
   -- The value at `g` is a sum of roots of unity times values `φ (g g')`, where `g' δ_0` and `δ_0^∨`
   -- differ on the right by an element `k` that is integral above `N`.
-  let k (y : D.X 0 → D.nonInducedPlaces → ZMod D.N) : Gf D.E (D.X 0) :=
-    embedGL (inclGL (lastRowColGL y))
+  let k (y : D.X 0 → D.nonInducedPlaces → ZMod D.N) := embedGL (inclGL (lastRowColGL y))
   let g' y := D.dualPointN 0 * k y * (D.diagPointN 0)⁻¹
   rw [show (upOperator (D.formRepAtN 0) φ).val g =
       ∑ y with IsUnit (y (.inr ())), psiN (y (.inr ())) • φ.val (g * g' y) by
@@ -247,6 +251,6 @@ lemma exists_colengthDvd_upIntegralForms_pow :
     _ ≤ Module.finrank ℂ D.SourceForm * D.f * (D.m * D.b * D.k) := by gcongr
     _ = D.k * (D.m * D.f * D.b * Module.finrank ℂ D.SourceForm) := by ring
 
-end New.Data
+end New.General.Data
 
 end

@@ -52,14 +52,15 @@ U(2,2) and the Bloch–Kato conjecture, 2009; Mazur–Rubin, Ranks of twists of 
 -/
 
 @[expose] public section
+open New New.Selmer
 
-open New Selmer Submodule Data GaloisRep Polynomial Multiset Finset Real
+open New New.General Selmer Submodule Data GaloisRep Polynomial Multiset Finset Real
 
 /-- Let the projection to the space `Z` of lifts have denominator at most `exp β` per dimension of
 `Z` and per unit of the rank `r` of the source (`DenominatorLe`). If `β ≤ β'`, then some operator
 with determinant of norm at least `exp (-(dim Z · r · β'))` clears this denominator
 (`New.Data.ClearsProjection`). -/
-lemma New.Selmer.DenominatorLe.clearsProjection {P : Parameters} {D : Data P} {ℓ : ℕ}
+lemma _root_.New.Selmer.DenominatorLe.clearsProjection {P : Parameters} {D : Data P} {ℓ : ℕ}
     [Fact ℓ.Prime] {ι : ℂ ≃+* PadicAlgCl ℓ} {ϑ : D.Twist} {j : ℕ} {β β' : ℝ}
     (h_denom : DenominatorLe ι (D.descentPair ϑ j) D.e₀ (D.goodLift ϑ j).range β) (hββ' : β ≤ β') :
     D.ClearsProjection ι ϑ j β' := by
@@ -73,7 +74,7 @@ lemma New.Selmer.DenominatorLe.clearsProjection {P : Parameters} {D : Data P} {�
 
 /-- Summed over a finite set `T` of primes `l` with weights `log l`, the `l`-adic valuations of a
 natural number `a` are at most `log b` for every natural number `b ≥ a`. -/
-lemma New.Selmer.sum_padicValNat_mul_log_le (T : Finset ℕ) (hT : ∀ l ∈ T, l.Prime) {a b : ℕ}
+lemma New.General.Selmer.sum_padicValNat_mul_log_le (T : Finset ℕ) (hT : ∀ l ∈ T, l.Prime) {a b : ℕ}
     (hab : a ≤ b) : ∑ l ∈ T, (padicValNat l a : ℝ) * log l ≤ log b :=
   calc ∑ l ∈ T, (padicValNat l a : ℝ) * log l = ∑ l ∈ T, a.factorization l * log l :=
       sum_congr rfl fun l hl ↦ by rw [a.factorization_def (hT l hl), Nat.padicValNat_def]
@@ -86,7 +87,7 @@ lemma New.Selmer.sum_padicValNat_mul_log_le (T : Finset ℕ) (hT : ∀ l ∈ T, 
       rw [← log_of_nat_eq_posLog, ← log_of_nat_eq_posLog]
       exact posLog_le_posLog (by linarith [a.cast_nonneg (α := ℝ)]) (Nat.cast_le.2 hab)
 
-lemma New.Selmer.sum_half_pow_mul_log_le (T : Finset ℕ) :
+lemma New.General.Selmer.sum_half_pow_mul_log_le (T : Finset ℕ) :
     ∑ l ∈ T, (1 / 2 : ℝ) ^ l * log l ≤ 2 :=
   calc ∑ l ∈ T, (1 / 2 : ℝ) ^ l * log l ≤ ∑ l ∈ T, l * (1 / 2 : ℝ) ^ l :=
       sum_le_sum fun l _ ↦ by grw [log_le_self l.cast_nonneg, mul_comm]
@@ -98,7 +99,7 @@ lemma New.Selmer.sum_half_pow_mul_log_le (T : Finset ℕ) :
 product of the natural numbers `k` with `natB - 30 halfGap³ < k ≤ natB + 30 halfGap³` (truncated
 subtraction), which enters the crystalline loss `crystallineLoss`, is at most
 `(natB + 30 halfGap³) ^ (60 halfGap³)`. -/
-lemma New.Selmer.prod_Ioc_natB_le_pow {P : Parameters} (D : Data P) :
+lemma New.General.Selmer.prod_Ioc_natB_le_pow {P : Parameters} (D : Data P) :
     ∏ k ∈ Finset.Ioc (D.natB - 30 * D.halfGap ^ 3) (D.natB + 30 * D.halfGap ^ 3), k ≤
       (D.natB + 30 * D.halfGap ^ 3) ^ (60 * D.halfGap ^ 3) := by
   have h_pos : 0 < D.halfGap := Nat.zero_lt_of_lt D.k_add_t_add_one_le_halfGap
@@ -117,7 +118,7 @@ product of the two level primes. The local loss `defectBound D l` is
 product of the positive integers in `(b - 30 h³, b + 30 h³]`. Summed over any finite set `T` of
 primes `l` with weights `log l`, these losses are at most
 `10⁶ (m / k) (b log M + log ((2 b)! (b + 30 h³) ^ (60 h⁶)))`. -/
-lemma New.Selmer.sum_defectBound_mul_log_le {P : Parameters} (D : Data P) (T : Finset ℕ)
+lemma New.General.Selmer.sum_defectBound_mul_log_le {P : Parameters} (D : Data P) (T : Finset ℕ)
     (hT : ∀ l ∈ T, l.Prime) :
     ∑ l ∈ T, (defectBound D l : ℝ) * log l ≤
       10 ^ 6 * ((D.m : ℝ) / D.k) * (D.natB * log D.M +
@@ -145,7 +146,7 @@ lemma New.Selmer.sum_defectBound_mul_log_le {P : Parameters} (D : Data P) (T : F
 primes. Here `f` is the number of infinite places of `D.E`, `m` the number of lifts, `k = r + 1 - m`
 the rank of the source, `b = exp D.logB` the weight, and `defectBound D l` is `10⁶ (m / k)` times a
 sum of `l`-adic valuations of integers attached to `D`. -/
-lemma New.Selmer.sum_localDefectBound_mul_log_le {P : Parameters} (D : Data P) (T : Finset ℕ)
+lemma New.General.Selmer.sum_localDefectBound_mul_log_le {P : Parameters} (D : Data P) (T : Finset ℕ)
     (hT : ∀ l ∈ T, l.Prime) :
     ∑ l ∈ T, (localDefectBound D l : ℝ) * log l ≤
       4 * 10 ^ 6 * exp 180 * (D.f * ((D.m : ℝ) / D.k) * D.b * D.logB) := by
@@ -153,7 +154,7 @@ lemma New.Selmer.sum_localDefectBound_mul_log_le {P : Parameters} (D : Data P) (
       ((D.natB + 30 * D.halfGap ^ 3) ^ (60 * D.halfGap ^ 3)) ^ D.halfGap ^ 3 : ℕ) ≤
         exp 180 * D.b * D.logB := by
     push_cast
-    exact D.le_of_hasLogBound (by scale_grind D)
+    exact D.le_of_hasLogBound
   calc ∑ l ∈ T, (localDefectBound D l : ℝ) * log l = 4 * D.f * ∑ l ∈ T,
          (defectBound D l : ℝ) * log l := by
         simp [localDefectBound, mul_sum, mul_assoc]
@@ -166,7 +167,7 @@ times the class number of `D.E`, for the cyclotomic conductor `N`. Its `l`-adic 
 lengths of the groups of odd classes (`shaOdd`), Galois cohomology classes of `D.E` with
 coefficients in Tate twists of `O/l^ν`. These valuations are negligible with the exponent `2000`:
 with weights `log l` they sum to at most `D.x ^ 2000` over every finite set of primes. -/
-lemma New.Selmer.isNegligible_padicValNat_oddClassBound {P : Parameters} (D : Data P) :
+lemma New.General.Selmer.isNegligible_padicValNat_oddClassBound {P : Parameters} (D : Data P) :
     D.IsNegligible 2000 fun l : ℕ ↦ padicValNat l (oddClassBound D) := by
   refine ⟨fun T hT ↦ ?_⟩
   calc ∑ l ∈ T, (padicValNat l (oddClassBound D) : ℝ) * log l
@@ -185,7 +186,7 @@ lemma New.Selmer.isNegligible_padicValNat_oddClassBound {P : Parameters} (D : Da
 /-- The numbers `twistError l D = (4 f + 3) r v_l(D.chosenGroupOrder) + 2⁻ˡ` are negligible with
 the exponent `999`: with weights `log l` they sum to at most `D.x ^ 999` over every finite set of
 primes. -/
-lemma New.Selmer.isNegligible_twistError {P : Parameters} (D : Data P) :
+lemma New.General.Selmer.isNegligible_twistError {P : Parameters} (D : Data P) :
     D.IsNegligible 999 fun l : ℕ ↦ twistError l D := by
   refine ⟨fun T hT ↦ ?_⟩
   calc ∑ l ∈ T, (twistError l D : ℝ) * log l
@@ -201,7 +202,7 @@ is finite: it is an explicit combination of the `l`-adic valuations of `oddClass
 for odd Galois cohomology classes, and `D.chosenGroupOrder`, the order of a product of general
 linear groups over residue fields. These terms are negligible with the exponent `4000`: with weights
 `log l` they sum to at most `D.x ^ 4000` over every finite set of primes. -/
-lemma New.Selmer.isNegligible_denominatorError {P : Parameters} (D : Data P) :
+lemma New.General.Selmer.isNegligible_denominatorError {P : Parameters} (D : Data P) :
     D.IsNegligible 4000 fun l : ℕ ↦ (denominatorError D l).toReal := by
   refine ⟨fun T hT ↦ ?_⟩
   -- every term is a multiple of the valuation of `oddClassBound D` or of `D.chosenGroupOrder`
@@ -222,7 +223,7 @@ lemma New.Selmer.isNegligible_denominatorError {P : Parameters} (D : Data P) :
 /-- The `l`-adic valuations of the class number of `U(1)` at the level `D.chosenLevel` (the number
 of double cosets `StdClasses`) are negligible with the exponent `30`: with weights `log l` they sum
 to at most `D.x ^ 30` over every finite set of primes. -/
-lemma New.Selmer.isNegligible_padicValNat_card_stdClasses {P : Parameters} (D : Data P) :
+lemma New.General.Selmer.isNegligible_padicValNat_card_stdClasses {P : Parameters} (D : Data P) :
     D.IsNegligible 30 fun l : ℕ ↦
       padicValNat l (Nat.card (StdClasses (n := Unit) D.chosenLevel)) := by
   refine ⟨fun T hT ↦ ?_⟩
@@ -241,7 +242,7 @@ projection to lifts, per dimension and per unit of rank of the source: a sum of 
 `U(1)` there. Summed over a finite set `T` of primes `l` with weights `log l`, the clearing bounds
 and the `l`-adic valuations of this class number are at most
 `D.denominatorBudget = D.errorUnit / (m k)`, for `m` the number of lifts and `k = r + 1 - m`. -/
-lemma New.Selmer.sum_clearingBound_add_padicValNat_le {P : Parameters} (D : Data P) (T : Finset ℕ)
+lemma New.General.Selmer.sum_clearingBound_add_padicValNat_le {P : Parameters} (D : Data P) (T : Finset ℕ)
     (hT : ∀ l ∈ T, l.Prime) :
     ∑ l ∈ T, (clearingBound D l * log l +
       padicValNat l (Nat.card (StdClasses (n := Unit) D.chosenLevel)) * log l) ≤
@@ -274,7 +275,7 @@ to be `X - 1`. Then the trivial `ℓ`-adic representation of rank one satisfies 
 conjugate self-dual with the parameter `1`, meets the local conditions of `IsConjSelfDualOfLevel` at
 all finite places (the level is `∅`) with the single jump `0` at each embedding of `D.E` in `ℂ`, and
 inertia at each chosen place acts through the root of the label. -/
-lemma New.Selmer.isRepOfType_one {P : Parameters} {D : Data P} {ℓ : ℕ} [ThePrime ℓ]
+lemma New.General.Selmer.isRepOfType_one {P : Parameters} {D : Data P} {ℓ : ℕ} [ThePrime ℓ]
     [PadicIso ℓ] {n : Type} [Fintype n] (O : DescentPair D.E Unit n) :
     IsRepOfType O (Fintype.card Unit) (fun _ : D.E →+* ℂ ↦ {0})
       (fun _ : O.ChosenIndex ↦ Polynomial.X - 1) ∅ (1 : GalRep ℓ D.E Unit) := by
@@ -306,7 +307,7 @@ an `ℓ`-adic representation `T` of rank one that is a main summand (`IsMainSumm
 and the constant system `1` of Hecke eigenvalues: `T` satisfies `IsMainSummandLike`, and for every
 twist of the lift the Galois representations attached to lifted eigenforms have, up to
 normalisation, the trace of the twisted `T` plus a string of characters. -/
-lemma New.Selmer.exists_isMainSummand_mainPair {P : Parameters} {D : Data P} {ℓ : ℕ} [ThePrime ℓ]
+lemma New.General.Selmer.exists_isMainSummand_mainPair {P : Parameters} {D : Data P} {ℓ : ℕ} [ThePrime ℓ]
     {ι : PadicIso ℓ} (p : {p : D.CriticalPair × D.LiftIndex // p.1.IsMainPair p.2}) :
     ∃ T : GalRep ℓ D.E Unit,
       IsMainSummand (p.val.1.lValueData p.prop.hasLiftRank (1 : D.Twist)).descentPair 1 T := by
@@ -335,7 +336,7 @@ idempotent `D.e₀`. Its range, the space of lifts, is spanned by its forms `y` 
 * There is a system `q (w, i)` of Hecke eigenvalues, one for each finite place `w` and number `i` of
   the Hecke operator, that occurs in a good form on `W_m`, such that at the split places outside the
   level the Hecke polynomial of `y` is that of a lift of `q`. -/
-theorem New.Selmer.range_goodLift_le_span_hasLiftHeckePolynomial {P : Parameters} {D : Data P}
+theorem New.General.Selmer.range_goodLift_le_span_hasLiftHeckePolynomial {P : Parameters} {D : Data P}
     (j : D.LiftIndex) (ϑ : D.Twist) :
     (D.goodLift ϑ j).range ≤ span ℂ {y ∈ (D.goodLift ϑ j).range |
       (∃ c : ∀ i : (D.descentPair ϑ j).ChosenIndex,
@@ -386,7 +387,7 @@ twist `τ`, whose tame part has nontrivial powers up to `m` at each place of its
 * For each pair `p = (ν, z)` ramified exactly at the chosen places and each sign `s`, the inverse of
   `p.ratio ϑ s = |L(z, (ν ϑ ^ s)⁻¹)| / |L(z, ν⁻¹)|`, a ratio of partial `L`-values, has norm at most
   `ℓ ^ e` at `ι`. -/
-lemma New.Selmer.exists_mFoldTwist_selmerLengthLe_inv_ratio_le {P : Parameters} (D : Data P) {ℓ : ℕ}
+lemma New.General.Selmer.exists_mFoldTwist_selmerLengthLe_inv_ratio_le {P : Parameters} (D : Data P) {ℓ : ℕ}
     [ThePrime ℓ] (ι : PadicIso ℓ) {A B : Type} [Finite A] [Finite B]
     {R : A → GalRep ℓ D.E D.RowIndex} {R₁ : B → GalRep ℓ D.E Unit}
     (hR : ∀ a : A, ∃ (t : ℕ) (J : (D.E →+* ℂ) → Multiset ℤ), IsMainSummandLike D t J (R a))
@@ -424,7 +425,7 @@ and let `r` be the size of `D.RowIndex`, the rank of `W_m`. Then some operator w
 norm at least `ℓ ^ (-(dim Z · r · clearingBound D ℓ))` clears the denominators of the projection to
 `Z` on integral forms orthogonal to the false lifts for the idempotent `D.e₀` of the good forms
 (`DenominatorLe`). -/
-lemma New.Selmer.denominatorLe_range_goodLift {P : Parameters} {D : Data P} {ℓ : ℕ} [ThePrime ℓ]
+lemma New.General.Selmer.denominatorLe_range_goodLift {P : Parameters} {D : Data P} {ℓ : ℕ} [ThePrime ℓ]
     (ι : PadicIso ℓ) {ϑ : D.Twist} (j : D.LiftIndex)
     (h_aux : IsAuxTwist (badPlaces D ℓ) ϑ.Q ϑ.invAvatar (twistError ℓ D))
     (h_summand : ∀ q : FinPlace D.E × ℕ → ℂ,
@@ -453,7 +454,7 @@ eigensystem whose twist by `ϑ⁻¹` has a short Selmer group with divisible coe
 operator with determinant of norm at least `ℓ ^ (-clearingBound D ℓ)` clears the denominators of the
 projection to the line of `trivialLift` on integral forms orthogonal to the false lifts for the
 idempotent of the labels `X - 1` at the chosen places (`DenominatorLe`). -/
-lemma New.Selmer.denominatorLe_span_trivialLift {P : Parameters} {D : Data P} {ℓ : ℕ} [ThePrime ℓ]
+lemma New.General.Selmer.denominatorLe_span_trivialLift {P : Parameters} {D : Data P} {ℓ : ℕ} [ThePrime ℓ]
     (ι : PadicIso ℓ) {ϑ : D.Twist} {p : D.CriticalPair} {j : ℕ} (hp : p.IsMainPair j)
     (h_aux : IsAuxTwist (badPlaces D ℓ) ϑ.Q ϑ.invAvatar (twistError ℓ D)) {R : GalRep ℓ D.E Unit}
     (hR : IsMainSummand (p.lValueData hp.hasLiftRank (1 : D.Twist)).descentPair 1 R)
@@ -484,7 +485,7 @@ inverse of `p.ratio ϑ s = |L(z, (ν ϑ ^ s)⁻¹)| / |L(z, ν⁻¹)|` (partial 
 `ℓ ^ e` under `ι.ιℓ`, where `e = twistError ℓ D = (4 f + 3) r v_ℓ(D.chosenGroupOrder) + 2 ^ (-ℓ)`.
 For each `j`, `D.HasDenominatorsLe ι.ιℓ ϑ j β` holds, with `exp β` equal to `ℓ ^ clearingBound D ℓ`
 times the `ℓ`-part of the number of classes `StdClasses` of `U(1)` at level `D.chosenLevel`. -/
-lemma New.Selmer.exists_mFoldTwist_hasDenominatorsLe {P : Parameters} (D : Data P) {ℓ : ℕ}
+lemma New.General.Selmer.exists_mFoldTwist_hasDenominatorsLe {P : Parameters} (D : Data P) {ℓ : ℕ}
     [ThePrime ℓ] (ι : PadicIso ℓ) :
     ∃ τ : D.MFoldTwist, ℓ.Coprime τ.normQ ∧
       (∀ (j : D.LiftIndex) (p : D.CriticalPair) (s : ℤˣ), p.IsRamified →
@@ -527,7 +528,7 @@ lemma New.Selmer.exists_mFoldTwist_hasDenominatorsLe {P : Parameters} (D : Data 
 /-- **Twists with few congruences.** All data `D` have a regular family of `m`-fold twists `θ κ`,
 one for each pair `κ` of a prime `ℓ` and an isomorphism `ℂ ≃ ℚ̄_ℓ`. The modulus of `θ κ` is prime to
 `ℓ`. -/
-lemma New.exists_isRegularFamily {P : Parameters} (D : Data P) :
+lemma New.General.exists_isRegularFamily {P : Parameters} (D : Data P) :
     ∃ θ : PrimePadicIso → D.MFoldTwist, D.IsRegularFamily θ := by
   have h_local_twist (κ : PrimePadicIso) : ∃ τ : D.MFoldTwist, Nat.Coprime κ.prime τ.normQ ∧
       (∀ (j : D.LiftIndex) (p : D.CriticalPair) (s : ℤˣ), p.IsRamified →

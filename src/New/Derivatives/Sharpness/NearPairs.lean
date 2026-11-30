@@ -2,7 +2,6 @@ module
 
 import Mathlib.Algebra.Order.Star.Int
 import Mathlib.Data.Rat.Cast.OfScientific
-import TauCeti.NumberTheory.Padics.Factorial
 public import New.Derivatives.FormalGroup.ThetaProducts
 public import New.UpperBound.Size.ShortColumns
 import New.Reduction.Data.Sizes
@@ -52,39 +51,123 @@ Legendre's formula for `v(n!)` is classical.
 
 @[expose] public section
 
-open Finset Real Nat New.Parameters
+open Finset Real Nat New.Parameters New.General.Parameters
 
-namespace New.Data
+namespace New.General.Data
+open New
 
 variable {P : Parameters}
 
 /-! ## Partners of places at a non-split prime
 
 For `p = d` a place and its partner lie in different classes modulo `q₀`. For a non-split `p ≤ k`
-the `b`-places are sparse along the powers of `-p`.
+the `b`-places are sparse along the iterates of `cF`.
 -/
 
-/-- If the place `-p ^ e σ` has the same class modulo `q₀` as the place `σ`, then `p` is not the
-prime `d` with `K = ℚ(√-d)`. The infinite places of `E` form the group `(ℤ/q₁)ˣ`. -/
-lemma ne_d_of_placeClass_eq (D : Data P) {p e : ℕ} {σ : D.Φ}
-    (h_class :
-      P.placeClass (P.q₀.dvd_mul_right (towerDeg D.towerExp)) (D.placeOfInt (-p ^ e) * σ) =
-        P.placeClass (P.q₀.dvd_mul_right (towerDeg D.towerExp)) σ) :
-    p ≠ P.d := by
-  -- For `p = d` the hypothesis says `-d ^ e = 1` modulo `q₀`, which `d_pow_ne_neg_one` excludes.
-  rintro rfl
-  have h_coprime_d_q₀ : IsCoprime (P.d : ℤ) P.q₀ :=
-    (P.coprime_q₁_d 0).coprime_mul_right.symm.cast
-  have h_eq_one : ((-(P.d : ℤ) ^ e : ℤ) : ZMod P.q₀) = 1 := by
-    simpa [Units.ext_iff, placeClass_placeOfInt h_coprime_d_q₀.pow_left.neg_left] using h_class
-  exact d_pow_ne_neg_one e (by simpa [neg_eq_iff_eq_neg] using h_eq_one)
+lemma resCyclo_cF_pow {s p : ℕ} [Fact p.Prime] [PadicPlace p] (hp_ndvd : ¬p ∣ P.q₁ s)
+    (n : ℕ) (σ : P.Φ s) :
+    (P.resCyclo s ((P.cF s p ^ n) σ) : ZMod (P.q₁ s)) =
+      ((-p : ℤ) : ZMod (P.q₁ s)) ^ n * P.resCyclo s σ := by
+  induction n with
+  | zero => simp
+  | succ k ih =>
+    rw [_root_.pow_succ', Equiv.Perm.mul_apply, P.resCyclo_cF hp_ndvd, ih, _root_.pow_succ',
+      mul_assoc]
 
-/-- The series of `(y / p ^ e - κ(-p ^ e σ))⁺` over `e ∈ I_p = positivePartnerExponents P.d p` (the
-odd numbers if `p` is inert, all `e ≥ 1` if `p = d`, none if `p` splits) converges; `κ = D.weight`
-is the weight of a place. -/
-lemma summable_posPart_sub_weight (D : Data P) (p : ℕ) [Fact p.Prime] (y : ℝ) (σ : D.Φ) :
+lemma resCyclo_partner_zero {s p : ℕ} [Fact p.Prime] [PadicPlace p] (τ : P.Φ s) :
+    P.resCyclo s (P.partner s p 0 τ) = -P.resCyclo s τ := by
+  rw [P.resCyclo_eq_iff]
+  have hphi : New.Φ (P.partner s p 0 τ) (P.ζ s) = star (New.Φ τ (P.ζ s)) := by
+    have hF₁_N : P.F₁ s ≤ P.N_field s := le_sup_right
+    let zN : P.N s := ⟨zetaℂ (P.q₁ s), hF₁_N (zetaℂ_mem_cycloField_ℂ (P.q₁ s))⟩
+    change P.resN s (P.actGalN s (P.conjN_gal s * P.frobN s p ^ 0) τ) zN = _
+    rw [pow_zero, mul_one, P.resN_actGalN, coe_conjN_gal]
+    rfl
+  rw [hphi, ← map_star_complex, P.star_zeta, map_inv₀, P.phi_zeta_eq_pow_resCyclo]
+  have hprim := isPrimitiveRoot_zetaℂ (P.q₁ s)
+  apply inv_eq_of_mul_eq_one_right
+  rw [← pow_add]
+  have hmod : (((P.resCyclo s τ : ZMod (P.q₁ s)).val +
+      ((-P.resCyclo s τ : (ZMod (P.q₁ s))ˣ) : ZMod (P.q₁ s)).val) % P.q₁ s) = 0 := by
+    have h0 : ((P.resCyclo s τ : ZMod (P.q₁ s)).val +
+        ((-P.resCyclo s τ : (ZMod (P.q₁ s))ˣ) : ZMod (P.q₁ s)).val : ℕ) ≡ 0 [MOD P.q₁ s] := by
+      rw [← ZMod.natCast_eq_natCast_iff]
+      simp
+    simpa [Nat.ModEq] using h0
+  rw [← Nat.div_add_mod (_ + _) (P.q₁ s), pow_add, pow_mul, hprim.pow_eq_one, one_pow, one_mul,
+    hmod, pow_zero]
+
+lemma resCyclo_partner {s p : ℕ} [Fact p.Prime] [PadicPlace p] (hp_ndvd : ¬p ∣ P.q₁ s)
+    (e : ℕ) (τ : P.Φ s) :
+    (P.resCyclo s (P.partner s p e τ) : ZMod (P.q₁ s)) =
+      (-(p : ℤ) ^ e : ℤ) * P.resCyclo s τ := by
+  induction e using Nat.twoStepInduction with
+  | zero =>
+    rw [resCyclo_partner_zero]
+    simp
+  | one =>
+    rw [P.partner_eq_cF_pow_of_odd odd_one, pow_one, P.resCyclo_cF hp_ndvd]
+    simp
+  | more k ih _ =>
+    have hstep : P.partner s p (k + 2) τ = P.cF s p (P.cF s p (P.partner s p k τ)) := by
+      rw [← Equiv.Perm.mul_apply, ← Equiv.Perm.mul_apply, partner, partner, cF,
+        ← map_mul, ← map_mul]
+      refine congrArg (fun g ↦ P.actGalN s g τ) ?_
+      have hcomm := P.conjN_gal_comm (P.frobN s p)
+      have hsq : P.conjN_gal s * P.conjN_gal s = 1 := by rw [← _root_.pow_two, P.conjN_gal_sq]
+      symm
+      calc P.conjN_gal s * P.frobN s p * (P.conjN_gal s * P.frobN s p) *
+            (P.conjN_gal s * P.frobN s p ^ k)
+          = P.conjN_gal s * ((P.frobN s p * P.conjN_gal s) *
+              ((P.frobN s p * P.conjN_gal s) * P.frobN s p ^ k)) := by
+            simp only [mul_assoc]
+        _ = P.conjN_gal s * ((P.conjN_gal s * P.frobN s p) *
+              ((P.conjN_gal s * P.frobN s p) * P.frobN s p ^ k)) := by
+            rw [← hcomm]
+        _ = (P.conjN_gal s * P.conjN_gal s) *
+              ((P.frobN s p * P.conjN_gal s) * (P.frobN s p * P.frobN s p ^ k)) := by
+            simp only [mul_assoc]
+        _ = (P.conjN_gal s * P.frobN s p) * (P.frobN s p * P.frobN s p ^ k) := by
+            rw [hsq, one_mul, ← hcomm]
+        _ = P.conjN_gal s * P.frobN s p ^ (k + 2) := by
+            rw [mul_assoc, ← _root_.pow_succ', ← _root_.pow_succ']
+    rw [hstep, P.resCyclo_cF hp_ndvd, P.resCyclo_cF hp_ndvd, ih]
+    push_cast
+    ring
+
+/-- If `P.partner D.towerExp p e σ` has the same `resCycloMod` modulo `q₀` as `σ`, then `p` is not
+the prime `d` with `K = ℚ(√-d)`. -/
+lemma ne_d_of_resCycloMod_eq (D : Data P) {p e : ℕ} [Fact p.Prime] [PadicPlace p] {σ : D.Φ}
+    (h_class :
+      P.resCycloMod D.towerExp (P.q₀.dvd_mul_right (towerDeg D.towerExp))
+          (P.partner D.towerExp p e σ) =
+        P.resCycloMod D.towerExp (P.q₀.dvd_mul_right (towerDeg D.towerExp)) σ) :
+    p ≠ P.d := by
+  rintro rfl
+  have hd_ndvd : ¬P.d ∣ P.q₁ D.towerExp :=
+    P.d_prime.coprime_iff_not_dvd.1 (P.coprime_q₁_d D.towerExp).symm
+  have hcast := congrArg (ZMod.castHom (P.q₀.dvd_mul_right (towerDeg D.towerExp)) (ZMod P.q₀))
+    (resCyclo_partner hd_ndvd e σ)
+  simp only [map_mul, map_neg, map_pow, map_natCast, Int.cast_neg, Int.cast_pow,
+    Int.cast_natCast] at hcast
+  have hmod : (P.resCycloMod D.towerExp (P.q₀.dvd_mul_right (towerDeg D.towerExp))
+      (P.partner D.towerExp P.d e σ) : ZMod P.q₀) =
+      (-(P.d : ZMod P.q₀) ^ e) *
+        (P.resCycloMod D.towerExp (P.q₀.dvd_mul_right (towerDeg D.towerExp)) σ : ZMod P.q₀) := hcast
+  rw [h_class] at hmod
+  have h_eq_one : -(P.d : ZMod P.q₀) ^ e = 1 := by
+    have hmul := congrArg
+      (· * ((P.resCycloMod D.towerExp (P.q₀.dvd_mul_right (towerDeg D.towerExp)) σ)⁻¹ : ZMod P.q₀))
+      hmod.symm
+    simpa [mul_assoc] using hmul
+  exact P.d_pow_ne_neg_one e (by simpa [neg_eq_iff_eq_neg] using h_eq_one)
+
+/-- The series of `(y / p ^ e - κ(partner_e σ))⁺` over `e ∈ I_p = positivePartnerExponents P.d p`
+converges; `κ = D.weight` is the weight of a place. -/
+lemma summable_posPart_sub_weight (D : Data P) (p : ℕ) [Fact p.Prime] [PadicPlace p]
+    (y : ℝ) (σ : D.Φ) :
     Summable fun e : ℕ ↦ if e ∈ positivePartnerExponents P.d p then
-      (y / p ^ e - D.weight (D.placeOfInt (-p ^ e) * σ))⁺ else 0 := by
+      (y / p ^ e - D.weight (P.partner D.towerExp p e σ))⁺ else 0 := by
   -- Compare with the series of the norms of `y / p ^ e` over the same `e`.
   refine (hasSum_div_pow_positivePartnerExponents P.d p y).summable.norm.of_norm_bounded
     fun e ↦ ?_
@@ -94,31 +177,49 @@ lemma summable_posPart_sub_weight (D : Data P) (p : ℕ) [Fact p.Prime] (y : ℝ
     exact sup_le ((sub_le_self _ (cast_nonneg _)).trans (le_norm_self _)) (norm_nonneg _)
   · simp
 
-/-- Sparseness along the powers of `-p`: for a prime `p ≤ k = D.k` that does not split in
-`K = ℚ(√-d)`, that is `χ_K(p) = chiK P.d p ≠ 1`, and `0 < i < j < l₀`, the places `σ`, `(-p) ^ i σ`,
-`(-p) ^ j σ`, distinct or not, are not all `b`-places. -/
-lemma notMem_bPlaces_of_two_partners (D : Data P) {p : ℕ} (hp : p.Prime)
+/-- Sparseness along the iterates of `cF`: for a prime `p ≤ k = D.k` that does not split in
+`K = ℚ(√-d)`, that is `χ_K(p) = chiK P.d p ≠ 1`, and `0 < i < j < l₀`, the places `σ`,
+`(cF ^ i) σ`, `(cF ^ j) σ`, distinct or not, are not all `b`-places. -/
+lemma notMem_bPlaces_of_two_partners (D : Data P) {p : ℕ} [hp : Fact p.Prime] [PadicPlace p]
     (h_nonsplit : chiK P.d p ≠ 1)
     (hk : p ≤ D.k) (σ : D.Φ) (i j : ℕ) (hi : 0 < i) (hij : i < j) (hj : j < l₀ D.towerExp)
-    (hσ : σ ∈ D.bPlaces) (hσi : D.placeOfInt (-p) ^ i * σ ∈ D.bPlaces)
-    (hσj : D.placeOfInt (-p) ^ j * σ ∈ D.bPlaces) : False := by
-  have : Fact p.Prime := ⟨hp⟩
-  have h_not_dvd : ¬p ∣ P.q₁ 0 := fun h ↦ h_nonsplit (P.chiK_eq_one_of_dvd hp h)
-  have h_coprime : IsCoprime (-p : ℤ) P.q₀ := (isCoprime_q₀_of_not_dvd h_not_dvd).neg_left
-  -- The two ratios are `(-p) ^ i = ± p ^ i` and `(-p) ^ j = ± p ^ j`.
-  -- Sparseness is stated modulo `ordCompl[p] q₁`, the part of `q₁` prime to `p`.
+    (hσ : σ ∈ D.bPlaces)
+    (hσi : (P.cF D.towerExp p ^ i) σ ∈ D.bPlaces)
+    (hσj : (P.cF D.towerExp p ^ j) σ ∈ D.bPlaces) : False := by
+  have h_not_dvd : ¬p ∣ P.q₁ D.towerExp := fun h ↦ h_nonsplit (P.chiK_eq_one_of_dvd hp.out h)
+  -- The two ratios in `resCycloMod` modulo `ordCompl[p] q₁` are `(-p) ^ i = ± p ^ i` and `± p ^ j`.
   have h_ratio (n : ℕ) :
-      (P.placeClass (Nat.ordCompl_dvd (P.q₁ D.towerExp) p) (D.placeOfInt (-p) ^ n * σ / σ)).val =
+      (P.resCycloMod D.towerExp (Nat.ordCompl_dvd (P.q₁ D.towerExp) p)
+          ((P.cF D.towerExp p ^ n) σ) *
+        (P.resCycloMod D.towerExp (Nat.ordCompl_dvd (P.q₁ D.towerExp) p) σ)⁻¹).val =
         (((-1) ^ n : ℤˣ) : ℤ) * (p : ZMod (ordCompl[p] (P.q₁ D.towerExp))) ^ n := by
-    simp [placeClass_placeOfInt h_coprime, neg_pow (Nat.cast p)]
-  exact D.sparse p hp (hk.trans (Nat.le_mul_of_pos_right _ D.t_odd.pos)) i j hi hij hj
+    have hcast := congrArg
+      (ZMod.castHom (Nat.ordCompl_dvd (P.q₁ D.towerExp) p)
+        (ZMod (ordCompl[p] (P.q₁ D.towerExp))))
+      (resCyclo_cF_pow h_not_dvd n σ)
+    simp only [map_mul, map_pow, map_neg, map_natCast, Int.cast_neg, Int.cast_natCast] at hcast
+    have hmod : (P.resCycloMod D.towerExp (Nat.ordCompl_dvd (P.q₁ D.towerExp) p)
+        ((P.cF D.towerExp p ^ n) σ) : ZMod (ordCompl[p] (P.q₁ D.towerExp))) =
+        (-(p : ZMod (ordCompl[p] (P.q₁ D.towerExp)))) ^ n *
+          (P.resCycloMod D.towerExp (Nat.ordCompl_dvd (P.q₁ D.towerExp) p) σ :
+            ZMod (ordCompl[p] (P.q₁ D.towerExp))) := hcast
+    have hval :
+        (P.resCycloMod D.towerExp (Nat.ordCompl_dvd (P.q₁ D.towerExp) p)
+            ((P.cF D.towerExp p ^ n) σ) *
+          (P.resCycloMod D.towerExp (Nat.ordCompl_dvd (P.q₁ D.towerExp) p) σ)⁻¹).val =
+          (-(p : ZMod (ordCompl[p] (P.q₁ D.towerExp)))) ^ n := by
+      rw [Units.val_mul, hmod, mul_assoc, ← Units.val_mul, mul_inv_cancel, Units.val_one, mul_one]
+    rw [hval, neg_pow (Nat.cast p)]
+    simp
+  exact D.sparse p hp.out (hk.trans (Nat.le_mul_of_pos_right _ D.t_odd.pos)) i j hi hij hj
     ⟨σ, hσ, _, hσi, _, hσj, (-1) ^ i, (-1) ^ j, h_ratio i, h_ratio j⟩
 
 /-! ## Near pairs -/
 
-/-- `(τ, e)` is a near pair with start `τ` and end `-p ^ e τ`: the exponent `e` lies in `I_p` (odd
-if `p` is inert, positive if `p = d`), `e < l₀ / 2`, and both places are `b`-places. -/
-structure IsNearPair (D : Data P) (p : ℕ) (τ : D.Φ) (e : ℕ) : Prop where
+/-- `(τ, e)` is a near pair with start `τ` and end `P.partner D.towerExp p e τ`: the exponent `e`
+lies in `I_p`, `e < l₀ / 2`, and both places are `b`-places. -/
+structure IsNearPair (D : Data P) (p : ℕ) [Fact p.Prime] [PadicPlace p]
+    (τ : D.Φ) (e : ℕ) : Prop where
   /-- The exponent lies in `I_p`. -/
   exponent_mem : e ∈ positivePartnerExponents P.d p
   /-- The exponent is less than `l₀ / 2`. -/
@@ -130,89 +231,98 @@ structure IsNearPair (D : Data P) (p : ℕ) (τ : D.Φ) (e : ℕ) : Prop where
 
 
 /-- For `p = d` there are no near pairs, as all `b`-places have the same class modulo `q₀`. -/
-lemma IsNearPair.ne_d {D : Data P} {p : ℕ} {τ : D.Φ} {e : ℕ} (h : D.IsNearPair p τ e) : p ≠ P.d :=
-  D.ne_d_of_placeClass_eq
-    ((D.placeClass_of_mem_bPlaces _ h.end_mem).trans
-      (D.placeClass_of_mem_bPlaces _ h.start_mem).symm)
+lemma IsNearPair.ne_d {D : Data P} {p : ℕ} [Fact p.Prime] [PadicPlace p] {τ : D.Φ} {e : ℕ}
+    (h : D.IsNearPair p τ e) : p ≠ P.d :=
+  D.ne_d_of_resCycloMod_eq
+    ((P.resCycloMod_q₀_of_mem_cPlaces D.towerExp (D.bPlaces_subset_cPlaces h.end_mem)).trans
+      (P.resCycloMod_q₀_of_mem_cPlaces D.towerExp (D.bPlaces_subset_cPlaces h.start_mem)).symm)
 
 /-- Near pairs occur only at inert primes, and their exponents are odd, as there are none for
 `p = d`. -/
-lemma IsNearPair.inert_and_odd {D : Data P} {p : ℕ} {τ : D.Φ} {e : ℕ} (h : D.IsNearPair p τ e) :
+lemma IsNearPair.inert_and_odd {D : Data P} {p : ℕ} [Fact p.Prime] [PadicPlace p] {τ : D.Φ} {e : ℕ}
+    (h : D.IsNearPair p τ e) :
     chiK P.d p = -1 ∧ Odd e := by
   obtain ⟨-, h_mem⟩ := mem_positivePartnerExponents.1 h.exponent_mem
   exact (mem_partnerExponents.1 h_mem).resolve_left h.ne_d
 
-/-- The prime `p` of a near pair is inert in the quadratic extension. -/
-lemma IsNearPair.inert {D : Data P} {p : ℕ} {τ : D.Φ} {e : ℕ} (h : D.IsNearPair p τ e) :
+lemma IsNearPair.inert {D : Data P} {p : ℕ} [Fact p.Prime] [PadicPlace p] {τ : D.Φ} {e : ℕ}
+    (h : D.IsNearPair p τ e) :
     chiK P.d p = -1 := h.inert_and_odd.1
 
-/-- The exponent `e` of any near pair `(τ, e)` is an odd integer. -/
-lemma IsNearPair.odd {D : Data P} {p : ℕ} {τ : D.Φ} {e : ℕ} (h : D.IsNearPair p τ e) : Odd e :=
+lemma IsNearPair.odd {D : Data P} {p : ℕ} [Fact p.Prime] [PadicPlace p] {τ : D.Φ} {e : ℕ}
+    (h : D.IsNearPair p τ e) : Odd e :=
   h.inert_and_odd.2
 
-/-- The exponent `e` of any near pair `(τ, e)` is strictly positive. -/
-lemma IsNearPair.pos {D : Data P} {p : ℕ} {τ : D.Φ} {e : ℕ} (h : D.IsNearPair p τ e) : 0 < e :=
+lemma IsNearPair.pos {D : Data P} {p : ℕ} [Fact p.Prime] [PadicPlace p] {τ : D.Φ} {e : ℕ}
+    (h : D.IsNearPair p τ e) : 0 < e :=
   h.odd.pos
 
-/-- The end `-p ^ e τ` of a near pair `(τ, e)` is `(-p) ^ e τ`, as `e` is odd. -/
-lemma IsNearPair.partner_eq {D : Data P} {p : ℕ} {τ : D.Φ} {e : ℕ} (h : D.IsNearPair p τ e) :
-    P.partner D.towerExp p e τ = D.placeOfInt (-p) ^ e * τ := by
-  rw [partner, ← h.odd.neg_pow, placeOfInt_pow]
+/-- The end of a near pair `(τ, e)` is `(cF ^ e) τ`, as `e` is odd. -/
+lemma IsNearPair.partner_eq {D : Data P} {p : ℕ} [Fact p.Prime] [PadicPlace p] {τ : D.Φ} {e : ℕ}
+    (h : D.IsNearPair p τ e) :
+    P.partner D.towerExp p e τ = (P.cF D.towerExp p ^ e) τ := by
+  rw [P.partner_eq_cF_pow_of_odd h.odd]
 
-/-- The end of a near pair, written as `(-p) ^ e τ`, is a `b`-place. -/
-lemma IsNearPair.pow_mul_mem {D : Data P} {p : ℕ} {τ : D.Φ} {e : ℕ} (h : D.IsNearPair p τ e) :
-    D.placeOfInt (-p) ^ e * τ ∈ D.bPlaces := by
+/-- The end of a near pair, written as `(cF ^ e) τ`, is a `b`-place. -/
+lemma IsNearPair.pow_mul_mem {D : Data P} {p : ℕ} [Fact p.Prime] [PadicPlace p] {τ : D.Φ} {e : ℕ}
+    (h : D.IsNearPair p τ e) :
+    (P.cF D.towerExp p ^ e) τ ∈ D.bPlaces := by
   simpa only [h.partner_eq] using h.end_mem
 
 /-- For a prime `p ≤ D.k` that does not split in `K = ℚ(√-d)`, that is `χ_K(p) ≠ 1`, near pairs
 `(τ, e)`, `(τ, e')` with the same start have the same exponent. -/
-lemma IsNearPair.exponent_unique {D : Data P} {p : ℕ} {τ : D.Φ} {e e' : ℕ} (hp : p.Prime)
+lemma IsNearPair.exponent_unique {D : Data P} {p : ℕ} [Fact p.Prime] [PadicPlace p]
+    {τ : D.Φ} {e e' : ℕ}
     (h_nonsplit : chiK P.d p ≠ 1) (hk : p ≤ D.k) (h : D.IsNearPair p τ e)
     (h' : D.IsNearPair p τ e') : e = e' := by
   by_contra hne
   wlog hlt : e < e' generalizing e e' with h_symm
   · exact h_symm h' h (Ne.symm hne) (by lia)
-  -- For `e < e'` the `b`-places `τ`, `-p ^ e τ`, `-p ^ e' τ` are a triple that sparseness excludes.
-  exact D.notMem_bPlaces_of_two_partners hp h_nonsplit hk τ e e' h.pos hlt
+  -- For `e < e'` the `b`-places `τ`, `(cF ^ e) τ`, `(cF ^ e') τ` are a triple that sparseness excludes.
+  exact D.notMem_bPlaces_of_two_partners h_nonsplit hk τ e e' h.pos hlt
     (by linarith [h'.two_mul_lt]) h.start_mem h.pow_mul_mem h'.pow_mul_mem
 
 /-- For a prime `p ≤ k = D.k` that does not split in `K = ℚ(√-d)`, two near pairs `(τ, e)`,
 `(τ', e')` with the same end are equal. -/
-lemma IsNearPair.eq_and_eq_of_partner_eq {D : Data P} {p : ℕ} {τ τ' : D.Φ} {e e' : ℕ} (hp : p.Prime)
+lemma IsNearPair.eq_and_eq_of_partner_eq {D : Data P} {p : ℕ} [Fact p.Prime] [PadicPlace p]
+    {τ τ' : D.Φ} {e e' : ℕ}
     (h_nonsplit : chiK P.d p ≠ 1) (hk : p ≤ D.k) (h : D.IsNearPair p τ e)
     (h' : D.IsNearPair p τ' e')
     (h_end : P.partner D.towerExp p e τ = P.partner D.towerExp p e' τ') : τ = τ' ∧ e = e' := by
   suffices he : e = e' by
     subst he
-    exact ⟨mul_left_cancel h_end, rfl⟩
+    exact ⟨(P.partner D.towerExp p e).injective h_end, rfl⟩
   by_contra hne
   wlog hlt : e < e' generalizing τ τ' e e' with h_symm
   · exact h_symm h' h h_end.symm (Ne.symm hne) (by lia)
-  -- For `e < e'` the places `τ'`, `τ = p ^ (e' - e) τ'`, `-p ^ e' τ'` are `b`-places.
-  obtain rfl : τ = D.placeOfInt (-p) ^ (e' - e) * τ' := by
-    apply mul_left_cancel (a := D.placeOfInt (-p) ^ e)
-    rw [← h.partner_eq, h_end, h'.partner_eq, ← mul_assoc, pow_mul_pow_sub _ hlt.le]
-  exact D.notMem_bPlaces_of_two_partners hp h_nonsplit hk τ' (e' - e) e' (Nat.sub_pos_of_lt hlt)
+  -- For `e < e'` the places `τ'`, `τ = (cF ^ (e' - e)) τ'`, `(cF ^ e') τ'` are `b`-places.
+  obtain rfl : τ = (P.cF D.towerExp p ^ (e' - e)) τ' := by
+    apply (P.cF D.towerExp p ^ e).injective
+    rw [← h.partner_eq, h_end, h'.partner_eq, ← Equiv.Perm.mul_apply, ← pow_add,
+      Nat.add_sub_cancel' hlt.le]
+  exact D.notMem_bPlaces_of_two_partners h_nonsplit hk τ' (e' - e) e' (Nat.sub_pos_of_lt hlt)
     (Nat.sub_lt h'.pos h.pos) (by linarith [h'.two_mul_lt]) h'.start_mem h.start_mem h'.pow_mul_mem
 
 /-- For a prime `p ≤ D.k` that does not split in `K = ℚ(√-d)`, that is `χ_K(p) ≠ 1`, the end
-`-p ^ e τ` of a near pair `(τ, e)` is not the start `τ'` of a near pair `(τ', e')`. -/
-lemma IsNearPair.end_ne_start {D : Data P} {p : ℕ} {τ τ' : D.Φ} {e e' : ℕ} (hp : p.Prime)
+of a near pair `(τ, e)` is not the start `τ'` of a near pair `(τ', e')`. -/
+lemma IsNearPair.end_ne_start {D : Data P} {p : ℕ} [Fact p.Prime] [PadicPlace p]
+    {τ τ' : D.Φ} {e e' : ℕ}
     (h_nonsplit : chiK P.d p ≠ 1) (hk : p ≤ D.k) (h : D.IsNearPair p τ e)
     (h' : D.IsNearPair p τ' e') : P.partner D.towerExp p e τ ≠ τ' := by
-  -- Otherwise `τ`, `-p ^ e τ`, `p ^ (e + e') τ` are `b`-places; note that `e, e'` are odd.
+  -- Otherwise `τ`, `(cF ^ e) τ`, `(cF ^ (e' + e)) τ` are `b`-places; note that `e, e'` are odd.
   rintro rfl
-  have h_end : D.placeOfInt (-p) ^ (e' + e) * τ ∈ D.bPlaces := by
-    simpa only [pow_add, mul_assoc, h.partner_eq] using h'.pow_mul_mem
-  exact D.notMem_bPlaces_of_two_partners hp h_nonsplit hk τ e (e' + e) h.pos
+  have h_end : (P.cF D.towerExp p ^ (e' + e)) τ ∈ D.bPlaces := by
+    simpa only [pow_add, Equiv.Perm.mul_apply, h.partner_eq] using h'.pow_mul_mem
+  exact D.notMem_bPlaces_of_two_partners h_nonsplit hk τ e (e' + e) h.pos
     (lt_add_of_pos_left e h'.pos) (by linarith [h.two_mul_lt, h'.two_mul_lt]) h.start_mem
       h.pow_mul_mem h_end
 
-end New.Data
+end New.General.Data
 
 /-! ## The losses allowed in the sharpness bound -/
 
-namespace New
+namespace New.General
+open New
 
 /-- The `p`-adic valuation is monotone for divisibility of nonzero natural numbers. -/
 lemma padicValNat_mono_of_dvd {p : ℕ} [hp : Fact p.Prime] {a b : ℕ} (hab : a ∣ b) (hb : b ≠ 0) :
@@ -224,7 +334,8 @@ lemma padicValNat_mono_of_dvd {p : ℕ} [hp : Fact p.Prime] {a b : ℕ} (hab : a
 `v(n!) = ⌊n / p⌋ + v(⌊n / p⌋!)`. -/
 lemma padicValNat_factorial_eq_div_add {p : ℕ} [Fact p.Prime] (n : ℕ) :
     padicValNat p n ! = n / p + padicValNat p (n / p)! := by
-  simpa [add_comm] using TauCeti.padicValNat_factorial_eq_add_sum p n 1
+  rw [Nat.padicValNat_def, Nat.padicValNat_def, ← multiplicity_mul_div_factorial,
+    multiplicity_factorial_mul, add_comm]
 
 /-- For a prime `p`, the first term of Legendre's formula gives `n / p - 1 ≤ v(n!)`, with
 `v = padicValNat p` and `n / p` taken as real division. -/
@@ -312,39 +423,43 @@ lemma lossFactorCount_div_sub_one_le (D : Data P) {p : ℕ} [Fact p.Prime] (l : 
     (D.lossFactorCount / p - 1 : ℝ) ≤ padicValNat p (D.lossProduct l) := by
   grw [div_sub_one_le_padicValNat_factorial, D.padicValNat_factorial_lossFactorCount_le l]
 
-/-- The term `min (κ(τ) / p ^ e) (κ(-p ^ e τ))` for `e ∈ I_p = positivePartnerExponents P.d p`, and
-`0` for the other `e`; `κ` is the weight of a place. -/
-noncomputable def partnerMinTerm (D : Data P) (p : ℕ) (τ : D.Φ) (e : ℕ) : ℝ :=
+/-- The term `min (κ(τ) / p ^ e) (κ(partner_e τ))` for `e ∈ I_p = positivePartnerExponents P.d p`,
+and `0` for the other `e`; `κ` is the weight of a place. -/
+noncomputable def partnerMinTerm (D : Data P) (p : ℕ) [Fact p.Prime] [PadicPlace p]
+    (τ : D.Φ) (e : ℕ) : ℝ :=
   if e ∈ positivePartnerExponents P.d p then
     min (D.weight τ / p ^ e : ℝ) (D.weight (P.partner D.towerExp p e τ)) else 0
 
-/-- The sum `R_τ` of `min (κ(τ) / p ^ e) (κ(-p ^ e τ))` over `e ∈ I_p` (the odd numbers if `p` is
-inert, all `e ≥ 1` if `p = d`); `κ` is the weight of a place. -/
-noncomputable def partnerMinSum (D : Data P) (p : ℕ) (τ : D.Φ) : ℝ :=
+/-- The sum `R_τ` of `min (κ(τ) / p ^ e) (κ(partner_e τ))` over `e ∈ I_p`; `κ` is the weight of a
+place. -/
+noncomputable def partnerMinSum (D : Data P) (p : ℕ) [Fact p.Prime] [PadicPlace p] (τ : D.Φ) : ℝ :=
   ∑' e : ℕ, D.partnerMinTerm p τ e
 
-lemma partnerMinTerm_nonneg (D : Data P) (p : ℕ) (τ : D.Φ) (e : ℕ) :
+lemma partnerMinTerm_nonneg (D : Data P) (p : ℕ) [Fact p.Prime] [PadicPlace p]
+    (τ : D.Φ) (e : ℕ) :
     0 ≤ D.partnerMinTerm p τ e := by
   unfold partnerMinTerm
   positivity
 
 /-- Each term `D.partnerMinTerm p τ e` is at most `κ(τ) / p ^ e`, where `κ(τ) = D.weight τ` is the
 weight of `τ`. -/
-lemma partnerMinTerm_le_div (D : Data P) (p : ℕ) (τ : D.Φ) (e : ℕ) :
+lemma partnerMinTerm_le_div (D : Data P) (p : ℕ) [Fact p.Prime] [PadicPlace p]
+    (τ : D.Φ) (e : ℕ) :
     D.partnerMinTerm p τ e ≤ D.weight τ / p ^ e := by
   unfold partnerMinTerm
   split_ifs
   · exact min_le_left _ _
   · positivity
 
-lemma partnerMinSum_nonneg (D : Data P) {p : ℕ} (τ : D.Φ) : 0 ≤ D.partnerMinSum p τ :=
+lemma partnerMinSum_nonneg (D : Data P) {p : ℕ} [Fact p.Prime] [PadicPlace p] (τ : D.Φ) :
+    0 ≤ D.partnerMinSum p τ :=
   tsum_nonneg (D.partnerMinTerm_nonneg p τ)
 
 /-- The identity `γ_p |κ| - S_p = v(π_p) ∑ R_τ`, the last sum over the infinite places `τ` of `E`.
 The weights are `κ = D.weight`, with sum `|κ|`. Then `S_p = D.localPrimeSumTotal p`, the predicted
-valuation, is the sum over `τ` of `v(π_p) ∑ (κ(τ) / p ^ e - κ(-p ^ e τ))⁺` over `e ∈ I_p`, and
-`R_τ = D.partnerMinSum p τ` is the sum of `min (κ(τ) / p ^ e) (κ(-p ^ e τ))` over the same `e`. -/
-lemma mul_sum_weight_sub_localPrimeSumTotal (D : Data P) (p : ℕ) [Fact p.Prime] :
+valuation, is the sum over `τ` of `v(π_p) ∑ (κ(τ) / p ^ e - κ(partner_e τ))⁺` over `e ∈ I_p`, and
+`R_τ = D.partnerMinSum p τ` is the sum of `min (κ(τ) / p ^ e) (κ(partner_e τ))` over the same `e`. -/
+lemma mul_sum_weight_sub_localPrimeSumTotal (D : Data P) (p : ℕ) [Fact p.Prime] [PadicPlace p] :
     gammaPrime P.d p * ∑ τ : D.Φ, (D.weight τ : ℝ) - D.localPrimeSumTotal p =
       piPrimeValuation P.d p * ∑ τ : D.Φ, D.partnerMinSum p τ := by
   -- At each place use `γ_p = v(π_p) ∑ p ^ (-e)`, the sum over `e ∈ I_p`, and
@@ -352,13 +467,14 @@ lemma mul_sum_weight_sub_localPrimeSumTotal (D : Data P) (p : ℕ) [Fact p.Prime
   rw [localPrimeSumTotal, mul_sum, mul_sum, ← sum_sub_distrib]
   refine sum_congr rfl fun τ _ ↦ ?_
   have h_geom := hasSum_div_pow_positivePartnerExponents P.d p (D.weight τ : ℝ)
-  have h_sub : D.weight τ * gammaPrime P.d p / piPrimeValuation P.d p -
-      D.localPrimeSum p (D.weight τ) τ / piPrimeValuation P.d p = D.partnerMinSum p τ := by
-    rw [localPrimeSum, mul_div_cancel_left₀ _ (piPrimeValuation_pos P.d p).ne', ← h_geom.tsum_eq,
-      ← h_geom.summable.tsum_sub (D.summable_posPart_sub_weight p _ τ)]
-    exact tsum_congr fun _ ↦ by
-      simp [partnerMinTerm, partner, ite_sub_ite, ← inf_eq_sub_posPart_sub]
-  rw [← h_sub]; field [(piPrimeValuation_pos P.d p).ne']
+  have h_sub_posPart (y z : ℝ) : y - (y - z)⁺ = min y z := by grind [posPart_def]
+  have h_min : D.partnerMinSum p τ = D.weight τ * gammaPrime P.d p / piPrimeValuation P.d p -
+      ∑' e : ℕ, if e ∈ positivePartnerExponents P.d p then
+        (D.weight τ / p ^ e - D.weight (P.partner D.towerExp p e τ) : ℝ)⁺ else 0 := by
+    rw [← h_geom.tsum_eq, ← h_geom.summable.tsum_sub (D.summable_posPart_sub_weight p _ τ)]
+    exact tsum_congr fun e ↦ by simp [partnerMinTerm, ite_sub_ite, h_sub_posPart]
+  rw [h_min, localPrimeSum]
+  field [(piPrimeValuation_pos P.d p).ne']
 
 /-- Off the `b`-places the weight of a place is `a / x₁`. -/
 lemma weight_of_notMem (D : Data P) {τ : D.Φ} (hτ : τ ∉ D.bPlaces) :
@@ -375,7 +491,8 @@ lemma b_le_weight (D : Data P) {τ : D.Φ} (hτ : τ ∈ D.bPlaces) : D.b ≤ D.
 /-- For any `n` and `e`, the term of `R_τ` with exponent `e + n` is at most `b / (p ^ n 2 ^ e)`, the
 general term of a geometric series with sum `2 b / p ^ n`. The term at an exponent `i` is
 `D.partnerMinTerm p τ i`. -/
-lemma partnerMinTerm_add_le (D : Data P) {p : ℕ} [hp : Fact p.Prime] (τ : D.Φ) (n e : ℕ) :
+lemma partnerMinTerm_add_le (D : Data P) {p : ℕ} [hp : Fact p.Prime] [PadicPlace p]
+    (τ : D.Φ) (n e : ℕ) :
     D.partnerMinTerm p τ (e + n) ≤ 2 * D.b / p ^ n / 2 / 2 ^ e := by
   have hp2 : (2 : ℝ) ≤ p := mod_cast hp.out.two_le
   calc D.partnerMinTerm p τ (e + n) ≤ D.weight τ / p ^ (e + n) := D.partnerMinTerm_le_div p τ _
@@ -385,15 +502,15 @@ lemma partnerMinTerm_add_le (D : Data P) {p : ℕ} [hp : Fact p.Prime] (τ : D.�
 
 /-- The series of the terms `D.partnerMinTerm p τ e` over `e` converges, by comparison with a
 geometric series. -/
-lemma summable_partnerMinTerm (D : Data P) {p : ℕ} [Fact p.Prime] (τ : D.Φ) :
+lemma summable_partnerMinTerm (D : Data P) {p : ℕ} [Fact p.Prime] [PadicPlace p] (τ : D.Φ) :
     Summable (D.partnerMinTerm p τ) :=
   (summable_geometric_two' _).of_nonneg_of_le (D.partnerMinTerm_nonneg p τ)
     (D.partnerMinTerm_add_le τ 0)
 
 /-- Let `n ≥ l₀ / 2`, where `l₀ = l₀ D.towerExp` is the least power of `3` above `27 D.towerExp`.
 Then the terms `D.partnerMinTerm p τ e`, `e ≥ n`, add up to at most `2 b / (k p)`. -/
-lemma tsum_partnerMinTerm_add_le (D : Data P) {p : ℕ} [hp : Fact p.Prime] (τ : D.Φ) {n : ℕ}
-    (hn : l₀ D.towerExp ≤ 2 * n) :
+lemma tsum_partnerMinTerm_add_le (D : Data P) {p : ℕ} [hp : Fact p.Prime] [PadicPlace p]
+    (τ : D.Φ) {n : ℕ} (hn : l₀ D.towerExp ≤ 2 * n) :
     ∑' e : ℕ, D.partnerMinTerm p τ (e + n) ≤ 2 * D.b / (D.k * p) := by
   have hp2 : (2 : ℝ) ≤ p := mod_cast hp.out.two_le
   have hk_pos : (0 : ℝ) < D.k := mod_cast D.k_pos
@@ -410,9 +527,10 @@ lemma tsum_partnerMinTerm_add_le (D : Data P) {p : ℕ} [hp : Fact p.Prime] (τ 
     _ ≤ 2 * D.b / (D.k * p) := by grw [_root_.pow_succ, ← hk_le]
 
 /-- If `e < l₀ / 2` and `(τ, e)` is not a near pair, then the term `D.partnerMinTerm p τ e` is at
-most `a / x₁`. This term is `min (κ(τ) / p ^ e) (κ(-p ^ e τ))` if `e` lies in the set `I_p` and `0`
-otherwise. -/
-lemma partnerMinTerm_le_of_not_isNearPair (D : Data P) {p : ℕ} [hp : Fact p.Prime] {τ : D.Φ} {e : ℕ}
+most `a / x₁`. This term is `min (κ(τ) / p ^ e) (κ(partner_e τ))` if `e` lies in the set `I_p` and
+`0` otherwise. -/
+lemma partnerMinTerm_le_of_not_isNearPair (D : Data P) {p : ℕ} [hp : Fact p.Prime] [PadicPlace p]
+    {τ : D.Φ} {e : ℕ}
     (he : 2 * e < l₀ D.towerExp) (h_not_near : ¬D.IsNearPair p τ e) :
     D.partnerMinTerm p τ e ≤ D.a / D.x₁ := by
   by_cases h_start : τ ∈ D.bPlaces
@@ -430,7 +548,8 @@ lemma partnerMinTerm_le_of_not_isNearPair (D : Data P) {p : ℕ} [hp : Fact p.Pr
 `κ(τ) / p ^ e₀ ≤ c + 1` if it occurs. Then `R_τ ≤ c + 1 + l₀ a / x₁ + 2 b / (k p)`: the term of the
 near pair is at most `c + 1`, each other term with `e < l₀ / 2` at most `a / x₁`, and the rest add
 up to at most `2 b / (k p)`. -/
-lemma partnerMinSum_le (D : Data P) {p : ℕ} [Fact p.Prime] {τ : D.Φ} {e₀ : ℕ} {c : ℝ} (hc : 0 ≤ c)
+lemma partnerMinSum_le (D : Data P) {p : ℕ} [Fact p.Prime] [PadicPlace p] {τ : D.Φ} {e₀ : ℕ}
+    {c : ℝ} (hc : 0 ≤ c)
     (h_near : ∀ e : ℕ, D.IsNearPair p τ e → e = e₀ ∧ (D.weight τ : ℝ) / p ^ e ≤ c + 1) :
     D.partnerMinSum p τ ≤ c + 1 + l₀ D.towerExp * (D.a / D.x₁) + 2 * D.b / (D.k * p) := by
   -- Cut the series at `n = ⌈l₀ / 2⌉`.
@@ -481,4 +600,4 @@ lemma error_le_padicValNat_lossProduct (D : Data P) {p : ℕ} [hp : Fact p.Prime
 
 end Data
 
-end New
+end New.General

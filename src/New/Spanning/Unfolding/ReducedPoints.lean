@@ -42,7 +42,8 @@ Here and below `M = S.M` is the level of the filling data `S`.
 
 @[expose] public section
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 
 /-!
 ## Eichler-type elements of the unipotent congruence subgroups
@@ -56,7 +57,7 @@ passes to coordinates in the basis `New.Filling.classBasis c` of the lattice of 
 
 section UnipotentElements
 
-open Matrix Floors NumberField Set
+open Matrix Floors NumberField Set Pointwise
 
 variable {E : Type} [Field E] [CMType E] {𝔰 : Shape} {S : Filling E 𝔰}
 
@@ -95,53 +96,129 @@ lemma eichler_apply_eq_zero_of_level_le {m : Type} [Fintype m] {p : m → Fin �
     Matrix.add_mul, Matrix.sub_mul, Matrix.one_apply, Matrix.mul_apply, sub_eq_zero]
   grind [Finset.sum_eq_zero, star_zero]
 
-/-- Eichler maps have level `M = S.M`. Let `J = S.ratGram` be the Gram matrix. Let the columns of
-`x` and `u` lie in the lattice of the class `c`, let the matrix `s` and the number `τ` be integral,
-and let the rational isometry `γ` have the matrix `1 + M (x uᴴ J - (u + x (τ uᴴ J u - s)) xᴴ J)`.
-Then `M⁻¹ (γ' - 1)` has entries in `Ô`, where `γ' = S.translateByClassReps c c γ` is `γ` written in
-the basis of the lattice and `S.ideleM` is `M` as a unit of the finite adeles. -/
-lemma isIntMatrix_ideleM_inv_smul_eichler (c : S.Classes) {m : Type} [Fintype m]
+/-- Eichler maps with diagonal right scaling `D = diag(d)` have level `M = S.M` when `X' = C x D`,
+`V' = C u D⁻¹`, and `S' = D⁻¹ s D⁻¹` are integral. -/
+lemma isIntMatrix_ideleM_inv_smul_eichler (c : S.Classes) {m : Type} [Fintype m] [DecidableEq m]
+    (d : m → (𝔸f E)ˣ) (hd_star : ∀ b : m, star (d b).val = (d b).val)
     {x u : Matrix 𝔰.BesselIndex m E} {s : Matrix m m E}
-    (hx : IsIntMatrix (Ô E) (S.classCoord c * finAdeleMatrix x))
-    (hu : IsIntMatrix (Ô E) (S.classCoord c * finAdeleMatrix u))
-    (hs : IsIntMatrix (Ô E) (finAdeleMatrix s)) {τ : E} (hτ : algebraMap E (𝔸f E) τ ∈ Ô E)
+    (hx : IsIntMatrix (Ô E)
+      (S.classCoord c * finAdeleMatrix x * Matrix.diagonal fun b ↦ (d b).val))
+    (hu : IsIntMatrix (Ô E)
+      (S.classCoord c * finAdeleMatrix u * Matrix.diagonal fun b ↦ (d b)⁻¹.val))
+    (hs : IsIntMatrix (Ô E)
+      (Matrix.diagonal (fun b ↦ (d b)⁻¹.val) * finAdeleMatrix s *
+        Matrix.diagonal (fun b ↦ (d b)⁻¹.val)))
+    {τ : E} (hτ : algebraMap E (𝔸f E) τ ∈ Ô E)
     {γ : S.G E} (h_val : γ.val.val = 1 + (S.M : E) •
       (x * (uᴴ * S.ratGram) - (u + x * (τ • (uᴴ * S.ratGram * u) - s)) * (xᴴ * S.ratGram))) :
     IsIntMatrix (Ô E) (S.ideleM⁻¹ • ((S.translateByClassReps c c γ).val.val - 1)) := by
-  -- In the basis of the lattice this is the same expression in integral matrices, as
-  -- `classCoord_conj_splitGram` moves `J` to that basis.
   have hJ : IsIntMatrix (Ô E) (S.latticeMiddle (𝔸f E)).splitGram :=
     S.isUnimodular_latticeMiddle.splitGram.isIntMatrix
   let J' : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E) := (S.latticeMiddle (𝔸f E)).splitGram
-  let X : Matrix 𝔰.BesselIndex m (𝔸f E) := S.classCoord c * finAdeleMatrix x
-  let V : Matrix 𝔰.BesselIndex m (𝔸f E) := S.classCoord c * finAdeleMatrix u
-  let W : Matrix m m (𝔸f E) := algebraMap E (𝔸f E) τ • (Vᴴ * (J' * V)) - finAdeleMatrix s
-  have h_inner : IsIntMatrix (Ô E) W :=
+  let D : Matrix m m (𝔸f E) := Matrix.diagonal fun b ↦ (d b).val
+  let Dinv : Matrix m m (𝔸f E) := Matrix.diagonal fun b ↦ (d b)⁻¹.val
+  have hD_herm : Dᴴ = D := by
+    refine Matrix.ext fun a b ↦ ?_
+    by_cases hab : a = b <;> simp [D, hab, eq_comm, hd_star]
+  have hDinv_herm : Dinvᴴ = Dinv := by
+    refine Matrix.ext fun a b ↦ ?_
+    have h_inv_star (k : m) : star (d k)⁻¹.val = (d k)⁻¹.val := by
+      refine (d k).isUnit.mul_left_cancel ?_
+      calc
+        (d k).val * star (d k)⁻¹.val = star (d k).val * star (d k)⁻¹.val := by rw [hd_star k]
+        _ = star ((d k).val * (d k)⁻¹.val) := (star_mul' _ _).symm
+        _ = 1 := by simp
+        _ = (d k).val * (d k)⁻¹.val := by simp
+    by_cases hab : a = b <;> simp [Dinv, hab, eq_comm, h_inv_star]
+  have hD_Dinv : D * Dinv = 1 := by simp [D, Dinv, Matrix.diagonal_mul_diagonal]
+  have hDinv_D : Dinv * D = 1 := by simp [D, Dinv, Matrix.diagonal_mul_diagonal]
+  let X' : Matrix 𝔰.BesselIndex m (𝔸f E) := S.classCoord c * finAdeleMatrix x * D
+  let V' : Matrix 𝔰.BesselIndex m (𝔸f E) := S.classCoord c * finAdeleMatrix u * Dinv
+  let S' : Matrix m m (𝔸f E) := Dinv * finAdeleMatrix s * Dinv
+  let W' : Matrix m m (𝔸f E) := algebraMap E (𝔸f E) τ • (V'ᴴ * (J' * V')) - S'
+  have h_inner' : IsIntMatrix (Ô E) W' :=
     ((hu.conjTranspose.mul (hJ.mul hu)).smul hτ).sub hs
+  have h_prod_one : (S.classCoord c * finAdeleMatrix x) * (S.classCoord c * finAdeleMatrix u)ᴴ =
+      X' * V'ᴴ := by
+    calc (S.classCoord c * finAdeleMatrix x) * (S.classCoord c * finAdeleMatrix u)ᴴ
+        = (S.classCoord c * finAdeleMatrix x) * (D * Dinv) *
+            (S.classCoord c * finAdeleMatrix u)ᴴ := by rw [hD_Dinv, Matrix.mul_one]
+      _ = (S.classCoord c * finAdeleMatrix x * D) *
+            (Dinv * (S.classCoord c * finAdeleMatrix u)ᴴ) := by simp only [Matrix.mul_assoc]
+      _ = X' * V'ᴴ := by simp only [X', V', conjTranspose_mul, hDinv_herm]
+  have h_prod_two : (S.classCoord c * finAdeleMatrix u) * (S.classCoord c * finAdeleMatrix x)ᴴ =
+      V' * X'ᴴ := by
+    calc (S.classCoord c * finAdeleMatrix u) * (S.classCoord c * finAdeleMatrix x)ᴴ
+        = (S.classCoord c * finAdeleMatrix u) * (Dinv * D) *
+            (S.classCoord c * finAdeleMatrix x)ᴴ := by rw [hDinv_D, Matrix.mul_one]
+      _ = (S.classCoord c * finAdeleMatrix u * Dinv) *
+            (D * (S.classCoord c * finAdeleMatrix x)ᴴ) := by simp only [Matrix.mul_assoc]
+      _ = V' * X'ᴴ := by simp only [X', V', conjTranspose_mul, hD_herm]
+  have h_prod_three :
+      (S.classCoord c * finAdeleMatrix x) *
+          (algebraMap E (𝔸f E) τ •
+            ((S.classCoord c * finAdeleMatrix u)ᴴ * (J' * (S.classCoord c * finAdeleMatrix u))) -
+            finAdeleMatrix s) *
+          (S.classCoord c * finAdeleMatrix x)ᴴ =
+        X' * W' * X'ᴴ := by
+    have hV : S.classCoord c * finAdeleMatrix u = V' * D := by
+      simp [V', Matrix.mul_assoc, hDinv_D]
+    have hX : S.classCoord c * finAdeleMatrix x = X' * Dinv := by
+      simp [X', Matrix.mul_assoc, hD_Dinv]
+    have hs_eq : finAdeleMatrix s = D * S' * D := by
+      calc finAdeleMatrix s
+          = (D * Dinv) * finAdeleMatrix s * (Dinv * D) := by rw [hD_Dinv, hDinv_D, Matrix.one_mul, Matrix.mul_one]
+        _ = D * S' * D := by simp only [S', Matrix.mul_assoc]
+    have h_inner_eq :
+        Dinv * (algebraMap E (𝔸f E) τ • ((V' * D)ᴴ * (J' * (V' * D))) - D * S' * D) * Dinv =
+          W' := by
+      rw [conjTranspose_mul, hD_herm, Matrix.mul_sub, Matrix.sub_mul, Matrix.mul_smul,
+        Matrix.smul_mul]
+      simp only [W', Matrix.mul_assoc]
+      simp only [← Matrix.mul_assoc Dinv D, hDinv_D, Matrix.one_mul, hD_Dinv, Matrix.mul_one]
+    calc (S.classCoord c * finAdeleMatrix x) *
+            (algebraMap E (𝔸f E) τ •
+              ((S.classCoord c * finAdeleMatrix u)ᴴ * (J' * (S.classCoord c * finAdeleMatrix u))) -
+              finAdeleMatrix s) *
+            (S.classCoord c * finAdeleMatrix x)ᴴ
+        = (X' * Dinv) * (algebraMap E (𝔸f E) τ • ((V' * D)ᴴ * (J' * (V' * D))) - D * S' * D) *
+            (Dinv * X'ᴴ) := by
+          conv_lhs =>
+            rw [hX, hV, hs_eq]
+            enter [2]; rw [conjTranspose_mul, hDinv_herm]
+      _ = X' * (Dinv * (algebraMap E (𝔸f E) τ • ((V' * D)ᴴ * (J' * (V' * D))) - D * S' * D) *
+            Dinv) * X'ᴴ := by simp only [Matrix.mul_assoc]
+      _ = X' * W' * X'ᴴ := by rw [h_inner_eq]
   have h_eq : S.ideleM⁻¹ • ((S.translateByClassReps c c γ).val.val - 1) =
-      (X * Vᴴ - (V + X * W) * Xᴴ) * J' := by
-    simp [h_val, X, V, W, J', ↓inv_smul_eq_iff, coe_translateByClassReps, Matrix.map_add,
-      Matrix.map_sub, ideleM, Units.smul_def, ← classCoord_conj_splitGram c, Matrix.mul_assoc,
-      Matrix.mul_sub, Matrix.add_mul, Matrix.sub_mul, finAdeleMatrix_conjTranspose,
-      map_splitGram_ratMiddle, classCoord, Matrix.mul_add]
+      (X' * V'ᴴ - (V' + X' * W') * X'ᴴ) * J' := by
+    have h_raw : S.ideleM⁻¹ • ((S.translateByClassReps c c γ).val.val - 1) =
+        ((S.classCoord c * finAdeleMatrix x) * (S.classCoord c * finAdeleMatrix u)ᴴ -
+          ((S.classCoord c * finAdeleMatrix u) * (S.classCoord c * finAdeleMatrix x)ᴴ +
+            (S.classCoord c * finAdeleMatrix x) *
+              (algebraMap E (𝔸f E) τ •
+                ((S.classCoord c * finAdeleMatrix u)ᴴ *
+                  (J' * (S.classCoord c * finAdeleMatrix u))) -
+                finAdeleMatrix s) * (S.classCoord c * finAdeleMatrix x)ᴴ)) * J' := by
+      simp [h_val, J', ↓inv_smul_eq_iff, coe_translateByClassReps, Matrix.map_add,
+        Matrix.map_sub, ideleM, Units.smul_def, ← classCoord_conj_splitGram c, Matrix.mul_assoc,
+        Matrix.mul_sub, Matrix.add_mul, Matrix.sub_mul, finAdeleMatrix_conjTranspose,
+        map_splitGram_ratMiddle, classCoord, Matrix.mul_add]
+    rw [h_raw, h_prod_one, h_prod_two, h_prod_three, Matrix.add_mul]
   rw [h_eq]
   exact ((hx.mul hu.conjTranspose).sub
-    ((hu.add (hx.mul h_inner)).mul hx.conjTranspose)).mul hJ
+    ((hu.add (hx.mul h_inner')).mul hx.conjTranspose)).mul hJ
 
-/-- A general element of `𝖴_c(M)`, given by Eichler's formula, when `E` contains a primitive 5040th
-root of unity. Let `J = S.ratGram`. Let `x` have the columns `e_{p b}`. Let the columns of `u` lie
-in the lattice of the class `c`. Let `u` also have coordinate `0` at the dual vector `e*_a` (index
-`eStar a`) for all `b, b'` and every `a ≤ p b'`. Let `s` be integral and skew-hermitian. Then there
-is `γ` in the group `𝖴_c(M)` of rational unipotent elements of level `M = S.M` at `c` with two
-properties. (a) `γ` fixes the frame `e₁, …, e_ϱ, z`, that is, it lies in `S.classUnipotent₀ c`, if
-the columns of `u` are orthogonal to the frame. (b) `γ` has the matrix
-`1 + M (x uᴴ J - (u + x (τ uᴴ J u - s)) xᴴ J)` for some `τ : E`. -/
+/-- Eichler generator for `𝖴_c(M)` along isotropic columns `e_{p b}`, with diagonal
+scaling `D_p = diag(u_f^(ϱ - p b))`. -/
 lemma exists_mem_classUnipotent_eq_one_add_smul [HasPrimitiveRoot5040 E] (c : S.Classes) {m : Type}
-    [Fintype m] (p : m → Fin 𝔰.ϱ) (u : Matrix 𝔰.BesselIndex m E) (s : Matrix m m E)
+    [Fintype m] [DecidableEq m] (p : m → Fin 𝔰.ϱ) (u : Matrix 𝔰.BesselIndex m E) (s : Matrix m m E)
     {x : Matrix (Fin 𝔰.ϱ ⊕ 𝔰.MiddleIndex ⊕ Fin 𝔰.ϱ) m E}
     (hu_zero : ∀ (a : Fin 𝔰.ϱ) (b b' : m), a ≤ p b' → u (eStar a) b = 0) (h_skew : sᴴ = -s)
-    (hu_int : IsIntMatrix (Ô E) (S.classCoord c * finAdeleMatrix u))
-    (hs_int : IsIntMatrix (Ô E) (finAdeleMatrix s))
+    (hu_int : IsIntMatrix (Ô E)
+      (S.classCoord c * finAdeleMatrix u * Matrix.diagonal fun b : m ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - (p b).val)))
+    (hs_int : IsIntMatrix (Ô E)
+      (Matrix.diagonal (fun b : m ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - (p b).val)) * finAdeleMatrix s *
+        Matrix.diagonal (fun b : m ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - (p b).val))))
     (hx_eq : inclMatrix E (fun b : m ↦ (Sum.inl (p b) : 𝔰.BesselIndex)) = x) :
     ∃ γ ∈ S.classUnipotent c,
       -- (a) `γ` fixes the frame if `u` is orthogonal to it
@@ -153,11 +230,8 @@ lemma exists_mem_classUnipotent_eq_one_add_smul [HasPrimitiveRoot5040 E] (c : S.
             (S.M : E) •
               (x * (uᴴ * S.ratGram) -
                 (u + x * (τ • (uᴴ * S.ratGram * u) - s)) * (xᴴ * S.ratGram)) := by
-  -- The matrix is an Eichler map along the isotropic columns `x`; take `τ = S.M * τ₀` with an
-  -- integer `τ₀` such that `τ₀ + star τ₀ = 1`.
   obtain ⟨-, τ₀, -, -, hτ₀, -⟩ :=
     HasPrimitiveRoot5040.exists_mul_self_eq_neg_one_and_mul_star_eq_two (E := E)
-  -- the columns `e_{p b}` of `x` are orthogonal to `u`, to `x` and to the frame, and integral
   have hxu : xᴴ * S.ratGram * u = 0 := by
     ext b b'
     simp [← hx_eq, splitGram, inclMatrix, Matrix.mul_apply, Matrix.one_apply,
@@ -168,9 +242,23 @@ lemma exists_mem_classUnipotent_eq_one_add_smul [HasPrimitiveRoot5040 E] (c : S.
   have hx_frame (b : m) (a : Fin (𝔰.ϱ + 1)) : (xᴴ * S.ratGram) b (𝔰.besselFrame a) = 0 := by
     induction a using Fin.lastCases <;>
       simp [← hx_eq, splitGram, inclMatrix, Matrix.mul_apply, Matrix.one_apply]
-  have hx_int : IsIntMatrix (Ô E) (S.classCoord c * finAdeleMatrix x) := by
-    simp [← hx_eq, IsIntMatrix, ↓classCoord_eq_fromBlocks, ite_mem, inclMatrix, Matrix.mul_apply,
-      Matrix.one_apply]
+  let d : m → (𝔸f E)ˣ := fun b ↦ S.uFin ^ (𝔰.ϱ - (p b).val)
+  have hd_star (b : m) : star (d b).val = (d b).val := by
+    simp [d, star_pow, S.star_uFin]
+  have hx_int :
+      IsIntMatrix (Ô E) (S.classCoord c * finAdeleMatrix x * Matrix.diagonal fun b ↦ (d b).val) := by
+    intro i b
+    have h_entry :
+        (S.classCoord c * finAdeleMatrix x * Matrix.diagonal fun b ↦ (d b).val) i b =
+          if i = Sum.inl (p b) then 1 else 0 := by
+      rcases i with a | (k | ⟨⟩) | a <;>
+        simp [d, ← hx_eq, classCoord_eq_fromBlocks, inclMatrix, Matrix.mul_apply, Matrix.one_apply,
+          Matrix.diagonal_apply]
+      split_ifs with h
+      · simp [h, ← mul_pow, S.uFin.inv_mul]
+      · rfl
+    rw [h_entry]
+    split_ifs <;> simp [one_mem, zero_mem]
   let A : Matrix 𝔰.BesselIndex 𝔰.BesselIndex E :=
     x * (uᴴ * S.ratGram) - (u + x * ((S.M * τ₀ : E) • (uᴴ * S.ratGram * u) - s)) * (xᴴ * S.ratGram)
   have h_unitary : (1 + (S.M : E) • A)ᴴ * S.ratGram * (1 + (S.M : E) • A) = S.ratGram := by
@@ -182,79 +270,108 @@ lemma exists_mem_classUnipotent_eq_one_add_smul [HasPrimitiveRoot5040 E] (c : S.
       h_trace
   let γ : S.G E := U.of IsHermitianUnit.isUnit _ h_unitary
   have hγ : γ ∈ S.classUnipotent c := by
-    -- `γ` is unitriangular, and it has level `S.M` since `(S.M)⁻¹ (γ - 1) = A` is integral in the
-    -- basis of the unimodular lattice (`IsUnimodular.mem_unitaryLevel`)
     have h_unitri : ∀ i j : 𝔰.BesselIndex, BesselIndex.level j ≤ BesselIndex.level i →
         γ.val.val i j = (1 : Matrix 𝔰.BesselIndex 𝔰.BesselIndex E) i j := by
       intro i j hij
       have h_A : A i j = 0 := eichler_apply_eq_zero_of_level_le s _ hu_zero hx_eq i j hij
       simp [γ, ↓U.val_of_coe, h_A]
     have h_level : IsIntMatrix (Ô E) (S.ideleM⁻¹ • ((S.translateByClassReps c c γ).val.val - 1)) :=
-      isIntMatrix_ideleM_inv_smul_eichler c hx_int hu_int hs_int (coe_mem_Ô (S.M * τ₀ : 𝓞 E))
-        (by simp [γ, A])
+      isIntMatrix_ideleM_inv_smul_eichler c d hd_star hx_int hu_int hs_int
+        (coe_mem_Ô (S.M * τ₀ : 𝓞 E)) (by simp [γ, A])
     exact ⟨mem_besselU.2 h_unitri, S.principalLevel_eq_unitaryLevel.ge
       (S.isUnimodular_latticeMiddle.splitGram.mem_unitaryLevel S.ideleM_mem h_level)⟩
   refine ⟨γ, hγ, fun hu_frame ↦ ⟨hγ, hγ.left, fun i ↦ forall_mem_range.2 fun a ↦ ?_⟩,
     S.M * τ₀, rfl⟩
-  -- the columns of `γ - 1` at the frame vanish, as `u` and `x` are orthogonal to the frame
   change γ.val.val i (𝔰.besselFrame a) =
     (1 : Matrix 𝔰.BesselIndex 𝔰.BesselIndex E) i (𝔰.besselFrame a)
   simp [γ, A, hu_frame, hx_frame, Matrix.mul_assoc, Matrix.mul_sub, Matrix.add_mul, Matrix.sub_mul,
     Matrix.one_apply, Matrix.mul_apply]
 
-/-- An element of `𝖴_c(M) = S.classUnipotent c` with given rows at the `e_b`; here `M = S.M` is the
-level and `E` contains a primitive 5040th root of unity. Let the row vector `l` vanish at `e_b` and
-at the dual vector `e*_b` for all `b ≤ a`; these are exactly the indices `j` for which
-`RealPlace.IsFreeEntry (a, j)` fails. Let `l` be integral on the lattice of the class `c`, spanned
-over `Ô` by the columns of `classBasis c`, and let `s` be an integer of `E` with `star s = -s`. Then
-some `γ` in `𝖴_c(M)` has, in `γ - 1` and outside the column `e*_a` (index `eStar a`), the row `M l`
-at `e_a` and zero rows at the other `e_b`. If `l = 0`, the only entry of these rows that can be
-nonzero is `M s` at `(e_a, e*_a)`. -/
+/-- Eichler element with one prescribed row `e_a`, scaled by `u_f⁻¹^(ϱ - a)` on `l` and
+`u_f⁻¹^(2(ϱ - a))` on `s`. -/
 lemma exists_eichler_classUnipotent [HasPrimitiveRoot5040 E] (c : S.Classes) (a : Fin 𝔰.ϱ)
     {l : Fin 𝔰.ϱ ⊕ 𝔰.MiddleIndex ⊕ Fin 𝔰.ϱ → E}
     (hl_free : ∀ j : 𝔰.BesselIndex, ¬RealPlace.IsFreeEntry (a, j) → l j = 0)
     (hl_int :
-      algebraMap E (𝔸f E) ∘ l ᵥ* (classBasis c).val ∈
+      S.uFin⁻¹.val ^ (𝔰.ϱ - a.val) • (algebraMap E (𝔸f E) ∘ l ᵥ* (classBasis c).val) ∈
         intVectors (Ô E) (Fin 𝔰.ϱ ⊕ 𝔰.MiddleIndex ⊕ Fin 𝔰.ϱ))
-    (s : skewAdjoint (𝓞 E)) :
+    (s : skewAdjoint (𝓞 E))
+    (hs_uFin : S.uFin⁻¹.val ^ (2 * (𝔰.ϱ - a.val)) * algebraMap E (𝔸f E) (s.val : E) ∈ Ô E) :
     ∃ γ : S.classUnipotent c, ∀ (b : Fin 𝔰.ϱ) (j : SplitIndex 𝔰.ϱ 𝔰.MiddleIndex),
       j ≠ eStar a ∨ l = 0 →
       γ.val.val (Sum.inl b) j =
         (if Sum.inl b = j then 1 else 0) +
           S.M * if b = a then l j + (if j = eStar a then (s.val : E) else 0) else 0 := by
-  -- write `l = u ᵥ* J` and apply `exists_mem_classUnipotent_eq_one_add_smul` to the single columns
-  -- `e_a` and `uᴴ`
   obtain ⟨u, rfl⟩ := S.ratGram.vecMul_surjective_iff_isUnit.2 IsHermitianUnit.isUnit l
-  have h_form : IsIntMatrix (Ô E) (finAdeleMatrix (of ![u] * S.ratGram) * (classBasis c).val) := by
+  have h_form :
+      IsIntMatrix (Ô E)
+        (S.uFin⁻¹.val ^ (𝔰.ϱ - a.val) •
+          (finAdeleMatrix (of ![u] * S.ratGram) * (classBasis c).val)) := by
     intro i
     rw [Subsingleton.elim i 0]
     exact hl_int
-  -- the lattice is unimodular, so a vector whose linear form is integral lies in it
-  have hu : IsIntMatrix (Ô E) (S.classCoord c * finAdeleMatrix (of ![u])ᴴ) := by
+  have hu :
+      IsIntMatrix (Ô E)
+        (S.classCoord c * finAdeleMatrix (of ![u])ᴴ *
+          Matrix.diagonal fun _ : Fin 1 ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - a.val)) := by
     obtain ⟨h_unit, h_inv⟩ :=
       (S.isUnimodular_latticeMiddle (F := 𝔸f E) (R := Ô E)).splitGram.isUnit_det_and_isIntMatrix_inv
-    have h_coord : S.classCoord c * finAdeleMatrix (of ![u])ᴴ =
-      (finAdeleMatrix (of ![u] * S.ratGram) *
-        (classBasis c).val * (S.latticeMiddle (𝔸f E)).splitGram⁻¹)ᴴ := by
+    have h_star : star (S.uFin⁻¹.val ^ (𝔰.ϱ - a.val)) = S.uFin⁻¹.val ^ (𝔰.ϱ - a.val) := by
+      have h_star_inv : star S.uFin⁻¹.val = S.uFin⁻¹.val := by
+        refine S.uFin.isUnit.mul_left_cancel ?_
+        calc
+          S.uFin.val * star S.uFin⁻¹.val = star S.uFin.val * star S.uFin⁻¹.val := by rw [S.star_uFin]
+          _ = star (S.uFin.val * S.uFin⁻¹.val) := (star_mul' _ _).symm
+          _ = 1 := by simp
+          _ = S.uFin.val * S.uFin⁻¹.val := by simp
+      rw [star_pow, h_star_inv]
+    have h_coord :
+        S.classCoord c * finAdeleMatrix (of ![u])ᴴ *
+            Matrix.diagonal (fun _ : Fin 1 ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - a.val)) =
+          (S.uFin⁻¹.val ^ (𝔰.ϱ - a.val) •
+            (finAdeleMatrix (of ![u] * S.ratGram) *
+              (classBasis c).val * (S.latticeMiddle (𝔸f E)).splitGram⁻¹))ᴴ := by
+      have h_diag_eq :
+          Matrix.diagonal (fun _ : Fin 1 ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - a.val)) =
+            (S.uFin⁻¹.val ^ (𝔰.ϱ - a.val)) • (1 : Matrix (Fin 1) (Fin 1) (𝔸f E)) := by
+        ext i j
+        simp [Matrix.diagonal_apply, Matrix.one_apply]
+      rw [h_diag_eq, Matrix.mul_smul, Matrix.mul_one, conjTranspose_smul, h_star]
+      congr 1
       simp [← classCoord_conj_splitGram c, h_unit, -cons_mul, classCoord,
-        finAdeleMatrix_conjTranspose,
-        map_splitGram_ratMiddle, Matrix.mul_assoc]
+        finAdeleMatrix_conjTranspose, map_splitGram_ratMiddle, Matrix.mul_assoc]
     rw [h_coord]
-    exact (h_form.mul h_inv).conjTranspose
+    have h_form_inv :
+        IsIntMatrix (Ô E)
+          (S.uFin⁻¹.val ^ (𝔰.ϱ - a.val) •
+            (finAdeleMatrix (of ![u] * S.ratGram) *
+              (classBasis c).val * (S.latticeMiddle (𝔸f E)).splitGram⁻¹)) := by
+      rw [← Matrix.smul_mul]
+      exact h_form.mul h_inv
+    exact h_form_inv.conjTranspose
   have h_zero (a' : Fin 𝔰.ϱ) (i i' : Fin 1) (ha' : a' ≤ ![a] i') :
       (of ![u])ᴴ (eStar a') i = 0 := by
     simp_all
   have h_skew : !![(s.val : E)]ᴴ = -!![(s.val : E)] :=
     ext (by simp [← coe_star_ringOfIntegers])
-  have h_int : IsIntMatrix (Ô E) (finAdeleMatrix !![(s.val : E)]) := by
+  have h_int :
+      IsIntMatrix (Ô E)
+        (Matrix.diagonal (fun _ : Fin 1 ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - a.val)) *
+          finAdeleMatrix !![(s.val : E)] *
+          Matrix.diagonal fun _ : Fin 1 ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - a.val)) := by
+    have hs_uFin' :
+        S.uFin⁻¹.val ^ (𝔰.ϱ - a.val) * (S.uFin⁻¹.val ^ (𝔰.ϱ - a.val) *
+            algebraMap E (𝔸f E) (s.val : E)) ∈ Ô E := by
+      rwa [two_mul, pow_add, mul_assoc] at hs_uFin
     intro i j
     fin_cases i
     fin_cases j
-    exact coe_mem_Ô _
+    simpa [Matrix.mul_apply, Matrix.diagonal_apply, mul_comm (algebraMap E (𝔸f E) (s.val : E)),
+      mul_assoc] using hs_uFin'
   obtain ⟨γ, hγ, -, τ, h_val⟩ :=
-    exists_mem_classUnipotent_eq_one_add_smul c ![a] (of ![u])ᴴ !![s.val] h_zero h_skew hu h_int rfl
+    exists_mem_classUnipotent_eq_one_add_smul c ![a] (of ![u])ᴴ !![s.val] h_zero h_skew
+      (by simpa using hu) (by simpa using h_int) rfl
   refine ⟨⟨γ, hγ⟩, ?_⟩
-  -- read off the rows `e_b` of `γ`
   simp [h_val, splitGram, vecMul_eq_sum, funext_iff, Matrix.one_apply, inclMatrix, Matrix.add_mul,
     Matrix.mul_assoc, Matrix.mul_apply]
   intro b b' h_case
@@ -264,77 +381,95 @@ lemma exists_eichler_classUnipotent [HasPrimitiveRoot5040 E] (c : S.Classes) (a 
     simp [h_dual, h_X₀, h_z, h_isotropic]
     aesop
 
-/-- For each vector `f_b` of the frame `e_1, …, e_ϱ, z` there is a rational linear form that is
-integral on the lattice of the class `c`, spanned over `Ô` by the columns of `classBasis c`, takes
-the value `1` at `f_b`, and vanishes at the other basis vectors outside `X₀` (whose indices are the
-range of `𝔰.indexX₀`). -/
+/-- Integral form dual to `f_b`, scaled by `u_f⁻¹^(ϱ - b)` to absorb the diagonal twist of
+`classBasis c`. -/
 lemma exists_integral_form_besselFrame (c : S.Classes) (b : Fin (𝔰.ϱ + 1)) :
     ∃ l : 𝔰.BesselIndex → E,
       (∀ j : 𝔰.BesselIndex, j ∉ range 𝔰.indexX₀ → l j = if j = 𝔰.besselFrame b then 1 else 0) ∧
-      algebraMap E (𝔸f E) ∘ l ᵥ* (classBasis c).val ∈ intVectors (Ô E) 𝔰.BesselIndex := by
-  -- The vector `f_b` belongs to the basis of the lattice, and its coordinate is an adelic form of
-  -- this kind. Integrality is an open condition on the values on `X₀`, so rational values do.
+      S.uFin⁻¹.val ^ (𝔰.ϱ - b.val) • (algebraMap E (𝔸f E) ∘ l ᵥ* (classBasis c).val) ∈
+        intVectors (Ô E) 𝔰.BesselIndex := by
   let form (w : 𝔰.κ → 𝔸f E) : 𝔰.BesselIndex → 𝔸f E :=
-    Pi.single (𝔰.besselFrame b) 1 + inclMatrix (𝔸f E) 𝔰.indexX₀ *ᵥ w
+    Pi.single (𝔰.besselFrame b) (S.uFin⁻¹.val ^ (𝔰.ϱ - b.val)) +
+      inclMatrix (𝔸f E) 𝔰.indexX₀ *ᵥ (S.uFin⁻¹.val ^ (𝔰.ϱ - b.val) • w)
   let U : Set (𝔰.κ → 𝔸f E) :=
     {w : 𝔰.κ → 𝔸f E | form w ᵥ* (classBasis c).val ∈ intVectors (Ô E) 𝔰.BesselIndex}
   have h_open : IsOpen U := (isOpen_intVectors isOpen_Ô).preimage (by fun_prop)
-  have h_coord : form (fun i : 𝔰.κ ↦ S.classCoord c (𝔰.besselFrame b) (𝔰.indexX₀ i)) =
-      S.classCoord c (𝔰.besselFrame b) := by
+  have h_coord :
+      form (fun i : 𝔰.κ ↦
+          S.uFin.val ^ (𝔰.ϱ - b.val) * S.classCoord c (𝔰.besselFrame b) (𝔰.indexX₀ i)) =
+        S.classCoord c (𝔰.besselFrame b) := by
     induction b using Fin.lastCases <;>
       simp [form, funext_iff, classCoord_eq_fromBlocks, inclMatrix, mulVec, dotProduct,
-        Matrix.one_apply, Pi.single_apply, eq_comm]
+        Matrix.one_apply, Matrix.diagonal_apply, Pi.single_apply, eq_comm]
   have h_dual : S.classCoord c (𝔰.besselFrame b) ᵥ* (classBasis c).val =
       Pi.single (𝔰.besselFrame b) 1 := by
     ext j
     rw [← mul_apply_eq_vecMul, classCoord, Units.inv_mul, one_eq_pi_single]
-  have h_adelic : (fun i : 𝔰.κ ↦ S.classCoord c (𝔰.besselFrame b) (𝔰.indexX₀ i)) ∈ U := by
+  have h_adelic :
+      (fun i : 𝔰.κ ↦
+          S.uFin.val ^ (𝔰.ϱ - b.val) * S.classCoord c (𝔰.besselFrame b) (𝔰.indexX₀ i)) ∈ U := by
     simp only [U, mem_ofPred_eq, h_coord, h_dual, single_mem_intVectors]
   have h_dense : DenseRange fun w : 𝔰.κ → E ↦ algebraMap E (𝔸f E) ∘ w :=
     .piMap fun _ ↦ denseRange_algebraMap_finAdele
   obtain ⟨w, hw⟩ : ∃ w : 𝔰.κ → E, algebraMap E (𝔸f E) ∘ w ∈ U :=
     h_dense.exists_mem_open h_open ⟨_, h_adelic⟩
   let l : 𝔰.BesselIndex → E := Pi.single (𝔰.besselFrame b) 1 + inclMatrix E 𝔰.indexX₀ *ᵥ w
-  have h_map : algebraMap E (𝔸f E) ∘ l = form (algebraMap E (𝔸f E) ∘ w) := by
-    ext j
+  have h_map : S.uFin⁻¹.val ^ (𝔰.ϱ - b.val) • (algebraMap E (𝔸f E) ∘ l) =
+      form (algebraMap E (𝔸f E) ∘ w) := by
+    funext j
     simp [l, form, inclMatrix, mulVec, dotProduct, Matrix.one_apply, Pi.single_apply,
-      apply_ite (algebraMap E (𝔸f E))]
+      apply_ite (algebraMap E (𝔸f E)), mul_add, Finset.mul_sum]
   refine ⟨l, fun j hj ↦ ?_, ?_⟩
   · have h_ne (i : 𝔰.κ) : j ≠ 𝔰.indexX₀ i := fun h ↦ hj ⟨i, h.symm⟩
     simp [l, inclMatrix, mulVec, dotProduct, h_ne, Pi.single_apply]
-  · rw [h_map]
+  · rw [← smul_vecMul, h_map]
     exact hw
 
-/-- Let `E` contain a primitive 5040th root of unity. For `a < b` and `x` an integer of `E`, the
-matrix `1 + Matrix.single a b (M x)` is `frameMatrix u` for some `u` in the congruence subgroup
-`𝖴_c(M) = S.classUnipotent c` of the class `c`. Here `frameMatrix u` is the matrix of `u` on the
-frame `e_1, …, e_ϱ, z`, and `M = S.M` is the level. -/
+/-- Elementary frame matrix generator: for `a < b` and `x ∈ 𝓞 E` divisible by `u_f^(b - a)`,
+`1 + single a b (M x)` is `frameMatrix u` for some `u ∈ S.classUnipotent c`. -/
 lemma exists_classUnipotent_frameMatrix_eq [HasPrimitiveRoot5040 E] (c : S.Classes)
-    {a b : Fin (𝔰.ϱ + 1)} (hab : a < b) (x : 𝓞 E) :
+    {a b : Fin (𝔰.ϱ + 1)} (hab : a < b) (x : 𝓞 E)
+    (hx : algebraMap E (𝔸f E) (x : E) ∈ S.uFin.val ^ (b.val - a.val) • (Ô E : Set (𝔸f E))) :
     ∃ u : S.classUnipotent c, frameMatrix u.val = 1 + Matrix.single a b (S.M * (x : E)) := by
-  -- Take the element whose row at `e_a` is `M x` times an integral form dual to `f_b`.
   obtain ⟨a, rfl⟩ : ∃ a' : Fin 𝔰.ϱ, a'.castSucc = a :=
     Fin.exists_castSucc_eq.2 (Fin.ne_last_of_lt hab)
-  obtain ⟨l, hl_frame, hl_int⟩ : ∃ l : 𝔰.BesselIndex → E,
-      (∀ j ∉ range 𝔰.indexX₀, l j = if j = 𝔰.besselFrame b then 1 else 0) ∧
-      algebraMap E (𝔸f E) ∘ l ᵥ* (classBasis c).val ∈ intVectors (Ô E) 𝔰.BesselIndex :=
-    exists_integral_form_besselFrame c b
+  obtain ⟨l, hl_frame, hl_int⟩ := exists_integral_form_besselFrame c b
   have h_free (j : 𝔰.BesselIndex) (hj : ¬RealPlace.IsFreeEntry (a, j)) : ((x : E) • l) j = 0 := by
     have h_range : j ∉ range 𝔰.indexX₀ := by
       rintro ⟨i, rfl⟩
       exact hj trivial
     have h_ne : j ≠ 𝔰.besselFrame b := by
       rintro rfl
-      induction b using Fin.lastCases <;> simp_all
+      induction b using Fin.lastCases <;>
+        simp_all [Fin.castSucc_lt_castSucc_iff]
     rw [Pi.smul_apply, hl_frame j h_range, ite_eq_right h_ne, smul_zero]
-  have h_int : algebraMap E (𝔸f E) ∘ ((x : E) • l) ᵥ* (classBasis c).val ∈
-      intVectors (Ô E) 𝔰.BesselIndex := by
-    have h_scale : algebraMap E (𝔸f E) ∘ ((x : E) • l) =
-        algebraMap E (𝔸f E) x • algebraMap E (𝔸f E) ∘ l :=
-      funext fun j ↦ map_mul (algebraMap E (𝔸f E)) (x : E) (l j)
-    rw [h_scale, smul_vecMul]
-    exact fun j ↦ mul_mem (coe_mem_Ô x) (hl_int j)
-  obtain ⟨u, hu⟩ := exists_eichler_classUnipotent c a h_free h_int 0
+  obtain ⟨y_fin, hy_fin_mem, hy_fin_eq⟩ :
+      ∃ y : 𝔸f E, y ∈ Ô E ∧ S.uFin.val ^ (b.val - a.val) * y = algebraMap E (𝔸f E) (x : E) := by
+    simpa [Set.mem_smul_set, smul_eq_mul] using hx
+  have h_int :
+      S.uFin⁻¹.val ^ (𝔰.ϱ - a.val) •
+          (algebraMap E (𝔸f E) ∘ ((x : E) • l) ᵥ* (classBasis c).val) ∈
+        intVectors (Ô E) 𝔰.BesselIndex := by
+    have hb : b.val ≤ 𝔰.ϱ := Nat.lt_succ_iff.1 b.isLt
+    have h_exp : 𝔰.ϱ - a.val = (b.val - a.val) + (𝔰.ϱ - b.val) := by
+      have : a.val < b.val := hab
+      omega
+    have h_scale :
+        S.uFin⁻¹.val ^ (𝔰.ϱ - a.val) • (algebraMap E (𝔸f E) ∘ ((x : E) • l)) =
+          y_fin • (S.uFin⁻¹.val ^ (𝔰.ϱ - b.val) • (algebraMap E (𝔸f E) ∘ l)) := by
+      funext j
+      simp only [Pi.smul_apply, Function.comp_apply, smul_eq_mul, map_mul]
+      rw [← hy_fin_eq, h_exp, pow_add]
+      calc
+        (S.uFin⁻¹.val ^ (b.val - a.val) * S.uFin⁻¹.val ^ (𝔰.ϱ - b.val)) *
+            (S.uFin.val ^ (b.val - a.val) * y_fin * algebraMap E (𝔸f E) (l j))
+          = (S.uFin⁻¹.val ^ (b.val - a.val) * S.uFin.val ^ (b.val - a.val)) *
+              (y_fin * (S.uFin⁻¹.val ^ (𝔰.ϱ - b.val) * algebraMap E (𝔸f E) (l j))) := by ring
+        _ = y_fin * (S.uFin⁻¹.val ^ (𝔰.ϱ - b.val) * algebraMap E (𝔸f E) (l j)) := by
+            rw [← mul_pow, S.uFin.inv_mul, one_pow, one_mul]
+    rw [← smul_vecMul, h_scale, smul_vecMul, smul_vecMul]
+    exact fun j ↦ mul_mem hy_fin_mem (hl_int j)
+  obtain ⟨u, hu⟩ := exists_eichler_classUnipotent c a h_free h_int 0 (by simp)
   obtain ⟨hu_unip, -⟩ : u.val ∈ besselU ∧ S.translateByClassReps c c u ∈ S.principalLevel :=
     u.property
   refine ⟨u, ext fun i j ↦ ?_⟩
@@ -353,31 +488,58 @@ lemma exists_classUnipotent_frameMatrix_eq [HasPrimitiveRoot5040 E] (c : S.Class
     simp [Matrix.one_apply, besselFrame_injective.eq_iff, single_apply, hl_frame _ h_range, h_star,
       h_diag, ite_and, eq_comm (a := a), eq_comm (a := b)]
 
-/-- An element `u` of the congruence subgroup `𝖴_c(M) = S.classUnipotent c` acts on the frame
-`e_1, …, e_ϱ, z` by a matrix `frameMatrix u` whose entries above the diagonal are multiples of the
-level `M = S.M` by integers of `E`. -/
+/-- Converse: every above-diagonal entry `(a, b)` of `frameMatrix u` for `u ∈ classUnipotent c`
+is `S.M * x` with `x ∈ 𝓞 E` divisible by `u_f^(b - a)`. -/
 lemma exists_frameMatrix_classUnipotent_eq_mul (c : S.Classes) (u : S.classUnipotent c)
-    {a b : Fin (𝔰.ϱ + 1)} (hab : a < b) : ∃ x : 𝓞 E, frameMatrix u.val a b = S.M * (x : E) := by
-  -- In the basis of the lattice `M⁻¹ (u - 1)` is integral, and the frame belongs to this basis.
+    {a b : Fin (𝔰.ϱ + 1)} (hab : a < b) :
+    ∃ x : 𝓞 E, frameMatrix u.val a b = S.M * (x : E) ∧
+      algebraMap E (𝔸f E) (x : E) ∈ S.uFin.val ^ (b.val - a.val) • (Ô E : Set (𝔸f E)) := by
   obtain ⟨a, rfl⟩ : ∃ a' : Fin 𝔰.ϱ, a'.castSucc = a :=
     Fin.exists_castSucc_eq.2 (Fin.ne_last_of_lt hab)
   obtain ⟨-, hu_level⟩ : u.val ∈ besselU ∧ S.translateByClassReps c c u ∈ S.principalLevel :=
     u.property
   have h_cong : IsIntMatrix (Ô E) (S.ideleM⁻¹ • ((S.translateByClassReps c c u).val.val - 1)) :=
     (mem_unitaryLevel_def.1 (S.principalLevel_eq_unitaryLevel.le hu_level)).2
-  have h_entry : (S.translateByClassReps c c u).val.val (.inl a) (𝔰.besselFrame b) =
-      algebraMap E (𝔸f E) (frameMatrix u.val a.castSucc b) := by
-    simpa [classCoord_eq_fromBlocks, frameMatrix, Matrix.mul_apply, Matrix.one_apply] using
-      congrFun₂ (frameImage_translateByClassReps (c := c) (c' := c) (γ := u)) (.inl a) b
+  have h_entry :
+      (S.translateByClassReps c c u).val.val (.inl a) (𝔰.besselFrame b) =
+        S.uFin⁻¹.val ^ (𝔰.ϱ - a.val) *
+          (algebraMap E (𝔸f E) (frameMatrix u.val a.castSucc b) * S.uFin.val ^ (𝔰.ϱ - b.val)) := by
+    simpa [classCoord_eq_fromBlocks, frameMatrix, Matrix.mul_apply, Matrix.one_apply,
+      Matrix.diagonal_apply, mul_assoc]
+      using congrFun₂ (frameImage_translateByClassReps (c := c) (c' := c) (γ := u)) (.inl a) b
   have h_ne : (Sum.inl a : 𝔰.BesselIndex) ≠ 𝔰.besselFrame b := by
     rw [← besselFrame_castSucc]
     exact besselFrame_injective.ne hab.ne
+  have hb : b.val ≤ 𝔰.ϱ := Nat.lt_succ_iff.1 b.isLt
+  have h_exp : 𝔰.ϱ - a.val = (b.val - a.val) + (𝔰.ϱ - b.val) := by
+    have : a.val < b.val := hab
+    omega
+  have h_uFin_inv :
+      S.uFin⁻¹.val ^ (𝔰.ϱ - a.val) * S.uFin.val ^ (𝔰.ϱ - b.val) = S.uFin⁻¹.val ^ (b.val - a.val) := by
+    rw [h_exp, pow_add, mul_assoc, ← mul_pow, S.uFin.inv_mul, one_pow, mul_one]
+  have h_fin_mem :
+      S.uFin⁻¹.val ^ (b.val - a.val) *
+          algebraMap E (𝔸f E) ((S.M : E)⁻¹ * frameMatrix u.val a.castSucc b) ∈ Ô E := by
+    have h_step := h_cong (.inl a) (𝔰.besselFrame b)
+    rw [Matrix.smul_apply, Matrix.sub_apply, h_entry, one_apply_ne h_ne, sub_zero, Units.smul_def,
+      smul_eq_mul, mul_comm (algebraMap E (𝔸f E) _), ← mul_assoc (S.uFin⁻¹.val ^ _),
+      h_uFin_inv, mul_left_comm] at h_step
+    simpa [map_mul, map_inv₀, map_natCast, ideleM] using h_step
   have h_int : IsIntegral ℤ ((S.M : E)⁻¹ * frameMatrix u.val a.castSucc b) := by
     rw [← algebraMap_mem_Ô]
-    simpa [h_entry, one_apply_ne h_ne, ideleM, Units.smul_def] using
-      h_cong (.inl a) (𝔰.besselFrame b)
+    have h_eq :
+        S.uFin.val ^ (b.val - a.val) * (S.uFin⁻¹.val ^ (b.val - a.val) *
+            algebraMap E (𝔸f E) ((S.M : E)⁻¹ * frameMatrix u.val a.castSucc b)) =
+          algebraMap E (𝔸f E) ((S.M : E)⁻¹ * frameMatrix u.val a.castSucc b) := by
+      rw [← mul_assoc, ← mul_pow, S.uFin.mul_inv, one_pow, one_mul]
+    rw [← h_eq]
+    exact mul_mem (pow_mem S.uFin_mem _) h_fin_mem
   have hM : (S.M : E) ≠ 0 := by simp [Nat.Prime.ne_zero]
-  exact ⟨⟨_, h_int⟩, (mul_inv_cancel_left₀ hM _).symm⟩
+  refine ⟨⟨_, h_int⟩, (mul_inv_cancel_left₀ hM _).symm,
+    S.uFin⁻¹.val ^ (b.val - a.val) *
+      algebraMap E (𝔸f E) ((S.M : E)⁻¹ * frameMatrix u.val a.castSucc b),
+    h_fin_mem, ?_⟩
+  simp [smul_eq_mul, ← mul_assoc, ← mul_pow, S.uFin.mul_inv]
 
 end UnipotentElements
 
@@ -451,7 +613,7 @@ lemma submoduleIndex_smul_ne_zero (hc : (c : 𝔸f E) ∈ Ô E) :
 
 end ColouringCounts
 
-end New.Filling
+end New.Tower.Filling
 
 /-!
 ## Reduced points
@@ -462,25 +624,21 @@ The elements of `S.classUnipotent c` that move a given point to a reduced one
 
 section ReducedPoints
 
-open NumberField Matrix Set ENNReal
+open NumberField Matrix Set ENNReal Pointwise
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 
-/-- Reduction of unitriangular matrices. Let `L` be an additive submonoid of the ring `R`, and let
-every element of `R` have exactly one translate by `L` in `D`. Let `Γ` be a group of upper
-unitriangular matrices whose entries above the diagonal lie in `L` and which contains the elementary
-matrices `1 + single a b l` with `a < b` and `l` in `L`. Then for every unitriangular `x` exactly
-one `γ` in `Γ` puts all entries of `x γ` above the diagonal in `D`. -/
+/-- Graded reduction of unitriangular matrices: `L (b - a)` and `D (b - a)` depend on the
+distance `b.val - a.val` from the diagonal. -/
 lemma existsUnique_mul_unitriangular_mem {R : Type*} [CommRing R] {n : ℕ}
-    (Γ : Subgroup (unitriangular (id : Fin n → Fin n) R)) (L : AddSubmonoid R) {D : Set R}
-    (hD : ∀ w : R, ∃! l : L, (l : R) + w ∈ D)
-    (h_onto : ∀ a b : Fin n, a < b → ∀ l ∈ L, ∃ γ : Γ,
+    (Γ : Subgroup (unitriangular (id : Fin n → Fin n) R)) (L : ℕ → AddSubmonoid R)
+    {D : ℕ → Set R} (hD : ∀ d : ℕ, ∀ w : R, ∃! l : L d, (l : R) + w ∈ D d)
+    (h_onto : ∀ a b : Fin n, a < b → ∀ l ∈ L (b.val - a.val), ∃ γ : Γ,
       ((γ : GL (Fin n) R) : Matrix (Fin n) (Fin n) R) = 1 + single a b l)
-    (h_mem : ∀ (γ : Γ) (a b : Fin n), a < b → (γ : GL (Fin n) R) a b ∈ L)
+    (h_mem : ∀ (γ : Γ) (a b : Fin n), a < b → (γ : GL (Fin n) R) a b ∈ L (b.val - a.val))
     (x : unitriangular (id : Fin n → Fin n) R) :
-    ∃! γ : Γ, ∀ a b : Fin n, a < b → (x * γ : GL (Fin n) R) a b ∈ D := by
-  -- The entries above the diagonal are coordinates, graded by their distance from the diagonal,
-  -- and `Γ` translates them one diagonal after the other.
+    ∃! γ : Γ, ∀ a b : Fin n, a < b → (x * γ : GL (Fin n) R) a b ∈ D (b.val - a.val) := by
   let entry (g : unitriangular (id : Fin n → Fin n) R) (p : {p : Fin n × Fin n // p.1 < p.2}) : R :=
     (g : GL (Fin n) R) p.val.1 p.val.2
   let deg (p : {p : Fin n × Fin n // p.1 < p.2}) : ℕ := p.val.2.val - p.val.1.val
@@ -490,11 +648,12 @@ lemma existsUnique_mul_unitriangular_mem {R : Type*} [CommRing R] {n : ℕ}
     obtain hba | hab : b ≤ a ∨ a < b := le_or_gt b a
     · exact (g.property a b hba).trans (g'.property a b hba).symm
     · exact congrFun h ⟨(a, b), hab⟩
-  have h_elementary : ∀ p : {p : Fin n × Fin n // p.1 < p.2}, ∀ l ∈ L,
+  have h_elementary : ∀ p : {p : Fin n × Fin n // p.1 < p.2}, ∀ l ∈ L (deg p),
       ∃ γ : Γ, entry γ p = l ∧ ∀ q ≠ p, deg q ≤ deg p → entry γ q = entry 1 q := by
     rintro ⟨⟨a, b⟩, hab⟩ l hl
     obtain ⟨γ, hγ⟩ : ∃ γ : Γ,
-        ((γ : GL (Fin n) R) : Matrix (Fin n) (Fin n) R) = 1 + single a b l := h_onto a b hab l hl
+        ((γ : GL (Fin n) R) : Matrix (Fin n) (Fin n) R) = 1 + single a b l :=
+      h_onto a b hab l hl
     refine ⟨γ, by simp [entry, hγ, one_apply_ne hab.ne], ?_⟩
     rintro ⟨⟨a', b'⟩, hab'⟩ h_ne -
     have h_position : ¬(a = a' ∧ b = b') := by
@@ -505,7 +664,6 @@ lemma existsUnique_mul_unitriangular_mem {R : Type*} [CommRing R] {n : ℕ}
       (∀ q : {p : Fin n × Fin n // p.1 < p.2}, deg q < deg p → entry γ q = entry 1 q) →
         ∀ g : unitriangular (id : Fin n → Fin n) R, entry (g * γ) p = entry γ p + entry g p := by
     rintro γ ⟨⟨a, b⟩, hab⟩ h_low g
-    -- In `∑ l, g a l * γ l b` only the terms `l = a` and `l = b` can be nonzero.
     have h_zero (l : Fin n) (hl : l ≠ a ∧ l ≠ b) :
         (g : GL (Fin n) R) a l * (γ : GL (Fin n) R) l b = 0 := by
       obtain hla | hal : l < a ∨ a < l := hl.left.lt_or_gt
@@ -520,16 +678,16 @@ lemma existsUnique_mul_unitriangular_mem {R : Type*} [CommRing R] {n : ℕ}
       (γ : GL (Fin n) R) a b + (g : GL (Fin n) R) a b
     rw [Fintype.sum_eq_add a b hab.ne h_zero, g.property a a le_rfl, γ.val.property b b le_rfl,
       one_apply_eq, one_apply_eq, one_mul, mul_one]
-  have h_box (γ : Γ) : entry (x * γ) ∈ univ.pi (fun _ ↦ D) ↔
-      ∀ a b : Fin n, a < b → (x * γ : GL (Fin n) R) a b ∈ D :=
+  have h_box (γ : Γ) : entry (x * γ) ∈ univ.pi (fun p ↦ D (deg p)) ↔
+      ∀ a b : Fin n, a < b → (x * γ : GL (Fin n) R) a b ∈ D (b.val - a.val) :=
     ⟨fun h a b hab ↦ h ⟨(a, b), hab⟩ trivial, fun h p _ ↦ h p.val.1 p.val.2 p.property⟩
-  have h_unique : ∃! γ : Γ, entry (x * γ) ∈ univ.pi fun _ ↦ D :=
-    existsUnique_mul_mem_box deg entry entry_injective Γ (fun _ ↦ L) _ (fun _ ↦ hD) h_elementary
-      (fun γ p _ ↦ h_mem γ p.val.1 p.val.2 p.property) h_transl x
+  have h_unique : ∃! γ : Γ, entry (x * γ) ∈ univ.pi fun p ↦ D (deg p) :=
+    existsUnique_mul_mem_box deg entry entry_injective Γ (fun p ↦ L (deg p)) (fun p ↦ D (deg p))
+      (fun p ↦ hD (deg p)) h_elementary (fun γ p _ ↦ h_mem γ p.val.1 p.val.2 p.property) h_transl x
   exact (existsUnique_congr h_box).1 h_unique
 
 variable {E : Type} [Field E] [CMType E] {𝔰 : Shape} {S : Filling E 𝔰}
-  {D : Set (InfinitePlace E → ℂ)}
+  {D : ℕ → Set (InfinitePlace E → ℂ)}
 
 /-- Let `u` in the rational unitary group `S.G E` of the filling-theorem data `S` lie in `besselU`,
 the block upper unitriangular isometries. `S.ratTriangle y a b v` is entry `(a, b)` of the
@@ -600,32 +758,50 @@ theorem IsResidueDomain.exists_mul_mem_reducedPoints_iff_rightCoset [HasPrimitiv
       simpa [φ, Matrix.mul_apply] using ratTriangle_eq_sum u.property.left y a b v
     rw [map_inv, mul_inv_eq_iff_eq_mul]
     exact Subtype.ext (Units.ext h_sum)
-  have hφ (x : 𝓞 E) : φ (S.M * (x : E)) = fun v : InfinitePlace E ↦ Φ v (S.M * (x : E)) := rfl
-  have h_elementary : ∀ a b : Fin (𝔰.ϱ + 1), a < b → ∀ l ∈ S.levelMultiples,
+  have hφ (x : E) : φ (S.M * x) = fun v : InfinitePlace E ↦ Φ v (S.M * x) := rfl
+  have h_elementary : ∀ a b : Fin (𝔰.ϱ + 1), a < b → ∀ l ∈ S.levelMultiples (b.val - a.val),
       ∃ γ : θ.range, (γ : GL (Fin (𝔰.ϱ + 1)) (InfinitePlace E → ℂ)).val = 1 + single a b l := by
     intro a b hab l hl
-    obtain ⟨x, rfl⟩ : ∃ x : 𝓞 E, (fun v : InfinitePlace E ↦ Φ v (S.M * (x : E))) = l :=
-      mem_levelMultiples.1 hl
-    obtain ⟨u, hu⟩ : ∃ u : S.classUnipotent c, frameMatrix u.val = 1 + single a b (S.M * (x : E)) :=
-      exists_classUnipotent_frameMatrix_eq c hab x
+    obtain ⟨x, hx, rfl⟩ := mem_levelMultiples.1 hl
+    have hx_int : IsIntegral ℤ x := algebraMap_mem_Ô.1 <| by
+      have h_eq : algebraMap E (𝔸f E) x =
+          S.uFin.val ^ (b.val - a.val) *
+            (algebraMap E (𝔸f E) x * S.uFin⁻¹.val ^ (b.val - a.val)) := by
+        rw [mul_left_comm, ← mul_pow, S.uFin.mul_inv, one_pow, mul_one]
+      rw [h_eq]
+      exact mul_mem (pow_mem S.uFin_mem _) hx
+    have hx_div :
+        algebraMap E (𝔸f E) ((⟨x, hx_int⟩ : 𝓞 E) : E) ∈
+          S.uFin.val ^ (b.val - a.val) • (Ô E : Set (𝔸f E)) :=
+      ⟨_, hx, by
+        change S.uFin.val ^ (b.val - a.val) *
+            (algebraMap E (𝔸f E) x * S.uFin⁻¹.val ^ (b.val - a.val)) = algebraMap E (𝔸f E) x
+        rw [mul_left_comm, ← mul_pow, S.uFin.mul_inv, one_pow, mul_one]⟩
+    obtain ⟨u, hu⟩ : ∃ u : S.classUnipotent c, frameMatrix u.val = 1 + single a b (S.M * x) :=
+      exists_classUnipotent_frameMatrix_eq c hab ⟨x, hx_int⟩ hx_div
     refine ⟨⟨θ u, u, rfl⟩, ?_⟩
     rw [hθ, hu, ← hφ, Matrix.map_add φ φ.map_add, Matrix.map_one φ φ.map_zero φ.map_one,
-      map_single a b (S.M * (x : E)) φ]
+      map_single a b (S.M * x) φ]
   have h_level : ∀ (γ : θ.range) (a b : Fin (𝔰.ϱ + 1)), a < b →
-      (γ : GL (Fin (𝔰.ϱ + 1)) (InfinitePlace E → ℂ)) a b ∈ S.levelMultiples := by
+      (γ : GL (Fin (𝔰.ϱ + 1)) (InfinitePlace E → ℂ)) a b ∈ S.levelMultiples (b.val - a.val) := by
     rintro ⟨_, u, rfl⟩ a b hab
-    obtain ⟨x, hx⟩ : ∃ x : 𝓞 E, frameMatrix u.val a b = S.M * (x : E) :=
-      exists_frameMatrix_classUnipotent_eq_mul c u hab
+    obtain ⟨x, hx, hx_div⟩ := exists_frameMatrix_classUnipotent_eq_mul c u hab
     rw [hθ, map_apply, hx, hφ]
-    exact mem_levelMultiples.2 ⟨x, rfl⟩
+    refine mem_levelMultiples.2 ⟨(x : E), ?_, rfl⟩
+    obtain ⟨y, hy, hy_eq⟩ := hx_div
+    have h_eq : algebraMap E (𝔸f E) (x : E) * S.uFin⁻¹.val ^ (b.val - a.val) = y := by
+      rw [← hy_eq]
+      change S.uFin.val ^ (b.val - a.val) * y * S.uFin⁻¹.val ^ (b.val - a.val) = y
+      rw [mul_right_comm, ← mul_pow, S.uFin.mul_inv, one_pow, one_mul]
+    exact h_eq.symm ▸ hy
   obtain ⟨⟨_, u₀, rfl⟩, h_mem, h_only⟩ :
       ∃! γ : θ.range, ∀ a b : Fin (𝔰.ϱ + 1), a < b →
-        (triangle y * γ : GL (Fin (𝔰.ϱ + 1)) (InfinitePlace E → ℂ)) a b ∈ D :=
-    existsUnique_mul_unitriangular_mem θ.range S.levelMultiples.toAddSubmonoid
+        (triangle y * γ : GL (Fin (𝔰.ϱ + 1)) (InfinitePlace E → ℂ)) a b ∈ D (b.val - a.val) :=
+    existsUnique_mul_unitriangular_mem θ.range (fun d ↦ (S.levelMultiples d).toAddSubmonoid)
       hD.existsUnique_add_mem h_elementary h_level (triangle y)
   refine ⟨u₀⁻¹, fun u ↦ ?_⟩
   have h_iff : S.ratToInf u * y ∈ S.reducedPoints D ↔
-      ∀ a b : Fin (𝔰.ϱ + 1), a < b → (triangle y * θ u⁻¹).val.val a b ∈ D := by
+      ∀ a b : Fin (𝔰.ϱ + 1), a < b → (triangle y * θ u⁻¹).val.val a b ∈ D (b.val - a.val) := by
     rw [h_move, reducedPoints, mem_ofPred_eq]
     rfl -- the entries of `triangle z` are those of `S.ratTriangle z`
   rw [h_iff, ← h_ker, inv_inv, map_mul, mul_eq_one_iff_inv_eq, ← map_inv]
@@ -669,6 +845,6 @@ theorem IsResidueDomain.isBoxPartitionOfUnity [S.IsAdmissible] [HasPrimitiveRoot
     classical
     simp [indicator_apply, mul_mem_reducedPoints_iff hs]
 
-end New.Filling
+end New.Tower.Filling
 
 end ReducedPoints

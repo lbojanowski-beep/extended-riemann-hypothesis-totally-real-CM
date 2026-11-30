@@ -40,6 +40,7 @@ Notions from other files:
 -/
 
 @[expose] public section
+open New New.TensorChain
 
 noncomputable section
 
@@ -56,9 +57,9 @@ Weyl module of stage `j` to that of stage `j + 1`.
 For a set `A`, `n • A` is the set of sums of `n` elements of `A`.
 -/
 
-namespace New
+namespace New.General
 
-open Finset Pointwise TensorProduct TensorChain Kernel
+open Finset Pointwise TensorProduct _root_.New.TensorChain _root_.New.Kernel
 
 variable {E : Type} {M : Type*} [Field E] [CMType E] [AddCommGroup M] [Module ℚ M]
   [Module ℂ M] {n S : ℕ → Type} [∀ j, Fintype (n j)] [∀ j, DecidableEq (n j)]
@@ -81,7 +82,7 @@ first `m` lifts in turn to a form `φ`, using the factors of a tensor `t` of dat
 `Gf E (n j)` for every `j`, and move each factor `j` of `t` by `(k j).ω (a j, a (j + 1))`. The chain
 with the moved data, applied to the right translate of `φ` by `a 0`, is the right translate by `a m`
 of the chain with the data `t` applied to `φ`. -/
-theorem TensorChain.lift_kernelLift_map_omega (a : ∀ j : ℕ, Gf E (n j))
+theorem _root_.New.TensorChain.lift_kernelLift_map_omega (a : ∀ j : ℕ, Gf E (n j))
     (φ : AlgForm (n 0) κ (e 0)) (m : ℕ) (t : TensorChain S m) :
     lift (fun i : ℕ ↦ (k i).lift) (algFormRep κ (e 0) (a 0) φ) m
         (map (fun i : ℕ ↦ (k i).ω (a i, a (i + 1))) m t) =
@@ -112,7 +113,7 @@ with `ω(z i, z (i + 1)) = 1` for every lift, let `t` be any tensor of the data 
 lifts, and let `j < m`. If `ω(1, z (j + 1))`, acting alone on the factor of the lift from stage
 `j` to stage `j + 1`, fixes `t`, then the chain with data `t` has the same value at `φ` and at
 the right translate of `φ` by `z 0`. -/
-theorem TensorChain.lift_algFormRep_of_map_eq {z : ∀ i : ℕ, Gf E (n i)}
+theorem _root_.New.TensorChain.lift_algFormRep_of_map_eq {z : ∀ i : ℕ, Gf E (n i)}
     (hz : ∀ i : ℕ, (k i).ω (z i, z (i + 1)) = 1) {m j : ℕ} (hj : j < m) {t : TensorChain S m}
     (h_fix : map (fun i : ℕ ↦ if i = j then (k i).ω (1, z (i + 1)) else 1) m t = t)
     (φ : AlgForm (n 0) κ (e 0)) :
@@ -347,7 +348,7 @@ lemma IsJointlyInvariant.sum_chain_mem_nsmul {X : Type*} {m : ℕ} {s : Finset X
   rw [h_inv.sum_chain_eq_sum_kernelProduct k h_free hφ g]
   simpa [prod_range] using Set.finsetSum_mem_finsetSum univ _ _ fun c _ ↦ h_term c
 
-end New
+end New.General
 
 /-!
 ## Chosen places, the chosen group order and free levels
@@ -362,7 +363,7 @@ p_i = `D.levelPrime i`. The map `D.chosenPlace` sends a pair `(i, w)` to the pla
   in terms of the primes p_i, and the bound `log chosenGroupOrder ≤ D.x ^ 32`.
 -/
 
-namespace New.Data
+namespace New.General.Data
 
 open Parameters Real Finset Subgroup Fintype Function Embedding
 
@@ -375,7 +376,7 @@ variable {P : Parameters} {D : Data P} (i : Fin 2) {w : FinPlace D.E} {n : Type}
 p_i = `D.levelPrime i`. -/
 lemma nonempty_infinitePlace_equiv_chosenPlace (i : Fin 2) : Nonempty (D.Φ ≃ D.ChosenPlace i) := by
   obtain ⟨c, h_norm, h_coprime⟩ := D.exists_piM_mul_star_eq_levelPrime_mul_coprime (i := i)
-  exact nonempty_infinitePlace_equiv_finPlace (levelPrime_modEq_one D i) h_norm h_coprime
+  exact nonempty_infinitePlace_equiv_finPlace (D.levelPrime_splits i) h_norm h_coprime
 
 /-- A chosen bijection from the infinite places of E to the chosen places above p_i. -/
 def chosenEquiv : D.Φ ≃ D.ChosenPlace i := (nonempty_infinitePlace_equiv_chosenPlace i).some
@@ -398,7 +399,7 @@ lemma piN_mul_star_eq_N_mul_one : D.piN * star D.piN = D.N * (1 : ℕ) := by sim
 divides it: if `D.piN ∈ w`, then `w.intValuation D.piN = exp (-1)`. -/
 lemma intValuation_piN (hπ_mem : D.piN ∈ w.asIdeal) : w.intValuation D.piN = WithZero.exp (-1) := by
   -- `π * star π = N`, so `w` lies above `N`, and the cofactor of `N` is `1`.
-  refine intValuation_eq_of_mul_star D.N_modEq_one ?_ D.piN_mul_star_eq_N_mul_one
+  refine intValuation_eq_of_mul_star D.N_splits ?_ D.piN_mul_star_eq_N_mul_one
     D.N.coprime_one_right hπ_mem
   simpa [D.piN_mul_star] using w.asIdeal.mul_mem_right (star D.piN) hπ_mem
 
@@ -412,7 +413,7 @@ lemma intValuation_piM (hπ_mem : D.piM ∈ w.asIdeal) :
   obtain ⟨c, h_norm, h_coprime⟩ :
       ∃ c : ℕ, D.piM * star D.piM = D.levelPrime k * c ∧ (D.levelPrime k).Coprime c :=
     D.exists_piM_mul_star_eq_levelPrime_mul_coprime
-  exact intValuation_eq_of_mul_star (levelPrime_modEq_one D k) hp_mem h_norm h_coprime hπ_mem
+  exact intValuation_eq_of_mul_star (D.levelPrime_splits k) hp_mem h_norm h_coprime hπ_mem
 
 /-- The product, over the chosen places above `D.levelPrime 0` and `D.levelPrime 1`, of the orders
 of the groups `GL (r t)` over the residue fields, for the rank r = `D.r` and t = `D.t` = 5 r. It is
@@ -469,7 +470,7 @@ variable {K : Subgroup (Gf D.E n)}
 lemma isChosen_star_iff {i : Fin 2} {w : FinPlace D.E} (hw : ↑(D.levelPrime i) ∈ w.asIdeal) :
     D.IsChosen (star w) ↔ ¬D.IsChosen w := by
   obtain ⟨c, h_norm, h_coprime⟩ := D.exists_piM_mul_star_eq_levelPrime_mul_coprime (i := i)
-  exact star_mem_iff_notMem (levelPrime_modEq_one D i) hw h_norm h_coprime
+  exact star_mem_iff_notMem (D.levelPrime_splits i) hw h_norm h_coprime
 
 /-- For a finite index type `n` with at most `D.r * D.t` elements, the order of the product of the
 groups `GL n (ResField w)`, over the chosen places w above `D.levelPrime 0` and `D.levelPrime 1`,
@@ -587,15 +588,15 @@ lemma chiMLocal_zpow_ne_one_iff_isChosen (n : ℤ) (hn_ne : n ≠ 0) (hn_le : n.
     exact iff_of_true h_ne hw
   · simp [hw]
 
-/-- The number `q₂ = (q₀ d) ^ (s + 6)` with `s = D.towerExp`, which is the order of the residue
+/-- The number `q₂ = d q₀ ^ (s + 6)` with `s = D.towerExp`, which is the order of the residue
 characters `D.chiMLocal w` at the chosen places, is at most `exp (log b / 9)`, where
 `log b = D.logB`. -/
 instance : D.HasLogUpper (P.q₂ D.towerExp) (D.logB / 9) := by
   -- `q₂` is at most a fixed power of `x`, and `log x ≤ log x₁` is negligible against `log b`.
-  have h_scale : D.logX ≤ D.logX₁ := by scale_arith D
-  have h_pow : D.x ^ (33 * (P.q₀ * P.d)) ≤ exp (D.logB / 9) := by
+  have h_scale : D.logX ≤ D.logX₁ := by grind [D.scale_inequalities]
+  have h_pow : D.x ^ (4 + 33 * P.q₀) ≤ exp (D.logB / 9) := by
     rw [← exp_natCast_mul, exp_le_exp]
-    calc _ ≤ (33 * (P.q₀ * P.d) : ℕ) * D.logX₁ := by gcongr
+    calc _ ≤ (4 + 33 * P.q₀ : ℕ) * D.logX₁ := by gcongr
       _ ≤ D.logB / 9 := D.le_of_hasLogBound
   exact hasLogUpper_of_le_of_nonneg (D.q₂_le.trans h_pow) (Nat.cast_nonneg _)
 
@@ -623,6 +624,6 @@ bound. -/
 instance : D.HasLogUpper (log D.chosenGroupOrder) (32 * D.logX) :=
   hasLogUpper_of_le_of_nonneg D.log_chosenGroupOrder_le (log_natCast_nonneg _)
 
-end New.Data
+end New.General.Data
 
 end

@@ -50,7 +50,8 @@ Notions from other files:
 
 section RibetFirstOrder
 
-namespace New.Selmer
+namespace New.General.Selmer
+open New New.Selmer
 
 open IsDiscreteValuationRing Matrix Module Submodule Polynomial MonoidAlgebra Finset Sum
   CompleteLattice
@@ -122,18 +123,29 @@ lemma exists_mulVec_eq_add_mul_of_mem_tiedRows {ι : Type} [Fintype ι] {gen : �
     ∃ b ∈ traceLeftIdeal u 𝒥, ∃ m ∈ span (MvPolynomial J O)[G]
           (Set.range (MonoidAlgebra.of (MvPolynomial J O) G ∘ gen - 1)),
         (R *ᵥ (MonoidAlgebra.of (MvPolynomial J O) G ∘ gen - 1)) j = b + m * ρ₀ := by
+  let V : (ι → (MvPolynomial J O)[G]) →ₗ[(MvPolynomial J O)[G]] (MvPolynomial J O)[G] :=
+    rowValue J gen
+  have V_mem (w : ι → (MvPolynomial J O)[G]) :
+      V w ∈ span (MvPolynomial J O)[G]
+        (Set.range (MonoidAlgebra.of (MvPolynomial J O) G ∘ gen - 1)) := by
+    simp only [V, rowValue, Fintype.linearCombination_apply]
+    exact sum_mem fun i _ ↦ smul_mem _ _ (subset_span ⟨i, rfl⟩)
   have h_gen (g : G) : ∃ m ∈ span (MvPolynomial J O)[G]
       (Set.range (MonoidAlgebra.of (MvPolynomial J O) G ∘ gen - 1)),
       ∀ x : Y, polyAction J (u x) (.single g 1) = polyAction J (u x) m + 1 := by
-    refine ⟨rowValue J gen (coordRows J ι (z g)),
-      (Fintype.range_linearCombination _ _).le ⟨_, rfl⟩, fun x ↦ ?_⟩
-    rw [polyAction_rowValue_coordRows_of_areCoordinates u hz, sub_add_cancel]
-  obtain ⟨b, hb, _, ⟨m, hm, rfl⟩, h_sum⟩ :=
-    mem_sup.1 (tieIdeal_le u 𝒥 h𝒥 (mem_comap.1 (hR j)))
-  change ∃ b ∈ _, ∃ m ∈ _, rowValue J gen (R j) = b + m * ρ₀
-  rw [← h_sum]
-  exact exists_mem_span_add_mul_eq_add_mul 𝒥 (fun x ↦ polyAction J (u x)) (polyChar J 1)
-    (by simp [polyChar_single]) _ h_gen ρ₀ hb (RingHom.mem_ker.1 hm)
+    refine ⟨V (coordRows J ι (z g)), V_mem _, fun x ↦ ?_⟩
+    rw [polyAction_rowValue_coordRows, hz g, polyAction_single, one_smul, map_sub, map_one,
+      sub_add_cancel]
+  obtain ⟨b, hb, m, hm, h_sum⟩ : ∃ b ∈ traceLeftIdeal u 𝒥,
+      ∃ m ∈ augmentationIdeal (O := O) (G := G) J, b + m * ρ₀ = V (R j) := by
+    obtain ⟨b, hb, _, ⟨m, hm, rfl⟩, h_sum⟩ := mem_sup.1 (tieIdeal_le u 𝒥 h𝒥 (mem_comap.1 (hR j)))
+    exact ⟨b, hb, m, hm, h_sum⟩
+  have h_row : (R *ᵥ (MonoidAlgebra.of (MvPolynomial J O) G ∘ gen - 1)) j = V (R j) := by
+    simp [V, rowValue, mulVec, dotProduct, Fintype.linearCombination_apply]
+  have h_aug (g : G) : polyChar J (1 : G →* O) (.single g 1) = 1 := by simp [polyChar_single]
+  rw [h_row, ← h_sum]
+  exact exists_mem_span_add_mul_eq_add_mul 𝒥 (fun x ↦ polyAction J (u x)) (polyChar J 1) h_aug _
+    h_gen ρ₀ hb (RingHom.mem_ker.1 hm)
 
 /-- If `S` holds the variables `X j`, the map from `O[X j]` to the constant families factors through
 `S`. -/
@@ -268,10 +280,13 @@ lemma exists_traceIdeal_multiplier_eq_sum_det {r : Type} [Fintype r] [DecidableE
   refine ⟨∑ i, κS (wt i) * f i, fun ω ↦ ?_, fun x ↦ ?_⟩
   · -- `det (∑ ω g (u x g - 1))` is the determinant of `w` acting through `u x`.
     let w : Λ[G] := rowValue J gen (coordRows J ι (linearCombination O z ω))
+    have hw : w ∈ span Λ[G] (Set.range gen_sub_one) := by
+      simp only [w, rowValue, Fintype.linearCombination_apply]
+      exact sum_mem fun j _ ↦ smul_mem _ _ (subset_span ⟨j, rfl⟩)
     rw [← det_polyAction_rowValue u hz, ← smul_eq_mul, ← Subalgebra.smul_def, Finset.sum_smul]
     refine sum_mem fun i _ ↦ ?_
     rw [mul_smul, Subalgebra.smul_def (f i), smul_eq_mul]
-    exact 𝒥.smul_mem _ (hf_mem i w ((Fintype.range_linearCombination _ _).le ⟨_, rfl⟩))
+    exact 𝒥.smul_mem _ (hf_mem i w hw)
   · -- On `𝓧`, `(1 - k) • B₀ + k • M i` is `B₀` on the block and `M i` on the characters.
     have hκS_apply (c : Λ) : (κS c).val x = algebraMap Λ (MvPolynomial J L) c :=
       congrFun (RingHom.congr_fun hκS c) x
@@ -403,9 +418,47 @@ lemma comp_mem_ribetCocyclesIn_iff (u : Y → G →* Matrix σ σ O) {r : Type} 
       fun i : r ↦ f (linearCombination O c θ i) := by
     ext i
     simp [Finsupp.linearCombination_apply, Finsupp.sum, map_sum, map_smul]
+  have h_obey : (fun (g : G) (i : r) ↦ f (c g i)) ∈ obeying (cocycleRelations ρ) B' ↔
+      c ∈ obeying (cocycleRelations ρ) B := by
+    rw [comp_mem_obeying_iff, mem_obeying]
+    refine forall₂_congr fun F _ ↦ ?_
+    simp only [map_eq_zero_iff f hf, funext_iff, Pi.zero_apply]
   rw [mem_ribetCocyclesIn_iff, mem_ribetCocyclesIn_iff]
-  refine and_congr (comp_mem_obeying_iff_of_injective f hf) (forall₂_congr fun θ _ ↦ ?_)
+  refine and_congr h_obey (forall₂_congr fun θ _ ↦ ?_)
   simp only [h_lc, map_eq_zero_iff f hf, funext_iff, Pi.zero_apply]
+
+/-- Every element of `K/O = Frac(O) / O` is killed by some nonzero `d ∈ O`. -/
+private lemma exists_smul_eq_zero_divisibleQuot [DVR O] (y : DivisibleQuot O) :
+    ∃ d : O, d ≠ 0 ∧ d • y = 0 := by
+  induction y using Submodule.Quotient.induction_on with | _ r =>
+  obtain ⟨d, s, hs⟩ := IsLocalization.exists_integer_multiple (nonZeroDivisors O) r
+  exact ⟨d, nonZeroDivisors.coe_ne_zero d, (Submodule.Quotient.mk_eq_zero _).2 (mem_one.2 ⟨s, hs⟩)⟩
+
+/-- Let `X` be a torsion module over a discrete valuation ring `O` with additive valuation `v`. If
+the `a`-torsion of `X` is not all of `X`, then it contains a copy of `O / a`, so its length is at
+least `v(a)`. -/
+private lemma addVal_le_length_torsionBy [DVR O] {X : Type} [AddCommGroup X] [Module O X] {a : O}
+    (hX : ∀ z : X, ∃ a' : O, a' ≠ 0 ∧ a' • z = 0) (h_ne : torsionBy O X a ≠ ⊤) :
+    addVal O a ≤ length O (torsionBy O X a) := by
+  obtain ⟨z, hz⟩ : ∃ z : X, a • z ≠ 0 := by simpa [eq_top_iff'] using h_ne
+  -- The annihilator of `z` is generated by some `b`, which does not divide `a`; so `b = a c`.
+  obtain ⟨b, hb⟩ : ∃ b : O, ∀ t : O, t • z = 0 ↔ b ∣ t :=
+    (IsPrincipalIdealRing.principal (Ideal.torsionOf O X z)).principal.imp fun b h_ann t ↦ by
+      rw [← Ideal.mem_torsionOf_iff, h_ann, Ideal.mem_span_singleton]
+  obtain ⟨c, rfl⟩ : a ∣ b := (ValuationRing.dvd_total a b).resolve_right fun h ↦ hz ((hb a).2 h)
+  have hc : c ≠ 0 := by
+    rintro rfl
+    simpa [hb] using hX z
+  -- The element `w = c z` is killed exactly by the multiples of `a`, so `t ↦ t w` embeds `O / a`.
+  let w : torsionBy O X a := ⟨c • z, by simp [smul_smul, hb]⟩
+  let mulW : O →ₗ[O] torsionBy O X a := LinearMap.toSpanSingleton O _ w
+  have h_ker : Ideal.span {a} = LinearMap.ker mulW := by
+    ext t
+    have h_smul : t • w = 0 ↔ a * c ∣ t * c := by simp [w, Subtype.ext_iff, smul_smul, hb]
+    simp [mulW, h_smul, Ideal.mem_span_singleton, mul_dvd_mul_iff_right hc]
+  rw [← length_quot_span_eq_addVal,
+    ((Submodule.quotEquivOfEq _ _ h_ker).trans mulW.quotKerEquivRange).length_eq]
+  exact length_le_of_injective _ (LinearMap.range mulW).injective_subtype
 
 /-- Let `u x` be a finite family of representations of `G` over a discrete valuation ring `O` with
 fraction field `K`. The cocycles of `ρ` with values in `K/O` that obey the linear relations among
@@ -417,6 +470,9 @@ lemma exists_smul_eq_zero_of_mem_ribetCocyclesIn [DVR O] [Fintype Y] {r : Type} 
     (hc : c ∈ ribetCocyclesIn u ρ (DivisibleQuot O)) : ∃ a : O, a ≠ 0 ∧ a • c = 0 := by
   classical
   obtain ⟨-, h_rel⟩ := (mem_ribetCocyclesIn_iff u).1 hc
+  have exists_d (y : DivisibleQuot O) : ∃ d : O, d ≠ 0 ∧ d • y = 0 :=
+    exists_smul_eq_zero_divisibleQuot y
+  choose d hd_ne hd using exists_d
   obtain ⟨s₀, z, hz⟩ : ∃ (s₀ : Finset G) (z : G → Empty ⊕ s₀ ⊕ (∅ : Finset G) → O),
       AreCoordinates u (ribetGenerators Empty.elim s₀ ∅) z :=
         exists_areCoordinates_ribetGenerators u Empty.elim ∅
@@ -431,53 +487,72 @@ lemma exists_smul_eq_zero_of_mem_ribetCocyclesIn [DVR O] [Fintype Y] {r : Type} 
       simp [map_sub, map_sum, Finsupp.linearCombination_single, ← h_g,
         Fintype.linearCombination_apply]
     simpa [map_sub, map_sum, Finsupp.linearCombination_single, sub_eq_zero] using h_rel _ hθ
-  obtain ⟨a, ha, h⟩ := exists_common_denominator
-    (fun p : (Empty ⊕ s₀ ⊕ (∅ : Finset G)) × r ↦ c (gen p.1) p.2)
-  refine ⟨a, ha, funext fun g ↦ funext fun k ↦ ?_⟩
+  let a : O := ∏ i : Empty ⊕ s₀ ⊕ (∅ : Finset G), ∏ k : r, d (c (gen i) k)
+  refine ⟨a, by simp [a, Finset.prod_ne_zero_iff, hd_ne], funext fun g ↦ funext fun k ↦ ?_⟩
   simp only [Pi.smul_apply, Pi.zero_apply, h_val g, Finset.sum_apply, Finset.smul_sum]
-  exact Finset.sum_eq_zero fun i _ ↦ by rw [smul_comm a, h (i, k), smul_zero]
+  refine Finset.sum_eq_zero fun i _ ↦ ?_
+  obtain ⟨e, he⟩ : ∃ e : O, a = d (c (gen i) k) * e :=
+    (Finset.dvd_prod_of_mem _ (Finset.mem_univ k)).trans
+      (Finset.dvd_prod_of_mem (fun i ↦ ∏ k : r, d (c (gen i) k)) (Finset.mem_univ i))
+  rw [smul_comm, he, mul_comm, mul_smul, hd, smul_zero, smul_zero]
 
-/-- Dividing by a nonzero element `a` identifies the Ribet cocycles modulo `a` that vanish on
-`T` and at `γ` with the `a`-torsion of the same cocycles in `Frac(O) / O`. In particular the two
-modules have equal length. -/
-lemma length_torsionBy_ribetCocyclesVanishingOn [DVR O] {r : Type} [Fintype r] [DecidableEq r]
-    (ρ : G →* Matrix r r O) (T : Set G) (γ : G) {a : O} (ha : a ≠ 0) :
-    length O (torsionBy O (ribetCocyclesVanishingOn u ρ (DivisibleQuot O) T γ) a) =
-      length O (ribetCocyclesVanishingOn u ρ (QuotSpan a) T γ) := by
-  let V := ribetCocyclesVanishingOn u ρ (DivisibleQuot O) T γ
-  let W := ribetCocyclesVanishingOn u ρ (QuotSpan a) T γ
+/-- From coefficients modulo powers of `p` to coefficients in `K/O = Frac(O) / O`. Let `u x` be a
+finite family of representations of `G` over `O`. Consider the cocycles `c` of `ρ` that vanish on
+`T` and at `γ` and have `∑ θ g • c g = 0` whenever `∑ θ g • (u x g - 1) = 0` for all `x`. It
+suffices to bound the length by `b` at the single level `a = p ^ (b + 1)`, where `p ≠ 0` is not a
+unit. Division by `a` maps the cocycles modulo `a` onto the `a`-torsion; as `v(a) > b`, this torsion
+is everything. No uniform bound over all truncation levels is needed. -/
+lemma length_ribetCocyclesVanishingOn_divisibleQuot_le [DVR O] [Fintype Y] {r : Type}
+    [Fintype r] [DecidableEq r] (ρ : G →* Matrix r r O) (T : Set G) (γ : G) {p : O} (hp : p ≠ 0)
+    (hp_unit : ¬IsUnit p) {b : ℕ}
+    (h_length_pow : length O (ribetCocyclesVanishingOn u ρ (QuotSpan (p ^ (b + 1))) T γ) ≤ b) :
+    length O (ribetCocyclesVanishingOn u ρ (DivisibleQuot O) T γ) ≤ b := by
+  set V : Submodule O (G → r → DivisibleQuot O) :=
+    ribetCocyclesVanishingOn u ρ (DivisibleQuot O) T γ
+  let a : O := p ^ (b + 1)
+  have ha : a ≠ 0 := pow_ne_zero _ hp
   let E : (G → r → QuotSpan a) →ₗ[O] G → r → DivisibleQuot O :=
     ((divQuot a).compLeft r).compLeft G
-  have hE : Function.Injective E := (divQuot_injective ha).comp_left.comp_left
-  have h_mem (c : G → r → QuotSpan a) : E c ∈ V ↔ c ∈ W := by
-    have h_zero (g : G) : (fun i ↦ divQuot a (c g i)) = 0 ↔ c g = 0 := by
-      simp [funext_iff, map_eq_zero_iff _ (divQuot_injective ha)]
-    change (fun g i ↦ divQuot a (c g i)) ∈ ribetCocyclesVanishingOn u ρ _ T γ ↔ _
-    simp only [W, mem_ribetCocyclesVanishingOn,
-      comp_mem_ribetCocyclesIn_iff u (divQuot_injective ha), h_zero]
-  let e := E.restrict fun z hz ↦ (h_mem z).2 hz
-  have he : Function.Injective e := fun _ _ h ↦ Subtype.ext (hE (congrArg Subtype.val h))
-  have hr : e.range = torsionBy O V a :=
-    range_restrict_compLeft_eq_torsionBy (divQuot a) (fun _ hy ↦ exists_divQuot_eq ha hy) h_mem
-  rw [← hr, ← (LinearEquiv.ofInjective e he).length_eq]
-
-/-- Let `u` be a finite family of representations over a discrete valuation ring `O`. If the
-length of the Ribet cocycles vanishing on `T` and at `γ` modulo `a ≠ 0` is strictly below
-`addVal O a`, the module modulo `a` and the module in `Frac(O) / O` have equal lengths. -/
-lemma length_ribetCocyclesVanishingOn_divisibleQuot_eq_of_lt [DVR O] [Fintype Y] {r : Type}
-    [Fintype r] [DecidableEq r] (ρ : G →* Matrix r r O) (T : Set G) (γ : G) {a : O} (ha : a ≠ 0)
-    (h_lt : length O (ribetCocyclesVanishingOn u ρ (QuotSpan a) T γ) < addVal O a) :
-    length O (ribetCocyclesVanishingOn u ρ (DivisibleQuot O) T γ) =
-      length O (ribetCocyclesVanishingOn u ρ (QuotSpan a) T γ) := by
-  let V := ribetCocyclesVanishingOn u ρ (DivisibleQuot O) T γ
-  have h_torsion (z : V) : ∃ d : O, d ≠ 0 ∧ d • z = 0 := by
-    obtain ⟨hc, -⟩ := (mem_ribetCocyclesVanishingOn u).1 z.property
-    obtain ⟨d, hd, hz⟩ := exists_smul_eq_zero_of_mem_ribetCocyclesIn u hc
-    exact ⟨d, hd, Subtype.ext hz⟩
-  have h_len := length_torsionBy_ribetCocyclesVanishingOn u ρ T γ ha
-  have h_top := torsionBy_eq_top_of_length_lt_addVal h_torsion (h_len.trans_lt h_lt)
-  change length O (torsionBy O V a) = _ at h_len
-  rwa [h_top, length_top] at h_len
+  -- The `a`-torsion of `V` is the image of the cocycles modulo `a`.
+  have h_le : (torsionBy O V a).map V.subtype ≤
+      (ribetCocyclesVanishingOn u ρ (QuotSpan a) T γ).map E := by
+    rintro _ ⟨⟨c, hcV⟩, hc_tors, rfl⟩
+    have hc_smul : a • c = 0 := congrArg Subtype.val ((mem_torsionBy_iff a _).1 hc_tors)
+    have exists_c' (g : G) (i : r) : ∃ x : QuotSpan a, divQuot a x = c g i :=
+      exists_divQuot_eq ha (congrFun₂ hc_smul g i)
+    choose c' hc' using exists_c'
+    have h_zero {g : G} (hg : c g = 0) : c' g = 0 :=
+      funext fun i ↦ divQuot_injective ha (by simp [hc', hg])
+    obtain ⟨h_obey, h_T, h_γ⟩ : c ∈ ribetCocyclesIn u ρ (DivisibleQuot O) ∧
+        (∀ g ∈ T, c g = 0) ∧ c γ = 0 := (mem_ribetCocyclesVanishingOn u).1 hcV
+    refine ⟨c', (mem_ribetCocyclesVanishingOn u).2
+      ⟨?_, fun g hg ↦ h_zero (h_T g hg), h_zero h_γ⟩, funext₂ hc'⟩
+    rw [← comp_mem_ribetCocyclesIn_iff u (divQuot_injective ha)]
+    simpa only [hc'] using h_obey
+  have h_length : length O (torsionBy O V a) ≤ b := by
+    rw [(Submodule.equivMapOfInjective V.subtype V.injective_subtype _).length_eq]
+    exact (length_le_of_le_map E _ h_le).trans h_length_pow
+  -- Every member of `V` is torsion and `v(a) ≥ b + 1`, so the `a`-torsion is all of `V`.
+  have h_torsion : ∀ w : V, ∃ a' : O, a' ≠ 0 ∧ a' • w = 0 := by
+    rintro ⟨c, hcV⟩
+    obtain ⟨h_obey, -⟩ := (mem_ribetCocyclesVanishingOn u).1 hcV
+    obtain ⟨a', ha', ha'c⟩ : ∃ a' : O, a' ≠ 0 ∧ a' • c = 0 :=
+      exists_smul_eq_zero_of_mem_ribetCocyclesIn u h_obey
+    exact ⟨a', ha', Subtype.ext ha'c⟩
+  have h_va : (b : ℕ∞) + 1 ≤ addVal O a := by
+    have h_one : 1 ≤ addVal O p := Order.one_le_iff_ne_zero.2 fun h_val_zero ↦
+      hp_unit (addVal_eq_zero_iff.1 h_val_zero)
+    calc (b : ℕ∞) + 1 = (b + 1 : ℕ) • (1 : ℕ∞) := by simp
+      _ ≤ (b + 1 : ℕ) • addVal O p := nsmul_le_nsmul_right h_one _
+      _ = addVal O a := (addVal_pow p (b + 1)).symm
+  have h_top : torsionBy O V a = ⊤ := by
+    by_contra h_ne
+    have h_cast : ((b + 1 : ℕ) : ℕ∞) ≤ b := by
+      rw [Nat.cast_succ]
+      exact h_va.trans ((addVal_le_length_torsionBy h_torsion h_ne).trans h_length)
+    exact absurd (Nat.cast_le.1 h_cast) (by omega)
+  rw [← length_top, ← h_top]
+  exact h_length
 
 /-- Ribet's lemma to first order, for any group and any discrete valuation ring. Let `u x` (`x : Y`)
 be a finite family of matrix representations of `G` over `O` and `L` an `O`-algebra; let `S` be an
@@ -640,6 +715,6 @@ lemma exists_isCommonRibetElement_addVal_le (u : Y → G →* Matrix σ σ O)
 
 end Lemma
 
-end New.Selmer
+end New.General.Selmer
 
 end RibetFirstOrder

@@ -52,7 +52,8 @@ See `New.Spanning.MainTerm.EnergyEstimate` for related work.
 
 noncomputable section
 
-namespace New.Floors
+namespace New.Tower.Floors
+open New.Floors
 
 open Matrix MeasureTheory Measure ENNReal Fintype FloorGroups ComplexConjugate InnerProductSpace
   PlaceData Finset Function RCLike Place
@@ -386,7 +387,7 @@ theorem Gauge.formMajorant_sq_le_of_hasDeepVector (hk : F.IsCut W) (hj : j ≤ �
       ∃ a : Fin 𝔰.ϱ, j ≤ a ∧ σ⁻¹ ≤ F.depth a (ρ * y) x := by
     have h_inner : ⟪W (ρ * y), W (ρ * y * x)⟫_ℂ ≠ 0 := by simpa [mul_assoc] using h_pair
     obtain ⟨near_p, near_q⟩ := hk.isNear_pair_of_pivot_ne_zero
-      (fun τ hτ ↦ (commute_weylRatio hτ).left_comm _)
+      (by intro τ hτ; simp [weylRatio, mul_assoc, weylElem_mul_left_comm hτ])
       (right_ne_zero_of_mul h_ne) hρ
     apply h_deep (ρ * y)
     exact ⟨h_inner, by simpa only [weylElem_mul_left_comm hρ] using near_p,
@@ -983,6 +984,6 @@ theorem Gauge.formIntegrandL1Norm_sq_le_of_heads (hk : F.IsCut W) (hj : j ≤ �
         exact le_of_eq (by simp only [weightedSquareProduct, weightedSquareIntegral, k₁, k₂,
           mul_assoc])
 
-end New.Floors
+end New.Tower.Floors
 
 end

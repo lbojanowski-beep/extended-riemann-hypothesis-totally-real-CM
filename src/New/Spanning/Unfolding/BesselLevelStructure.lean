@@ -3,7 +3,7 @@ module
 public import Mathlib.Topology.Algebra.Group.Units
 import TauCeti.Analysis.Matrix.IndefiniteUnitaryGroup
 public import Lib.Adelic.Adeles.LocalFactors
-public import New.Spanning.Unfolding.Setup
+public import New.Spanning.Unfolding.TowerSetup
 public import Lib.DiscreteSeries.Bruhat.FloorMeasures
 import Lib.Adelic.Adeles.StrongApproximation
 import Lib.Shimura.HeckeTower.HeckeData
@@ -65,7 +65,8 @@ noncomputable section
   the character of `𝖴` at infinity in terms of the finite character.
 -/
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 
 open NumberField Matrix Complex Circle Finset Real Prod Floors.FloorGroups
 
@@ -73,7 +74,7 @@ variable {E : Type} [Field E] [CMType E]
   {𝔰 : Shape} {S : Filling E 𝔰} {R R' : Type} [CommRing R] [CommRing R']
 
 attribute [local aesop simp] selfDualChar ideleM splitGram middleGram latticeMiddleGram
-  besselLatticeBasis BesselIndex.level
+  besselLatticeBasis BesselIndex.level diagEntries diagU latticeBasis
 
 /-! ### Change of ring and of basis in the Bessel groups -/
 
@@ -94,6 +95,9 @@ lemma _root_.Membership.mem.map_mem_agreeWithOneOn (f : R →+* R')
     GeneralLinearGroup.map f γ.val ∈ agreeWithOneOn r R' hr := by
   aesop (add simp [Subgroup.mem_subgroupOf, Matrix.one_apply])
 
+variable (S) in
+lemma isUnit_natCast_N : IsUnit (S.N : E) := (Nat.cast_ne_zero.2 S.N_prime.ne_zero).isUnit
+
 /-- The rational Gram matrix `S.ratMiddle E` of the middle space is hermitian and invertible. -/
 instance : Floors.IsHermitianUnit (S.ratMiddle E) where
   conjTranspose_eq := by aesop (add simp fromBlocks_conjTranspose)
@@ -106,7 +110,34 @@ lemma toLatticeBasis_mem_besselU {x : S.G (𝔸f E)} : S.toLatticeBasis x ∈ be
   -- are block triangular.
   obtain ⟨h_tri, h_inv_tri⟩ : S.latticeBasis.val.BlockTriangular BesselIndex.level ∧
       (S.latticeBasis⁻¹).val.BlockTriangular BesselIndex.level := by
-    aesop (add simp [BlockTriangular, Matrix.one_apply])
+    have h_lat (i j : 𝔰.BesselIndex) (hij : BesselIndex.level j < BesselIndex.level i) :
+        (besselLatticeBasis 𝔰 S.piN).val i j = 0 := by
+      rcases i with a | (k | ⟨⟩) | a <;> rcases j with b | (l | ⟨⟩) | b <;>
+        simp [besselLatticeBasis, BesselIndex.level, Matrix.one_apply] at hij ⊢ <;>
+        omega
+    have h_lat_inv (i j : 𝔰.BesselIndex) (hij : BesselIndex.level j < BesselIndex.level i) :
+        ((besselLatticeBasis 𝔰 S.piN)⁻¹).val i j = 0 := by
+      change (besselLatticeBasis 𝔰 S.piN).inv i j = 0
+      rcases i with a | (k | ⟨⟩) | a <;> rcases j with b | (l | ⟨⟩) | b <;>
+        simp [besselLatticeBasis, BesselIndex.level, Matrix.one_apply] at hij ⊢ <;>
+        omega
+    constructor
+    · intro i j hij
+      have h_diag : S.diagU.val = Matrix.diagonal fun k ↦ (S.diagEntries k).val := rfl
+      have h_entry : (S.latticeBasis : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E)) i j =
+          (besselLatticeBasis 𝔰 S.piN : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E)) i j *
+            (S.diagEntries j).val := by
+        rw [latticeBasis, Units.val_mul, h_diag, Matrix.mul_diagonal]
+      rw [h_entry, h_lat i j hij, zero_mul]
+    · intro i j hij
+      have h_inv_diag : (S.diagU⁻¹).val = Matrix.diagonal fun k ↦ (S.diagEntries k)⁻¹.val := rfl
+      have h_mul : S.latticeBasis⁻¹ = S.diagU⁻¹ * (besselLatticeBasis 𝔰 S.piN)⁻¹ := by
+        simp [latticeBasis, _root_.mul_inv_rev]
+      have h_entry : (S.latticeBasis⁻¹).val i j =
+          (S.diagEntries i)⁻¹.val * ((besselLatticeBasis 𝔰 S.piN)⁻¹).val i j := by
+        rw [h_mul, Units.val_mul, h_inv_diag, Matrix.diagonal_mul]
+      change (S.latticeBasis⁻¹).val i j = 0
+      rw [h_entry, h_lat_inv i j hij, mul_zero]
   refine ⟨fun hx ↦ ?_, fun hx ↦ conj_mem_unitriangular h_tri hx.out⟩
   have h_eq : S.latticeBasis⁻¹⁻¹ * (S.toLatticeBasis x).val * S.latticeBasis⁻¹ = x.val := by
     simp [toLatticeBasis, mul_assoc]
@@ -130,18 +161,84 @@ lemma ratToFin_mem_besselU_iff {γ : S.G E} : S.ratToFin γ ∈ besselU ↔ γ �
 /-- The inclusion `S.inclHFin` of the finite adelic points of the unitary group of `X₀` lands in
 `besselH`, the isometries that fix the basis vectors outside `κ`. -/
 lemma inclHFin_mem_besselH (k : U 1) : S.inclHFin k ∈ besselH := by
-  simp [besselLatticeBasis, floorGroup, inclHFin, toLatticeBasis, Subgroup.mem_subgroupOf,
-    val_toBesselH_apply_coe, fromBlocks_multiply, fromCols_mul_fromBlocks, Matrix.one_apply]
+  have h_conj :
+      (S.inclHFin k).val.val =
+        S.diagU⁻¹.val *
+          ((besselLatticeBasis 𝔰 S.piN)⁻¹.val * (toBesselH 𝔰 (S.N : 𝔸f E) k).val.val *
+            (besselLatticeBasis 𝔰 S.piN).val) *
+          S.diagU.val := by
+    simp [inclHFin, toLatticeBasis, latticeBasis, _root_.mul_inv_rev, Matrix.mul_assoc]
+  have h_mid :
+      (besselLatticeBasis 𝔰 S.piN)⁻¹.val * (toBesselH 𝔰 (S.N : 𝔸f E) k).val.val *
+          (besselLatticeBasis 𝔰 S.piN).val =
+        fromBlocks 1 0 0 (fromBlocks
+          ((middleInclusionMatrix 𝔰 S.piN).fromCols (fromRows 0 1) * fromBlocks k.val.val 0 0 1 *
+            fromBlocks (scaleAt (star S.piN⁻¹.val) 𝔰.k₀) 0
+              (of fun x j ↦ if j = 𝔰.k₀ then star S.piN⁻¹.val * S.piN⁻¹.val else 0) 1)
+          0 0 1) := by
+    simp [besselLatticeBasis, val_toBesselH_apply_coe, fromBlocks_multiply,
+      fromCols_mul_fromBlocks]
+  have h_diag_inv : S.diagU⁻¹.val = Matrix.diagonal fun i ↦ (S.diagEntries i)⁻¹.val := rfl
+  have h_diag : S.diagU.val = Matrix.diagonal fun i ↦ (S.diagEntries i).val := rfl
+  intro i j hij
+  change (S.inclHFin k).val.val i j = _
+  rw [h_conj, h_mid, h_diag_inv, h_diag, Matrix.mul_diagonal, Matrix.diagonal_mul]
+  rcases i with a | (i | ⟨⟩) | a <;> rcases j with b | (j | ⟨⟩) | b <;>
+    simp only [floorOf] at hij <;>
+    simp_all [diagEntries, fromCols_mul_fromBlocks,
+      Matrix.one_apply, mul_assoc, ← mul_pow, S.uFin.inv_mul]
 
 /-- The image of `S.inclHFin`, the inclusion of the finite adelic points of the unitary group of
 `X₀ = span κ` in the lattice basis, is the group `besselH` of isometries that fix the basis vectors
 outside `κ`. -/
 lemma range_inclHFin : S.inclHFin.range = besselH := by
   refine le_antisymm (Set.range_subset_iff.2 inclHFin_mem_besselH) fun x hx ↦ ?_
-  -- In rational coordinates `x` still fixes the basis vectors outside `κ`, as `S.latticeBasis` and
-  -- its inverse do (the two goals left by `mul_mem`), so it comes from `toBesselH`.
+  have h_lat : ∀ i j : 𝔰.BesselIndex, floorOf j < 𝔰.n →
+      (besselLatticeBasis 𝔰 S.piN).val i j =
+        (1 : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E)) i j := by
+    intro i j hij
+    rcases i with a | (k | ⟨⟩) | a <;> rcases j with b | (l | ⟨⟩) | b <;>
+      simp [floorOf, besselLatticeBasis, Matrix.one_apply] at hij ⊢
+  have h_lat_inv : ∀ i j : 𝔰.BesselIndex, floorOf j < 𝔰.n →
+      (besselLatticeBasis 𝔰 S.piN)⁻¹.val i j =
+        (1 : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E)) i j := by
+    intro i j hij
+    change (besselLatticeBasis 𝔰 S.piN).inv i j = _
+    rcases i with a | (k | ⟨⟩) | a <;> rcases j with b | (l | ⟨⟩) | b <;>
+      simp [floorOf, besselLatticeBasis, Matrix.one_apply] at hij ⊢
   have h_mem : S.toLatticeBasis.symm x ∈ besselH := by
-    apply mul_mem (mul_mem _ hx.out) <;> aesop (add simp Matrix.one_apply)
+    have h_conj : (S.toLatticeBasis.symm x).val.val =
+        (besselLatticeBasis 𝔰 S.piN).val * (S.diagU.val * x.val.val * S.diagU⁻¹.val) *
+          (besselLatticeBasis 𝔰 S.piN)⁻¹.val := by
+      simp [toLatticeBasis, latticeBasis, _root_.mul_inv_rev, Matrix.mul_assoc]
+    have h_inner : ∀ i j : 𝔰.BesselIndex, floorOf j < 𝔰.n →
+        (S.diagU.val * x.val.val * S.diagU⁻¹.val) i j =
+          (1 : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E)) i j := by
+      intro i j hij
+      have hD : S.diagU.val = Matrix.diagonal fun k ↦ (S.diagEntries k).val := rfl
+      have hD_inv : (S.diagU⁻¹).val = Matrix.diagonal fun k ↦ (S.diagEntries k)⁻¹.val := rfl
+      rw [hD, hD_inv, Matrix.mul_diagonal, Matrix.diagonal_mul]
+      by_cases hij_eq : i = j
+      · subst hij_eq
+        have hx_diag : x.val.val i i = 1 := by simpa [Matrix.one_apply] using hx.out i i hij
+        rw [hx_diag, Matrix.one_apply_eq, mul_one, Units.mul_inv]
+      · have hx_off : x.val.val i j = 0 := by simpa [Matrix.one_apply, hij_eq] using hx.out i j hij
+        rw [hx_off, Matrix.one_apply_ne hij_eq, mul_zero, zero_mul]
+    intro i j hij
+    change (S.toLatticeBasis.symm x).val.val i j = _
+    rw [h_conj]
+    have h1 : ∀ a b : 𝔰.BesselIndex, floorOf b < 𝔰.n →
+        ((besselLatticeBasis 𝔰 S.piN).val * (S.diagU.val * x.val.val * S.diagU⁻¹.val)) a b =
+          (1 : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E)) a b := by
+      intro a b hab
+      change ∑ k, (besselLatticeBasis 𝔰 S.piN).val a k *
+          (S.diagU.val * x.val.val * S.diagU⁻¹.val) k b = _
+      rw [Finset.sum_eq_single b (fun k _ hkb ↦ by rw [h_inner k b hab, one_apply_ne hkb, mul_zero])
+        (by simp), h_inner b b hab, one_apply_eq, mul_one, h_lat a b hab]
+    change ∑ k, ((besselLatticeBasis 𝔰 S.piN).val * (S.diagU.val * x.val.val * S.diagU⁻¹.val)) i k *
+        (besselLatticeBasis 𝔰 S.piN)⁻¹.val k j = _
+    rw [Finset.sum_eq_single j (fun k _ hkj ↦ by rw [h_lat_inv k j hij, one_apply_ne hkj, mul_zero])
+      (by simp), h_lat_inv j j hij, one_apply_eq, mul_one, h1 i j hij]
   obtain ⟨k, hk⟩ : ∃ k : Gf E 𝔰.κ, S.toLatticeBasis.symm x = toBesselH 𝔰 (S.N : 𝔸f E) k :=
     exists_eq_toBesselH h_mem (by simp [← piN_mul_star])
   exact ⟨k, S.toLatticeBasis.eq_symm_apply.1 hk.symm⟩
@@ -161,8 +258,6 @@ Its columns form a basis of hΛ₀, where Λ₀ is the lattice spanned by the co
 noncomputable def classBasis (c : S.Classes) : GL 𝔰.BesselIndex (𝔸f E) :=
   (toBesselH 𝔰 (S.N : 𝔸f E) c.out).val * S.latticeBasis
 
-/-- The class basis is the lattice basis times the class representative:
-`classBasis c = S.latticeBasis * S.classRep c`. -/
 lemma classBasis_eq_latticeBasis_mul_classRep (c : S.Classes) :
     classBasis c = S.latticeBasis * (S.classRep c).val := by
   simp [classBasis, classRep, inclHFin, toLatticeBasis, mul_assoc]
@@ -206,19 +301,55 @@ lemma termsOver.inv {c : S.Classes} {s : S.ResidueGL} {c' : S.Classes} {γ : S.G
 
 /-- Let `u` be an adelic point of the unitary group of the filling data `S`, and let
 `σ = simpleRootSum` be the sum of the entries just above the diagonal on the frame e₁, …, e_ϱ, z.
-The value of `σ` at `S.adelicToFin u`, the finite part of `u` written in the lattice basis, is the
-finite part (the second component) of the adele `σ(u)`. -/
+The value of `σ` at `S.adelicToFin u`, the finite part of `u` written in the lattice basis, is
+`u_f⁻¹` times the finite part (the second component) of the adele `σ(u)`. -/
 @[local simp]
 lemma simpleRootSum_adelicToFin (u : S.G (𝔸 E)) :
-    simpleRootSum (S.adelicToFin u) = (simpleRootSum u).2 := by
-  -- Conjugation by the lattice basis does not change the entries just above the diagonal.
+    simpleRootSum (S.adelicToFin u) = S.uFin⁻¹.val * (simpleRootSum u).2 := by
+  -- Conjugation by the lattice basis multiplies each entry just above the diagonal by `u_f⁻¹`.
   have h_entry (a : Fin 𝔰.ϱ) :
       (S.adelicToFin u).val (𝔰.besselFrame a.castSucc) (𝔰.besselFrame a.succ) =
-        (u.val (𝔰.besselFrame a.castSucc) (𝔰.besselFrame a.succ)).2 := by
-    cases a.succ using Fin.lastCases <;>
-      simp [adelicToFin, besselLatticeBasis, Matrix.mul_apply, U.map, toLatticeBasis,
-        Matrix.one_apply]
-  simp only [simpleRootSum, snd_sum, h_entry]
+        S.uFin⁻¹.val * (u.val (𝔰.besselFrame a.castSucc) (𝔰.besselFrame a.succ)).2 := by
+    let uFin : S.G (𝔸f E) := S.toLatticeBasis.symm (S.adelicToFin u)
+    have h_uFin (i j : 𝔰.BesselIndex) : uFin.val.val i j = (u.val i j).2 := by
+      simp [uFin, adelicToFin, U.map]
+    have h_conj :
+        (S.adelicToFin u).val.val =
+          S.diagU⁻¹.val *
+            ((besselLatticeBasis 𝔰 S.piN)⁻¹.val * uFin.val.val * (besselLatticeBasis 𝔰 S.piN).val) *
+            S.diagU.val := by
+      have h_symm : S.adelicToFin u = S.toLatticeBasis uFin := (S.toLatticeBasis.apply_symm_apply _).symm
+      rw [h_symm]
+      simp [toLatticeBasis, latticeBasis, _root_.mul_inv_rev, Matrix.mul_assoc]
+    have h_diag_inv : S.diagU⁻¹.val = Matrix.diagonal fun k ↦ (S.diagEntries k)⁻¹.val := rfl
+    have h_diag : S.diagU.val = Matrix.diagonal fun k ↦ (S.diagEntries k).val := rfl
+    have h_diff : (𝔰.ϱ - (a.val + 1) : ℕ) + 1 = 𝔰.ϱ - a.val := by omega
+    have h_mid :
+        ((besselLatticeBasis 𝔰 S.piN)⁻¹.val * uFin.val.val * (besselLatticeBasis 𝔰 S.piN).val)
+            (𝔰.besselFrame a.castSucc) (𝔰.besselFrame a.succ) =
+          (u.val (𝔰.besselFrame a.castSucc) (𝔰.besselFrame a.succ)).2 := by
+      cases a.succ using Fin.lastCases <;>
+        simp [besselLatticeBasis, Matrix.mul_apply, Matrix.one_apply, besselFrame_castSucc, h_uFin]
+    rw [h_conj, h_diag_inv, h_diag, Matrix.mul_diagonal, Matrix.diagonal_mul, h_mid]
+    set c : 𝔸f E := (u.val (𝔰.besselFrame a.castSucc) (𝔰.besselFrame a.succ)).2
+    by_cases ha : a.val + 1 = 𝔰.ϱ
+    · have ha_last : a.succ = Fin.last 𝔰.ϱ := Fin.ext ha
+      have ha_sub : 𝔰.ϱ - a.val = 1 := by omega
+      simp [diagEntries, besselFrame_castSucc, ha_last, ha_sub, c]
+    · have hb_lt : a.val + 1 < 𝔰.ϱ := Nat.lt_of_le_of_ne a.isLt ha
+      let b : Fin 𝔰.ϱ := ⟨a.val + 1, hb_lt⟩
+      have hb_eq : a.succ = b.castSucc := Fin.ext rfl
+      have hb_val : 𝔰.ϱ - b.val = 𝔰.ϱ - (a.val + 1) := rfl
+      have h_inv : S.uFin⁻¹.val * S.uFin.val = 1 := by
+        rw [← Units.val_mul, inv_mul_cancel, Units.val_one]
+      simp only [diagEntries, besselFrame_castSucc, hb_eq, Sum.elim_inl, hb_val, ← h_diff]
+      rw [← inv_pow, Units.val_pow_eq_pow_val, Units.val_pow_eq_pow_val, pow_succ']
+      calc
+        S.uFin⁻¹.val * S.uFin⁻¹.val ^ (𝔰.ϱ - (a.val + 1)) * c *
+            S.uFin.val ^ (𝔰.ϱ - (a.val + 1))
+          = S.uFin⁻¹.val * c * (S.uFin⁻¹.val * S.uFin.val) ^ (𝔰.ϱ - (a.val + 1)) := by ring
+        _ = S.uFin⁻¹.val * c := by rw [h_inv, one_pow, mul_one]
+  simp only [simpleRootSum, snd_sum, h_entry, Finset.mul_sum]
 
 /-- The sum of the entries just above the diagonal on the frame commutes with the embedding of
 `E` in the adeles. -/
@@ -227,7 +358,6 @@ lemma simpleRootSum_ratToAdelic (u : S.G E) :
     simpleRootSum (S.ratToAdelic u) = ↑(simpleRootSum u) :=
   (map_sum (toAdele (E := E)) _ _).symm
 
-/-- The self-dual character on finite adeles has complex norm identically equal to 1. -/
 @[simp]
 lemma norm_selfDualChar {x : 𝔸f E} : ‖S.selfDualChar x‖ = 1 := norm_coe _
 
@@ -244,7 +374,7 @@ variable (S) in
 /-- For adelic `x` and an infinite place `v`, `simpleRootSum (S.adelicToInf x v)` is the sum of the
 entries just above the diagonal of the block on `(e_0, …, e_{ϱ-1}, z)` of the rescaled `v`-component
 of `x`. It equals `-2πi` times the `v`-component of `-simpleRootSum x / (M ϖ)`. Here `M = S.M` is
-the level and `ϖ = S.deltaE` generates the different of `E`. -/
+the level and `ϖ = S.deltaE` is the global purely imaginary different element. -/
 lemma simpleRootSum_adelicToInf (x : S.G (𝔸 E)) (v : InfinitePlace E) :
     simpleRootSum (S.adelicToInf x v) =
       -π * 2 * .I * (toAdele (-(S.M * S.deltaE : E)⁻¹) * simpleRootSum x).1 v := by
@@ -263,23 +393,53 @@ variable (S) in
 …, e_ϱ, z, let `x` be an adelic point, and let `c_v = σ (S.adelicToInf x v)` be the value of `σ` at
 the component of `x` at `v`, written in the basis rescaled by `S.basisScale v`. Let `ψ` be the
 standard character of the adeles and `ψ_f` its finite part, `M = S.M` the level, the product of the
-two primes `S.levelPrime i`, and `ϖ = S.deltaE` the generator of the different of `E`. The product
-of the numbers `wave c_v = exp (c_v - c̄_v)` over the infinite places is `ψ(-σ(x) / (M ϖ))` divided
-by `S.unipotentChar x_f = ψ_f(-σ(x_f) / (M ϖ))`, where `x_f = S.adelicToFin x` is the finite part of
-`x`; that is, it is the archimedean factor of `ψ(-σ(x) / (M ϖ))`. -/
+two primes `S.levelPrime i`, and `ϖ = S.deltaE` = `u_f · δ_f`. The product of `wave c_v = exp (c_v - c̄_v)`
+over the infinite places is `ψ(-σ(x) / (M ϖ))` divided by `S.unipotentChar x_f = ψ_f(-σ(x_f) / (M δ_f))`,
+where `x_f = S.adelicToFin x` has `σ(x_f) = u_f⁻¹ σ(x)_f`. -/
 lemma prod_wave_simpleRootSum_adelicToInf (x : S.G (𝔸 E)) :
     ∏ v : InfinitePlace E, wave (simpleRootSum (S.adelicToInf x v)) =
       New.stdAddChar E (toAdele (-(S.M * S.deltaE : E)⁻¹) * simpleRootSum x) /
         S.unipotentChar (S.adelicToFin x) := by
   set z : 𝔸 E := toAdele (-(S.M * S.deltaE : E)⁻¹) * simpleRootSum x with hz
-  -- The finite factor of `ψ(z)` is `unipotentChar`, so the quotient is the archimedean factor.
+  -- The finite factor of `ψ(z)` is `unipotentChar`, via `u_f * δ_f = ϖ`.
   have h_fin : S.unipotentChar (S.adelicToFin x) = ψf E z.2 := by
-    have h_arg : z.2 = algebraMap E (𝔸f E) (-(S.deltaE : E)⁻¹) *
-        (algebraMap E (𝔸f E) (S.M : E)⁻¹ * (simpleRootSum x).2) := by
-      rw [← mul_assoc, ← map_mul, neg_mul, ← mul_inv, mul_comm (S.deltaE : E)]
-      rfl -- the finite component of a product of adeles is the product of the finite components
+    have hM_ne : (S.M : E) * S.deltaE.val ≠ 0 := by
+      have hM : (S.M : E) ≠ 0 := by simp [Nat.Prime.ne_zero]
+      exact mul_ne_zero hM S.deltaE_ne_zero
+    have h_inv_eq :
+        -S.deltaFin⁻¹.val * (S.ideleM⁻¹.val * S.uFin⁻¹.val) =
+          algebraMap E (𝔸f E) (-(S.M * S.deltaE : E)⁻¹) := by
+      let unitE : (𝔸f E)ˣ :=
+        ⟨algebraMap E (𝔸f E) (S.M * S.deltaE.val),
+          algebraMap E (𝔸f E) ((S.M * S.deltaE.val)⁻¹),
+          by rw [← map_mul, mul_inv_cancel₀ hM_ne, map_one],
+          by rw [← map_mul, inv_mul_cancel₀ hM_ne, map_one]⟩
+      refine unitE.isUnit.mul_right_cancel ?_
+      have h_unitE_val : unitE.val = S.ideleM.val * S.uFin.val * S.deltaFin.val := by
+        simp [unitE, ideleM, map_mul, mul_assoc, S.uFin_mul_deltaFin]
+      have h_unitE_inv : unitE⁻¹.val = algebraMap E (𝔸f E) ((S.M * S.deltaE.val)⁻¹) := rfl
+      calc
+        (-S.deltaFin⁻¹.val * (S.ideleM⁻¹.val * S.uFin⁻¹.val)) * unitE.val
+          = -(S.deltaFin⁻¹.val * S.deltaFin.val) * (S.ideleM⁻¹.val * S.ideleM.val) *
+              (S.uFin⁻¹.val * S.uFin.val) := by
+            rw [h_unitE_val]
+            ring
+        _ = -1 := by simp
+        _ = -(unitE⁻¹.val * unitE.val) := by rw [unitE.inv_mul]
+        _ = algebraMap E (𝔸f E) (-(S.M * S.deltaE : E)⁻¹) * unitE.val := by
+            rw [map_neg, ← h_unitE_inv, neg_mul]
+    have h_arg :
+        -S.deltaFin⁻¹.val * (S.ideleM⁻¹.val * simpleRootSum (S.adelicToFin x)) = z.2 := by
+      calc
+        -S.deltaFin⁻¹.val * (S.ideleM⁻¹.val * simpleRootSum (S.adelicToFin x))
+          = (-S.deltaFin⁻¹.val * (S.ideleM⁻¹.val * S.uFin⁻¹.val)) * (simpleRootSum x).2 := by
+            rw [S.simpleRootSum_adelicToFin x]
+            ring
+        _ = algebraMap E (𝔸f E) (-(S.M * S.deltaE : E)⁻¹) * (simpleRootSum x).2 := by
+            rw [h_inv_eq]
+        _ = z.2 := rfl
     have h_coe (t : Circle) : Circle.coeHom t = (t : ℂ) := rfl
-    simp [h_arg, unipotentChar, selfDualChar, ideleM, h_coe]
+    simp [← h_arg, unipotentChar, selfDualChar, h_coe]
   -- With `c = -2πi z_v` one has `c - c̄ = -2πi · 2 Re z_v`.
   have h_arch (v : InfinitePlace E) : wave (simpleRootSum (S.adelicToInf x v)) =
       Complex.exp (↑(2 * π * -(2 * (z.1 v).re)) * .I) := by
@@ -339,7 +499,7 @@ lemma besselFn_ratToInf_mul {γ : S.G E} {side : FullOrCut} (hγ : γ ∈ bessel
   rw [h_inv, ← prod_wave_simpleRootSum_ratToInf]
   exact besselFn_adelicToInf_mul_eq_prod_wave_smul (hγ.map_mem_agreeWithOneOn _) y
 
-end New.Filling
+end New.Tower.Filling
 
 /-!
 ## Unimodularity of the lattice form and Eichler maps in 𝖴
@@ -351,7 +511,7 @@ The basis is `e₁, …, e_ϱ`, a basis of the middle space ending in `z`, and `
 is `f = (e₁, …, e_ϱ, z)`, and `h(x, y)` is `xᴴ J y`.
 -/
 
-namespace New
+namespace New.Tower
 
 open scoped Classical in
 /-- The weight of a head `p 0, …, p (i - 1)` at the finite places: the product over `l < i` of the
@@ -449,7 +609,7 @@ lemma exists_mem_besselU_eq_eichlerMap {v : 𝔰.BesselIndex → A} [hJ : IsHerm
       obtain h | h := h_low b b le_rfl <;> simp [h]
     simp [hx, splitGram, mulVec, dotProduct, Matrix.one_apply, h_term]
   have hς : ς + star ς = star v ⬝ᵥ T.splitGram *ᵥ v := by
-    simp [ς, IsHermitian.star_dotProduct_mulVec_comm hJ.conjTranspose_eq, ← add_mul]
+    simp [ς, Matrix.IsHermitian.star_dotProduct_mulVec_comm hJ.conjTranspose_eq, ← add_mul]
   obtain ⟨u, hu⟩ := exists_unitary_eq_eichlerMap hJ.conjTranspose_eq hxx hvx hς
   refine ⟨u, ?_, ?_, hu⟩
   · -- block by block, the entries on and below the diagonal are those of `1`, by `h_low`
@@ -468,7 +628,7 @@ lemma exists_mem_besselU_eq_eichlerMap {v : 𝔰.BesselIndex → A} [hJ : IsHerm
     simp only [simpleRootSum, h_entry]
     simp [dotProduct, sum_univ_succ, mul_sum, init, mul_assoc]
 
-end New
+end New.Tower
 
 /-!
 ## The idele M, the self-dual character and the level subgroup K(M)
@@ -477,7 +637,8 @@ The global data `S` are translated into the terms of the abstract local theory o
 `Ô E ⊆ 𝔸f E` of integral and all finite adeles.
 -/
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 
 open Matrix Circle intGL Floors IsHermitianUnit
 
@@ -575,20 +736,12 @@ lemma ideleM_val : S.ideleM.val = S.M := by simp [ideleM]
 lemma ideleM_mem : (S.ideleM : 𝔸f E) ∈ Ô E := by simp [ideleM, mul_mem]
 
 /-- The ring `Ô E` of integral finite adeles is self-dual for the character
-`S.selfDualChar : x ↦ ψ_f(-x / ϖ)`, where `ψ_f` is the finite part of the standard additive
-character and `ϖ` is the chosen generator of the different of `E`: the character is trivial on
-`Ô E * a` iff `a` is integral. -/
+`S.selfDualChar : x ↦ ψ_f(−δ_f⁻¹ x)`, where `ψ_f` is the finite part of the standard additive
+character and `δ_f = S.deltaFin` generates the different ideal in the finite adeles: the character is
+trivial on `Ô E * a` iff `a` is integral. -/
 lemma forall_selfDualChar_mul_eq_one_iff (a : 𝔸f E) :
     (∀ r : Ô E, S.selfDualChar (r * a) = 1) ↔ a ∈ Ô E := by
-  rw [show (∀ r : Ô E, S.selfDualChar (r * a) = 1) ↔
-      ∀ r ∈ Ô E, ψf E (r * (algebraMap E (𝔸f E) (-(S.deltaE : E)⁻¹) * a)) = 1 by
-    simp [selfDualChar, mul_left_comm, map_eq_one_iff coeHom @Circle.ext],
-    forall_ψf_mul_eq_one_iff, S.span_deltaE]
-  -- The different is generated by `ϖ`, which cancels the factor `ϖ⁻¹`.
-  simp only [Ideal.mem_span_singleton', forall_exists_index, forall_apply_eq_imp_iff,
-    ← mul_assoc, ← map_mul]
-  simp [← IsScalarTower.algebraMap_apply]
-  exact ⟨fun h ↦ by simpa using h 1, fun ha r ↦ mul_mem (coe_mem_Ô r) ha⟩
+  simpa [selfDualChar, map_eq_one_iff coeHom @Circle.ext, mul_left_comm] using S.selfDual_deltaFin a
 
 lemma selfDualChar_eq_one_of_mem (x : 𝔸f E) (hx : x ∈ Ô E) : S.selfDualChar x = 1 := by
   simpa using (S.forall_selfDualChar_mul_eq_one_iff x).2 hx 1
@@ -639,7 +792,7 @@ lemma principalLevel_eq_unitaryLevel :
   rintro _ ⟨k, hk, rfl⟩
   exact ⟨k.property, (S.reduction_eq_one_iff k).1 hk⟩
 
-end New.Filling
+end New.Tower.Filling
 
 /-!
 ## Strong approximation for 𝖴, rational terms of given reduction, and freeness
@@ -651,7 +804,7 @@ end New.Filling
 
 section UnipotentApproximation
 
-open NumberField Matrix Subgroup Fintype Set New Floors TraceOne Fact IsHermitianUnit FloorGroups
+open NumberField Matrix Subgroup Fintype Set New New.Tower Floors TraceOne Fact IsHermitianUnit FloorGroups
   Function RingHom
 
 section Density
@@ -659,12 +812,21 @@ section Density
 variable {E : Type} [Field E] [NumberField E] [IsCMField E] {𝔰 : Shape}
 
 /-- The element `1 / 2` of the finite adeles has trace one. -/
-noncomputable instance : TraceOne (𝔸f E) where
+noncomputable instance _root_.New.Tower.instTraceOne𝔸f : TraceOne (𝔸f E) where
   element := (2⁻¹ : E)
   element_add_star := by norm_num [← map_add]
 
+/-- The Heisenberg element `heisenbergElem a p` of floor `a` over the finite adeles is a continuous
+function of its parameter `p`, a pair of a vector and a skew element. -/
+lemma New.Tower.continuous_heisenbergElem_finAdele {T : 𝔰.Form (𝔸f E)} [IsHermitianUnit T.splitGram]
+    (a : Fin 𝔰.ϱ) : Continuous (heisenbergElem (T := T) a) := by
+  rw [(Matrix.unitaryGroupOf.isClosedEmbedding_val isUnit).continuous_iff]
+  simp only [comp_def, heisenbergElem, eichlerMap, star_neg, mulVec_mulVec, Pi.star_single,
+    star_one, single_vecMul, one_smul, U.val_of_coe]
+  fun_prop
+
 /-- The skew elements `t - t̄` with `t ∈ E` are dense in the skew finite adeles. -/
-lemma New.denseRange_skewPart_algebraMap :
+lemma New.Tower.denseRange_skewPart_algebraMap :
     DenseRange fun t : E ↦ skewPart (algebraMap E (𝔸f E) t) := by
   -- A skew element `β` is the skew part of `τ β`, as `τ + τ̄ = 1`.
   have h_onto : Surjective (skewPart : 𝔸f E → skewAdjoint (𝔸f E)) :=
@@ -678,7 +840,7 @@ index of a hyperbolic pair (e_a, e*_a). Let `v` be a vector on the basis indices
 e*_a ↦ e*_a + v + (β - h(v, v) / 2) e_a. The map from rational to finite adelic isometries sends the
 element for `T` with parameter `(v, skewPart t)`, where `skewPart t = t - t̄`, to the element for
 `T'` whose parameter is the image of `(v, t - t̄)` in `𝔸f E`. -/
-lemma New.map_heisenbergElem_finAdele {T : 𝔰.Form E} [IsHermitianUnit T] {T' : 𝔰.Form (𝔸f E)}
+lemma New.Tower.map_heisenbergElem_finAdele {T : 𝔰.Form E} [IsHermitianUnit T] {T' : 𝔰.Form (𝔸f E)}
     [IsHermitianUnit T'.splitGram] (hT : T.splitGram.map (↑) = T'.splitGram) (a : Fin 𝔰.ϱ)
     (v : {i : 𝔰.BesselIndex // a + 1 ≤ floorOf i} → E) (t : E) :
     (U.map (algebraMap E (𝔸f E)) (h := hT)) (heisenbergElem (T := T) a (v, skewPart t)) =
@@ -693,7 +855,7 @@ lemma New.map_heisenbergElem_finAdele {T : 𝔰.Form E} [IsHermitianUnit T] {T' 
 planes and a middle block. Let `T` be an invertible hermitian middle block over `E`, and `T'` one
 over the finite adeles whose Gram matrix is the image of that of `T`. Then 𝖴(𝔸_f) lies in the
 closure of the image of 𝖴(E). -/
-lemma New.besselU_dense {T : 𝔰.Form E} [IsHermitianUnit T] {T' : 𝔰.Form (𝔸f E)}
+lemma New.Tower.besselU_dense {T : 𝔰.Form E} [IsHermitianUnit T] {T' : 𝔰.Form (𝔸f E)}
     (hT : T.splitGram.map (↑) = T'.splitGram) :
     T'.besselU ≤ (T.besselU.map (U.map (algebraMap E (𝔸f E)) (h := hT))).topologicalClosure := by
   have : IsHermitianUnit T'.splitGram :=
@@ -707,7 +869,7 @@ lemma New.besselU_dense {T : 𝔰.Form E} [IsHermitianUnit T] {T' : 𝔰.Form (�
   -- For `l < ϱ`, `x` is a Heisenberg element, and rational parameters are dense.
   let a : Fin 𝔰.ϱ := ⟨l, hl⟩
   obtain ⟨p, rfl⟩ : ∃ p, x = heisenbergElem a p := exists_eq_heisenbergElem_of_mem hx
-  refine map_mem_closure (continuous_heisenbergElem (a := a))
+  refine map_mem_closure (continuous_heisenbergElem_finAdele a)
     (((DenseRange.piMap fun _ ↦ denseRange_algebraMap_finAdele).prodMap
       denseRange_skewPart_algebraMap) p) ?_
   rintro _ ⟨⟨v, t⟩, rfl⟩
@@ -717,7 +879,8 @@ lemma New.besselU_dense {T : 𝔰.Form E} [IsHermitianUnit T] {T' : 𝔰.Form (�
 
 end Density
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 
 variable {𝔰 : Shape} {E : Type} [Field E] [CMType E] {S : Filling E 𝔰}
 
@@ -900,7 +1063,7 @@ lemma eq_one_of_reduceAt_eq_one {n : Type}
     gcongr
   exact Variety.eq_one_of_reduceAt_eq_one Subtype.val_injective h_prod h_int h_red
 
-end New.Filling
+end New.Tower.Filling
 
 end UnipotentApproximation
 

@@ -7,8 +7,6 @@ import Mathlib.RingTheory.Finiteness.ModuleFinitePresentation
 import Mathlib.Topology.Algebra.Ring.Compact
 import Mathlib.Topology.Connected.Separation
 import Mathlib.Topology.MetricSpace.Ultra.TotallySeparated
-import TauCeti.Algebra.Order.GroupWithZero.WithZeroInt
-import TauCeti.LinearAlgebra.Dimension.Submodule
 public import Lib.CM.FormalGroup.PrimeNotation
 public import New.UpperBound.Objects.Columns
 public import Lib.Adelic.AutomorphicForms.PAdicGauge
@@ -60,6 +58,7 @@ The exponents are used in `New.UpperBound.Divisibility.LocalDivisibility`, the s
 -/
 
 @[expose] public section
+open New
 
 noncomputable section
 
@@ -76,28 +75,61 @@ lifts), k, x, x₁, b and the long order a = xb (`New.Data.a`) are those of `New
   up.
 -/
 
-namespace New.Data
+namespace New.General.Data
 
 variable {P : Parameters} (D : Data P) (p : ℕ)
 
-/-- The prime sum s_p(y, σ) = v(π_p) ∑_{e ∈ I_p} (y/p^e − w(u(−p^e) σ))⁺. Here v(π_p) is
-`New.piPrimeValuation` (1/2 if p = d, and 1 otherwise), I_p is `New.positivePartnerExponents` (the
-odd numbers if p is inert, all e ≥ 1 if p = d, none if p splits), and w is `New.Data.weight` (b on
-the set `New.Data.bPlaces`, a/x₁ elsewhere). The infinite places form the group (ℤ/q₁)^×, with
-q₁ = `New.Data.q₁`; u(ν) = `New.Data.placeOfInt` ν is the place given by the class of ν if ν is
-prime to q₁, and the identity place otherwise. -/
-def localPrimeSum (y : ℝ) (σ : D.Φ) : ℝ := piPrimeValuation P.d p *
+/-- The prime sum s_p(y, σ) = v(π_p) ∑_{e ∈ I_p} (y/p^e − w(partner_e(σ)))⁺ for a fixed
+`p`-adic embedding `[PadicPlace p]`. Here v(π_p) is `New.piPrimeValuation` (1/2 if p = d, and 1
+otherwise), I_p is `New.positivePartnerExponents`, w is `New.Data.weight`, and `partner_e` is
+`P.partner D.towerExp p e`. -/
+def localPrimeSum [Fact p.Prime] [PadicPlace p] (y : ℝ) (σ : D.Φ) : ℝ := piPrimeValuation P.d p *
   ∑' e : ℕ, if e ∈ positivePartnerExponents P.d p then
-    (y / p ^ e - D.weight (D.placeOfInt (-p ^ e) * σ))⁺ else 0
+    (y / p ^ e - D.weight (P.partner D.towerExp p e σ))⁺ else 0
 
 /-- The total F(p) = ∑_σ s_p(w(σ), σ) of the prime sums s_p = `New.Data.localPrimeSum` p over the
 infinite places σ, with w = `New.Data.weight`. -/
-def localPrimeSumTotal : ℝ := ∑ σ : D.Φ, D.localPrimeSum p (D.weight σ) σ
+def localPrimeSumTotal [Fact p.Prime] [PadicPlace p] : ℝ :=
+  ∑ σ : D.Φ, D.localPrimeSum p (D.weight σ) σ
 
 /-- The divisibility asked of the chain of m lifts at p: gain(p) = m(∑_τ s_p(a, τ) + k F(p)). The
-sum runs over the a-places τ (`New.Data.aPlaces`, the infinite places of class 1 modulo q₀), s_p is
-`New.Data.localPrimeSum` p and F(p) is `New.Data.localPrimeSumTotal` p. -/
-def gain : ℝ := D.m * (∑ τ ∈ D.aPlaces, D.localPrimeSum p D.a τ + D.k * D.localPrimeSumTotal p)
+sum runs over the a-places τ (`New.Data.aPlaces`), s_p is `New.Data.localPrimeSum` p and F(p) is
+`New.Data.localPrimeSumTotal` p. -/
+def gain [Fact p.Prime] [PadicPlace p] : ℝ :=
+  D.m * (∑ τ ∈ D.aPlaces, D.localPrimeSum p D.a τ + D.k * D.localPrimeSumTotal p)
+
+/-- Explicit-embedding variant of `localPrimeSum`, depending on `j : P.N_gal D.towerExp →ₐ[ℚ] ℚ̄_p`
+via `P.partnerOfEmb`. -/
+def localPrimeSumOfEmb [Fact p.Prime] (j : P.N_gal D.towerExp →ₐ[ℚ] PadicAlgCl p)
+    (y : ℝ) (σ : D.Φ) : ℝ := piPrimeValuation P.d p *
+  ∑' e : ℕ, if e ∈ positivePartnerExponents P.d p then
+    (y / p ^ e - D.weight (P.partnerOfEmb D.towerExp p e j σ))⁺ else 0
+
+/-- Explicit-embedding variant of `localPrimeSumTotal`. -/
+def localPrimeSumTotalOfEmb [Fact p.Prime] (j : P.N_gal D.towerExp →ₐ[ℚ] PadicAlgCl p) : ℝ :=
+  ∑ σ : D.Φ, D.localPrimeSumOfEmb p j (D.weight σ) σ
+
+/-- Explicit-embedding variant of `gain`. -/
+def gainOfEmb [Fact p.Prime] (j : P.N_gal D.towerExp →ₐ[ℚ] PadicAlgCl p) : ℝ :=
+  D.m * (∑ τ ∈ D.aPlaces, D.localPrimeSumOfEmb p j D.a τ + D.k * D.localPrimeSumTotalOfEmb p j)
+
+lemma localPrimeSum_eq_ofEmb [Fact p.Prime] (ι : ℂ ≃+* PadicAlgCl p) (y : ℝ) (σ : D.Φ) :
+    let _ : PadicPlace p := ⟨complexToCp ι⟩
+    D.localPrimeSum p y σ = D.localPrimeSumOfEmb p (restrictTo (P.N_gal D.towerExp) ι) y σ := by
+  let _ : PadicPlace p := ⟨complexToCp ι⟩
+  simp only [localPrimeSum, localPrimeSumOfEmb, P.partner_eq_partnerOfEmb _ ι]
+
+lemma localPrimeSumTotal_eq_ofEmb [Fact p.Prime] (ι : ℂ ≃+* PadicAlgCl p) :
+    let _ : PadicPlace p := ⟨complexToCp ι⟩
+    D.localPrimeSumTotal p = D.localPrimeSumTotalOfEmb p (restrictTo (P.N_gal D.towerExp) ι) := by
+  let _ : PadicPlace p := ⟨complexToCp ι⟩
+  simp only [localPrimeSumTotal, localPrimeSumTotalOfEmb, D.localPrimeSum_eq_ofEmb p ι]
+
+lemma gain_eq_ofEmb [Fact p.Prime] (ι : ℂ ≃+* PadicAlgCl p) :
+    let _ : PadicPlace p := ⟨complexToCp ι⟩
+    D.gain p = D.gainOfEmb p (restrictTo (P.N_gal D.towerExp) ι) := by
+  let _ : PadicPlace p := ⟨complexToCp ι⟩
+  simp only [gain, gainOfEmb, D.localPrimeSum_eq_ofEmb p ι, D.localPrimeSumTotal_eq_ofEmb p ι]
 
 /-- The natural number p satisfies p < x₁ and χ_K(p) ≠ 1; for prime p, this says that p is below
 x₁ and inert or ramified in the quadratic field of the character χ_K = `New.chiK`. -/
@@ -112,6 +144,17 @@ open scoped Classical in
 m. -/
 def loss : ℝ := D.f * D.logB ^ 2 * (D.a / p * (if D.IsPlusMinusOneModLifts p then D.m else 1))
 
+/-- The extra allowed loss at the ramified prime `p = d`: `f m (b + x⁶⁰)`, and `0` at every other
+`p`. For `d ≍ x⁴` the correction of the predicted divisibility at `d` is of size `f (b + x⁶⁰)` per
+lift, which `D.loss d` (of size `f a (log b)² / d`) does not cover (the loss at `e = 0`). -/
+def lossAtD : ℝ := if p = P.d then D.f * D.m * (D.b + D.x ^ 60) else 0
+
+variable {p} in
+lemma lossAtD_of_ne (h : p ≠ P.d) : D.lossAtD p = 0 := by simp [lossAtD, h]
+
+lemma lossAtD_nonneg : 0 ≤ D.lossAtD p := by
+  unfold lossAtD; split_ifs <;> positivity
+
 /-- The least natural number 𝔯 with m ≤ p^𝔯 (for p > 1). -/
 def ceilLogLifts : ℕ := p.clog D.m
 
@@ -123,31 +166,29 @@ def transferExponent : ℕ := D.ceilLogLifts p * D.f * (D.n D.m + D.ceilLogLifts
 /-- The natural number j_p = ⌈2mfa/p⌉, with f the number of infinite places of E. -/
 def collisionExponent : ℕ := ⌈(D.m * (2 * D.f * D.a / p) : ℝ)⌉₊
 
-/-- The order o₀ in (ℤ/q₀)^× of the class of the infinite place named by −p
-(`New.Data.placeOfInt`). The places form the group (ℤ/q₁)^×, where q₁ = q₀ · `New.towerDeg` s and
-s = `D.towerExp`, and `New.Parameters.placeClass` reduces modulo the divisor q₀ of q₁. For p prime
-to q₀, o₀ is the order of −p in (ℤ/q₀)^×. -/
-def o₀ : ℕ := orderOf (P.placeClass ⟨towerDeg D.towerExp, rfl⟩ (D.placeOfInt (-p)))
+/-- The `ι`-dependent base orbit length `o₀ = minimalPeriod (cFM s p) ν₀''` on `Hom(M'', ℂ)`. -/
+def o₀ [Fact p.Prime] [PadicPlace p] : ℕ :=
+  Function.minimalPeriod (P.cFM D.towerExp p) P.ν₀''
 
-/-- p is exceptional if χ_K(p) = −1, p is not ±1 modulo the number m of lifts, and the order
-o₀ = `New.Data.o₀` p is odd and at most 𝔯 = `New.Data.ceilLogLifts` p. Then, for e = o₀, the
-infinite place named by −p^e is an a-place. -/
-def IsExceptional : Prop :=
+/-- p is exceptional at the `p`-adic place `[PadicPlace p]` if χ_K(p) = −1, p is not ±1 modulo the
+number m of lifts, and the base orbit length o₀ = `New.Data.o₀` p is odd and at most
+𝔯 = `New.Data.ceilLogLifts` p. -/
+def IsExceptional [Fact p.Prime] [PadicPlace p] : Prop :=
   chiK P.d p = -1 ∧ ¬D.IsPlusMinusOneModLifts p ∧ Odd (D.o₀ p) ∧ D.o₀ p ≤ D.ceilLogLifts p
 
 /-- A collision outside ev: e lies in I_p = `New.positivePartnerExponents`, and both τ and its
-product with the place named by −p^e are a-places not in ev. -/
-def IsCollision (ev : Finset D.Φ) (τ : D.Φ) (e : ℕ) : Prop :=
+partner `P.partner D.towerExp p e τ` are a-places not in ev. -/
+def IsCollision [Fact p.Prime] [PadicPlace p] (ev : Finset D.Φ) (τ : D.Φ) (e : ℕ) : Prop :=
   e ∈ positivePartnerExponents P.d p ∧ τ ∈ D.aPlaces \ ev ∧
-    D.placeOfInt (-p ^ e) * τ ∈ D.aPlaces \ ev
+    P.partner D.towerExp p e τ ∈ D.aPlaces \ ev
 
 open scoped Classical in
 /-- The sum of a/p^e over all pairs (τ, e) that are collisions outside ev
 (`New.Data.IsCollision`). -/
-def collisionSum (ev : Finset D.Φ) : ℝ :=
+def collisionSum [Fact p.Prime] [PadicPlace p] (ev : Finset D.Φ) : ℝ :=
   ∑ τ : D.Φ, ∑' e : ℕ, if D.IsCollision p ev τ e then (D.a / p ^ e : ℝ) else 0
 
-end New.Data
+end New.General.Data
 
 /-!
 ## Short forms and the ramified source forms
@@ -158,9 +199,9 @@ end New.Data
   squared-norm bound by 4^#s.
 -/
 
-namespace New
+namespace New.General
 
-open NumberField Matrix Finset Fintype Submodule Space Rows Norms.L2Operator MvPolynomial
+open NumberField Matrix Finset Fintype Submodule _root_.New.Space _root_.New.General.Space _root_.New.Rows Norms.L2Operator MvPolynomial
 
 variable {E n : Type} [Field E] [CMType E] [Fintype n] [DecidableEq n]
   {κ : InfinitePlace E → ℕ → ℕ} {e : InfinitePlace E → ℤ}
@@ -570,7 +611,7 @@ lemma not_isChosen_of_N_mem {P : Parameters} (D : Data P) {w : FinPlace D.E}
     (hw : ↑D.N ∈ w.asIdeal) :
     ¬D.IsChosen w ∧ ¬D.IsChosen (star w) := by
   -- A chosen place has norm a prime `D.levelPrime i < D.N`; `w` and `star w` have norm `D.N`.
-  have h_norm : w.q = D.N := P.q_eq_of_modEq_one D.N_modEq_one hw
+  have h_norm : w.q = D.N := (D.N_splits w hw).1
   have h_not_chosen (u : FinPlace D.E) (hu : u.q = D.N) (h_chosen : D.IsChosen u) : False := by
     obtain ⟨i, -, h_above⟩ := D.isChosen_iff.1 h_chosen
     have h_lt : D.levelPrime i < D.N := Nat.cast_lt.1 (D.levelPrime_mem_Ioo i).2
@@ -703,12 +744,14 @@ lemma scalarFin_scalingGenerator_pow_mem_levelX_iff {P : Parameters} (D : Data P
     scalarFin (D.X j) (D.scalingGenerator w) ^ i ∈ D.levelX j ↔ D.N - 1 ∣ i := by
   rw [← D.valuation_scalingGenerator_pow_sub_one_lt_one_iff w i, mem_levelX,
     and_iff_right (pow_mem (D.scalarFin_scalingGenerator_mem_chosenLevel w) i)]
+  have h_lt (x : WithZero (Multiplicative ℤ)) : x < 1 ↔ x ≤ .exp (-1) := by
+    simp [← WithZero.lt_mul_exp_iff_le, ← WithZero.exp_add]
   -- At a place `u` the matrix `z_w ^ i - 1` is the scalar `(z_w u) ^ i - 1`.
   have h_entry (u : FinPlace D.E) :
       ((scalarFin (D.X j) (D.scalingGenerator w) ^ i).atPlace u).val - 1 =
         Matrix.diagonal fun _ ↦ (D.scalingGenerator w).val u ^ i - 1 := by
     simp [← map_pow, scalarFin_atPlace, ← diagonal_one, diagonal_sub]
-  simp only [h_entry, TauCeti.lt_one_iff_le_exp_neg_one]
+  simp only [h_entry, h_lt]
   -- The congruence at `w` is the condition on the right; at the other `u ∣ π` the scaling is `1`.
   refine ⟨fun h_cong ↦ ?_, fun h_cong u hu b ↦ ?_⟩
   · simpa only [diagonal_apply_eq] using h_cong w w.property (.inr ())
@@ -857,8 +900,11 @@ lemma coe_mem_levelSpace_sup_zpowers {P : Parameters} (D : Data P) {z : unitary 
     simpa using levelSpace_smoothFormRep_apply φ.property 1 g ⟨k, hk⟩
   have h_fixed : algFormRep D.columnCount (D.lastEntry 0) (scalarFin (D.X 0) z) φ.val = φ.val := by
     rw [← coe_centralRep_apply, hφ]
-  have h_scalar : scalarFin (D.X 0) z ∈ rightStabilizer F := fun g ↦
-    congrArg (fun ψ ↦ ψ.val g) h_fixed
+  have h_scalar : scalarFin (D.X 0) z ∈ rightStabilizer F := fun g ↦ by
+    have h_apply :
+        (algFormRep D.columnCount (D.lastEntry 0) (scalarFin (D.X 0) z) φ.val).val g = F g := by
+      rw [h_fixed]
+    simpa using h_apply
   refine mem_levelSpace.2 fun k ↦ ?_
   ext g a
   have h_eq : F (g * k) = F g := sup_le h_level (zpowers_le.2 h_scalar) k.property g
@@ -912,10 +958,13 @@ lemma finrank_ker_one_sub_scalingGenerator_le {P : Parameters} (D : Data P) (w :
 
 /-- The kernel of a product of two endomorphisms of a finite-dimensional space has dimension at most
 the sum of the dimensions of the two kernels. -/
-lemma _root_.New.finrank_ker_mul_le {V : Type} [AddCommGroup V] [Module ℂ V] [Module.Finite ℂ V]
+lemma _root_.New.General.finrank_ker_mul_le {V : Type} [AddCommGroup V] [Module ℂ V] [Module.Finite ℂ V]
     (f g : End ℂ V) : finrank ℂ (f * g).ker ≤ finrank ℂ f.ker + finrank ℂ g.ker := by
-  rw [End.mul_eq_comp, LinearMap.ker_comp, LinearMap.finrank_comap]
-  exact Nat.add_le_add_right (Submodule.finrank_mono inf_le_right) _
+  have h_rank : Module.rank ℂ (f.ker.comap g) ≤ Module.rank ℂ f.ker + Module.rank ℂ g.ker := by
+    simpa only [Cardinal.lift_id] using g.lift_rank_comap_le f.ker
+  simp only [← finrank_eq_rank] at h_rank
+  rw [End.mul_eq_comp, LinearMap.ker_comp]
+  exact_mod_cast h_rank
 
 lemma ramifyingOp_empty {P : Parameters} (D : Data P) : D.ramifyingOp ∅ = 1 := by
   simp [ramifyingOp]
@@ -943,11 +992,14 @@ lemma finrank_ker_ramifyingOp_le {P : Parameters} (D : Data P) (s : Finset D.piN
   induction s using cons_induction with
   | empty => simp [ramifyingOp_empty, End.one_eq_id]
   | cons w s hw ih =>
+    have h_ker : finrank ℂ (D.ramifyingOp (cons w s hw)).ker ≤
+        finrank ℂ (1 - D.centralRep (D.scalingGenerator w)).ker +
+          finrank ℂ (D.ramifyingOp s).ker := by
+      exact (congrArg (fun f : Module.End ℂ D.SourceForm ↦ finrank ℂ f.ker)
+        (D.ramifyingOp_cons w hw)).trans_le (finrank_ker_mul_le _ _)
     calc (finrank ℂ (D.ramifyingOp (cons w s hw)).ker : ℝ)
         ≤ finrank ℂ (1 - D.centralRep (D.scalingGenerator w)).ker +
-            finrank ℂ (D.ramifyingOp s).ker := by
-          rw [D.ramifyingOp_cons w hw]
-          exact_mod_cast finrank_ker_mul_le _ _
+            finrank ℂ (D.ramifyingOp s).ker := by exact_mod_cast h_ker
       _ ≤ (D.N - 1 : ℝ)⁻¹ * finrank ℂ D.SourceForm +
             #s * ((D.N - 1 : ℝ)⁻¹ * finrank ℂ D.SourceForm) :=
           add_le_add (D.finrank_ker_one_sub_scalingGenerator_le w) ih
@@ -997,16 +1049,15 @@ lemma span_isShort_eq_top {P : Parameters} (D : Data P) :
   have h_boxes : boxes D.columnCount (Fintype.card (D.X 0)) ≤ D.f * D.a := by
     simpa using sum_le_card_nsmul univ _ D.a fun τ _ ↦ D.sum_height_mul_columnCount_le τ
   -- The base in `h_bound` is `shortBasisConst` for the rank `D.k` of `X_0` and the natural number
-  -- `D.q₁ * P.d`, which lies in the different of `E`; `D.errorUnit` bounds its logarithm.
-  have h_const : (shortBasisConst D.E (D.X 0) (D.q₁ * P.d) : ℝ) =
-      6 * (D.q₁ * P.d) * (D.f * D.k) ^ 2 := by
+  -- `n₀ * D.q₁ * P.d`, which lies in the different of `E`; `D.errorUnit` bounds its logarithm.
+  have h_const : (shortBasisConst D.E (D.X 0) (P.n₀ * D.q₁ * P.d) : ℝ) =
+      6 * (P.n₀ * D.q₁ * P.d) * (D.f * D.k) ^ 2 := by
     simp [n]
-  have h_bound : 4 ^ D.f * (6 * (D.q₁ * P.d) * (D.f * D.k) ^ 2 : ℝ) ^
+  have h_bound : 4 ^ D.f * (6 * (P.n₀ * D.q₁ * P.d) * (D.f * D.k) ^ 2 : ℝ) ^
       (6 * (D.k * D.f + D.f * D.a)) ≤ D.errorUnit.exp :=
-    Real.le_exp_of_log_le <| D.le_of_hasLogBound (h_exp := by
-      scale_grind D)
+    Real.le_exp_of_log_le D.le_of_hasLogBound
   have h_rank : Fintype.card (D.X 0) = D.k := by rw [card_X, n, zero_mul, add_zero]
-  refine New.span_isShort_eq_top D.classAut_levelX_zero_eq_bot P.conductor_mem_differentIdeal
+  refine New.General.span_isShort_eq_top D.classAut_levelX_zero_eq_bot P.conductor_mem_differentIdeal
     (Nat.add_le_add_left h_boxes _) ?_
   rw [le_div_iff₀' (by positivity), h_const, h_rank]
   exact h_bound
@@ -1027,6 +1078,6 @@ lemma span_isShort_ramifiedSourceForms_eq_top {P : Parameters} (D : Data P) :
 
 end Data
 
-end New
+end New.General
 
 end

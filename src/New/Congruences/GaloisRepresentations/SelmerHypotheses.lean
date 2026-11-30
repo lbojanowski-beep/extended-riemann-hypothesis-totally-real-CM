@@ -52,6 +52,7 @@ See `Lib.ClassField.Avatar.LocalGlobalCompatibility` for sources.
 -/
 
 @[expose] public section
+open New New.Selmer
 
 noncomputable section
 
@@ -63,20 +64,15 @@ For the data `D`, an embedding of `D.E` in `ℚ̄` (`New.Ω`) is fixed.
 * `New.Selmer.avatar_conjGal_mul_avatar`: `μ(g^c) μ(g) = cyc(g)^{2j - k}`.
 -/
 
-namespace New.Selmer
+namespace New.General.Selmer
 
-open Matrix.GeneralLinearGroup Polynomial Units GaloisRep AlgHeckeChar WeilData AutChar.HasWeight
+open Matrix.GeneralLinearGroup Polynomial Units _root_.New.GaloisRep _root_.New.AlgHeckeChar _root_.New.WeilData _root_.New.AutChar.HasWeight
 
 variable {P : Parameters} (D : Data P) (ℓ : ℕ) [ThePrime ℓ]
 
-/-- `D.E` is a `New.CMFieldWithRoot5040`. Its embedding in `Ω` factors through the cyclotomic field
-of conductor `D.cyclotomicConductor`. -/
+/-- `D.E` is a `New.CMFieldWithRoot5040`, equipped with a fixed `ℚ`-embedding into `Ω`. -/
 noncomputable instance : CMFieldWithRoot5040 D.E :=
-  {((cycloField _).val.comp P.toCycloField).toAlgebra with}
-
-lemma _root_.New.Data.algebraMap_mem_cycloField (x : D.E) :
-    algebraMap D.E Ω x ∈ cycloField D.cyclotomicConductor :=
-  Subtype.prop (P.toCycloField x)
+  { (IsAlgClosed.lift (R := ℚ) (S := D.E) (M := Ω)).toRingHom.toAlgebra with }
 
 /-! ### The Galois group and the bad places -/
 
@@ -107,7 +103,7 @@ lemma placesDividing_union_subset_badPlaces :
 variable {D ℓ}
 
 /-- A chosen place (`New.Data.IsChosen`) lies above `p₀` or `p₁`. -/
-lemma _root_.New.Data.IsChosen.mem_placesAboveM {v : FinPlace D.E} (hv : D.IsChosen v) :
+lemma _root_.New.General.Data.IsChosen.mem_placesAboveM {v : FinPlace D.E} (hv : D.IsChosen v) :
     v ∈ placesAboveM D :=
   let ⟨i, _, h_above⟩ := D.isChosen_iff.1 hv
   ⟨i, h_above⟩
@@ -146,7 +142,7 @@ variable [PadicIso ℓ]
 /-- The ℓ-adic avatar, through ι, of the base change to E of ϑ⁻¹: a character of the absolute
 Galois group of E with values in ℚ̄_ℓ. Here ι is the isomorphism of ℂ with ℚ̄_ℓ that the instance
 `New.PadicIso ℓ` fixes. -/
-noncomputable def _root_.New.Data.TameChar.invAvatar (ϑ : D.TameChar) : AbsGal D →* PadicAlgCl ℓ :=
+noncomputable def _root_.New.General.Data.TameChar.invAvatar (ϑ : D.TameChar) : AbsGal D →* PadicAlgCl ℓ :=
   (coeHom (PadicAlgCl ℓ)).comp (ϑ.hasWeight.inv.toAlgebraic 0 0).avatar
 
 /-- Let `x` be a Frobenius datum whose place does not divide `ℓ`, with the tame part `ψ` of `a`
@@ -167,11 +163,14 @@ lemma avatar_conjGal_mul_frob {a : AutChar D.E} {e : NumberField.InfinitePlace D
   have value_mul : coeff (star x.place) * coeff x.place = (x.place.q : ℂ) ^ (k - 2 * j) := by
     have bc_star : a.baseChange.atUniformizer (star x.place) =
       (a.baseChange.atUniformizer x.place)⁻¹ := atUniformizer_star hψ hψ_star
+    have value (v : FinPlace D.E) :
+        coeff v = a.baseChange.atUniformizer v * (υ.atUniformizer v ^ k)⁻¹ *
+          (√v.q : ℂ) ^ (k - 2 * j) := by
+      simp [coeff, HeckeChar.atUniformizer, heckeCoeff, toAlgebraic]
     have bc_ne : a.baseChange.atUniformizer x.place ≠ 0 := Units.ne_zero _
     have υ_cancel : υ.atUniformizer (star x.place) * υ.atUniformizer x.place = 1 := by
       rw [mul_comm, upsilon_atUniformizer_mul_star]
-    simp [coeff, ha.heckeCoeff_toAlgebraic, bc_star, υ_cancel, field, sq, ← mul_zpow,
-      ← Complex.ofReal_mul]
+    simp [value, bc_star, υ_cancel, field, sq, ← mul_zpow, ← Complex.ofReal_mul]
   have cyc_eq : (cyclotomicCharIn (PadicAlgCl ℓ) Ω ℓ x.frob).val =
       (x.place.q : PadicAlgCl ℓ)⁻¹ := by
     simp [← cyclotomicInv_frob x hℓ, cyclotomicInv]
@@ -239,7 +238,7 @@ lemma isLabeledAt_avatar {a : AutChar D.E} {e : NumberField.InfinitePlace D.E �
   -- The only root of `X - C (charName T (ψ w))` is that name.
   simpa [T, value] using kills
 
-end New.Selmer
+end New.General.Selmer
 
 /-!
 ## The chosen places of the level places
@@ -250,7 +249,7 @@ For the level places L = `D.levelPlaces ϑ`, the chosen places of L are chosen i
 
 /-- The tame part of a tame character `ϑ` is trivial at every chosen place
 (`New.Data.IsChosen`). -/
-lemma New.Data.TameChar.tamePart_eq_one_of_isChosen {P : Parameters} {D : Data P} (ϑ : D.TameChar)
+lemma New.General.Data.TameChar.tamePart_eq_one_of_isChosen {P : Parameters} {D : Data P} (ϑ : D.TameChar)
     {v : FinPlace D.E} (hv : D.IsChosen v) : ϑ.tamePart v = 1 := by
   refine ϑ.tamePart_eq_one v fun hQ ↦ ?_
   -- The places of the modulus `ϑ.Q` are not chosen.
@@ -259,14 +258,14 @@ lemma New.Data.TameChar.tamePart_eq_one_of_isChosen {P : Parameters} {D : Data P
 
 /-- Each chosen place of the level places `D.levelPlaces ϑ` is chosen in the sense of
 `New.Data.IsChosen`. -/
-lemma New.Data.isChosen_levelPlaces_chosenPlace {P : Parameters} (D : Data P) (ϑ : D.TameChar)
+lemma New.General.Data.isChosen_levelPlaces_chosenPlace {P : Parameters} (D : Data P) (ϑ : D.TameChar)
     (i : (D.levelPlaces ϑ).ChosenIndex) : D.IsChosen ((D.levelPlaces ϑ).chosenPlace i) := by
   obtain ⟨k, w, hw, -⟩ := i
   exact hw
 
 /-- Each chosen place of the level places `D.levelPlaces ϑ` is chosen in the sense of
 `New.Data.IsChosen`, the tame part of `ϑ` is trivial there, and it lies above `p₀` or `p₁`. -/
-lemma New.Selmer.isChosen_chosenPlace {P : Parameters} {D : Data P} (ϑ : D.TameChar)
+lemma New.General.Selmer.isChosen_chosenPlace {P : Parameters} {D : Data P} (ϑ : D.TameChar)
     (i : (D.levelPlaces ϑ).ChosenIndex) :
     D.IsChosen ((D.levelPlaces ϑ).chosenPlace i) ∧
     ϑ.tamePart ((D.levelPlaces ϑ).chosenPlace i) = 1 ∧
@@ -275,7 +274,7 @@ lemma New.Selmer.isChosen_chosenPlace {P : Parameters} {D : Data P} (ϑ : D.Tame
     D.isChosen_levelPlaces_chosenPlace ϑ i
   ⟨h_chosen, ϑ.tamePart_eq_one_of_isChosen h_chosen, h_chosen.mem_placesAboveM⟩
 
-namespace New.Selmer
+namespace New.General.Selmer
 
 /-!
 ## Hypotheses on conjugate self-dual representations for Selmer bounds
@@ -289,7 +288,7 @@ normalised so that `ℓ` counts one.
 
 section RowColumnDefs
 
-open Fintype GaloisRep Set
+open Fintype _root_.New.GaloisRep Set
 
 variable {ℓ : ℕ} [ThePrime ℓ] {P : Parameters} {D : Data P} [PadicIso ℓ]
   {n : Type} [Fintype n] [DecidableEq n]
@@ -398,8 +397,10 @@ lemma length_selmerCocycles_le_crystallineSelmerLength {n : Type} [Fintype n] [D
         (crysRelations ρ ∪ {Finsupp.single γ 1}) (QuotSpan (ℓ ^ M : ↑O)) := by
     rintro z ⟨⟨hz_obey, hz_const⟩, hzγ⟩
     refine ⟨mem_obeying.2 ?_, hz_const⟩
-    rw [← Set.union_assoc, Set.forall_mem_union]
-    exact ⟨mem_obeying.1 hz_obey, by simpa using hzγ⟩
+    rintro f (hf | hf | rfl)
+    · exact mem_obeying.1 hz_obey f (.inl hf)
+    · exact mem_obeying.1 hz_obey f (.inr hf)
+    · simpa using hzγ
   exact (length_mono h_sub).trans (length_le_divisibleSelmerLength (NeZero.ne _))
 
 omit [PadicIso ℓ] in
@@ -494,7 +495,7 @@ Conventions: a label is a polynomial over the residue field at a place of `O.cho
 
 section AptTupleDefs
 
-open Polynomial Fintype Set GaloisRep AlgHeckeChar AutChar
+open Polynomial Fintype Set _root_.New.GaloisRep _root_.New.AlgHeckeChar _root_.New.AutChar
 
 variable {ℓ : ℕ} [ThePrime ℓ] {P : Parameters} {D : Data P} [PadicIso ℓ] {r n : Type}
   {m : Type} [Fintype r] [DecidableEq r] [Fintype n] [DecidableEq n] [Fintype m] [DecidableEq m]
@@ -529,7 +530,7 @@ lemma normalizingAvatar_eq_of_isFrob_inv {O : DescentPair D.E r n} {w : FinPlace
   have h_unr : CharUnramifiedAt θ.val.1 w :=
     HasWeight.charUnramifiedAt_toAlgebraic (by simp) (by simp) _ _
   rw [avatar_localArtin _ hA (.inl hℓ) h_art, h_unr.apply_locIdele_eq_zpow z, hz]
-  simp [← h_unif]
+  simp [θ, ← h_unif]
 
 variable (O : DescentPair D.E r n) (k : ℕ) (J : (D.E →+* ℂ) → Multiset ℤ)
   (c : ∀ i : O.ChosenIndex, (ResField (O.chosenPlace i))[X]) (S : Set (FinPlace D.E))
@@ -630,7 +631,7 @@ residue fields at the places `O.chosenPlace i`. Only `New.Selmer.IsLiftSetting.c
 
 section AptTuples
 
-open Fintype GaloisRep Gf Module.End LinearMap
+open Fintype _root_.New.GaloisRep _root_.New.Gf Module.End LinearMap
 
 variable {P : Parameters} {D : Data P}
   {r n : Type} [Fintype r] [DecidableEq r] [Fintype n]
@@ -708,6 +709,6 @@ lemma frequently_isSplit_notMem_places (O : DescentPair D.E r n) :
 
 end AptTuples
 
-end New.Selmer
+end New.General.Selmer
 
 end

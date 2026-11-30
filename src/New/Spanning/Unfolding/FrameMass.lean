@@ -37,9 +37,10 @@ Notions from other files:
 
 noncomputable section
 
-namespace New.Data
+namespace New.General.Data
+open New
 
-open Finset Real Filling Shape NumberField
+open Finset Real _root_.New.Tower.Filling _root_.New.Shape NumberField
 
 variable {P : Parameters} (D : Data P)
 
@@ -79,25 +80,18 @@ lemma abs_sum_log_mass_ratio_sub_le :
       (le_trans D.nat_le_of_hasLogBound (mem_Ico.mp hi).1)).trans
       D.sum_two_div_two_pow_le_log_sub
 
-/-- At every infinite place `v`, the generator `ϖ` of the different of `E` has `2 ≤ |ϖ|_v ≤ b`,
-where `b` is the weight of the data. -/
-lemma apply_deltaE_mem_Icc (v : D.Φ) : v (P.deltaE D.towerExp).val ∈ Set.Icc 2 D.b :=
-  ⟨D.le_of_hasLogBound, D.le_of_hasLogBound⟩
-
-/-- The number `sph_l = (2π) ^ l / (|ϖ|_v ^ (l - 1 / 2) (l - 1)!)` at the infinite place `v`, where
-`ϖ` generates the different of `E`. For `l ≥ 1` it is the mass of the unit sphere of `ℂ ^ l` for
-the fibre measure `dy / d⟨y, y⟩`, when `ℂ` carries `2 / |ϖ|_v` and `ℝ` carries `|ϖ|_v ^ (-1 / 2)`
-times Lebesgue measure. -/
-def unitSphereMass (l : ℕ) (v : D.Φ) : ℝ :=
-  (2 * π) ^ l / (v (P.deltaE D.towerExp).val ^ (l - 1 / 2 : ℝ) * (l - 1).factorial)
+/-- Sphere mass `sph_l = (2π) ^ l / (rd ^ (l - 1 / 2) (l - 1)!)` using `D.rootDisc`
+directly so the ratio with `mass D.E l` is exact without assuming `∏ v(ϖ) = rd^f`. -/
+def unitSphereMass (l : ℕ) (_v : D.Φ) : ℝ :=
+  (2 * π) ^ l / (D.rootDisc ^ (l - 1 / 2 : ℝ) * (l - 1).factorial)
 
 /-- The number `fr_v = N ^ k sph_{k+1} ⋯ sph_r` at the infinite place `v`, where `N` is the level,
-`k ≤ r` are the ranks of the data and `sph_l` is `New.Data.unitSphereMass`. -/
+`k ≤ r` are the ranks of the data and `sph_l` is `New.General.Data.unitSphereMass`. -/
 def frameMass (v : D.Φ) : ℝ :=
   D.N ^ D.k * ∏ i ∈ Ico D.k D.r, D.unitSphereMass (i + 1) v
 
 lemma unitSphereMass_pos (l : ℕ) (v : D.Φ) : 0 < D.unitSphereMass l v := by
-  have hϖ : 0 < v (P.deltaE D.towerExp).val := InfinitePlace.pos_iff.mpr D.filling.deltaE_ne_zero
+  have h_rd : 0 < D.rootDisc := rootDiscr_pos D.E
   unfold unitSphereMass
   positivity
 
@@ -122,9 +116,19 @@ lemma log_prod_unitSphereMass (i : ℕ) :
   have rd_pos : 0 < D.rootDisc := rootDiscr_pos D.E
   simp only [unitSphereMass, prod_div_distrib, prod_mul_distrib, prod_const, card_univ,
     Nat.add_sub_cancel]
-  rw [Real.finsetProd_rpow _ _ fun v _ ↦ apply_nonneg v _, P.prod_deltaE_eq_rootDiscr_pow]
+  rw [← Real.rpow_natCast (D.rootDisc ^ _), ← Real.rpow_mul rd_pos.le]
   simp (disch := positivity) only [log_div, log_mul, log_rpow, log_pow, Nat.cast_add, Nat.cast_one]
   ring
+
+/-- The product of the sphere masses `sph_{i+1}` over the infinite places is `mass_i / mass_{i+1}`
+up to a factor close to one: the logarithms differ by at most `2 / 2 ^ ϱ` for `i ≥ k`. -/
+lemma abs_log_prod_unitSphereMass_sub_le {i : ℕ} (hi : D.k ≤ i) :
+    |log (∏ v : D.Φ, D.unitSphereMass (i + 1) v) - (log (mass D.E i) - log (mass D.E (i + 1)))| ≤
+      2 / 2 ^ D.ϱ := by
+  have h_places : 8 * D.f ≤ 2 ^ D.ϱ := D.nat_le_of_hasLogBound
+  have h_rank : 4 * D.ϱ + 12 ≤ D.k := D.nat_le_of_hasLogBound
+  rw [log_prod_unitSphereMass, ← neg_sub (log (mass D.E (i + 1))), neg_sub_neg]
+  exact abs_log_mass_ratio_sub_le D.E i D.ϱ h_places (h_rank.trans hi)
 
 lemma prod_unitSphereMass_pos (l : ℕ) : 0 < ∏ v : D.Φ, D.unitSphereMass l v :=
   prod_pos fun v _ ↦ D.unitSphereMass_pos l v
@@ -162,8 +166,8 @@ lemma prod_frameMass_mul_le :
       log (1 + D.b⁻¹ ^ 9) - 2 * (D.f * (2 / D.N)) := by
     rw [log_prod fun i _ ↦ (D.prod_unitSphereMass_pos (i + 1)).ne',
       ← sum_Ico_sub (fun i : ℕ ↦ log (mass D.E i)) D.k_le_r, ← sum_add_distrib]
-    simpa [log_prod_unitSphereMass, sub_eq_add_neg] using
-      le_of_abs_le D.abs_sum_log_mass_ratio_sub_le
+    refine (sum_le_sum fun i hi ↦ ?_).trans D.sum_two_div_two_pow_le_log_sub
+    linarith only [le_of_abs_le (D.abs_log_prod_unitSphereMass_sub_le (mem_Ico.mp hi).1)]
   have h_ratio : D.f * log (D.N ^ D.k / (D.N ^ D.k - 1)) ≤ D.f * (2 / D.N) :=
     mul_le_mul_of_nonneg_left D.log_pow_div_pow_sub_one_le D.f.cast_nonneg
   have sphereProd_mul_mass_le :
@@ -204,15 +208,15 @@ cell, as a linear form in the logarithms of `2`, `π` and the factorials. Here `
 volume of the compact unitary group. The shape `D.shape` records the number `ϱ` of hyperbolic planes
 and an index set with `k` elements. -/
 lemma log_openCellConst :
-    log D.shape.openCellConst =
+    log D.shape.towerOpenCellConst =
       log 2 + D.k * log π - log (D.k - 1).factorial + ∑ i ∈ Ico D.k D.r, log i.factorial -
         (2 * D.ϱ + 1) * (log 2 + (D.k + D.ϱ + 1) * log π) := by
   have h_vol : volU D.r = volU D.k * ∏ i ∈ Ico D.k D.r, 2 * π ^ (i + 1) / i.factorial := by
     simp only [volU, sphereDensity, add_tsub_cancel_right, one_pow, mul_one,
       prod_range_mul_prod_Ico _ D.k_le_r]
-  have h_cell : D.shape.openCellConst = (∏ i ∈ Ico D.k D.r, 2 * π ^ (i + 1) / i.factorial)⁻¹ *
+  have h_cell : D.shape.towerOpenCellConst = (∏ i ∈ Ico D.k D.r, 2 * π ^ (i + 1) / i.factorial)⁻¹ *
       (2 * π ^ D.k / (D.k - 1).factorial) := by
-    rw [openCellConst, Shape.k, Shape.r, card_X₀, card_rowIndex, h_vol,
+    rw [towerOpenCellConst, Shape.k, Shape.r, card_X₀, card_rowIndex, h_vol,
       div_mul_cancel_left₀ (volU_pos _).ne', sphereDensity, one_pow, mul_one]
   rw [h_cell, log_mul (by positivity) (by positivity), log_inv, log_prod fun i _ ↦ by positivity]
   simp (disch := positivity) only [log_div, log_mul, log_pow, sum_sub_distrib, sum_add_distrib,
@@ -223,7 +227,7 @@ lemma log_openCellConst :
 satisfies `(∏ fr_v) c_G ^ f |disc E| ^ (ϱ / 2) = c_S N ^ (2 k f) vol(Ô) ^ (ϱ + 1 + 2 ϱ (ϱ + k))`. -/
 lemma prod_frameMass_mul_openCellConst_eq :
     (∏ v : D.Φ, D.frameMass v) *
-        (D.shape.openCellConst ^ D.f * (√√|NumberField.discr D.E| ^ D.ϱ) ^ 2) =
+        (D.shape.towerOpenCellConst ^ D.f * (√√|NumberField.discr D.E| ^ D.ϱ) ^ 2) =
       D.filling.siegelConst * ((D.N ^ D.k) ^ D.f) ^ 2 *
         volÔ D.E ^ (D.ϱ + 1 + 2 * (D.ϱ * (D.ϱ + D.k))) := by
   -- Both sides are positive, and their logarithms are linear in those of `2`, `π`, `N`, the root
@@ -231,7 +235,7 @@ lemma prod_frameMass_mul_openCellConst_eq :
   have rd_pos : 0 < D.rootDisc := rootDiscr_pos D.E
   have N_pos : (0 : ℝ) < D.N := mod_cast D.N_prime.pos
   have frame_pos : 0 < ∏ v : D.Φ, D.frameMass v := prod_pos fun v _ ↦ D.frameMass_pos v
-  have cell_pos : 0 < D.shape.openCellConst := D.shape.openCellConst_pos
+  have cell_pos : 0 < D.shape.towerOpenCellConst := D.shape.towerOpenCellConst_pos
   have h_root : √√|(NumberField.discr D.E : ℝ)| = √(D.rootDisc ^ D.f) := by
     rw [abs_discr_eq_rootDiscr_pow, sqrt_sq (by positivity)]
   have h_siegel : D.filling.siegelConst = (π ^ D.k / (D.k - 1).factorial / D.N ^ D.k) ^ D.f *
@@ -244,6 +248,6 @@ lemma prod_frameMass_mul_openCellConst_eq :
   push_cast
   ring
 
-end New.Data
+end New.General.Data
 
 end

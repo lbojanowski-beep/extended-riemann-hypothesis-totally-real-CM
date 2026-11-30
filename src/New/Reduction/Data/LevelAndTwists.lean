@@ -55,7 +55,8 @@ section Weights
 
 open Real Set
 
-namespace New.Data
+namespace New.General.Data
+open New
 
 variable {P : Parameters} (D : Data P) {j : ℕ} (σ : D.Φ)
 
@@ -67,20 +68,10 @@ lemma weight_mem_Icc : (D.weight σ : ℝ) ∈ Icc (D.a / D.x₁) (D.a / D.x) :=
   split_ifs
   exacts [⟨h_le, le_rfl⟩, ⟨le_rfl, h_le⟩]
 
-/-- For `y ≤ a` and `x₁ ≤ t` we have `(y / t - κ(τ))₊ = 0`, since the weight `κ(τ)` of every
-infinite place `τ` is at least `a / x₁`. -/
-lemma posPart_div_sub_weight_eq_zero {y t : ℝ} (hy : y ≤ D.a) (ht : D.x₁ ≤ t) (τ : D.Φ) :
-    (y / t - D.weight τ)⁺ = 0 := by
-  have ht_pos : 0 < t := (exp_pos _).trans_le ht
-  refine posPart_eq_zero.2 (sub_nonpos.2 ?_)
-  calc y / t ≤ D.a / t := by gcongr
-    _ ≤ D.a / D.x₁ := by gcongr
-    _ ≤ D.weight τ := (D.weight_mem_Icc τ).1
-
 /-- The size of the weight: `b / x₁ ≤ κ ≤ b` (upper bound for `u` true, lower for `u` false). -/
 instance {u : Bool} : D.HasLogBound u (D.weight σ) (D.logB + if u then 0 else -D.logX₁) :=
   .of_mem_Icc (D.a / D.x₁) (D.a / D.x) (D.weight_mem_Icc σ)
-    (by cases u <;> scale_arith D)
+    (by cases u <;> grind [D.scale_inequalities])
 
 /-- The weight `κ = D.weight σ` of an infinite place is at most the scale `b`. -/
 lemma weight_le_b : (D.weight σ : ℝ) ≤ D.b :=
@@ -149,11 +140,12 @@ lemma log_liftWeight_le {j : ℕ} (hj : j ≤ 2 * D.m) (σ : D.Φ) :
     log (D.liftWeight j σ) ≤ log (D.weight σ) + D.x⁻¹ :=
   D.log_shiftedWeight_le (by omega) σ
 
-end New.Data
+end New.General.Data
 
 end Weights
 
-namespace New.Data
+namespace New.General.Data
+open New
 
 /-!
 ## The row parameter, the level N, twists and the characters of the lifts
@@ -164,7 +156,7 @@ sizes are recorded here as instances.
 
 section Level
 
-open NumberField Set Nat WeilData Parameters
+open NumberField Set Nat _root_.New.WeilData Parameters
 
 variable {P : Parameters} (D : Data P)
 
@@ -199,24 +191,16 @@ lemma targetParameter_sub_one_add (τ : D.Φ) (a : ℕ) :
     D.targetParameter τ (D.k - 1 + a) = D.halfGap - D.liftWeight (a + 1) τ := by
   grind [targetParameter_eq, D.k_pos]
 
-/-- The size of `Ω = exp (γ - Re L'/L(1, χ_K)) * (2 π / rd_E)`: one has `x⁻¹³ ≤ Ω ≤ 1` (upper bound
+/-- The size of `Ω = exp (γ - Re L'/L(1, χ_K)) * (2 π / rd_E)`: one has `x⁻²³ ≤ Ω ≤ 1` (upper bound
 for `u` true, lower for `u` false). Here `γ` is Euler's constant, `χ_K` is the quadratic character
 of `K = ℚ(√-d)` for the prime `d = P.d`, and `rd_E` is the root discriminant of the field
 `E = P.E s` of the data, where `s = D.towerExp` is the exponent with `2 ^ s = m ^ 22`. -/
-instance {u : Bool} : D.HasLogBound u (P.bigOmega D.towerExp) (if u then 0 else -13 * D.logX) := by
-  -- instance search finds `1 ≤ 2 π ≤ exp 6` and `x ^ 10 ≤ rd_E ≤ x ^ 12`; it remains to
-  -- compare exponents, and the constants are small against `log x`
-  have h_small : |chowlaSelbergConst P.d| + 6 ≤ D.logX := by
-    have h_sum : 0 ≤ ∑ w ∈ primitiveRoots P.q₀ ℂ,
-        |Real.log ‖(Polynomial.cyclotomic P.q₀ ℂ).derivative.eval w‖| :=
-      Finset.sum_nonneg fun w _ ↦ abs_nonneg _
-    have h_const : (0 : ℝ) ≤ P.vacuumBoundConst := P.vacuumBoundConst.cast_nonneg
-    have h_q₀ : (0 : ℝ) ≤ P.q₀ := P.q₀.cast_nonneg
-    have h_d : (0 : ℝ) ≤ P.d := P.d.cast_nonneg
-    have h_le : |chowlaSelbergConst P.d| + 6 ≤ P.constantBound := by
-      rw [constantBound]
-      linarith
-    scale_arith D
+instance {u : Bool} : D.HasLogBound u (P.bigOmega D.towerExp) (if u then 0 else -23 * D.logX) := by
+  -- instance search finds `1 ≤ 2 π ≤ exp 6` and `x ^ 10 ≤ rd_E ≤ x ^ 14`; it remains to
+  -- compare exponents, using `|γ - Re L'/L(1, χ_K)| ≤ 8 log x`
+  obtain ⟨h_lower, h_upper⟩ := abs_le.1 D.abs_chowlaSelbergConst_le
+  have ⟨h1, h2, _, _, _⟩ := D.scale_inequalities
+  have h64 : 64 ≤ P.constantBound := (le_constantBound (P := P)).1
   unfold bigOmega
   exact .of_lower_of_upper (by grind)
 
@@ -239,11 +223,10 @@ lemma logLevelTarget_mem_Icc : D.logLevelTarget ∈ Icc (D.m * D.logB) (24 * D.m
   exact P.logLevelMin_mem_Icc h_two_le_m D.le_of_hasLogBound
     (fun τ ↦ ⟨h_one_le_weight τ, D.weight_le_b τ⟩) D.M_mem_Icc D.le_of_hasLogBound
 
-/-- The level `N` is `≡ 1` modulo `n = D.cyclotomicConductor = q₁ d`. Here `d` is the prime with
-`K = ℚ(√-d)` and `q₁` is the order of the root of unity that generates `E` over `K`, so `E` lies in
-`ℚ(ζ_n)`. -/
-lemma N_modEq_one : D.N ≡ 1 [MOD D.cyclotomicConductor] :=
-  D.N_modEq_one_q₂_sq.of_dvd ((q₁_mul_d_dvd_q₂ : D.cyclotomicConductor ∣ P.q₂ D.towerExp).pow
+/-- The level `N` is `≡ 1` modulo `q₁ d`. Here `d` is the prime with `K = ℚ(√-d)` and `q₁` is the
+order of the root of unity that generates `E` over `K`. -/
+lemma N_modEq_one : D.N ≡ 1 [MOD P.q₁ D.towerExp * P.d] :=
+  D.N_modEq_one_q₂_sq.of_dvd ((q₁_mul_d_dvd_q₂ : P.q₁ D.towerExp * P.d ∣ P.q₂ D.towerExp).pow
     two_ne_zero)
 
 /-- The level `N` satisfies `log N₋ ≤ log N ≤ log N₋ + √(log b)`, where
@@ -412,6 +395,6 @@ def MFoldTwist.powTwist {D : Data P} (ϑ : D.MFoldTwist) (n : LiftIndex D) : D.T
 
 end MFoldTwists
 
-end New.Data
+end New.General.Data
 
 end

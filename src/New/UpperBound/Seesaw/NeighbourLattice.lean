@@ -1,8 +1,8 @@
 module
 
-public import New.UpperBound.Objects.LiftLawsModuloN
-public import New.UpperBound.Seesaw.AdmissibleCombinations
-public import New.UpperBound.Seesaw.EdgePairEvaluation -- shake: keep (needed public by an exposed definition)
+public import New.UpperBound.Objects.TowerLiftLawsModuloN
+public import New.UpperBound.Seesaw.TowerAdmissibleCombinations
+public import New.UpperBound.Seesaw.TowerEdgePairEvaluation -- shake: keep (needed public by an exposed definition)
 
 /-!
 # The neighbour lattice of a pair of edges
@@ -34,7 +34,8 @@ See `New.UpperBound.Seesaw.SeesawIdentity` for related work.
 
 @[expose] public section
 
-namespace New.Seesaw
+namespace New.Tower.Seesaw
+open New.Seesaw
 
 noncomputable section
 
@@ -207,18 +208,14 @@ lemma conjTranspose_mul_one_add_smul_vecMulVec {R n : Type*} [CommRing R] [StarR
       simp [h_adj, add_mul, mul_add, smul_smul, h_sq, add_smul, add_assoc, mul_comm]
     _ = 1 := by simp [h_sum]
 
-/-- If `π` is split squarefree for `N` at the places `P`,
-then `P` does not meet its set of complex conjugate places. -/
 lemma IsSplitSquarefree.isConjDisjoint (hπ : IsSplitSquarefree P (N : E) π) :
     Set.IsConjDisjoint (P : Set (FinPlace E)) :=
   Set.disjoint_left.2 hπ.star_notMem
 
-/-- If `π` is split squarefree for `N`, then `N` equals `π * star π` in the finite adeles. -/
 lemma IsSplitSquarefree.natCast_eq_mul_star (hπ : IsSplitSquarefree P (N : E) π) :
     (N : 𝔸f E) = π * star (π : 𝔸f E) := by
   simpa using hπ.algebraMap_eq_mul_star
 
-/-- If `π` is split squarefree for `N`, then `π` is an integral adele. -/
 lemma IsSplitSquarefree.mem_integralAdeles (hπ : IsSplitSquarefree P (N : E) π) :
     (π : 𝔸f E) ∈ Ô E := by
   refine mem_Ô.2 fun w ↦ ?_
@@ -226,7 +223,6 @@ lemma IsSplitSquarefree.mem_integralAdeles (hπ : IsSplitSquarefree P (N : E) π
   split_ifs
   exacts [(WithZero.exp_le_exp.2 (by simp)).trans_eq WithZero.exp_zero, le_rfl]
 
-/-- If `π` is split squarefree for `N`, then its conjugate `star π` is an integral adele. -/
 lemma IsSplitSquarefree.star_mem_integralAdeles (hπ : IsSplitSquarefree P (N : E) π) :
     star (π : 𝔸f E) ∈ Ô E :=
   star_mem_Ô hπ.mem_integralAdeles
@@ -236,14 +232,12 @@ lemma IsSplitSquarefree.one_sub_idem_mul_inv_mem (hπ : IsSplitSquarefree P (N :
     (1 - idem P) * (↑π⁻¹ : 𝔸f E) ∈ Ô E := by
   rw [← idem_compl, idem_mul_mem_Ô]
   intro w (hw : w ∉ P)
-  simp [idele_inv_apply_and_ne_zero, hπ.v_apply, hw]
+  simp [hπ.v_apply, hw]
 
-/-- The conjugate of the idempotent `idem S` is idempotent. -/
 lemma star_idem_mul_self (S : Set (FinPlace E)) :
     star (idem S) * star (idem S) = (star (idem S) : 𝔸f E) := by
   rw [← star_mul', idem_mul_self]
 
-/-- The conjugates of a unit `π` and of its inverse multiply to one. -/
 lemma star_mul_star_inv (π : (𝔸f E)ˣ) : star (π : 𝔸f E) * star (↑π⁻¹ : 𝔸f E) = 1 := by
   rw [← star_mul', π.mul_inv, star_one]
 
@@ -482,7 +476,7 @@ lemma neighbourMatrix_mulVec [DecidableEq X] [DecidableEq X'']
       (x lastSource + (normNegOne (E := E) : 𝔸f E) * idem P * x lastTarget) *
         neighbourAxis X X'' P i := by
   simp [neighbourMatrix, add_mulVec, smul_mulVec, vecMulVec_mulVec, star_neighbourAxis_dotProduct,
-    mul_comm, mul_left_comm]
+    mul_comm, mul_left_comm, mul_assoc]
 
 variable (X X'') in
 /-- The matrix `γ` (`neighbourMatrix`) as a finite point of the unitary group, for a split
@@ -544,12 +538,10 @@ these are the places above `N`. -/
 def vanishingAbove (ι : Type) (P : Finset (FinPlace E)) : AddSubgroup (ι → 𝔸f E) :=
   ((idem (P : Set (FinPlace E)).conjClosure : 𝔸f E) • AddMonoidHom.id (ι → 𝔸f E)).ker
 
-/-- A vector `x` lies in `vanishingAbove ι P` if and only if `idem P.conjClosure • x = 0`. -/
 lemma mem_vanishingAbove {ι : Type} {x : ι → 𝔸f E} :
     x ∈ vanishingAbove ι P ↔ (idem (P : Set (FinPlace E)).conjClosure : 𝔸f E) • x = 0 :=
   .rfl
 
-/-- A matrix maps `vanishingAbove ι P` into `vanishingAbove ι' P`. -/
 lemma mulVec_mem_vanishingAbove {ι ι' : Type} {x : ι → 𝔸f E} [Fintype ι] (M : Matrix ι' ι (𝔸f E))
     (hx : x ∈ vanishingAbove ι P) : M *ᵥ x ∈ vanishingAbove ι' P := by
   rw [mem_vanishingAbove, ← mulVec_smul, mem_vanishingAbove.1 hx, mulVec_zero]
@@ -1034,4 +1026,4 @@ lemma existsUnique_sub_neighbourCosetRep_mem {π : (𝔸f E)ˣ} {β : Ô E} {δ 
 
 end
 
-end New.Seesaw
+end New.Tower.Seesaw

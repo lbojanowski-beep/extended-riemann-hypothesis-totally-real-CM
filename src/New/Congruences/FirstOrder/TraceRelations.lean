@@ -12,6 +12,8 @@ public import New.Congruences.FirstOrder.EvenClasses
 public import New.Congruences.FirstOrder.FittingBlock
 import Lib.ClassField.GaloisCohomology.TameSelmerCocycles
 public import Lib.Cyclotomic.OddSha -- shake: keep (needed public by an exposed definition)
+public import Lib.BrumerStark.OddClasses
+import New.Derivatives.Field.ChosenPlaces
 import New.Congruences.FirstOrder.TateTwistCocycles
 import New.Congruences.GaloisRepresentations.AttachedRepresentations
 import New.Congruences.GaloisRepresentations.RowsAndColumnsFromLabels
@@ -70,11 +72,12 @@ four-dimensional symplectic representations, 2025; Chang–Diamond, Extensions o
 
 @[expose] public section
 
-namespace New.Selmer
+namespace New.General.Selmer
+open New New.Selmer
 
 section RibetElement
 
-open Matrix Polynomial Fintype Module Filter ENNReal Finset CoeffRing
+open Matrix Polynomial Fintype Module Filter ENNReal Finset _root_.New.CoeffRing
 
 open IsDiscreteValuationRing (addVal)
 
@@ -82,31 +85,62 @@ section Constants
 
 variable {P : Parameters} (D : Data P) (ℓ : ℕ)
 
+/-- The base degree-plus-log-discriminant bound `[E : ℚ] + log |discr E| ≤ N ^ 4` for
+`N = D.cyclotomicConductor`, discharging the hypothesis of
+`New.General.exists_length_shaOdd_le_of_base_le`. -/
+lemma finrank_add_log_discr_le_conductor_pow :
+    (Module.finrank ℚ D.E : ℝ) + Real.log ((NumberField.discr D.E).natAbs : ℝ) ≤
+      (D.cyclotomicConductor : ℝ) ^ 4 := by
+  have h_deg : Module.finrank ℚ D.E = 2 * D.f := by
+    rw [Data.f, ← finrank_eq_two_mul_card_infinitePlace]
+  have h_discr : ((NumberField.discr D.E).natAbs : ℝ) = (D.rootDisc ^ D.f) ^ 2 := by
+    rw [Nat.cast_natAbs, Int.cast_abs, abs_discr_eq_rootDiscr_pow]
+  rw [h_deg, h_discr, Real.log_pow, Real.log_pow, Nat.cast_mul, Nat.cast_ofNat]
+  have h_rd : Real.log D.rootDisc ≤ 14 * D.x := by
+    have h1 : Real.log D.rootDisc ≤ 14 * D.logX := by
+      have h := Real.log_le_log (rootDiscr_pos D.E) D.rootDisc_mem_Icc.2
+      rw [Real.log_pow, Data.x, Real.log_exp] at h
+      simpa using h
+    have h2 : D.logX ≤ D.x := by
+      rw [Data.x]; linarith [Real.add_one_le_exp D.logX]
+    linarith
+  have h_cond_ge : (towerDeg D.towerExp : ℝ) * (P.d : ℝ) ≤ (D.cyclotomicConductor : ℝ) := by
+    have h_dvd : towerDeg D.towerExp * P.d ∣ D.cyclotomicConductor := by
+      simp only [Data.cyclotomicConductor, Data.q₁, Parameters.q₁, mul_assoc]
+      exact Dvd.dvd.mul_left (Dvd.dvd.mul_left dvd_rfl _) _
+    exact_mod_cast Nat.le_of_dvd (NeZero.pos D.cyclotomicConductor) h_dvd
+  calc 2 * (D.f : ℝ) + 2 * ((D.f : ℝ) * Real.log D.rootDisc)
+      ≤ 2 * (D.f : ℝ) + 2 * ((D.f : ℝ) * (14 * D.x)) := by gcongr
+    _ ≤ ((towerDeg D.towerExp : ℝ) * (P.d : ℝ)) ^ 4 := D.le_of_hasLogBound
+    _ ≤ (D.cyclotomicConductor : ℝ) ^ 4 := by gcongr
+
 /-- A positive integer, at most `2 ^ (4 (N + t + 3) ^ 27) h_E` for the conductor `N` and the class
-number `h_E`, whose valuation in large coefficient rings bounds, for each `0 < e < t`, the length of
+number `h_E`, whose valuation in every coefficient ring bounds, for each `0 < e < t`, the length of
 the odd classes (`shaOdd`) in `(O/ℓ^ν)(-e)`, and for `e = 0` the length of the unramified
 homomorphisms. -/
 noncomputable def oddClassBound : ℕ :=
-  (exists_length_shaOdd_le D.cyclotomicConductor D.t D.E D.algebraMap_mem_cycloField).choose
+  (New.General.exists_length_shaOdd_le_of_base_le D.E D.cyclotomicConductor D.t
+    (finrank_add_log_discr_le_conductor_pow D)).choose
 
 lemma oddClassBound_ne_zero : oddClassBound D ≠ 0 :=
-  (exists_length_shaOdd_le D.cyclotomicConductor D.t D.E D.algebraMap_mem_cycloField).choose_spec.1
+  (New.General.exists_length_shaOdd_le_of_base_le D.E D.cyclotomicConductor D.t
+    (finrank_add_log_discr_le_conductor_pow D)).choose_spec.1
 
 /-- The chosen bound for the odd classes is at most `2 ^ (4 (N + t + 3) ^ 27)` times the class
-number of `E`, where `N` is the conductor of the cyclotomic field that contains `E`. -/
+number of `E`, where `N = D.cyclotomicConductor`. -/
 lemma oddClassBound_le : oddClassBound D ≤
-    2 ^ (4 * (D.cyclotomicConductor + D.t + 3) ^ 27) * NumberField.classNumber D.E := by
-  obtain ⟨-, h_size, -⟩ :=
-    (exists_length_shaOdd_le D.cyclotomicConductor D.t D.E D.algebraMap_mem_cycloField).choose_spec
-  exact h_size
+    2 ^ (4 * (D.cyclotomicConductor + D.t + 3) ^ 27) * NumberField.classNumber D.E :=
+  (New.General.exists_length_shaOdd_le_of_base_le D.E D.cyclotomicConductor D.t
+    (finrank_add_log_discr_le_conductor_pow D)).choose_spec.2.1
 
-/-- For every sufficiently large coefficient ring `O`, the valuation of `oddClassBound D` bounds
+/-- For every coefficient ring `O`, the valuation of `oddClassBound D` bounds
 the length of the odd classes `shaOdd` in `(O/ℓ^ν)(-e)`, for all `e < t` and all `ν`. -/
 lemma eventually_length_shaOdd_le [ThePrime ℓ] : ∀ᶠ O : CoeffRing ℓ in atTop, ∀ e < D.t, ∀ ν : ℕ,
     length O (shaOdd ℓ D.E O e ν) ≤ addVal O (oddClassBound D) := by
   obtain ⟨-, -, h_odd⟩ :=
-    (exists_length_shaOdd_le D.cyclotomicConductor D.t D.E D.algebraMap_mem_cycloField).choose_spec
-  exact (eventually_exists_isPrimitiveRoot _).mono fun O hO ↦ h_odd ℓ O ⟨hO, inferInstance⟩
+    (New.General.exists_length_shaOdd_le_of_base_le D.E D.cyclotomicConductor D.t
+      (finrank_add_log_discr_le_conductor_pow D)).choose_spec
+  exact Filter.Eventually.of_forall fun O ↦ h_odd ℓ O
 
 /-- The number `loc_ℓ = 4 f defect_ℓ`: a bound, per unit of rank, for the local defect above `ℓ`.
 Here `f = D.f` is the number of infinite places of `E`, and `defect_ℓ = defectBound D ℓ` is an
@@ -246,6 +280,7 @@ lemma ribetCocycles.mem_selmerModule [Fintype Y] {u : Y → AbsGal D →* Matrix
     mem_obeying_cocycleRelations.1 hz.1
   refine mem_selmerModule_iff.2 ⟨h_coc, fun g hg ↦ apply_eq_zero hz (h_unr g hg), hzL, ?_⟩
   -- So `z g` depends only on `u g` modulo `b ^ k`, which is locally constant in `g`.
+  have : DiscreteTopology (↑O ⧸ span {b ^ k}) := inferInstance
   have h_red : IsLocallyConstant fun g x ↦ (u x g).map (span {b ^ k}).mkQ := (iff_continuous _).2
     (continuous_pi fun x ↦ (hu_cont x).matrix_map (span {b ^ k}).continuous_mkQ)
   refine (iff_eventually_eq _).2 fun g ↦ (h_red.eventually_eq g).mono fun g' hg' ↦ ?_
@@ -473,16 +508,15 @@ lemma exists_blockDiagonal_lattice {ψ : AbsGal D →* PadicAlgCl ℓ} {R : GalR
   rw [h_map]
   simp [hZ, mul_assoc]
 
-/-- Let the representations `u x`, indexed by the type `Y`, have lattices over `O` off `𝓧`.
-For `x ∈ 𝓧`, assume non-degenerate trace form (`IsTraceNondeg`) and let the trace of `u x` be
-that of the twisted main summand `ψ (R x)` plus the characters `O(-e)`, `e < t`, where the
-twisted lattice `ψ' x R₀ x` spans all matrices. Then there are lattices in all these
-representations that, for `x ∈ 𝓧`, are block diagonal with the twisted lattice of the main summand
-and the characters. -/
-lemma exists_blockDiagonal_lattices {u : Y → GalRep ℓ D.E n} {𝓧 : Set Y}
-    (hu : ∀ x : 𝓧, IsTraceNondeg (u x))
-    (h_lat : ∀ x : ↥(𝓧ᶜ), ∃ v : AbsGal D →* Matrix n n O, IsLatticeIn (u x) v)
-    {ψ : AbsGal D →* PadicAlgCl ℓ} {R : 𝓧 → GalRep ℓ D.E r}
+/-- Let the representations `u x`, indexed by the type `Y`, have non-degenerate trace form
+(`IsTraceNondeg`) and have lattices over `O`, and for `x ∈ 𝓧` let the trace of `u x` be that of the
+twisted main summand `ψ (R x)` plus the characters `O(-e)`, `e < t`, where the twisted lattice
+`ψ' x R₀ x` spans all matrices. Then there are lattices in all these representations that, for
+`x ∈ 𝓧`, are block diagonal with the twisted lattice of the main summand and the characters. -/
+lemma exists_blockDiagonal_lattices {u : Y → GalRep ℓ D.E n}
+    (hu : ∀ x : Y, IsTraceNondeg (u x))
+    (h_lat : ∀ x : Y, ∃ v : AbsGal D →* Matrix n n O, IsLatticeIn (u x) v)
+    {ψ : AbsGal D →* PadicAlgCl ℓ} {𝓧 : Set Y} {R : 𝓧 → GalRep ℓ D.E r}
     (h_trace : ∀ (x : 𝓧) (g : AbsGal D), (u x g).val.trace =
       ψ g * (R x g).val.trace + ∑ e ∈ range t, cyclotomicInv ℓ D.E (PadicAlgCl ℓ) g ^ e)
     {R₀ : 𝓧 → AbsGal D →* Matrix r r O} (hR₀ : ∀ x : 𝓧, IsLatticeIn (R x) (R₀ x))
@@ -493,14 +527,16 @@ lemma exists_blockDiagonal_lattices {u : Y → GalRep ℓ D.E n} {𝓧 : Set Y}
       ∀ (x : 𝓧) (g : AbsGal D), u' x g = reindex ϵ ϵ (blockDiagonal'
         fun i : Option (Fin t) ↦ summandRep (twistRep (.id O) (ψ' x) (R₀ x)) i g) := by
   classical
-  choose v hv hv_block using fun x : 𝓧 ↦
+  have h_block (x : 𝓧) : ∃ v : AbsGal D →* Matrix n n O, IsLatticeIn (u x) v ∧
+      ∀ g : AbsGal D, v g = reindex ϵ ϵ (blockDiagonal'
+        fun i : Option (Fin t) ↦ summandRep (twistRep (.id O) (ψ' x) (R₀ x)) i g) :=
     exists_blockDiagonal_lattice (hu x) (h_trace x) (hR₀ x) (hψ' x) (h_span x) ϵ
+  choose v hv hv_block using h_block
   choose v' hv' using h_lat
-  refine ⟨fun x ↦ if hx : x ∈ 𝓧 then v ⟨x, hx⟩ else v' ⟨x, hx⟩, fun x ↦ ?_,
-    by simpa using hv_block⟩
+  refine ⟨fun x ↦ if hx : x ∈ 𝓧 then v ⟨x, hx⟩ else v' x, fun x ↦ ?_, by simpa using hv_block⟩
   by_cases hx : x ∈ 𝓧
   · simpa [hx] using hv ⟨x, hx⟩
-  · simpa [hx] using hv' ⟨x, hx⟩
+  · simpa [hx] using hv' x
 
 section Model
 
@@ -632,17 +668,17 @@ lemma hasTriangleCost_of_isCharacterCocycle [Fintype Y] [Fintype K] [LinearOrder
       (placesDividing D.E ℓ ∪ (Set.range w).conjClosure) ∅ (QuotSpan (ℓ ^ ν : ↑O)) :=
     fun z hz ↦ hq.mem_selmerModule_of_tame_eq_zero
       (ribetCocycles.mem_selmerModule hu_cont hu_unr (h_obey hz) (by simp [obeying]))
-      (h_tame z hz) h_cover (fun _ _ ↦ tateTwist_eq_one_of_cyclotomicChar_eq_one)
+      (h_tame z hz) h_cover (by simp +contextual [tateTwist, cyclotomicInv])
   refine ⟨hasTriangleCost_tateTwist h_tri h_unr h_g₀ ?_, fun z hz hzs ↦ hs z ?_ ?_⟩
   · exact add_le_add (relLength_mono h_obey le_rfl) le_rfl
   · -- `z` kills the tame generators at the new places, so it is unramified off `ℓ`
     exact h_tri.isTameGeneratorFamily.mem_selmerModule_of_tame_eq_zero (h_unr hz)
-      (fun k ↦ hzs _ (by simp)) .rfl (fun _ _ ↦ tateTwist_eq_one_of_cyclotomicChar_eq_one)
+      (fun k ↦ hzs _ (by simp)) .rfl (by simp +contextual [tateTwist, cyclotomicInv])
   · exact fun g hg ↦ hzs g (mem_union_left _ hg)
 
 variable [PadicIso ℓ]
 
-open Period Lift GaloisRep in
+open _root_.New.Period _root_.New.Lift _root_.New.GaloisRep in
 /-- Let `V` be a descent pair of ranks `card r < card n`, with type polynomials `c i` over the
 residue fields at its chosen places above `p₀` and `p₁`, forming a lift setting for the twist `ϑ`.
 Let `t ≤ D.t`, and let `v` be a place above `ℓ` and above `D.levelPrime 0` or `D.levelPrime 1`. Then
@@ -667,7 +703,7 @@ lemma isTameType_of_mem_placesAboveM {V : DescentPair D.E r n}
           IsKilledBy (decompRep R (placeOver v.val)) s 0 (Q.map O.val.val) := by
   let ⟨k, hk⟩ :
       ∃ k : Fin 2, (D.levelPrime k : NumberField.RingOfIntegers D.E) ∈ v.val.asIdeal := hv
-  have hℓ : D.levelPrime k = ℓ := (v.val.natCast_prime_mem_iff_eq hk).mp v.property
+  have hℓ : D.levelPrime k = ℓ := (v.val.charP_quotient hk).eq _ (v.val.charP_quotient v.property)
   refine ⟨k, hℓ.symm, fun s hs ↦ ?_⟩
   obtain ⟨γ, -, hγ⟩ := exists_inertiaGroup_isInertiaSpectrum n hc hk v.val.isPlaceOver_placeOver t
   obtain ⟨μ, hμ, -⟩ := hγ s ((localChart ℓ D.E v).isWeilPair_zero_iff.1 hs)
@@ -678,7 +714,7 @@ lemma isTameType_of_mem_placesAboveM {V : DescentPair D.E r n}
     (by simpa [eval_multiset_prod, eval_map, sub_eq_zero] using! hQ)
 
 omit [PadicIso ℓ] in
-open Period Lift in
+open _root_.New.Period _root_.New.Lift in
 /-- Ribet's cocycles above `ℓ`. At each place `v` above `ℓ`, let the restrictions of all `u x` and
 of `ρ` lie in the class `InClass (F v) (C v) (U v)` of local lattices. This means three things.
 Their periods are admissible along the filter `F v`. Their Hodge–Tate jumps lie in the sets `U v`.
@@ -700,7 +736,7 @@ lemma crystallineColength_le_sum_dualDefect [Fintype Y] {u : Y → AbsGal D →*
   exact (relLength_iInf_le _ _).trans (sum_le_sum fun v _ ↦
     relLength_ribetCocycles_le (localChart ℓ D.E v).inducesPlace.2.1 (hu v) M (hρ v))
 
-open Period in
+open _root_.New.Period in
 /-- Let `R` be a main summand (`IsMainSummandLike`), in particular conjugate self-dual with
 Hodge–Tate jumps `J`, and let `T` agree on the decomposition group at `v` with a lattice `T₀` in
 `R`. An element `g` of the absolute Galois group `Gp ℓ` of `ℚ_ℓ` gives an embedding
@@ -739,9 +775,15 @@ lemma sum_index_mul_defectBound_le (hr : 1 ≤ card r) (ht : t ≤ D.t) :
       card r * localDefectBound D ℓ := by
   classical
   -- The local degree at `v` counts the embeddings of `E` that belong to `v`, out of `2 f`.
-  have h_degrees : ∑ v : placesDividing D.E ℓ, (localChart ℓ D.E v).toGp.range.index ≤ 2 * D.f := by
-    simpa [finrank_eq_two_mul_card_infinitePlace] using
-      sum_localChart_index_le_finrank (ℓ := ℓ) (E := D.E)
+  have h_degrees : ∑ v : placesDividing D.E ℓ, (localChart ℓ D.E v).toGp.range.index ≤ 2 * D.f :=
+    calc
+      _ = ∑ v : placesDividing D.E ℓ, ∑ σ : D.E →+* ℂ with
+            ∃ g : Gp ℓ, complexEmbeddingOf ((localChart ℓ D.E v).e.comp (algebraMap D.E Ω)) g = σ,
+              1 := by
+        simp [(localChart ℓ D.E _).inducesPlace.2.index_eq_card_range, Fintype.card_subtype]
+      _ ≤ 2 * D.f := by
+        simpa [Embeddings.card, finrank_eq_two_mul_card_infinitePlace] using
+          sum_complexEmbeddingOf_le fun _ : D.E →+* ℂ ↦ 1
   -- The main summand costs `r' defectBound`, and the characters together cost at most as much.
   have h_blocks : ∑ i : Option (Fin t),
       (card (SummandCoordIndex r i) * (defectBound D ℓ / (if i = none then 1 else D.t : ℕ)) :
@@ -765,7 +807,7 @@ lemma sum_index_mul_defectBound_le (hr : 1 ≤ card r) (ht : t ≤ D.t) :
       push_cast
       ring
 
-open Period Lift Function GaloisRep in
+open _root_.New.Period _root_.New.Lift Function _root_.New.GaloisRep in
 /-- Let the descent pair `V`, with type polynomials `c i` at its chosen places, be a lift setting
 for the twist `ϑ` (`IsLiftSetting`). Let `R` be a main summand of rank `r' = card r`, and let the
 `ρ x` be representations of rank `card n` on which inertia at the chosen places acts through the
@@ -868,7 +910,7 @@ lemma eventually_exists_inClass_sum_dualDefect_le {V : DescentPair D.E r n}
   exact (sum_le_sum fun i _ ↦ sum_le_sum fun v _ ↦ h_defect i v).trans
     (sum_index_mul_defectBound_le h_summand.rank_mem.1 h_summand.t_le)
 
-open GaloisRep in
+open _root_.New.GaloisRep in
 /-- Let the descent pair `V` with type polynomials `c i` be a lift setting for `ϑ`, and let `R` be a
 representation of a type on which inertia at the chosen places acts through the roots of the scaled
 type polynomials times `(X - 1) ^ t`. Then each element `g` of inertia at a place above `p₀ p₁` and
@@ -883,18 +925,21 @@ lemma pow_chosenGroupOrder_eq_one_of_mem_inertiaAbove {V : DescentPair D.E r n}
   obtain ⟨v, ⟨⟨i, hvi⟩, hvℓ⟩, A, hA : IsPlaceOver A v, hgA⟩ := hg
   -- `R g` is killed by `∏ (X - y)`, `y ∈ μ`, and the order of each `y` divides some
   -- `D.levelPrime i ^ d - 1`, which divides `chosenGroupOrder`
-  obtain ⟨γ, -, hγ⟩ := exists_inertiaGroup_isInertiaSpectrum n hc hvi hA t
-  obtain ⟨μ, hμ, -⟩ := hγ g hgA
+  obtain ⟨μ, h_roots, h_kill⟩ : ∃ μ : Multiset (PadicAlgCl ℓ),
+      (∀ y ∈ μ, ∃ d ∈ Set.Icc 1 D.r, y ^ (D.levelPrime i ^ d - 1) = 1) ∧
+      PolyKillsAt R A g (μ.map fun y ↦ X - C y).prod := by
+    obtain ⟨γ, -, hγ⟩ := exists_inertiaGroup_isInertiaSpectrum n hc hvi hA t
+    obtain ⟨μ, hμ, -⟩ := hγ g hgA
+    exact ⟨μ, hμ.exists_pow_eq_one, hμ.polyKillsAt hR⟩
   have h_root (y : PadicAlgCl ℓ) (hy : y ∈ μ) : y ^ D.chosenGroupOrder = 1 := by
-    obtain ⟨d, ⟨hd_pos, hd_le⟩, hyd⟩ := hμ.exists_pow_eq_one y hy
+    obtain ⟨d, ⟨hd_pos, hd_le⟩, hyd⟩ := h_roots y hy
     obtain ⟨m, hm⟩ : D.levelPrime i ^ d - 1 ∣ D.chosenGroupOrder :=
       levelPrime_pow_sub_one_dvd_chosenGroupOrder D ⟨hd_pos, hd_le.trans D.nat_le_of_hasLogBound⟩
     rw [hm, pow_mul, hyd, one_pow]
   -- inertia acts through a finite group, so a polynomial that vanishes on `μ` kills `R g`
   have h_finite : IsFiniteTypeAt R A := (hR.local_conditions v (·.2 (.inr ⟨i, hvi⟩)) hA).1
   have h_aeval : aeval (R g).val (X ^ D.chosenGroupOrder - 1 : (PadicAlgCl ℓ)[X]) = 0 :=
-    h_finite.aeval_eq_zero_of_roots (hA.valuation_natCast_eq_one_iff.2 hvℓ) hgA
-      (hμ.polyKillsAt hR) _
+    h_finite.aeval_eq_zero_of_roots (hA.valuation_natCast_eq_one_iff.2 hvℓ) hgA h_kill _
       (by simpa [eval_multiset_prod, sub_eq_zero] using h_root)
   simpa [sub_eq_zero] using h_aeval
 
@@ -988,4 +1033,4 @@ lemma exists_tame_relations {V : DescentPair D.E r n}
 
 end RibetElement
 
-end New.Selmer
+end New.General.Selmer

@@ -57,7 +57,8 @@ section MainTermEstimate
 
 open MeasureTheory Real Finset Matrix Filter Fintype RingHom Complex
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 
 variable {E : Type} [Field E] [CMType E] {𝔰 : Shape} {S : Filling E 𝔰}
 
@@ -77,21 +78,41 @@ each `l` the leading minor of order `l` of `S.frameProducts γ` is integral. At 
 `(S.latticeMiddle (ResField w)).frameGram (s i w)`. -/
 lemma exists_leadingMinor_reduceAt_eq {c c' : S.Classes} {s : S.ResidueGL} {γ : S.G E}
     (hγ : γ ∈ S.termsOver c s c') (l : Fin (𝔰.n + 1)) :
-    ∃ δ : Ô E, δ.val = algebraMap E (𝔸f E) (leadingMinor (S.frameProducts γ) l) ∧
+    ∃ δ : Ô E,
+      δ.val = S.uFin.val ^ (2 * ∑ a ∈ Finset.range l.val, (𝔰.ϱ - a)) *
+          algebraMap E (𝔸f E) (leadingMinor (S.frameProducts γ) l) ∧
       ∀ (i : Fin 2) (w : S.chosenPlaces i), reduceAt w.val δ =
         leadingMinor ((S.latticeMiddle (ResField w.val)).frameGram (s i w).val) l := by
-  -- The translate of `γ` by class representatives has an integral matrix with the frame products of
-  -- `γ` and reduction `s`.
+  -- The translate of `γ` by class representatives has an integral matrix with the rescaled frame
+  -- products of `γ` and reduction `s`.
   obtain ⟨k, rfl, hk⟩ := hγ
   let X : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (Ô E) :=
     of fun a b ↦ ⟨k.val.val.val a b, (mem_intGL.1 k.property).1 a b⟩
   refine ⟨leadingMinor ((S.latticeMiddle (Ô E)).frameGram X) l, ?_, fun i w ↦ ?_⟩
-  · have h_gram : (S.latticeMiddle (𝔸f E)).frameGram (X.map (Ô E).subtype) =
-        (S.frameProducts γ).map (algebraMap E (𝔸f E)) :=
+  · let d : Fin (𝔰.ϱ + 1) → 𝔸f E := fun a ↦ S.uFin.val ^ (𝔰.ϱ - a.val)
+    have h_gram : (S.latticeMiddle (𝔸f E)).frameGram (X.map (Ô E).subtype) =
+        diagonal d * finAdeleMatrix (S.frameProducts γ) * diagonal d :=
       (congrArg (fun g : S.GFin ↦ (S.latticeMiddle (𝔸f E)).frameGram g.val.val) hk).trans
         frameGram_translateByClassReps
-    rw [← (Ô E).coe_subtype, ← leadingMinor_frameGram_map, h_gram, leadingMinor, leadingMinor,
-      map_det, RingHom.mapMatrix_apply, submatrix_map]
+    have h_sub : leadingMinor ((S.latticeMiddle (𝔸f E)).frameGram (X.map (Ô E).subtype)) l =
+        (diagonal (fun a : Fin l ↦ d (Fin.castLE l.is_le a)) *
+          ((finAdeleMatrix (S.frameProducts γ)).submatrix (Fin.castLE l.is_le) (Fin.castLE l.is_le)) *
+          diagonal (fun a : Fin l ↦ d (Fin.castLE l.is_le a))).det := by
+      rw [leadingMinor, h_gram]
+      congr 1
+      refine Matrix.ext fun a b ↦ ?_
+      simp [Matrix.mul_diagonal, Matrix.diagonal_mul]
+    have hd_prod : ∏ a : Fin l, d (Fin.castLE l.is_le a) =
+        S.uFin.val ^ ∑ a ∈ Finset.range l.val, (𝔰.ϱ - a) := by
+      simp only [d, prod_pow_eq_pow_sum, Fin.val_castLE, ← Fin.sum_univ_eq_sum_range]
+    have h_map : ((finAdeleMatrix (S.frameProducts γ)).submatrix
+          (Fin.castLE l.is_le) (Fin.castLE l.is_le)).det =
+        algebraMap E (𝔸f E) (leadingMinor (S.frameProducts γ) l) :=
+      (RingHom.map_det (algebraMap E (𝔸f E))
+        ((S.frameProducts γ).submatrix (Fin.castLE l.is_le) (Fin.castLE l.is_le))).symm
+    rw [← (Ô E).coe_subtype, ← leadingMinor_frameGram_map, h_sub, Matrix.det_mul, Matrix.det_mul,
+      Matrix.det_diagonal, hd_prod, h_map]
+    ring
   · rw [show (S.reduction k i w).val = X.map (reduceAt w.val) from rfl, leadingMinor_frameGram_map]
 
 /-- If `s` is open, that is, at some chosen place above the first prime none of its proper leading
@@ -149,48 +170,33 @@ infinite places of √`openCellConst` and powers of the squared scales `frameSca
 vectors, divided by the number of Bessel coordinates. -/
 noncomputable abbrev normalizingConst (S : Filling E 𝔰) (k : ℕ) : ℝ :=
   (∏ v : NumberField.InfinitePlace E,
-    √𝔰.openCellConst * ∏ a : Fin 𝔰.n, S.frameScaleSq v a ^ (k + 2 * a.rev)) /
+    √𝔰.towerOpenCellConst * ∏ a : Fin 𝔰.n, S.tildeFrameScaleSq v a ^ (k + 2 * a.rev)) /
       Fintype.card S.BesselCoord
 
-/-- Assume `𝔰.k = kPred + 1`. The product of the Poisson summation constants
-`S.poissonConst i` over `i < 𝔰.n` is `S.normalizingConst kPred ^ 2` times
-`volÔ E ^ 𝔰.n (dim / Λ) ^ 2 / c_G ^ f`, where `dim = Fintype.card S.BesselCoord` is the number of
-Bessel coordinates, `Λ = S.frameScaleProd`, `c_G = 𝔰.openCellConst` and `f` is the number of
-infinite places. -/
 lemma prod_poissonConst_eq {kPred : ℕ} (hk : 𝔰.k = kPred + 1) :
     ∏ i ∈ Finset.range 𝔰.n, S.poissonConst i =
       S.normalizingConst kPred ^ 2 *
-        (volÔ E ^ 𝔰.n * (Fintype.card S.BesselCoord / S.frameScaleProd) ^ 2 /
-          𝔰.openCellConst ^ Core.numInfPlaces E) := by
-  have h_scale (v : NumberField.InfinitePlace E) (a : ℕ) : S.frameScaleSq v a ≠ 0 :=
-    (S.frameScaleSq_pos v a).ne'
-  have h_cell : 𝔰.openCellConst ≠ 0 := 𝔰.openCellConst_pos.ne'
-  -- one factor `S.frameScaleSq v a` splits off each power in `S.frameScaleProd`
-  have h_prod : S.frameScaleProd =
+        (volÔ E ^ 𝔰.n * (Fintype.card S.BesselCoord / S.tildeFrameScaleProd) ^ 2 /
+          𝔰.towerOpenCellConst ^ Core.numInfPlaces E) := by
+  have h_scale (v : NumberField.InfinitePlace E) (a : ℕ) : S.tildeFrameScaleSq v a ≠ 0 :=
+    (S.tildeFrameScaleSq_pos v a).ne'
+  have h_cell : 𝔰.towerOpenCellConst ≠ 0 := 𝔰.towerOpenCellConst_pos.ne'
+  -- one factor `S.tildeFrameScaleSq v a` splits off each power in `S.tildeFrameScaleProd`
+  have h_prod : S.tildeFrameScaleProd =
       (∏ v : NumberField.InfinitePlace E, ∏ a : Fin 𝔰.n,
-        S.frameScaleSq v a ^ (kPred + 2 * a.rev)) *
-        ∏ a : Fin 𝔰.n, ∏ v : NumberField.InfinitePlace E, S.frameScaleSq v a := by
-    rw [Finset.prod_comm (s := univ) (t := univ) (f := fun (a : Fin 𝔰.n) v ↦ S.frameScaleSq v a)]
-    simp only [frameScaleProd, hk, ← prod_mul_distrib, ← pow_succ, Fin.val_rev, Nat.succ_sub_succ,
-      add_right_comm kPred 1]
+        S.tildeFrameScaleSq v a ^ (kPred + 2 * a.rev)) *
+        ∏ a : Fin 𝔰.n, ∏ v : NumberField.InfinitePlace E, S.tildeFrameScaleSq v a := by
+    rw [Finset.prod_comm (s := univ) (t := univ) (f := fun (a : Fin 𝔰.n) v ↦ S.tildeFrameScaleSq v a)]
+    simp only [tildeFrameScaleProd, hk, ← prod_mul_distrib, ← pow_succ, Fin.val_rev,
+      Nat.succ_sub_succ, add_right_comm kPred 1]
   simp only [poissonConst, normalizingConst, prod_range, prod_div_distrib, prod_const, card_univ,
     card_range, prod_mul_distrib, prod_pow, h_prod, div_pow, mul_pow, ← pow_mul, mul_comm _ 2]
-  rw [pow_mul √𝔰.openCellConst, sq_sqrt 𝔰.openCellConst_pos.le]
+  rw [pow_mul √𝔰.towerOpenCellConst, sq_sqrt 𝔰.towerOpenCellConst_pos.le]
   field [prod_eq_zero_iff, h_scale]
 
-/-- The error is measured against the identity second moment. Let `f` be the number of infinite
-places, `n = 𝔰.n = ϱ + 1` the number of frame vectors, `k = 𝔰.k` and `dim` the number of Bessel
-coordinates. The left side has three factors: the constant `scaledSiegelConst` of Siegel's step; the
-quotient `vol(Ô) ^ n (dim / Λ)² / c_G ^ f` of the constants of Poisson summation by the squared
-normalising constant, where `Λ = frameScaleProd` is a product of powers of the squared scales of the
-frame vectors and `c_G = openCellConst = vol U(k)² / (vol U(k + 2ϱ + 1) vol U(k - 1))`; and
-`decayConst`, the product over the infinite places `v` of a volume ratio of the shape times
-`(|κ_v| ^ (2ϱ + 1) / (M N)) ^ (k - n⁷)` with `κ_v = S.realM v`. It is at most `b ^ (n⁹ f)` times
-`dim * identitySecondMoment * unipotentCovolume²`. Here `identitySecondMoment` is the order of the
-reduction of the Bessel subgroup times the number of classes times `dim`. -/
 lemma scaledSiegelConst_mul_decayConst_le [S.IsAdmissible] :
-    S.scaledSiegelConst * (volÔ E ^ 𝔰.n * (Fintype.card S.BesselCoord / S.frameScaleProd) ^ 2 /
-        𝔰.openCellConst ^ Core.numInfPlaces E) * S.decayConst ≤
+    S.scaledSiegelConst * (volÔ E ^ 𝔰.n * (Fintype.card S.BesselCoord / S.tildeFrameScaleProd) ^ 2 /
+        𝔰.towerOpenCellConst ^ Core.numInfPlaces E) * S.decayConst ≤
       S.b ^ (𝔰.n ^ 9 * Core.numInfPlaces E) *
         (Fintype.card S.BesselCoord * S.identitySecondMoment * S.unipotentCovolume ^ 2) := by
   -- Apart from the common factor `c`, both sides are `f`-th powers, of `A` and of `b ^ n⁹ * B`.
@@ -203,45 +209,50 @@ lemma scaledSiegelConst_mul_decayConst_le [S.IsAdmissible] :
   obtain ⟨K, hK⟩ : ∃ K : ℕ, 𝔰.k = 𝔰.n ^ 7 + K := exists_add_of_le (by
     grw [← S.pow_le_k, Nat.pow_le_pow_right 𝔰.ϱ.succ_pos (by norm_num : 7 ≤ 9)]
     lia)
-  -- `Q ^ f` is the product of the `|κ_v|` and `x` the base of the decay at one place. The power
-  -- `S.M ^ D` is an explicit factor of `A`, and its square is a factor of `B`.
+  -- `Q ^ f` is the product of the `κ̃_v` and `x` the base of the decay at one place.
   let Q : ℝ := S.M * s ^ 2 / (2 * π)
   let x : ℝ := Q ^ (2 * 𝔰.ϱ + 1) / (S.M * S.N)
   let D : ℕ := 𝔰.ϱ * (2 * 𝔰.k + 2 * 𝔰.ϱ + 1)
   let A : ℝ := S.M ^ D * (π ^ 𝔰.k / (𝔰.k - 1).factorial / S.N ^ 𝔰.k * s * (2 / s ^ 2) ^ 𝔰.k) *
-    ((2 / s ^ 2) ^ 𝔰.n / 𝔰.openCellConst) * (𝔰.scaledVolumeRatio * x ^ K)
+    ((2 / s ^ 2) ^ 𝔰.n / 𝔰.towerOpenCellConst) * (𝔰.towerScaledVolumeRatio * x ^ K)
   let B : ℝ := (S.M ^ D / S.N ^ 𝔰.k * (s ^ 2 / 2) ^ (𝔰.ϱ * (𝔰.k + 𝔰.ϱ)) * s ^ 𝔰.ϱ) ^ 2
   let c : ℝ := Nat.card (S.reducedImage besselS) * card S.Classes *
-    (card S.BesselCoord / S.frameScaleProd) ^ 2
-  have h_kappa : ∏ v, |S.realM v| = Q ^ Core.numInfPlaces E := by rw [prod_abs_realM, hs_sq]
+    (card S.BesselCoord / S.tildeFrameScaleProd) ^ 2
+  have h_kappa : ∏ v, S.tildeRealM v = Q ^ Core.numInfPlaces E := by
+    rw [prod_tildeRealM, hs_sq]
   have h_disc : √√|(NumberField.discr E : ℝ)| = s ^ Core.numInfPlaces E := by
     rw [abs_discr_eq_rootDiscr_pow, sqrt_sq (pow_pos (rootDiscr_pos E) _).le, hs_sq,
       pow_right_comm, sqrt_sq (by positivity)]
   have h_vol : (volÔ E : ℝ) = (2 / s ^ 2) ^ Core.numInfPlaces E := by
     rw [volÔ_eq, hs_sq, ← inv_pow, inv_div]
-  have h_left : S.scaledSiegelConst * (volÔ E ^ 𝔰.n * (card S.BesselCoord / S.frameScaleProd) ^ 2 /
-      𝔰.openCellConst ^ Core.numInfPlaces E) * S.decayConst = c * A ^ Core.numInfPlaces E := by
+  have h_left : S.scaledSiegelConst * (volÔ E ^ 𝔰.n *
+        (card S.BesselCoord / S.tildeFrameScaleProd) ^ 2 /
+        𝔰.towerOpenCellConst ^ Core.numInfPlaces E) * S.decayConst =
+      c * A ^ Core.numInfPlaces E := by
     rw [scaledSiegelConst, unipotentOrder, Nat.cast_pow]
     simp only [siegelConst, decayConst, show 𝔰.k - 𝔰.n ^ 7 = K by lia, prod_mul_distrib, prod_pow,
       prod_div_distrib, prod_const, card_univ, h_kappa, h_disc, h_vol, A, c, x, D, mul_pow, div_pow]
     ring
   have h_right : card S.BesselCoord * S.identitySecondMoment * S.unipotentCovolume ^ 2 =
       c * B ^ Core.numInfPlaces E := by
-    simp only [identitySecondMoment, sourceDim, unipotentCovolume, sum_unipotent_row_exponents,
-      Nat.add_comm 𝔰.ϱ 𝔰.k, h_disc, h_vol,
+    have h_sum : ∑ a ∈ range 𝔰.ϱ, (a + (𝔰.k + 1) + a) = 𝔰.ϱ * (𝔰.k + 𝔰.ϱ) := by
+      induction 𝔰.ϱ with
+      | zero => simp
+      | succ n ih => grind [sum_range_succ]
+    simp only [identitySecondMoment, sourceDim, unipotentCovolume_eq_tilde, h_sum, h_disc, h_vol,
       Nat.cast_mul, B, c, D, mul_pow, div_pow, div_div_eq_mul_div]
     ring
   -- At one place, `A` is `B` times factors that do not depend on `k`.
   have hQ : 1 ≤ Q :=
     (one_le_pow_iff_of_nonneg (by positivity) Fintype.card_ne_zero).1
-      ((Finset.one_le_prod₀ fun v _ ↦ S.one_le_abs_realM v).trans_eq h_kappa)
+      ((Finset.one_le_prod₀ fun v _ ↦ S.one_le_tildeRealM v).trans_eq h_kappa)
   have h_place : A = B * ((2 / s ^ 2) ^ (𝔰.n + 2 * 𝔰.ϱ ^ 2) * (s / s ^ (2 * 𝔰.ϱ)) /
       (2 * S.M ^ (𝔰.ϱ * (2 * 𝔰.ϱ + 1))) * x⁻¹ ^ 𝔰.n ^ 7) := by
     have h_x : x ^ K = x ^ 𝔰.k * x⁻¹ ^ 𝔰.n ^ 7 := by
       simp [hK, pow_add, field]
     simp only [A, B, h_x]
     generalize x⁻¹ ^ 𝔰.n ^ 7 = y
-    simp only [x, Q, D, Shape.openCellConst, Shape.scaledVolumeRatio, sphereDensity, one_pow,
+    simp only [x, Q, D, Shape.towerOpenCellConst, Shape.towerScaledVolumeRatio, sphereDensity, one_pow,
       mul_pow, div_pow]
     field [(volU_pos _).ne']
   -- Those factors are at most `b ^ n⁹`: `2 / s²` is at most `b`, `s / s^(2ϱ)` at most `1` and
@@ -262,33 +273,6 @@ lemma scaledSiegelConst_mul_decayConst_le [S.IsAdmissible] :
   rw [h_left, h_right, pow_mul, mul_left_comm, ← mul_pow, h_place, mul_comm B]
   gcongr
 
-/-- Reserve `6 * 𝔰.k * places` powers of `b` for the sieve denominator at `places` places. Any
-exponent `e` within the remaining admissibility budget gives a scaled identity second moment at
-most the main second moment divided by the reserved power of `b`. -/
-lemma pow_mul_identitySecondMoment_le_of_add_le [S.IsAdmissible] {e places : ℕ}
-    (h_budget : e + 6 * 𝔰.k * places ≤ 11 * (𝔰.k * Core.numInfPlaces E)) :
-    S.b ^ e * S.identitySecondMoment ≤
-      (S.b ^ (6 * 𝔰.k))⁻¹ ^ places * S.mainSecondMoment := by
-  have hb : 1 ≤ S.b := S.one_le_b
-  have h_id : 0 ≤ S.identitySecondMoment := identitySecondMoment_nonneg
-  rw [inv_pow, le_inv_mul_iff₀ (by positivity)]
-  calc _ = S.b ^ (e + 6 * 𝔰.k * places) * S.identitySecondMoment := by ring
-    _ ≤ S.b ^ (11 * (𝔰.k * Core.numInfPlaces E)) * S.identitySecondMoment :=
-      mul_le_mul_of_nonneg_right (pow_le_pow_right₀ hb h_budget) h_id
-    _ ≤ S.mainSecondMoment := IsAdmissible.mul_identitySecondMoment_le
-
-/-- Let `S` be admissible with size parameter `b`, `kPred = 𝔰.k - 1`, and let the number `numSieved`
-of places at which vectors are fixed be at most `f`, the number of infinite places. The theorem
-`sieve` bounds a sum of last entry densities over pairs of heads by `(∏ i, poissonConst i) * ((∏ v,
-(1 + b⁻¹⁰) / deg v) * m + ε)`. Here `poissonConst i`, the constant of Poisson summation in entry
-`i`, is vol(Ô) over the Jacobian of the scaling at the infinite places; `deg v` is the degree of the
-Bessel system at `v`; `m` bounds the mass at the finite places; and
-`ε = b^(2403 𝔰.n⁹ f) * decayConst` is the error, `decayConst` being the product of the constants in
-the decay at the infinite places. For `m = (1 + b⁻⁶) / b^(6 𝔰.k numSieved)`, this bound times the
-constant `(1 + b⁻⁶) * scaledSiegelConst` of Siegel's step is at most `r² (1 + b⁻⁴) b^(-6 𝔰.k
-numSieved) * mainSecondMoment * unipotentCovolume²`, where `r = S.normalizingConst kPred` and
-`mainSecondMoment = sourceDim² / ((∏ v, deg v) * mass)`, with the mass of the genus of the standard
-Hermitian lattice of rank `𝔰.r`. -/
 lemma sieve_constant_le [S.IsAdmissible] {kPred numSieved : ℕ} (hk : 𝔰.k = kPred + 1)
     (h_numSieved : numSieved ≤ Core.numInfPlaces E) :
     (1 + S.b⁻¹ ^ 6) * S.scaledSiegelConst *
@@ -303,17 +287,17 @@ lemma sieve_constant_le [S.IsAdmissible] {kPred numSieved : ℕ} (hk : 𝔰.k = 
   have h_main : 0 ≤ S.mainSecondMoment := mainSecondMoment_nonneg
   have h_id : 0 ≤ S.identitySecondMoment := identitySecondMoment_nonneg
   have h_deg : 0 < S.besselDegree := S.besselDegree_pos
-  have h_cell : 0 < 𝔰.openCellConst := 𝔰.openCellConst_pos
+  have h_cell : 0 < 𝔰.towerOpenCellConst := 𝔰.towerOpenCellConst_pos
   rw [prod_poissonConst_eq hk]
   set f : ℕ := Core.numInfPlaces E
   set r : ℝ := S.normalizingConst kPred
-  set w : ℝ := volÔ E ^ 𝔰.n * (card S.BesselCoord / S.frameScaleProd) ^ 2 / 𝔰.openCellConst ^ f
+  set w : ℝ := volÔ E ^ 𝔰.n * (card S.BesselCoord / S.tildeFrameScaleProd) ^ 2 /
+    𝔰.towerOpenCellConst ^ f
   set y : ℝ := (S.b ^ (6 * 𝔰.k))⁻¹ ^ numSieved * S.mainSecondMoment * S.unipotentCovolume ^ 2
   -- The masses: the constants make up the main second moment.
   have h_const : S.scaledSiegelConst * w ≤
       (1 + S.b⁻¹ ^ 9) * S.mainSecondMoment * S.besselDegree * S.unipotentCovolume ^ 2 := by
-    have h_scale : 0 < S.frameScaleProd :=
-      prod_pos fun v _ ↦ prod_pos fun a _ ↦ pow_pos (S.frameScaleSq_pos v a) _
+    have h_scale : 0 < S.tildeFrameScaleProd := S.tildeFrameScaleProd_pos
     grw [IsAdmissible.scaledSiegelConst_le]
     refine le_of_eq ?_
     simp only [w, f]
@@ -330,11 +314,9 @@ lemma sieve_constant_le [S.IsAdmissible] {kPred numSieved : ℕ} (hk : 𝔰.k = 
   -- which is at most `b ^ (-11 𝔰.k f)` times the main second moment.
   have h_error : S.scaledSiegelConst * w * (S.b ^ (2403 * 𝔰.n ^ 9 * f) * S.decayConst) ≤
       S.b⁻¹ ^ 10 * y := by
-    -- The extra ten powers pay for the explicit factor `b⁻¹⁰` in the error bound.
-    let e : ℕ := 2403 * 𝔰.n ^ 9 * f + 𝔰.n ^ 9 * f + 2 * 𝔰.k * f + 10
-    have h_exp : e + 6 * 𝔰.k * numSieved ≤ 11 * (𝔰.k * f) := by
+    have h_exp : 2403 * 𝔰.n ^ 9 * f + 𝔰.n ^ 9 * f + 2 * 𝔰.k * f + (10 + 6 * 𝔰.k * numSieved) ≤
+        11 * (𝔰.k * f) := by
       have h_rank : 512000 * 𝔰.n ^ 9 ≤ 𝔰.k := S.pow_le_k.trans_eq' (by ring)
-      dsimp [e]
       linarith [Nat.mul_le_mul_right f h_rank, Nat.mul_le_mul_left 𝔰.k h_numSieved,
         show 0 < 𝔰.n ^ 9 * f from Nat.mul_pos (by positivity) Fintype.card_pos]
     calc
@@ -342,12 +324,15 @@ lemma sieve_constant_le [S.IsAdmissible] {kPred numSieved : ℕ} (hk : 𝔰.k = 
       _ ≤ S.b ^ (2403 * 𝔰.n ^ 9 * f) * (S.b ^ (𝔰.n ^ 9 * f) *
           (S.b ^ (2 * 𝔰.k * f) * S.identitySecondMoment * S.unipotentCovolume ^ 2)) := by
         grw [scaledSiegelConst_mul_decayConst_le, IsAdmissible.card_besselCoord_le]
-      _ = S.b⁻¹ ^ 10 * (S.b ^ e * S.identitySecondMoment * S.unipotentCovolume ^ 2) := by
-        simp only [e, pow_add, inv_pow]
+      _ = S.b ^ (2403 * 𝔰.n ^ 9 * f + 𝔰.n ^ 9 * f + 2 * 𝔰.k * f + (10 + 6 * 𝔰.k * numSieved)) *
+          S.identitySecondMoment *
+          (S.b⁻¹ ^ 10 * (S.b ^ (6 * 𝔰.k))⁻¹ ^ numSieved * S.unipotentCovolume ^ 2) := by
+        simp only [pow_add, inv_pow, ← pow_mul]
         field_simp
-      _ ≤ S.b⁻¹ ^ 10 * y := by
-        dsimp only [y]
-        grw [pow_mul_identitySecondMoment_le_of_add_le h_exp]
+      _ ≤ S.mainSecondMoment *
+          (S.b⁻¹ ^ 10 * (S.b ^ (6 * 𝔰.k))⁻¹ ^ numSieved * S.unipotentCovolume ^ 2) := by
+        grw [h_exp, IsAdmissible.mul_identitySecondMoment_le]
+      _ = _ := by ring
   calc
     _ = r ^ 2 * ((1 + S.b⁻¹ ^ 6) *
         (S.scaledSiegelConst * w * ((∏ v, (1 + S.b⁻¹ ^ 10) / (S.besselSystem v).deg) *
@@ -366,25 +351,14 @@ lemma sieve_constant_le [S.IsAdmissible] {kPred numSieved : ℕ} (hk : 𝔰.k = 
 lemma normalizingConst_sq_pos (kPred : ℕ) :
     0 < S.normalizingConst kPred ^ 2 := by
   have h_prod : 0 < ∏ v : NumberField.InfinitePlace E,
-      √𝔰.openCellConst * ∏ a : Fin 𝔰.n, S.frameScaleSq v a ^ (kPred + 2 * a.rev) :=
-    prod_pos fun v _ ↦ mul_pos (Real.sqrt_pos.2 𝔰.openCellConst_pos)
-      (prod_pos fun a _ ↦ pow_pos (S.frameScaleSq_pos v a) _)
+      √𝔰.towerOpenCellConst * ∏ a : Fin 𝔰.n, S.tildeFrameScaleSq v a ^ (kPred + 2 * a.rev) :=
+    prod_pos fun v _ ↦ mul_pos (Real.sqrt_pos.2 𝔰.towerOpenCellConst_pos)
+      (prod_pos fun a _ ↦ pow_pos (S.tildeFrameScaleSq_pos v a) _)
   unfold normalizingConst
   positivity
 
-/-- Let `P` be a structure of finite place on the product of the completions at `T`, and `G` a
-filling datum for it. Let the head have ϱ first entries `p`, units off `T`, and last entry `t` with
-‖t‖² > N² at every infinite place; `x v a` is its entry of index `a` under `Φ v` times
-`S.frameScaleSq v a = κ_v^(2(ϱ - a)) / N`, the squared scale of the frame vector `a`
-(`κ_v = S.realM v`). The first factor on the left is the product over `v` of the scalars of
-`normalizedOrbitalIntegral` at `x v`; in it `openCellConst` is a ratio of volumes of compact unitary
-groups and `(S.besselSystem v).Index` indexes a basis of the value space of the Bessel functions at
-`v`. The second factor `G.headDensity` is a product of powers of the moduli of `p` for `P`. Their
-product is `S.normalizingConst kPred`, with `kPred = 𝔰.k - 1`, times the square root of (∏ (‖t‖² -
-N²))^(𝔰.k - 1). By the product formula the powers of `p` cancel; the constant collects
-√`openCellConst`, the powers of the squared scales and the numbers of indices. -/
-lemma gramScalar_mul_headDensity
-    {T : Finset (FinPlace E)} [T.StarStable] {P : Floors.IntegralPlace (LocProd T)}
+lemma gramScalar_mul_headDensity {T : Finset (FinPlace E)} [T.StarStable]
+    (hT_cW : (S.cW : E)⁻¹ ∈ ratIntegralOff T) {P : Floors.IntegralPlace (LocProd T)}
     {G : Floors.PlaceData (Fin (𝔰.k - (6 * 𝔰.ϱ + 13))) (S.latticeMiddle (LocProd T))
       (𝔰.ϱ + 1 + 2 * 𝔰.ϱ + 5)} {kPred : ℕ} (hk : 𝔰.k = kPred + 1)
     {T₀ : Finset Eˣ} (hT₀ : ∀ x ∈ T₀, x.val ∈ ratIntegralOff T ∧ x⁻¹.val ∈ ratIntegralOff T)
@@ -392,37 +366,174 @@ lemma gramScalar_mul_headDensity
     (p : Fin 𝔰.ϱ → T₀) :
     let x (v : NumberField.InfinitePlace E) (a : ℕ) : ℂˣ :=
       unitOrOne (S.frameScaleSq v a * Φ v (padTuple (fun b : Fin 𝔰.ϱ ↦ (p b).val) t a).val)
-    (∏ v : NumberField.InfinitePlace E, √𝔰.openCellConst *
+    let y (a : ℕ) : (LocProd T)ˣ :=
+      Units.map (evalPlaces T) (S.uFin ^ (2 * (𝔰.ϱ - a))) *
+        Units.map (ratToPlaces T) (padTuple (fun b : Fin 𝔰.ϱ ↦ (p b).val) t a)
+    (∏ v : NumberField.InfinitePlace E, √𝔰.towerOpenCellConst *
         √(‖(x v 𝔰.ϱ).val‖ ^ 2 - 1) ^ (𝔰.k - 1) / Fintype.card (S.besselSystem v).Index *
         ∏ a ∈ Finset.range 𝔰.ϱ, ‖(x v a).val‖ ^ (𝔰.k + 1 + 2 * (𝔰.ϱ - (a + 1)))) *
-      (G.headDensity 𝔰.ϱ (Units.map (ratToPlaces T) ∘ padTuple (fun b : Fin 𝔰.ϱ ↦ (p b).val) t)
-        1).toReal =
+      (G.headDensity 𝔰.ϱ y 1).toReal =
       S.normalizingConst kPred *
         √((∏ v : NumberField.InfinitePlace E, (‖Φ v t.val‖ ^ 2 - S.N ^ 2)) ^ (𝔰.k - 1)) := by
-  intro x
+  intro x y
   have h_sqrt : √((∏ v : NumberField.InfinitePlace E, (‖Φ v t.val‖ ^ 2 - S.N ^ 2)) ^ (𝔰.k - 1)) =
       (∏ v : NumberField.InfinitePlace E, √(‖Φ v t.val‖ ^ 2 - S.N ^ 2)) ^ (𝔰.k - 1) := by
     simp [sqrt_eq_rpow, rpow_pow_comm, finsetProd_rpow, (h_large _).le, prod_nonneg]
-  -- The product formula cancels the entries of the head.
   have h_product (a : Fin 𝔰.ϱ) :
-      P.modulus (evalPlaces T (p a : Eˣ).val) ^ (2⁻¹ : ℝ) =
+      P.modulus (y a).val ^ (2⁻¹ : ℝ) =
+        (∏ v : NumberField.InfinitePlace E,
+          ENNReal.ofReal (S.mu ^ (2 * (𝔰.ϱ - a.val))) * ‖Φ v (p a : Eˣ).val‖ₑ)⁻¹ := by
+    let u₁ : (LocProd T)ˣ := Units.map (evalPlaces T) (S.uFin ^ (2 * (𝔰.ϱ - a.val)))
+    let u₂ : (LocProd T)ˣ := (p a : Eˣ).map (ratToPlaces T).toMonoidHom
+    have hu_eq : y a = u₁ * u₂ := by simp [y, u₁, u₂, padTuple]
+    have h_u₁_gen :
+        √(genIndex u₁.val) = ∏ v : NumberField.InfinitePlace E, S.mu ^ (2 * (𝔰.ϱ - a.val)) := by
+      dsimp [u₁]
+      rw [S.genIndex_evalPlaces_uFin_pow T hT_cW, ← S.mu_pow_two_mul, ← pow_mul,
+        show 2 * numInfPlaces E * (2 * (𝔰.ϱ - a.val)) =
+          (numInfPlaces E * (2 * (𝔰.ϱ - a.val))) * 2 by ring, pow_mul,
+        Real.sqrt_sq (pow_nonneg S.mu_pos.le _), prod_const, card_univ, ← pow_mul,
+        mul_comm (numInfPlaces E)]
+    have h_u₂_mod : P.modulus u₂.val ^ (2⁻¹ : ℝ) =
         (∏ v : NumberField.InfinitePlace E, ‖Φ v (p a : Eˣ).val‖ₑ)⁻¹ :=
-    P.modulus_evalPlaces_rpow_half (hT₀ (p a) (p a).prop)
-  have h_scale (v : NumberField.InfinitePlace E) (a : ℕ) : S.frameScaleSq v a ≠ 0 :=
-    (S.frameScaleSq_pos v a).ne'
-  -- In the normalising constant, split off the scale of the last frame vector.
+      P.modulus_evalPlaces_rpow_half (hT₀ (p a) (p a).prop)
+    have h_mod_eq : P.modulus (u₁ * u₂).val =
+        (ENNReal.ofReal √(genIndex u₁.val) ^ 2)⁻¹ * P.modulus u₂.val := by
+      rw [Units.val_mul, P.modulus.map_mul, ← P.inv_modulus_eq_sqrt_genIndex_sq u₁, inv_inv]
+    have h_sq_half : (ENNReal.ofReal √(genIndex u₁.val) ^ 2)⁻¹ ^ (2⁻¹ : ℝ) =
+        (∏ v : NumberField.InfinitePlace E, ENNReal.ofReal (S.mu ^ (2 * (𝔰.ϱ - a.val))))⁻¹ := by
+      rw [ENNReal.inv_rpow, ← ENNReal.rpow_natCast, ← ENNReal.rpow_mul,
+        show ((2 : ℕ) : ℝ) * (2⁻¹ : ℝ) = 1 by norm_num, ENNReal.rpow_one, h_u₁_gen,
+        ENNReal.ofReal_prod_of_nonneg (fun _ _ ↦ pow_nonneg S.mu_pos.le _)]
+    have h_prod_ne0 : ∏ v : NumberField.InfinitePlace E,
+        ENNReal.ofReal (S.mu ^ (2 * (𝔰.ϱ - a.val))) ≠ 0 :=
+      prod_ne_zero_iff.2 fun _ _ ↦ ENNReal.ofReal_ne_zero_iff.2 (pow_pos S.mu_pos _)
+    rw [hu_eq, h_mod_eq, ENNReal.mul_rpow_of_nonneg _ _ (by positivity), h_u₂_mod, h_sq_half,
+      ← ENNReal.mul_inv (Or.inl h_prod_ne0) (Or.inl (by simp)), prod_mul_distrib]
+  have h_scale (v : NumberField.InfinitePlace E) (a : ℕ) : S.tildeFrameScaleSq v a ≠ 0 :=
+    (S.tildeFrameScaleSq_pos v a).ne'
   have h_const : S.normalizingConst kPred =
-      (∏ v : NumberField.InfinitePlace E, √𝔰.openCellConst *
-        ((∏ a : Fin 𝔰.ϱ, S.frameScaleSq v a ^ (kPred + 2 * (a.rev + 1))) *
-          S.frameScaleSq v 𝔰.ϱ ^ kPred)) / Fintype.card S.BesselCoord := by
+      (∏ v : NumberField.InfinitePlace E, √𝔰.towerOpenCellConst *
+        ((∏ a : Fin 𝔰.ϱ, S.tildeFrameScaleSq v a ^ (kPred + 2 * (a.rev + 1))) *
+          S.tildeFrameScaleSq v 𝔰.ϱ ^ kPred)) / Fintype.card S.BesselCoord := by
     simp only [normalizingConst, Fin.prod_univ_castSucc, Fin.rev_castSucc, Fin.rev_last,
       Fin.val_castSucc, Fin.val_succ, Fin.val_last, Fin.val_zero, mul_zero, add_zero]
-  rw [h_sqrt, h_const]
-  simp [x, frameScaleSq.eq_1 S _ 𝔰.ϱ, div_pow, div_mul_eq_mul_div, div_sub_one, -one_div, hk,
-    mul_add, unitOrOne, mul_pow, abs_of_pos, pow_add, padTuple, prod_pow, prod_range, h_scale,
-    Floors.PlaceData.headDensity, h_product,
-    Finset.prod_comm (t := (univ : Finset (Fin 𝔰.ϱ))), prod_eq_zero_iff, field,
-    Nat.Prime.ne_zero, prod_mul_distrib]
+  have h_last_scale (v : NumberField.InfinitePlace E) :
+      S.frameScaleSq v 𝔰.ϱ = S.tildeFrameScaleSq v 𝔰.ϱ := by
+    simp [frameScaleSq, tildeFrameScaleSq]
+  have h_scale_a (v : NumberField.InfinitePlace E) (a : Fin 𝔰.ϱ) :
+      ‖(x v a.val).val‖ =
+        S.mu ^ (2 * (𝔰.ϱ - a.val)) * S.tildeFrameScaleSq v a.val * ‖Φ v (p a : Eˣ).val‖ := by
+    have h_pos : 0 < S.frameScaleSq v a.val := S.frameScaleSq_pos v a.val
+    have hx_ne : (S.frameScaleSq v a.val * Φ v (p a : Eˣ).val : ℂ) ≠ 0 :=
+      mul_ne_zero (mod_cast h_pos.ne') (map_ne_zero (Φ v) |>.mpr (Units.ne_zero _))
+    have hx_eq : (x v a.val).val = S.frameScaleSq v a.val * Φ v (p a : Eˣ).val := by
+      have h_pad : padTuple (fun b : Fin 𝔰.ϱ ↦ (p b).val) t a.val = (p a).val := by
+        simp [padTuple]
+      change (unitOrOne _).val = _
+      rw [h_pad, unitOrOne]
+      split_ifs with h
+      · rfl
+      · exact absurd hx_ne.isUnit h
+    rw [hx_eq, norm_mul, Complex.norm_real, Real.norm_of_nonneg h_pos.le,
+      S.frameScaleSq_eq v a.val, mul_assoc]
+  have h_last_v (v : NumberField.InfinitePlace E) :
+      √(‖(x v 𝔰.ϱ).val‖ ^ 2 - 1) ^ (𝔰.k - 1) =
+        S.tildeFrameScaleSq v 𝔰.ϱ ^ kPred * √(‖Φ v t.val‖ ^ 2 - S.N ^ 2) ^ (𝔰.k - 1) := by
+    have hN_ne : (S.N : ℝ) ≠ 0 := Nat.cast_ne_zero.2 S.N_prime.ne_zero
+    have h_diff : ‖(x v 𝔰.ϱ).val‖ ^ 2 - 1 =
+        S.tildeFrameScaleSq v 𝔰.ϱ ^ 2 * (‖Φ v t.val‖ ^ 2 - S.N ^ 2) := by
+      have h_ne0 : ((S.N : ℂ)⁻¹ * Φ v t.val) ≠ 0 := by
+        simp [S.N_prime.ne_zero, Units.ne_zero]
+      have hx_val : (x v 𝔰.ϱ).val = (S.N : ℂ)⁻¹ * Φ v t.val := by
+        have h_pad : padTuple (fun b : Fin 𝔰.ϱ ↦ (p b).val) t 𝔰.ϱ = t := by simp [padTuple]
+        have hx0 : (S.frameScaleSq v 𝔰.ϱ : ℂ) * Φ v t.val = (S.N : ℂ)⁻¹ * Φ v t.val := by
+          simp [frameScaleSq]
+        change (unitOrOne _).val = _
+        rw [h_pad, hx0, unitOrOne]
+        split_ifs with h
+        · rfl
+        · exact absurd h_ne0.isUnit h
+      have hx_eq : ‖(x v 𝔰.ϱ).val‖ = ‖Φ v t.val‖ / S.N := by
+        rw [hx_val, norm_mul, norm_inv, Complex.norm_natCast, div_eq_inv_mul]
+      rw [hx_eq, tildeFrameScaleSq, Nat.sub_self, mul_zero, pow_zero, one_div]
+      field_simp
+    rw [h_diff, Real.sqrt_mul (sq_nonneg _),
+      Real.sqrt_sq (S.tildeFrameScaleSq_pos v 𝔰.ϱ).le, mul_pow, hk, Nat.add_sub_cancel]
+  rw [h_sqrt, h_const, Floors.PlaceData.headDensity]
+  simp only [Pi.one_apply, Units.val_one, mul_one, ENNReal.toReal_prod, ENNReal.toReal_pow]
+  simp_rw [← Fin.prod_univ_eq_prod_range]
+  have h_p_cancel :
+      (∏ v : NumberField.InfinitePlace E, ∏ a : Fin 𝔰.ϱ,
+          ‖(x v a.val).val‖ ^ (𝔰.k + 1 + 2 * (𝔰.ϱ - (a.val + 1)))) *
+        (∏ a : Fin 𝔰.ϱ, (P.modulus (y a.val).val ^ (2⁻¹ : ℝ)).toReal ^
+          (𝔰.k + 1 + 2 * (𝔰.ϱ - (a.val + 1)))) =
+      ∏ v : NumberField.InfinitePlace E, ∏ a : Fin 𝔰.ϱ,
+        S.tildeFrameScaleSq v a.val ^ (kPred + 2 * (a.rev.val + 1)) := by
+    have h_exp (a : Fin 𝔰.ϱ) : 𝔰.k + 1 + 2 * (𝔰.ϱ - (a.val + 1)) = kPred + 2 * (a.rev.val + 1) := by
+      have := a.isLt
+      simp [hk]
+      omega
+    have h_mod_toReal (a : Fin 𝔰.ϱ) :
+        (P.modulus (y a.val).val ^ (2⁻¹ : ℝ)).toReal =
+          (∏ v : NumberField.InfinitePlace E,
+            (S.mu ^ (2 * (𝔰.ϱ - a.val)) * ‖Φ v (p a : Eˣ).val‖))⁻¹ := by
+      rw [h_product a, ENNReal.toReal_inv, ENNReal.toReal_prod]
+      congr 1
+      refine prod_congr rfl fun v _ ↦ ?_
+      rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (pow_nonneg S.mu_pos.le _),
+        ← ofReal_norm, ENNReal.toReal_ofReal (norm_nonneg _)]
+    simp_rw [h_scale_a, mul_pow, prod_mul_distrib, Finset.prod_comm (s := univ) (t := univ)
+      (f := fun v (a : Fin 𝔰.ϱ) ↦ _ ^ _), h_mod_toReal, inv_pow, ← prod_pow]
+    simp only [h_exp, ← prod_mul_distrib]
+    refine prod_congr rfl fun a _ ↦ ?_
+    have h_nz : ∏ v : NumberField.InfinitePlace E,
+        (S.mu ^ (2 * (𝔰.ϱ - a.val)) * ‖Φ v (p a : Eˣ).val‖) ^
+          (kPred + 2 * (a.rev.val + 1)) ≠ 0 := by
+      refine prod_ne_zero_iff.2 fun v _ ↦ pow_ne_zero _ (mul_ne_zero (pow_ne_zero _ S.mu_pos.ne') ?_)
+      simp [Units.ne_zero]
+    rw [prod_mul_distrib, prod_mul_distrib]
+    calc
+      (∏ v, (S.mu ^ (2 * (𝔰.ϱ - a.val))) ^ (kPred + 2 * (a.rev.val + 1))) *
+          (∏ v, S.tildeFrameScaleSq v a.val ^ (kPred + 2 * (a.rev.val + 1))) *
+          (∏ v, ‖Φ v (p a : Eˣ).val‖ ^ (kPred + 2 * (a.rev.val + 1))) *
+          (∏ v, (S.mu ^ (2 * (𝔰.ϱ - a.val)) * ‖Φ v (p a : Eˣ).val‖) ^
+            (kPred + 2 * (a.rev.val + 1)))⁻¹
+        = (∏ v, S.tildeFrameScaleSq v a.val ^ (kPred + 2 * (a.rev.val + 1))) *
+            ((∏ v, (S.mu ^ (2 * (𝔰.ϱ - a.val)) * ‖Φ v (p a : Eˣ).val‖) ^
+              (kPred + 2 * (a.rev.val + 1))) *
+            (∏ v, (S.mu ^ (2 * (𝔰.ϱ - a.val)) * ‖Φ v (p a : Eˣ).val‖) ^
+              (kPred + 2 * (a.rev.val + 1)))⁻¹) := by
+          simp only [mul_pow, prod_mul_distrib]
+          ring
+      _ = ∏ v, S.tildeFrameScaleSq v a.val ^ (kPred + 2 * (a.rev.val + 1)) := by
+          rw [mul_inv_cancel₀ h_nz, mul_one]
+  have h_card : (Fintype.card S.BesselCoord : ℝ) =
+      ∏ v : NumberField.InfinitePlace E, (Fintype.card (S.besselSystem v).Index : ℝ) := by
+    simp [Fintype.card_pi]
+  calc
+    (∏ v, √𝔰.towerOpenCellConst * √(‖(x v 𝔰.ϱ).val‖ ^ 2 - 1) ^ (𝔰.k - 1) /
+          Fintype.card (S.besselSystem v).Index *
+          ∏ a : Fin 𝔰.ϱ, ‖(x v a.val).val‖ ^ (𝔰.k + 1 + 2 * (𝔰.ϱ - (a.val + 1)))) *
+        ∏ a : Fin 𝔰.ϱ, (P.modulus (y a.val).val ^ (2⁻¹ : ℝ)).toReal ^
+          (𝔰.k + 1 + 2 * (𝔰.ϱ - (a.val + 1)))
+      = (∏ v, √𝔰.towerOpenCellConst *
+            (S.tildeFrameScaleSq v 𝔰.ϱ ^ kPred * √(‖Φ v t.val‖ ^ 2 - S.N ^ 2) ^ (𝔰.k - 1)) /
+            Fintype.card (S.besselSystem v).Index) *
+          ((∏ v, ∏ a : Fin 𝔰.ϱ, ‖(x v a.val).val‖ ^ (𝔰.k + 1 + 2 * (𝔰.ϱ - (a.val + 1)))) *
+            ∏ a : Fin 𝔰.ϱ, (P.modulus (y a.val).val ^ (2⁻¹ : ℝ)).toReal ^
+              (𝔰.k + 1 + 2 * (𝔰.ϱ - (a.val + 1)))) := by
+          simp_rw [h_last_v, prod_mul_distrib]
+          ring
+    _ = (∏ v, √𝔰.towerOpenCellConst *
+            (S.tildeFrameScaleSq v 𝔰.ϱ ^ kPred * √(‖Φ v t.val‖ ^ 2 - S.N ^ 2) ^ (𝔰.k - 1)) /
+            Fintype.card (S.besselSystem v).Index) *
+          ∏ v, ∏ a : Fin 𝔰.ϱ, S.tildeFrameScaleSq v a.val ^ (kPred + 2 * (a.rev.val + 1)) := by
+          rw [h_p_cancel]
+    _ = _ := by
+          rw [h_card]
+          simp_rw [prod_div_distrib, prod_mul_distrib, prod_pow]
+          ring
 
 /-- Let `S` be an admissible filling, and `σ` a rational element of the floor group (it fixes the
 hyperbolic basis vectors `e_a`, `e*_a` for `a < ϱ`) with last frame product `t`. A head is a tuple
@@ -444,7 +555,7 @@ lemma prod_bandLimit_eq_gram {T₀ : Finset Eˣ} {σ : S.G E} {t : Eˣ}
     let R : Matrix (Fin 𝔰.ϱ → T₀) (Fin 𝔰.ϱ → T₀) ℂ := fun p q : Fin 𝔰.ϱ → T₀ ↦
       ∏ v : NumberField.InfinitePlace E, (S.besselSystem v).bandLimit 𝔰.n (x v p) (x v q)
     R = Matrix.gram ℂ fun p : Fin 𝔰.ϱ → T₀ ↦
-      (∏ v : NumberField.InfinitePlace E, √𝔰.openCellConst *
+      (∏ v : NumberField.InfinitePlace E, √𝔰.towerOpenCellConst *
           √(‖(x v p 𝔰.ϱ).val‖ ^ 2 - 1) ^ (𝔰.k - 1) / Fintype.card (S.besselSystem v).Index *
           ∏ a ∈ Finset.range 𝔰.ϱ, ‖(x v p a).val‖ ^ (𝔰.k + 1 + 2 * (𝔰.ϱ - (a + 1)))) •
         besselOrbitalIntegral volume
@@ -508,13 +619,15 @@ lemma IsFillingData.mul_sum_norm_sum_cosetAmplitude_sq_le [S.IsAdmissible] {T : 
     (hT₀ : ∀ x ∈ T₀, x.val ∈ ratIntegralOff T ∧ x⁻¹.val ∈ ratIntegralOff T)
     (hT_basis : S.latticeBasis ∈ intGL 𝔰.BesselIndex (integralOff T))
     (hT_N : (S.N : E)⁻¹ ∈ ratIntegralOff T)
+    (hT_cW : (S.cW : E)⁻¹ ∈ ratIntegralOff T)
     (h_off : ∀ i : ι, S.IsIntegralOff T (S.translateByClassReps (c i) (c' i) (σ i))) :
     let r : ℝ := S.normalizingConst kPred
     -- the heads at the infinite place `v` and at `T`
     let x (v : NumberField.InfinitePlace E) (p : Fin 𝔰.ϱ → T₀) (t : Eˣ) (a : ℕ) : ℂˣ :=
       unitOrOne (S.frameScaleSq v a * Φ v (padTuple (fun b : Fin 𝔰.ϱ ↦ (p b).val) t a).val)
-    let y (p : Fin 𝔰.ϱ → T₀) (t : Eˣ) : ℕ → (LocProd T)ˣ :=
-      Units.map (ratToPlaces T) ∘ padTuple (fun a : Fin 𝔰.ϱ ↦ (p a).val) t
+    let y (p : Fin 𝔰.ϱ → T₀) (t : Eˣ) (a : ℕ) : (LocProd T)ˣ :=
+      Units.map (evalPlaces T) (S.uFin ^ (2 * (𝔰.ϱ - a))) *
+        Units.map (ratToPlaces T) (padTuple (fun b : Fin 𝔰.ϱ ↦ (p b).val) t a)
     r ^ 2 * ∑ i : ι, ‖∑ p : Fin 𝔰.ϱ → T₀, S.cosetAmplitude .cut (c i) (S.reduction (n i)) (c' i)
         (Floors.FloorGroups.weylElem 𝔰.ϱ (padTuple (fun a : Fin 𝔰.ϱ ↦ (p a).val) (t i)) *
           σ i)‖ ^ 2 ≤
@@ -523,21 +636,17 @@ lemma IsFillingData.mul_sum_norm_sum_cosetAmplitude_sq_le [S.IsAdmissible] {T : 
           (∏ v : NumberField.InfinitePlace E,
             (S.besselSystem v).bandLimit 𝔰.n (x v p t') (x v q t')) *
           (G.lastEntryDensity (S.piNAt T) Y (y p t') (y q t') / Y.massRatio.toReal)).re := by
-  -- Group the classes by their last entry, and apply
-  -- `sum_mul_norm_sum_cosetAmplitude_sq_le_lastEntryDensity` to each group. `R t` is the product of
-  -- the top kernels at the infinite places, and `ρ t p` that of the scalars in
-  -- `normalizedOrbitalIntegral`.
   intro r x y
   let R (t : Eˣ) : Matrix (Fin 𝔰.ϱ → T₀) (Fin 𝔰.ϱ → T₀) ℂ :=
     fun p q ↦ ∏ v, (S.besselSystem v).bandLimit 𝔰.n (x v p t) (x v q t)
   let ρ (t : Eˣ) (p : Fin 𝔰.ϱ → T₀) : ℝ :=
-    ∏ v, √𝔰.openCellConst * √(‖(x v p t 𝔰.ϱ).val‖ ^ 2 - 1) ^ (𝔰.k - 1) /
+    ∏ v, √𝔰.towerOpenCellConst * √(‖(x v p t 𝔰.ϱ).val‖ ^ 2 - 1) ^ (𝔰.k - 1) /
       card (S.besselSystem v).Index *
       ∏ a ∈ range 𝔰.ϱ, ‖(x v p t a).val‖ ^ (𝔰.k + 1 + 2 * (𝔰.ϱ - (a + 1)))
   have h_weight (i : ι) (p : Fin 𝔰.ϱ → T₀) :
       ρ (t i) p * (G.headDensity 𝔰.ϱ (y p (t i)) 1).toReal =
         r * √((∏ v, (‖Φ v (t i).val‖ ^ 2 - S.N ^ 2)) ^ (𝔰.k - 1)) :=
-    gramScalar_mul_headDensity hk hT₀ (h_large i) p
+    gramScalar_mul_headDensity hT_cW hk hT₀ (h_large i) p
   -- the classes with the last entry of `i`
   have h_top (i : ι) :
       ∑ j : {j // t j = t i}, r ^ 2 * ‖∑ p : Fin 𝔰.ϱ → T₀, S.cosetAmplitude .cut (c j)
@@ -556,7 +665,7 @@ lemma IsFillingData.mul_sum_norm_sum_cosetAmplitude_sq_le [S.IsAdmissible] {T : 
         (padTuple (fun a ↦ (p a).val) (t i) l).val ∈ ratIntegralOff T ∧
           (padTuple (fun a ↦ (p a).val) (t i) l)⁻¹.val ∈ ratIntegralOff T := by
       simpa only [padTuple, dite_eq_left hl] using hT₀ _ (p ⟨l, hl⟩).property
-    exact hG.sum_mul_norm_sum_cosetAmplitude_sq_le_lastEntryDensity hT_basis hT_N
+    exact hG.sum_mul_norm_sum_cosetAmplitude_sq_le_lastEntryDensity hT_basis hT_N hT_cW
       (j := {j // t j = t i})
       (c := (c ·)) (c' := (c' ·)) (h_inj.comp Subtype.val_injective) (hσ ·) h_fiber_tail (h_large i)
       (hn_mem_Y ·) (h_off ·) ⟨i, rfl⟩ (fun p ↦ by simp [padTuple]) h_head h_fiber_gram (h_weight i)
@@ -565,17 +674,6 @@ lemma IsFillingData.mul_sum_norm_sum_cosetAmplitude_sq_le [S.IsAdmissible] {T : 
   rw [sum_subtype (p := fun j : ι ↦ t j = t i) (F := inferInstance) _ (by simp)]
   simpa only [Subtype.prop (p := (t · = t i))] using h_top i
 
-/-- Let `S` be an admissible filling of shape `𝔰` over a CM field `E` with Weil data, with size
-parameter `b = S.b`, and `Sg` a set of chosen places above the first level prime p₀
-(`S.chosenPlaces 0`). Take finitely many distinct classes `(c i, S.reduction (n i), c' i, σ i)`
-whose last entries `t i` lie in a finite set `T₀` of units off `T`, whose positions are integral off
-`T` and whose reductions are in `S.fixer Sg D`. Here `σ i` is in the floor group, its last frame
-product is `t i`, and ‖t i‖² > N² at every infinite place; `1 / M`, `1 / N`, the lattice basis and
-its inverse are integral off `T`. The double coset sum `S.cosetAmplitude .cut c s c' γ` adds the
-amplitudes of the cut Bessel function at `u γ u'⁻¹` over the rational unipotent `u`, `u'` for which
-this element lies over `(c, s, c')`. These sums, added over the heads with entries in `T₀`, have
-total square norm at most `(1 + b⁻⁴) b^(-6 𝔰.k |Sg|)` times
-`mainSecondMoment = sourceDim² / (besselDegree * mass)` times `unipotentCovolume²`. -/
 lemma sum_norm_sum_cosetAmplitude_sq_le [S.IsAdmissible] (Sg : Finset (S.chosenPlaces 0))
     (D : ∀ w : S.chosenPlaces 0, S.FrameVector w) {ι : Type} [Fintype ι] {c c' : ι → S.Classes}
     {σ : ι → S.G E} {n : ι → S.latticeStabilizer} {t : ι → Eˣ}
@@ -589,6 +687,7 @@ lemma sum_norm_sum_cosetAmplitude_sq_le [S.IsAdmissible] (Sg : Finset (S.chosenP
     [hT_M : Fact (S.ideleM⁻¹.val ∈ integralOff T)]
     (hT_basis : S.latticeBasis ∈ intGL 𝔰.BesselIndex (integralOff T))
     (hT_N : (S.N : E)⁻¹ ∈ ratIntegralOff T)
+    (hT_cW : (S.cW : E)⁻¹ ∈ ratIntegralOff T)
     (h_off : ∀ i : ι, S.IsIntegralOff T (S.translateByClassReps (c i) (c' i) (σ i))) :
     ∑ i : ι, ‖∑ p : Fin 𝔰.ϱ → T₀, S.cosetAmplitude .cut (c i) (S.reduction (n i)) (c' i)
         (Floors.FloorGroups.weylElem 𝔰.ϱ (padTuple (fun a : Fin 𝔰.ϱ ↦ (p a).val) (t i)) *
@@ -607,8 +706,9 @@ lemma sum_norm_sum_cosetAmplitude_sq_le [S.IsAdmissible] (Sg : Finset (S.chosenP
   -- the heads at the infinite place `v` and at `T`, and the weighted sum of the top densities
   let x (v : NumberField.InfinitePlace E) (p : Fin 𝔰.ϱ → T₀) (t : Eˣ) (a : ℕ) : ℂˣ :=
     unitOrOne (S.frameScaleSq v a * Φ v (padTuple (fun b ↦ (p b).val) t a).val)
-  let y (p : Fin 𝔰.ϱ → T₀) (t : Eˣ) : ℕ → (LocProd T)ˣ :=
-    Units.map (ratToPlaces T) ∘ padTuple (fun a ↦ (p a).val) t
+  let y (p : Fin 𝔰.ϱ → T₀) (t : Eˣ) (a : ℕ) : (LocProd T)ˣ :=
+    Units.map (evalPlaces T) (S.uFin ^ (2 * (𝔰.ϱ - a))) *
+      Units.map (ratToPlaces T) (padTuple (fun a ↦ (p a).val) t a)
   let topSum : ℝ := (∑ t' ∈ univ.image t, ∑ p : Fin 𝔰.ϱ → T₀, ∑ q : Fin 𝔰.ϱ → T₀,
     (∏ v, (S.besselSystem v).bandLimit 𝔰.n (x v p t') (x v q t')) *
       (G.lastEntryDensity (S.piNAt T) Y (y p t') (y q t') / Y.massRatio.toReal)).re
@@ -617,14 +717,15 @@ lemma sum_norm_sum_cosetAmplitude_sq_le [S.IsAdmissible] (Sg : Finset (S.chosenP
         (Floors.FloorGroups.weylElem 𝔰.ϱ (padTuple (fun a ↦ (p a).val) (t i)) * σ i)‖ ^ 2 ≤
       (1 + S.b⁻¹ ^ 6) * S.scaledSiegelConst * topSum :=
     hG.mul_sum_norm_sum_cosetAmplitude_sq_le Y hk h_inj hσ h_tail h_large
-      (fun i ↦ hY_mem (n i) (hn_fix i)) hT₀ hT_basis hT_N h_off
+      (fun i ↦ hY_mem (n i) (hn_fix i)) hT₀ hT_basis hT_N hT_cW h_off
   have h_sieve : topSum ≤ (∏ i ∈ range 𝔰.n, S.poissonConst i) *
       ((∏ v, (1 + S.b⁻¹ ^ 10) / (S.besselSystem v).deg) *
           ((1 + S.b⁻¹ ^ 6) / (S.b ^ (6 * 𝔰.k)) ^ #Sg) +
         S.b ^ (2403 * 𝔰.n ^ 9 * Core.numInfPlaces E) * S.decayConst) := by
     have h_top_index : ¬𝔰.n ≤ 𝔰.ϱ := Nat.not_succ_le_self 𝔰.ϱ
     simpa only [ite_eq_right h_top_index] using
-      S.sieve T hT₀ hT_M.out hY_sys (U := univ.image t) (image_subset_iff.2 fun i _ ↦ ht i)
+      S.sieve T hT_cW hT₀ hT_M.out hY_sys (U := univ.image t)
+        (image_subset_iff.2 fun i _ ↦ ht i)
   have h_coeff : 0 ≤ (1 + S.b⁻¹ ^ 6) * S.scaledSiegelConst := by
     unfold scaledSiegelConst siegelConst
     positivity
@@ -632,20 +733,6 @@ lemma sum_norm_sum_cosetAmplitude_sq_le [S.IsAdmissible] (Sg : Finset (S.chosenP
   refine le_of_mul_le_mul_left (h_siegel.trans ?_) (normalizingConst_sq_pos kPred)
   exact (mul_le_mul_of_nonneg_left h_sieve h_coeff).trans (sieve_constant_le hk hSg)
 
-/-- Let `S` be an admissible filling of shape `𝔰` over a CM field `E` with Weil data, `Sg` a set of
-chosen places above the first level prime p₀, and `D w` a nonzero vector of the span of the frame
-modulo `w` or modulo its conjugate. On the left, `linkSecondMoment` sums the squared norms of the
-class sums of the cut function over all links, pairs of classes, and reductions `s` that are open
-and fix `D w` for `w ∈ Sg`. With `X` the isotropic span of `e₁, …, e_ϱ`, the link of a term `γ` is
-the module of pairs of classes in `X^⊥/X` of `t` and `γ⁻¹ t`, for `t` orthogonal to `X` and `γ X`;
-each class sum runs over the terms of one link. Only terms `γ` with
-`termDisc γ = |Δ|² - N² |Δ'|² ≠ 0` enter, where `Δ` is the determinant and `Δ'` the leading minor of
-size ϱ of the frame products of `γ`. The bound is `(1 + b⁻⁴) b^(-6 𝔰.k |Sg|)` times
-`mainSecondMoment = sourceDim² / (besselDegree * mass)` times `unipotentCovolume²`. Here `b` is the
-size parameter of `S`, `𝔰.k` is the rank of X₀, `mass` is the mass of the genus of the standard
-Hermitian lattice of rank `𝔰.r`, and `unipotentCovolume` is an explicit number which, if `E`
-contains a primitive 5040th root of unity, is the integral of the cutoff `S.classCutoff c` over the
-real unipotent group, for every class `c` (`lintegral_classCutoff_eq_unipotentCovolume`). -/
 theorem linkSecondMoment_isOpenElement_le [S.IsAdmissible] (Sg : Finset (S.chosenPlaces 0))
     (D : ∀ w : S.chosenPlaces 0, S.FrameVector w) :
     linkSecondMoment {γ : S.G E | S.termDisc γ ≠ 0}
@@ -656,7 +743,7 @@ theorem linkSecondMoment_isOpenElement_le [S.IsAdmissible] (Sg : Finset (S.chose
   -- nonzero blocks; each is a finite sum of double coset sums over the tuples `p` of entries in
   -- `S.entrySet`. These entries are units off the set `T` of places, and the inverses of the level
   -- and of `N` are integral there.
-  obtain ⟨T, _, hT₀, hT_M, hT_basis, hT_N⟩ := S.exists_places_integralOff S.entrySet
+  obtain ⟨T, _, hT₀, hT_M, hT_basis, hT_N, hT_cW⟩ := S.exists_places_integralOff S.entrySet
   simp_rw [linkSecondMoment, ← tsum_prod]
   refine (tsum_subtype_support _).ge.trans (CompleteLattice.summable.tsum_le_of_sum_le fun F ↦ ?_)
   -- a block `j` has two classes, a reduction and a link
@@ -674,7 +761,7 @@ theorem linkSecondMoment_isOpenElement_le [S.IsAdmissible] (Sg : Finset (S.chose
       S.NamesLink T (c j) (s j) (c' j) (Λ j) t σ n ∧
       classSum j = ∑ p : Fin 𝔰.ϱ → S.entrySet, S.cosetAmplitude .cut (c j) (s j) (c' j)
         (Floors.FloorGroups.weylElem 𝔰.ϱ (padTuple (fun a ↦ (p a).val) t) * σ) :=
-    exists_amplitudeSum_eq_sum_cosetAmplitude hT₀ (h_ne j)
+    exists_amplitudeSum_eq_sum_cosetAmplitude hT_cW hT₀ (h_ne j)
       fun _ ↦ (hs j).right.leadingMinor_ne_zero
   choose t σ n h_names h_sum using h_class
   have h_red (j : F) : S.reduction (n j) = s j := (h_names j).reduction_eq
@@ -693,12 +780,13 @@ theorem linkSecondMoment_isOpenElement_le [S.IsAdmissible] (Sg : Finset (S.chose
       (fun j ↦ (h_names j).mem_floorGroup)
       (fun j ↦ (h_names j).frameProducts_top_top) (fun j ↦ (h_names j).sq_lt_norm_sq)
       (by simpa only [h_red] using fun j ↦ (hs j).left)
-      (fun j ↦ (h_names j).mem_entrySet) hT₀ hT_basis hT_N fun j ↦ (h_names j).isIntegralOff
+      (fun j ↦ (h_names j).mem_entrySet) hT₀ hT_basis hT_N hT_cW
+      fun j ↦ (h_names j).isIntegralOff
   refine le_of_eq_of_le ?_ (ENNReal.ofReal_le_ofReal h_bound)
   simp only [ENNReal.ofReal_sum_of_nonneg fun j _ ↦ sq_nonneg ‖classSum j‖,
     ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
   exact (F.sum_coe_sort _).symm
 
-end New.Filling
+end New.Tower.Filling
 
 end MainTermEstimate

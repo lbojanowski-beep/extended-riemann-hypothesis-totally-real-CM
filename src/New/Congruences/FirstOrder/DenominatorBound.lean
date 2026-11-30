@@ -3,15 +3,22 @@ module
 import Mathlib.Analysis.InnerProductSpace.Semisimple
 import Mathlib.Data.Rat.Cast.OfScientific
 import Mathlib.FieldTheory.Galois.Profinite
+import Mathlib.NumberTheory.NumberField.Cyclotomic.Basic
+import Mathlib.NumberTheory.NumberField.Discriminant.Different
 import Mathlib.RingTheory.Etale.Weakly
 import Mathlib.RingTheory.Finiteness.ModuleFinitePresentation
 import TauCeti.Analysis.Normed.Ring.CompactMonoid
+import TauCeti.RingTheory.DedekindDomain.Different.Derivative
 public import Lib.GaloisRep.TaylorWiles
 public import Lib.LocalGL.SphericalChainLemma
 public import New.Congruences.FirstOrder.TraceRelations
+import Lib.ClassField.GaloisCohomology.TameSelmerCocycles
+import Lib.ClassField.Places.TameInertia
 import Lib.Cyclotomic.Kolyvagin.DerivativeCocycles
+import Lib.Cyclotomic.Kolyvagin.ReciprocityComponentBounds
 import Lib.GaloisRep.Main.ThetaLift
 import Lib.General.LinearAlgebra.Eigenvalues
+import Lib.General.NumberTheory.SUnitsAndClassNumber
 import Lib.PadicComparison.ToricTower
 import New.Congruences.FirstOrder.AuxiliaryPrimeTie
 import New.Congruences.FirstOrder.HeckeStrings
@@ -75,11 +82,13 @@ method for GL2, 2023; Dotto–Thorne, Modularity of residually reducible represe
 
 @[expose] public section
 
-namespace New.Selmer
+namespace New.General.Selmer
+open New New.Selmer
 
-open Polynomial Fintype Module Filter Patching Isotypic Real LinearMap LevelPlaces.LevelForm
-  Submodule IsLiftSetting NeZero OddPart PadicInt Units
+open Polynomial Fintype Module Filter _root_.New.Patching _root_.New.General.Patching Isotypic Real LinearMap _root_.New.LevelPlaces.LevelForm
+  Submodule IsLiftSetting NeZero _root_.New.OddPart PadicInt Units
 
+open scoped NumberField Pointwise in
 /-- Let the prime `ℓ` exceed the square of `D.halfGap = D.r ^ 8`. Then some element `γ` of the
 absolute Galois group of `D.E` has an `ℓ`-adic cyclotomic character `u` with `u ^ a - 1` a unit of
 `ℤ_ℓ` for `0 < a < D.t`, where `D.t = 5 * D.r`. -/
@@ -90,19 +99,71 @@ lemma exists_isUnit_cyclotomicChar_pow_sub_one {P : Parameters} (D : Data P) {�
   -- `b` of `(ZMod ℓ)ˣ`.
   obtain ⟨b, hb⟩ : ∃ b : (ZMod ℓ)ˣ, orderOf b = Nat.card (ZMod ℓ)ˣ :=
     IsCyclic.exists_ofOrder_eq_natCard
-  let A : ClosurePlace := (intQpBar ℓ).comap (IsAlgClosed.lift : Ω →ₐ[ℚ] PadicAlgCl ℓ).toRingHom
+  let ι : Ω →ₐ[ℚ] PadicAlgCl ℓ := IsAlgClosed.lift
+  let A : ClosurePlace := (intQpBar ℓ).comap ι.toRingHom
   have hA : A.valuation ℓ < 1 := valuation_comap_intQpBar_lt_one _
   obtain ⟨γ, hγ, hγb⟩ : ∃ γ ∈ inertiaGroup Gal(Ω/ℚ) A,
       (cyclotomicChar Ω ℓ γ).val = (b : ZMod ℓ).val :=
     exists_inertia_cyclotomicChar_eq hA (ZMod.val_coe_unit_coprime b).symm
-  -- `E` lies in the cyclotomic field of level `D.cyclotomicConductor`, prime to `ℓ`, so `γ` fixes
-  -- `E`.
+  -- Since `ℓ ∤ D.cyclotomicConductor` (`= q₁ d`), `ℓ` is unramified in `P.E_gal D.towerExp`, so `γ`
+  -- fixes `D.E`.
   have h_cond : D.cyclotomicConductor ≤ D.halfGap ^ 2 := D.nat_le_of_hasLogBound
   have h_coprime : ℓ.Coprime D.cyclotomicConductor :=
     Nat.coprime_of_lt_prime (NeZero.ne _) (h_cond.trans_lt hℓ) Fact.out
-  have h_fixes (x : D.E) : γ (algebraMap D.E Ω x) = algebraMap D.E Ω x :=
-    D.algebraMap_mem_cycloField x
-      ⟨γ, cyclotomicCharMod_eq_one_of_mem_inertiaGroup hγ (h_coprime.valuation_eq_one hA)⟩
+  have h_not_dvd : ¬ℓ ∣ D.cyclotomicConductor :=
+    (Fact.out : ℓ.Prime).coprime_iff_not_dvd.1 h_coprime
+  have h_fixes (x : D.E) : γ (algebraMap D.E Ω x) = algebraMap D.E Ω x := by
+    have hE_le : P.E_field D.towerExp ≤ P.E_gal D.towerExp :=
+      IntermediateField.le_normalClosure (P.E_field D.towerExp)
+    let _ : Algebra (P.E D.towerExp) (P.E_gal D.towerExp) :=
+      (IntermediateField.inclusion hE_le).toAlgebra
+    have : IsScalarTower ℚ (P.E D.towerExp) (P.E_gal D.towerExp) :=
+      IsScalarTower.of_algebraMap_eq' rfl
+    have : FiniteDimensional (P.E D.towerExp) (P.E_gal D.towerExp) :=
+      FiniteDimensional.right ℚ (P.E D.towerExp) (P.E_gal D.towerExp)
+    have : Algebra.IsAlgebraic (P.E D.towerExp) (P.E_gal D.towerExp) :=
+      Algebra.IsAlgebraic.of_finite (P.E D.towerExp) (P.E_gal D.towerExp)
+    obtain ⟨ψ, hψ⟩ : ∃ ψ : P.E_gal D.towerExp →ₐ[ℚ] Ω,
+        ψ.domRestrict (P.E D.towerExp) = IsScalarTower.toAlgHom ℚ D.E Ω :=
+      IsAlgClosed.surjective_domRestrict_of_isAlgebraic (E := P.E_gal D.towerExp)
+        (IsScalarTower.toAlgHom ℚ D.E Ω)
+    have hψ_range : (γ.toAlgHom.comp ψ).fieldRange = ψ.fieldRange :=
+      comp_fieldRange_eq_of_normal γ ψ
+    let eψ : P.E_gal D.towerExp ≃ₐ[ℚ] ψ.fieldRange := AlgEquiv.ofInjectiveField ψ
+    let eψγ : P.E_gal D.towerExp ≃ₐ[ℚ] ψ.fieldRange :=
+      (AlgEquiv.ofInjectiveField (γ.toAlgHom.comp ψ)).trans
+        (IntermediateField.equivOfEq hψ_range)
+    let σ' : Gal(P.E_gal D.towerExp / ℚ) := eψγ.trans eψ.symm
+    have hσ'_eq : ∀ y : P.E_gal D.towerExp, ψ (σ' y) = γ (ψ y) := fun y ↦ by
+      have h1 : (eψ (σ' y) : Ω) = (eψγ y : Ω) := by simp [σ']
+      exact h1
+    let e_gal : P.E_gal D.towerExp →ₐ[ℚ] PadicAlgCl ℓ := ι.comp ψ
+    let 𝔓 : Ideal (𝓞 (P.E_gal D.towerExp)) := (placeOfEmb e_gal.toRingHom).asIdeal
+    have hσ'_inert : σ' ∈ 𝔓.inertia Gal(P.E_gal D.towerExp / ℚ) := by
+      rw [Ideal.mem_inertia]
+      intro y
+      simp only [𝔓, mem_placeOfEmb]
+      have hy_le : ‖e_gal (y : P.E_gal D.towerExp)‖ ≤ 1 :=
+        norm_ringOfIntegers_le e_gal.toRingHom y
+      have hy_val : A.valuation (ψ (y : P.E_gal D.towerExp)) ≤ 1 := by
+        rw [ValuationSubring.valuation_le_one_iff, ValuationSubring.mem_comap,
+          ← ValuationSubring.valuation_le_one_iff, ← map_one (intQpBar ℓ).valuation,
+          valuation_intQpBar_le_iff, norm_one]
+        exact hy_le
+      have hlt : A.valuation (γ (ψ (y : P.E_gal D.towerExp)) - ψ (y : P.E_gal D.towerExp)) < 1 := by
+        simpa only [pow_one, AlgEquiv.smul_def] using hγ.2 (ψ (y : P.E_gal D.towerExp)) hy_val
+      rw [comap_apply_lt_one_iff, valuation_intQpBar_lt_one_iff] at hlt
+      change ‖ι (ψ (σ' y.1 - y.1))‖ < 1
+      rw [map_sub, hσ'_eq]
+      exact hlt
+    have hσ'_one : σ' = 1 := by
+      have hinert := P.inertia_E_gal_eq_bot (s := D.towerExp) h_not_dvd
+        (natCast_mem_placeOfEmb e_gal.toRingHom)
+      rw [hinert, Subgroup.mem_bot] at hσ'_inert
+      exact hσ'_inert
+    have hx : ψ (algebraMap (P.E D.towerExp) (P.E_gal D.towerExp) x) = algebraMap D.E Ω x :=
+      DFunLike.congr_fun hψ x
+    rw [← hx, ← hσ'_eq, hσ'_one, AlgEquiv.one_apply]
   let σ : AbsGal D := {γ with commutes' := h_fixes}
   -- `σ` and `γ` are the same ring automorphism of `Ω`.
   have hσb : (cyclotomicChar Ω ℓ σ).val = (b : ZMod ℓ).val := hγb
@@ -300,6 +361,341 @@ lemma exists_eventually_hasRootChain_mostFrobeniiAt {P : Parameters} {D : Data P
   obtain ⟨f, ⟨hf, -⟩, hf_ne⟩ := x.prop
   exact hF (eventually_exists_hasRootChain hf hf_ne h_weak (h_int x))
 
+open scoped Matrix.Module NumberField in
+/-- Detecting points for unramified cocycles of `D.E` over `K = E(ζ_{ℓ²})`, avoiding any
+assumption that `D.E` lies in a cyclotomic field. -/
+private lemma exists_detecting_points_unramifiedCocycles {P : Parameters} (D : Data P) (ℓ : ℕ)
+    [ThePrime ℓ] :
+    ∃ s : Finset (AbsGal D),
+      (∀ y : ℕ, max (Module.finrank ℚ D.E) D.cyclotomicConductor ≤ y → ℓ ≤ y ^ 2 →
+        s.card ≤ y ^ 20) ∧
+      ∀ {O : Type} [CommRing O] [PadicIntegerRing O ℓ] {n e : ℕ},
+        ∀ z ∈ selmerModule (tateTwist ℓ D.E O e) (placesDividing D.E ℓ) ∅
+            (QuotSpan (ℓ ^ n : O)),
+          (∀ g ∈ s, z g = 0) → z = 0 := by
+  classical
+  let E' : IntermediateField ℚ Ω := (IsScalarTower.toAlgHom ℚ D.E Ω).fieldRange
+  let M : ℕ := ℓ ^ 2
+  have : NeZero M := ⟨pow_ne_zero 2 (Fact.out : ℓ.Prime).ne_zero⟩
+  have hM_gt : 2 < M := by
+    have hℓ2 : 2 ≤ ℓ := (Fact.out : ℓ.Prime).two_le
+    dsimp [M]
+    nlinarith
+  let K : IntermediateField ℚ Ω := E' ⊔ cycloField M
+  let eE : D.E ≃ₐ[ℚ] E' := AlgEquiv.ofInjectiveField (IsScalarTower.toAlgHom ℚ D.E Ω)
+  have : FiniteDimensional ℚ E' := eE.toLinearEquiv.finiteDimensional
+  have : NumberField E' := ⟨⟩
+  have : FiniteDimensional ℚ (cycloField M) :=
+    IsCyclotomicExtension.finiteDimensional {M} ℚ (cycloField M)
+  have : FiniteDimensional ℚ K := by
+    rw [FiniteDimensional, ← Module.rank_lt_aleph0_iff]
+    exact (IntermediateField.rank_sup_le_of_isAlgebraic E' (cycloField M)
+      (.inl (Algebra.IsAlgebraic.of_finite ℚ E'))).trans_lt
+      (Cardinal.mul_lt_aleph0 (Module.rank_lt_aleph0 ℚ E')
+        (Module.rank_lt_aleph0 ℚ (cycloField M)))
+  have : NumberField K := ⟨⟩
+  let _ : Algebra E' K := (IntermediateField.inclusion (le_sup_left : E' ≤ K)).toAlgebra
+  have : IsScalarTower ℚ E' K := IsScalarTower.of_algebraMap_eq' rfl
+  have : FiniteDimensional E' K := FiniteDimensional.right ℚ E' K
+  let _ : Algebra (cycloField M) K :=
+    (IntermediateField.inclusion (le_sup_right : cycloField M ≤ K)).toAlgebra
+  have : NumberField.IsTotallyComplex (cycloField M) :=
+    IsCyclotomicExtension.Rat.isTotallyComplex (cycloField M) hM_gt
+  have : NumberField.IsTotallyComplex K :=
+    NumberField.isTotallyComplex_of_algebra (cycloField M) K
+  let r : Gal(Ω/K) →* AbsGal D :=
+    { toFun g :=
+        { (g.restrictScalars ℚ) with
+          commutes' x := g.commutes ⟨algebraMap D.E Ω x, (le_sup_left : E' ≤ K) ⟨x, rfl⟩⟩ }
+      map_one' := by ext z; rfl
+      map_mul' g₁ g₂ := by ext z; rfl }
+  have h_mem_cyclo (x : Gal(Ω/K)) : x.restrictScalars ℚ ∈ cycloGalGroup M := by
+    rw [MonoidHom.mem_ker, Units.ext_iff, Units.val_one, ← Nat.cast_one, cyclotomicCharMod_eq_iff]
+    intro z hz
+    have hz_mem : z ∈ cycloField M := fun g ↦ by
+      have hg1 : (cyclotomicCharMod Ω M (g : Gal(Ω/ℚ))).val = ((1 : ℕ) : ZMod M) := by
+        rw [Nat.cast_one, MonoidHom.mem_ker.1 g.prop, Units.val_one]
+      simpa [Subgroup.smul_def, AlgEquiv.smul_def] using cyclotomicCharMod_eq_iff.1 hg1 z hz
+    simpa using x.commutes ⟨z, (le_sup_right : cycloField M ≤ K) hz_mem⟩
+  -- Bound the degree and discriminant of `K = E'(ζ_{ℓ²})`.
+  have h_deg_cyc : Module.finrank ℚ (cycloField M) ≤ M := by
+    grw [IsCyclotomicExtension.Rat.finrank M, Nat.totient_le]
+  have h_deg_K : Module.finrank ℚ K ≤ Module.finrank ℚ D.E * M := by
+    calc Module.finrank ℚ K ≤ Module.finrank ℚ E' * Module.finrank ℚ (cycloField M) :=
+          IntermediateField.finrank_sup_le E' (cycloField M)
+      _ = Module.finrank ℚ D.E * Module.finrank ℚ (cycloField M) := by
+          rw [eE.toLinearEquiv.finrank_eq]
+      _ ≤ Module.finrank ℚ D.E * M := Nat.mul_le_mul_left _ h_deg_cyc
+  have h_discr_K : (NumberField.discr K).natAbs ≤
+      (D.cyclotomicConductor * M) ^ Module.finrank ℚ K := by
+    have h_discr_E_dvd : (NumberField.discr D.E).natAbs ∣
+        D.cyclotomicConductor ^ Module.finrank ℚ D.E := by
+      rw [← NumberField.absNorm_differentIdeal D.E (𝓞 D.E),
+        ← NumberField.RingOfIntegers.rank, ← Ideal.absNorm_span_natCast]
+      exact Ideal.absNorm_dvd_absNorm_of_le
+        ((Ideal.span_singleton_le_iff_mem _).2 P.conductor_mem_differentIdeal)
+    have h_discr_E'_le : (NumberField.discr E').natAbs ≤
+        D.cyclotomicConductor ^ Module.finrank ℚ E' := by
+      rw [← NumberField.discr_eq_discr_of_algEquiv D.E eE, ← eE.toLinearEquiv.finrank_eq]
+      exact Nat.le_of_dvd (pow_pos (NeZero.pos D.cyclotomicConductor) _) h_discr_E_dvd
+    obtain ⟨ζc, hζc⟩ :=
+      IsCyclotomicExtension.exists_isPrimitiveRoot ℚ (cycloField M)
+        (Set.mem_singleton M) (NeZero.ne M)
+    let ζK : K := algebraMap (cycloField M) K ζc
+    have hζK_pow : ζK ^ M = 1 := by
+      rw [← map_pow, hζc.pow_eq_one, map_one]
+    have hζK_int : IsIntegral ℤ ζK :=
+      ⟨X ^ M - 1, monic_X_pow_sub_C _ (NeZero.ne M), by simp [hζK_pow]⟩
+    let ζO : 𝓞 K := ⟨ζK, hζK_int⟩
+    have hζO_pow : ζO ^ M = algebraMap (𝓞 E') (𝓞 K) 1 :=
+      Subtype.val_injective (by
+        change algebraMap (𝓞 K) K (ζO ^ M) = algebraMap (𝓞 K) K (algebraMap (𝓞 E') (𝓞 K) 1)
+        rw [map_pow, map_one, map_one]
+        exact hζK_pow)
+    have h_adjoin : Algebra.adjoin E' {algebraMap (𝓞 K) K ζO} = ⊤ := by
+      have h_if_top : IntermediateField.adjoin E' {ζK} = ⊤ := by
+        let F : IntermediateField ℚ Ω :=
+          ((IntermediateField.adjoin E' {ζK}).restrictScalars ℚ).map
+            (IsScalarTower.toAlgHom ℚ K Ω)
+        have hE'_le : E' ≤ F := fun x hx ↦
+          ⟨algebraMap E' K ⟨x, hx⟩,
+            IntermediateField.algebraMap_mem (IntermediateField.adjoin E' {ζK}) ⟨x, hx⟩, rfl⟩
+        have hcyc_le : cycloField M ≤ F := by
+          intro y hy
+          have htop_c : Algebra.adjoin ℚ ({ζc} : Set (cycloField M)) = ⊤ :=
+            IsCyclotomicExtension.adjoin_primitive_root_eq_top hζc
+          have hy_adj : (⟨y, hy⟩ : cycloField M) ∈ Algebra.adjoin ℚ ({ζc} : Set (cycloField M)) :=
+            htop_c.symm ▸ Algebra.mem_top
+          have hmap : Algebra.adjoin ℚ ({ζc} : Set (cycloField M)) ≤
+              F.toSubalgebra.comap (IsScalarTower.toAlgHom ℚ (cycloField M) Ω) := by
+            refine Algebra.adjoin_le ?_
+            rintro _ rfl
+            exact ⟨ζK, IntermediateField.subset_adjoin E' {ζK} rfl, rfl⟩
+          exact hmap hy_adj
+        rw [eq_top_iff]
+        intro z _
+        obtain ⟨w, hw, hwz⟩ := sup_le hE'_le hcyc_le z.2
+        exact (Subtype.ext hwz : w = z) ▸ hw
+      have hζK_int_E' : IsIntegral E' ζK := hζK_int.tower_top
+      change Algebra.adjoin E' {ζK} = ⊤
+      rw [← IntermediateField.adjoin_simple_toSubalgebra_of_isAlgebraic hζK_int_E'.isAlgebraic,
+        h_if_top]
+      rfl
+    have hM_mem_diff : (M : 𝓞 K) ∈ differentIdeal (𝓞 E') (𝓞 K) := by
+      simpa using TauCeti.natCast_mul_mem_differentIdeal_of_pow_eq (A := 𝓞 E') (K := E')
+        (L := K) (B := 𝓞 K) h_adjoin hζO_pow
+    have h_diff_le : Ideal.absNorm (differentIdeal (𝓞 E') (𝓞 K)) ≤ M ^ Module.finrank ℚ K := by
+      refine Nat.le_of_dvd (by positivity) ?_
+      rw [← NumberField.RingOfIntegers.rank, ← Ideal.absNorm_span_natCast]
+      exact Ideal.absNorm_dvd_absNorm_of_le ((Ideal.span_singleton_le_iff_mem _).2 hM_mem_diff)
+    have : Module.Free E' K := Module.Free.of_divisionRing E' K
+    rw [NumberField.natAbs_discr_eq_absNorm_differentIdeal_mul_natAbs_discr_pow E' (𝓞 E') K (𝓞 K)]
+    calc Ideal.absNorm (differentIdeal (𝓞 E') (𝓞 K)) *
+            (NumberField.discr E').natAbs ^ Module.finrank E' K
+        ≤ M ^ Module.finrank ℚ K *
+            (D.cyclotomicConductor ^ Module.finrank ℚ E') ^ Module.finrank E' K :=
+          Nat.mul_le_mul h_diff_le (Nat.pow_le_pow_left h_discr_E'_le _)
+      _ = M ^ Module.finrank ℚ K * D.cyclotomicConductor ^ Module.finrank ℚ K := by
+          rw [← pow_mul D.cyclotomicConductor, Module.finrank_mul_finrank ℚ E' K]
+      _ = (D.cyclotomicConductor * M) ^ Module.finrank ℚ K := by rw [mul_comm, ← mul_pow]
+  obtain ⟨ι, _, b, m, hm, h_dvd, h_detect⟩ := OddPart.exists_detecting_points_hom Gal(Ω/K)
+    (placesDividing K ℓ) M (index_idelesPowAt_ne_zero_and_le M (placesDividing K ℓ)).left
+  let f : AbsGal D →* (ZMod M)ˣ := cyclotomicCharMod Ω M
+  refine ⟨.image (Sum.elim (Function.invFun f) (r ∘ b)) .univ,
+    fun y hNy hly ↦ Finset.card_image_le.trans ?_, ?_⟩
+  · set N' : ℕ := max (Module.finrank ℚ D.E) D.cyclotomicConductor
+    set B : ℕ := N' * M
+    have hN'_pos : 0 < N' := lt_of_lt_of_le Module.finrank_pos (le_max_left _ _)
+    have hB_gt : 2 < B := hM_gt.trans_le (Nat.le_mul_of_pos_left M hN'_pos)
+    have hB_le : B ≤ 2 ^ B := B.lt_two_pow_self.le
+    have h_one : 1 ≤ 2 ^ B := Nat.one_le_two_pow
+    have h_deg_B : Module.finrank ℚ K ≤ B :=
+      h_deg_K.trans (Nat.mul_le_mul_right M (le_max_left _ _))
+    have h_cond_B : D.cyclotomicConductor * M ≤ B := Nat.mul_le_mul_right M (le_max_right _ _)
+    have h_M_B : M ≤ B := Nat.le_mul_of_pos_left M hN'_pos
+    have h_discr_B : (NumberField.discr K).natAbs ≤ (2 ^ B) ^ B :=
+      h_discr_K.trans ((Nat.pow_le_pow_left (h_cond_B.trans hB_le) _).trans
+        (Nat.pow_le_pow_right h_one h_deg_B))
+    have h_class : NumberField.classNumber K ≤ (2 ^ B * (2 ^ B) ^ B) ^ (B + 1) := by
+      grw [classNumber_le K, h_discr_B, pow_le_pow_right₀ one_le_two h_deg_B]
+      exact Nat.pow_le_pow_right (by positivity) (Nat.succ_le_succ h_deg_B)
+    have h_index : (idelesPowAt (placesDividing K ℓ) M).index ≤ (2 ^ B) ^ (2 * B + B) := by
+      refine (index_idelesPowAt_ne_zero_and_le M (placesDividing K ℓ)).right.trans
+        ((Nat.pow_le_pow_left (h_M_B.trans hB_le) _).trans (Nat.pow_le_pow_right h_one ?_))
+      linarith only [ncard_placesDividing_le_finrank K ℓ, h_deg_B]
+    have h_prod : NumberField.classNumber K * (idelesPowAt (placesDividing K ℓ) M).index ≤
+        2 ^ (B ^ 3 + 5 * B ^ 2 + B) :=
+      calc NumberField.classNumber K * (idelesPowAt (placesDividing K ℓ) M).index
+          ≤ (2 ^ B * (2 ^ B) ^ B) ^ (B + 1) * (2 ^ B) ^ (2 * B + B) :=
+            Nat.mul_le_mul h_class h_index
+        _ = 2 ^ (B ^ 3 + 5 * B ^ 2 + B) := by ring
+    have h_card : Fintype.card ι ≤ B ^ 3 + 5 * B ^ 2 + B := by
+      apply (Nat.pow_le_pow_iff_right one_lt_two).mp
+      calc 2 ^ Fintype.card ι ≤ ∏ i, m i :=
+            Finset.pow_card_le_prod Finset.univ m 2 fun i _ ↦ hm i
+        _ ≤ NumberField.classNumber K * (idelesPowAt (placesDividing K ℓ) M).index :=
+            Nat.le_of_dvd (Nat.mul_pos (NumberField.classNumber_pos _)
+              (index_idelesPowAt_ne_zero_and_le M (placesDividing K ℓ)).left.bot_lt) h_dvd
+        _ ≤ 2 ^ (B ^ 3 + 5 * B ^ 2 + B) := h_prod
+    have hBy : B ≤ y ^ 5 := by
+      calc B = N' * ℓ ^ 2 := rfl
+        _ ≤ y * (y ^ 2) ^ 2 := Nat.mul_le_mul hNy (Nat.pow_le_pow_left hly 2)
+        _ = y ^ 5 := by ring
+    calc (Finset.univ : Finset ((ZMod M)ˣ ⊕ ι)).card = Nat.totient M + Fintype.card ι := by simp
+      _ ≤ B + (B ^ 3 + 5 * B ^ 2 + B) :=
+          Nat.add_le_add ((Nat.totient_le M).trans h_M_B) h_card
+      _ ≤ B ^ 4 := by nlinarith [(B ^ 3).zero_le, (B ^ 2).zero_le]
+      _ ≤ (y ^ 5) ^ 4 := Nat.pow_le_pow_left hBy 4
+      _ = y ^ 20 := by ring
+  intro O _ _ n e z hz h_zero
+  obtain ⟨k, hk⟩ : ∃ k : ℕ, ℓ ^ k • z = 0 :=
+    ⟨n, funext₂ fun g i ↦ nsmul_quot_eq_zero dvd_rfl (z g i)⟩
+  induction k generalizing z with
+  | zero => simpa using hk
+  | succ k ih =>
+    have h_eq : ℓ ^ k * M = ℓ * ℓ ^ (k + 1) := by ring
+    have h_kill : ℓ ^ k • M • z = 0 := by rw [smul_smul, h_eq, mul_smul, hk, smul_zero]
+    have hMz : M • z = 0 := ih _ (nsmul_mem hz M) (fun g hg ↦ by simp [h_zero g hg]) h_kill
+    obtain ⟨h_coc, h_unr, -, h_lc⟩ := mem_selmerModule_iff.mp hz
+    have h_add (x : Gal(Ω/K)) (g : AbsGal D) : z (r x * g) = z (r x) + z g := by
+      rw [h_coc]
+      have h_fix := (OddPart.cyclotomicPowDirichlet_smul_eq_self (O := O) (e := e) (ψ := 1)
+        (cyclotomicCharMod_eq_one_of_dvd (one_mul M).dvd (h_mem_cyclo x⁻¹))
+        (congrFun hMz g)).left
+      have h_inv : (x⁻¹).restrictScalars ℚ = (x.restrictScalars ℚ)⁻¹ := rfl
+      rw [h_inv] at h_fix
+      have h_char : cyclotomicChar Ω ℓ (r x) = cyclotomicChar Ω ℓ (x.restrictScalars ℚ) := rfl
+      rw [show tateTwist ℓ D.E O e (r x) • z g = z g by
+        simpa [cyclotomicPowDirichlet, tateTwist, cyclotomicInv, h_char,
+          map_inv (cyclotomicChar Ω ℓ), -map_inv] using h_fix]
+    have h_unr' (v : FinPlace K) (hv : v ∉ placesDividing K ℓ) (g : Gal(Ω/K))
+        (hg : g ∈ inertiaGroup Gal(Ω/K) (placeOver v)) : z (r g) = 0 := by
+      have hv_over := v.isPlaceOver_placeOver
+      obtain ⟨w, hw, -⟩ := (hv_over.isPlaceOver_below (K := ℚ)).exists_above (L := D.E)
+      have hw_notMem : w ∉ placesDividing D.E ℓ := fun h_mem ↦
+        hv (hv_over.valuation_natCast_lt_one_iff.mp (hw.valuation_natCast_lt_one_iff.mpr h_mem))
+      exact h_unr _ ⟨w, hw_notMem, _, hw, hg⟩
+    have h_hom : OddPart.IsUnramifiedTorsionHom (placesDividing K ℓ) M (z ∘ r) :=
+      { isLocallyConstant := h_lc.comp_continuous (continuous_of_equivariant_emb 1 fun _ _ ↦ rfl)
+        map_mul := fun x g ↦ h_add x (r g)
+        nsmul_eq_zero := fun g ↦ congrFun hMz (r g)
+        unramified := h_unr' }
+    have h_res : z ∘ r = 0 := (h_detect h_hom).right fun i ↦ h_zero _ (by simp)
+    ext1 g
+    let c : AbsGal D := Function.invFun f (f g)
+    have h_fc : f g = f c := by simp [c, Function.invFun_eq]
+    have h_fix_K : ∀ w : K, ((g / c).restrictScalars ℚ) w.1 = w.1 := by
+      let σ : Gal(Ω/ℚ) := (g / c).restrictScalars ℚ
+      let Fix : IntermediateField ℚ Ω := IntermediateField.fixedField (Subgroup.zpowers σ)
+      have h_mem_Fix {w : Ω} (hw : σ w = w) : w ∈ Fix := fun ⟨τ, hτ⟩ ↦
+        (Subgroup.zpowers_le (H := MulAction.stabilizer Gal(Ω/ℚ) w)).2 hw hτ
+      have hE'_le : E' ≤ Fix := by
+        rintro _ ⟨a, rfl⟩
+        exact h_mem_Fix ((g / c).commutes a)
+      have hcyc_le : cycloField M ≤ Fix := fun w hw ↦
+        h_mem_Fix (hw ⟨σ, f.div_mem_ker_iff.mpr h_fc⟩)
+      intro w
+      exact (sup_le hE'_le hcyc_le w.2) ⟨σ, Subgroup.mem_zpowers σ⟩
+    let x : Gal(Ω/K) := { (g / c).restrictScalars ℚ with commutes' := h_fix_K }
+    have hz_x : z (r x) = 0 := congrFun h_res x
+    have hz_c : z c = 0 := h_zero c (by simp [c])
+    have h_mul : r x * c = g := by
+      ext w
+      change (g / c) (c w) = g w
+      exact congrFun (congrArg DFunLike.coe (div_mul_cancel g c)) w
+    calc z g = z (r x * c) := congrArg z h_mul.symm
+      _ = z (r x) + z c := h_add x c
+      _ = 0 := by rw [hz_x, hz_c, add_zero]
+
+open Matrix.Module in
+private lemma exists_detecting_points_mem_ker_general {P : Parameters} (D : Data P) (ℓ : ℕ)
+    [ThePrime ℓ] {g₀ : AbsGal D} (hg₀ : (cyclotomicChar Ω ℓ).IsGeneratorModKer g₀) :
+    ∃ s : Finset (AbsGal D),
+      (∀ g ∈ s, cyclotomicChar Ω ℓ g = 1) ∧
+      (∀ y : ℕ, max (Module.finrank ℚ D.E) D.cyclotomicConductor ≤ y → ℓ ≤ y ^ 2 →
+        s.card ≤ y ^ 20) ∧
+      ∀ {O : Type} [CommRing O] [PadicIntegerRing O ℓ] {n e : ℕ},
+        ∀ z ∈ selmerModule (tateTwist ℓ D.E O e) (placesDividing D.E ℓ) ∅
+            (QuotSpan (ℓ ^ n : O)),
+          z g₀ = 0 → (∀ g ∈ s, z g = 0) → z = 0 := by
+  classical
+  obtain ⟨s, h_card, h_detect⟩ := exists_detecting_points_unramifiedCocycles D ℓ
+  choose h hh q hq hp using hg₀.exists_mul_eq
+    (isClosed_singleton.preimage (continuous_cyclotomicChar ℓ))
+  refine ⟨s.image h, by simpa using fun p _ ↦ hh p,
+    fun y hNy hly ↦ Finset.card_image_le.trans (h_card y hNy hly), ?_⟩
+  intro O _ _ n e z hz hz₀ h_zero
+  obtain ⟨h_coc, -, -, h_lc⟩ := mem_selmerModule_iff.1 hz
+  let Z : Subgroup (AbsGal D) := cocycleKer (tateTwist ℓ D.E O e) h_coc
+  have h_le : (Subgroup.zpowers g₀).topologicalClosure ≤ Z :=
+    Subgroup.topologicalClosure_minimal _ (Subgroup.zpowers_le.2 hz₀) (h_lc.isClosed_fiber 0)
+  refine h_detect z hz fun p hp_mem ↦ ?_
+  rw [← hp p]
+  exact Z.mul_mem (h_zero _ (Finset.mem_image_of_mem h hp_mem)) (h_le (hq p))
+
+private lemma exists_isPrimeTriangle_general {P : Parameters} (D : Data P) {ℓ : ℕ} [ThePrime ℓ]
+    (t : ℕ) {h : ℕ} {γ : AbsGal D}
+    (h_gap : D.cyclotomicConductor + t < D.halfGap)
+    (hγ_gen : (cyclotomicChar Ω ℓ).IsGeneratorModKer γ)
+    (hγ_dvd : ∀ a ∈ Set.Ioo 0 t, (cyclotomicChar Ω ℓ γ ^ a).val - 1 ∣ ℓ ^ h)
+    (hy : ℓ ≤ D.halfGap ^ 2 ∨ h = 0) (h_inf_places : 4 ≤ Core.numInfPlaces D.E)
+    {W : Set (FrobeniusDatum D.E)}
+    (hW : ∀ (ν : ℕ) (g : AbsGal D), ∃ δ : AbsGal D,
+      cyclotomicChar Ω ℓ δ = 1 ∧ W ∈ mostFrobeniiAt D.E (δ ^ ℓ ^ ν * g)) :
+    ∃ (J : Type) (_ : Fintype J) (_ : LinearOrder J) (ty : J →o {e : Fin t // 0 < e.val}),
+      ∀ ν > (0 : ℕ), ∃ Q : TaylorWilesPlaces D.E J (ℓ ^ ν),
+        IsPrimeTriangle ν Q.place (fun j : J ↦ (Q.frobData j).isPlaceOver.tameGenerator)
+          (fun j : J ↦ (Q.frobData j).frob) γ⁻¹ t ty (D.halfGap * h) (D.halfGap ^ 22 * h) ∧
+        ∀ j : J, Q.frobData j ∈ W := by
+  obtain ⟨testPoints, h_ker, h_card, h_detect⟩ :=
+    exists_detecting_points_mem_ker_general D ℓ hγ_gen.inv
+  have h_max_le : max (Module.finrank ℚ D.E) D.cyclotomicConductor ≤ D.halfGap := by
+    refine max_le ?_ (by omega)
+    rw [finrank_eq_two_mul_card_infinitePlace]
+    exact D.nat_le_of_hasLogBound
+  have hty : t + 2 ≤ D.halfGap := by grind [NeZero.pos D.cyclotomicConductor]
+  have h_four (e : {e : Fin t // 0 < e.val}) :
+      (4 * ((cyclotomicChar Ω ℓ γ ^ e.val.val).val - 1) ^ 2 : ℤ_[ℓ]) ∣ ℓ ^ (3 * h) := by
+    have he : (cyclotomicChar Ω ℓ γ ^ e.1.val).val - 1 ∣ ℓ ^ h := hγ_dvd _ ⟨e.2, e.1.isLt⟩
+    have h_dvd : (2 ^ 2 : ℤ_[ℓ]) ∣ ℓ ^ h :=
+      (four_dvd_cyclotomicChar_sub_one (γ ^ e.val.val)).trans (by simpa using he)
+    calc (4 * ((cyclotomicChar Ω ℓ γ ^ e.val.val).val - 1) ^ 2 : ℤ_[ℓ])
+        = 2 ^ 2 * ((cyclotomicChar Ω ℓ γ ^ e.val.val).val - 1) ^ 2 := by norm_num
+      _ ∣ ℓ ^ h * (ℓ ^ h) ^ 2 := mul_dvd_mul h_dvd (pow_dvd_pow_of_dvd he 2)
+      _ = ℓ ^ (3 * h) := by ring
+  obtain ⟨points_order, points_wf⟩ := exists_wellFoundedLT testPoints
+  let J : Type := {e : Fin t // 0 < e.val} ×ₗ testPoints
+  let ty : J →o {e : Fin t // 0 < e.val} := ⟨fun j ↦ (ofLex j).1, Prod.Lex.monotone_fst⟩
+  refine ⟨J, inferInstance, inferInstance, ty, fun ν hν ↦ ?_⟩
+  let ty' : J → Fin t := fun j ↦ ty j
+  let g' : J → AbsGal D := fun j ↦ (ofLex j).2
+  obtain ⟨f, hf⟩ := TriangleEntry.exists_forall_mayFollow hν h_inf_places hty hγ_dvd (hW ν) ty'
+    (g := g') (fun j ↦ h_ker _ (Finset.coe_mem _)) fun ⟨j⟩ ↦ dvd_of_mul_right_dvd (h_four (ty j))
+  have h_apart : IsConjApart fun j : J ↦ (f j).frobeniusDatum.place :=
+    isConjApart_of_injective_primeBelowPlus (TriangleEntry.primeBelowPlus_injective_of_mayFollow hf)
+  refine ⟨⟨fun j ↦ (f j).frobeniusDatum, h_apart, fun j ↦
+    (f j).isNuSplitPlace.prime_pow_dvd_q_sub_one⟩,
+    { isTameGeneratorFamily := TriangleEntry.isTameGeneratorFamily f
+      exists_test_points := ⟨testPoints, h_ker, ?_, fun O e ↦ h_detect, fun e i hi ↦ ?_⟩
+      prod_dvd := fun e ↦ ?_
+      pow_smul_eq_zero := fun O j z hz h_earlier ↦
+        TriangleEntry.nsmul_tameGenerator_eq_zero_of_mayFollow hf hz (fun i hi ↦ (h_earlier i hi).1)
+          fun i hi h_eq ↦ (h_earlier i hi).2 (Subtype.ext h_eq)
+      four_mul_sq_dvd := fun O e ↦ ?_ }, fun j ↦ (hf j).mem⟩
+  · obtain hℓy | rfl := hy
+    · have h_one : testPoints.card + 1 ≤ 2 * D.halfGap ^ 20 := by
+        grind [h_card D.halfGap h_max_le hℓy, Nat.one_le_pow 20 D.halfGap (by omega)]
+      grw [h_one, card_lex, card_prod, card_subtype_le, Fintype.card_coe,
+        h_card D.halfGap h_max_le hℓy, Fintype.card_fin, ← add_mul, hty]
+      exact le_of_eq (by ring)
+    · simp
+  · exact ⟨toLex (e, ⟨i, hi⟩), rfl, (hf (toLex (e, ⟨i, hi⟩))).even_apply⟩
+  · simpa using mul_prod_pow_sub_pow_dvd hty hγ_dvd e (one_dvd _)
+  · have h_int : (4 * ((cyclotomicChar Ω ℓ γ ^ (e : ℕ)).val - 1) ^ 2 : ℤ_[ℓ]) ∣
+        ℓ ^ (D.halfGap * h) :=
+      dvd_of_mul_right_dvd (mul_prod_pow_sub_pow_dvd hty hγ_dvd e.val (h_four e))
+    simpa [cyclotomicInv, map_ofNat] using map_dvd (algebraMap _ O) h_int
+
 /-- The auxiliary places of the Taylor–Wiles method. Let the types `c` form a lift setting for the
 pair of hermitian spaces `O` and the auxiliary twist `ϑ` of ramification at most `ram`, and let the
 systems of the base data `B` have integral characteristic polynomials. Let `x₀` lift the row `R` of
@@ -380,9 +776,8 @@ lemma exists_taylorWilesPlaces_hasRootChain {P : Parameters} {D : Data P} {ℓ :
   have h_inf_places : 4 ≤ D.f :=
     calc 4 ≤ D.m ^ 22 := D.nat_le_of_hasLogBound
       _ ≤ D.f := D.f_mem_Icc.1
-  obtain ⟨J, hJ_fin, hJ_ord, exponent, h_places⟩ := exists_isPrimeTriangle O.rankDiff
-    D.algebraMap_mem_cycloField h_gap hg₁_gen
-    (fun a ha ↦ hg₁ a (Set.Ioo_subset_Ioo_right h_rank ha)) hℓ h_inf_places hW
+  obtain ⟨J, hJ_fin, hJ_ord, exponent, h_places⟩ := exists_isPrimeTriangle_general D O.rankDiff
+    h_gap hg₁_gen (fun a ha ↦ hg₁ a (Set.Ioo_subset_Ioo_right h_rank ha)) hℓ h_inf_places hW
   refine ⟨J, hJ_fin, hJ_ord, exponent, fun ν hν ↦ ?_⟩
   obtain ⟨Q, h_triangle, hQ : ∀ j : J, Q.frobData j ∈ W⟩ := h_places ν hν
   -- The polynomials of `x₀` are those of the twist of `R` times the chain, as the traces of all
@@ -1200,8 +1595,12 @@ lemma exp_le_norm_det_smul_of_ellVal_le {ℓ : ℕ} [ThePrime ℓ] [PadicIso ℓ
     exp (-(finrank ℂ Z * (B * log ℓ))) ≤ ‖ιℓ (LinearMap.det ((N : ℂ) • Λ))‖ := by
   -- The determinant is the product of the eigenvalues, each of norm at least `ε = ℓ ^ (-B)`.
   let ε : NNReal := ⟨exp (-(B * log ℓ)), (exp_pos _).le⟩
-  have h_eig' (μ : ℂ) (hμ : Λ.HasEigenvalue μ) : ε ≤ ‖(N : PadicAlgCl ℓ) * ιℓ μ‖₊ :=
-    exp_neg_mul_log_le_norm_of_ellVal_le (h_eig μ hμ)
+  have h_rpow : exp (-(B * log ℓ)) = (ℓ : ℝ) ^ (-(B : ℝ)) := by
+    simp [rpow_def_of_pos, NeZero.pos, mul_comm]
+  have h_eig' (μ : ℂ) (hμ : Λ.HasEigenvalue μ) : ε ≤ ‖(N : PadicAlgCl ℓ) * ιℓ μ‖₊ := by
+    change exp (-(B * log ℓ)) ≤ ‖(N : PadicAlgCl ℓ) * ιℓ μ‖
+    rw [h_rpow]
+    exact ellVal_le_iff.1 (h_eig μ hμ)
   have h_pow : exp (-(finrank ℂ Z * (B * log ℓ))) = exp (-(B * log ℓ)) ^ finrank ℂ Z := by
     rw [← exp_natCast_mul, mul_neg]
   rw [h_pow, LinearMap.det_smul, map_mul, map_pow, map_natCast]
@@ -1304,4 +1703,4 @@ theorem denominatorLe_clearingBound {P : Parameters} {D : Data P} {ℓ : ℕ} [T
   · exact h_int y hy hy_test
   · exact h_pair y' y (hy' _) hy hy_test
 
-end New.Selmer
+end New.General.Selmer

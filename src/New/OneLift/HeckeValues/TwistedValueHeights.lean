@@ -1,5 +1,6 @@
 module
 
+import Lib.SiegelWeil.Mass
 import Mathlib.Analysis.Fourier.FiniteAbelian.PontryaginDuality
 import Mathlib.Data.Rat.Cast.OfScientific
 public import New.OneLift.ComparisonOperator.ThreeExchanges
@@ -7,7 +8,6 @@ public import New.OneLift.HeckeValues.AlgebraicPartSize
 public import Lib.DiscreteSeries.Bruhat.ComplexPlace
 public import New.OneLift.HeckeValues.TwistedRatio
 public import New.UpperBound.Size.ShortColumns
-import Lib.SiegelWeil.Mass
 import New.Congruences.GaloisRepresentations.SelmerHypotheses
 import New.Derivatives.Sharpness.BoundAttained
 import New.OneLift.FalseLifts.PeriodsOfFalseLifts
@@ -21,9 +21,9 @@ This file builds a test form (`New.DescentPair.IsTestForm`: integral above `ℓ`
 false lifts) from class sums on four blocks of indices. Its pairing with the lift of a main pair has
 small valuation at `ℓ`. With the bound for the denominators of the projections to the line of the
 lift, this bounds the valuation of the squared norm of the twisted lift from above. Here
-`TauCeti.PrimePadicIso.HeightLe y c` says that the family `y ι`, one number for each
-`ι : ℂ ≃ ℚ̄_ℓ`, has height at most `c`; the file bounds the heights of inverse ratios of twisted
-to untwisted Hecke values, with twists along a family `θ` with `New.Data.IsRegularFamily`.
+`New.HeightLe y c` says that the family `y ι`, one number for each `ι : ℂ ≃ ℚ̄_ℓ`, has height at
+most `c`; the file bounds the heights of inverse ratios of twisted to untwisted Hecke values, with
+twists along a family `θ` with `New.Data.IsRegularFamily`.
 
 ## Main definitions and results
 
@@ -68,13 +68,14 @@ Petersson norms, 2006; Coates–Liang–Sujatha, Tate–Shafarevich group for el
 -/
 
 @[expose] public section
+open New
 
 noncomputable section
 
-namespace New.Data
+namespace New.General.Data
 
-open Matrix Fintype Real Finset IsUltrametricDist Rows LValueData Submodule CriticalPair Exchange
-  AutChar
+open Matrix Fintype Real Finset IsUltrametricDist _root_.New.Rows _root_.New.General.Rows LValueData Submodule CriticalPair _root_.New.Exchange
+  _root_.New.AutChar
 
 variable {P : Parameters} {D : Data P}
 
@@ -82,7 +83,7 @@ variable {P : Parameters} {D : Data P}
 places of `S`, or a product of such. Let `Γ` contain the rational points of `U(1)`, and let `K`
 contain the principal level at places `w i ∈ S`. Then the finite part of `u`, as a `1 × 1` matrix,
 lies in `Γ ⊔ K`. -/
-lemma _root_.New.rationalU1_sup_integralU1_le_comap {E κ : Type} [Field E] [CMType E]
+lemma _root_.New.General.rationalU1_sup_integralU1_le_comap {E κ : Type} [Field E] [CMType E]
     {w : κ → FinPlace E} {S : Finset (FinPlace E)} (hS : ∀ i : κ, w i ∈ S)
     {Γ K : Subgroup (Gf E Unit)} (hΓ : stdRatPoints ≤ Γ) (hK : levelOf w ⊥ ≤ K)
     {fin : unitary (𝔸 E) →* Gf E Unit}
@@ -109,7 +110,7 @@ open and `Γ \ U(1)(𝔸_f) / K` finite (`HasFiniteType`), and let all stabilise
 `χ` of weight zero, with tame part trivial off `S`, such that the class sum of
 `g ↦ χ(det(g z)) · s(g z)`, divided by the class sum of `1`, has norm under `ι` at least that of
 `s 1`. -/
-theorem _root_.New.exists_norm_le_norm_twisted_classSum {l : ℕ} [Fact l.Prime] {E κ : Type}
+theorem _root_.New.General.exists_norm_le_norm_twisted_classSum {l : ℕ} [Fact l.Prime] {E κ : Type}
     [Field E] [CMType E] (w : κ → FinPlace E)
     (S : Finset (FinPlace E)) (hS : ∀ i : κ, w i ∈ S) (ι : ℂ →+* ℂ_[l]) (s : Gf E Unit → ℂ)
     {Γ K : Subgroup (Gf E Unit)} (hΓ : stdRatPoints ≤ Γ) (hK : levelOf w ⊥ ≤ K) [HasFiniteType Γ K]
@@ -318,6 +319,7 @@ theorem CriticalPair.smul_apply_trivialLiftClassSum {ϑ : D.TameChar}
   simp only [← mul_classSum, ← classSum_mul]
   rw [integralAlgebraicPart, algPart, h_lift, norm_smul, Complex.ofReal_mul, mul_pow,
     ← Complex.mul_conj', map_pow, h_norm_eq, Fintype.card_fin]
+  dsimp only [Y]
   push_cast
   ring
 
@@ -353,7 +355,7 @@ twist. -/
 def twistRow (z : ℕ) : Unit ↪ RankOneIndex z :=
   arbitraryIndexEmbedding.trans (.trans .inl (.trans .inr .inl))
 
-open LevelPlaces in
+open _root_.New.LevelPlaces in
 /-- For a main pair `p` and a chosen place `i`, the column over the residue field at `i`, with rows
 `RankOneIndex p.z`, made of the residue of `x₀` on the first block, of size `12`, and of a standard
 basis vector on each of the other three blocks. -/
@@ -375,10 +377,12 @@ lemma testColumn_injective (hq : q.HasEmptyRow (Fin (2 * p.z - 20))) {j : ℕ} (
     (i : (lValueData hp.hasLiftRank ϑ).ChosenIndex) :
     (testColumn hq hp ϑ x₀ i).mulVec.Injective := by
   intro v v' h_eq
-  simp only [testColumn] at h_eq
+  simp only [testColumn, fromRows_mulVec] at h_eq
   exact inclMatrix_mulVecLin_injective _ _ (funext fun k ↦ congrFun h_eq (.inr k))
 
-open MvPolynomial Ideal.Quotient Selmer Nat LevelPlaces in
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.univ in
+open MvPolynomial Ideal.Quotient _root_.New.Selmer _root_.New.General.Selmer Nat _root_.New.LevelPlaces in
 /-- Seesaw factorisation at one point. Let `X` be the lift data of a main pair `p`, with point
 `z = p.z`, at the twist `ϑ`; its `2 z` indices form blocks of sizes `12`, `4`, `4`, `2 z - 20`. Let
 `q₂`, `q₃`, `q` be flat on the last three blocks; `q₂` is taken at `ϑ`, the other two at the trivial
@@ -477,11 +481,42 @@ theorem inner_pointForm_kernelForm (hq : q.HasEmptyRow (Fin (2 * p.z - 20)))
         simp only [← Matrix.ext_iff, testColumn, Matrix.map_apply, Matrix.submatrix_apply, id_eq,
           Function.comp_apply, Matrix.fromRows_apply_inl, Matrix.fromRows_apply_inr, Sum.forall]
         exact and_congr (and_congr Matrix.ext_iff .rfl) .rfl
-      refine ⟨fun h ↦ ?_, fun ⟨h1, ⟨h3, h2⟩, h0⟩ i ↦ ?_⟩
-      · exact ⟨fun i ↦ ((h_test_eq i).1 (h i)).2,
-          ⟨fun i ↦ ((h_test_eq i).1 (h i)).1.2.2, fun i ↦ ((h_test_eq i).1 (h i)).1.2.1⟩,
-          fun i ↦ ((h_test_eq i).1 (h i)).1.1⟩
-      · exact (h_test_eq i).2 ⟨⟨h0 i, h2 i, h3 i⟩, h1 i⟩
+      have h_red₀ (i : (k : Fin 2) × D.ChosenPlace k) :
+          (((T.map (Ideal.Quotient.mk 𝔪.ideal)).submatrix (.inl ∘ .inl) id).map
+            (Ideal.Quotient.factor h_first)).map
+              (modulusResidue (X.levelModulus 1 false)
+                (Modulus.mem_places_of_ideal_eq_prod X.ideal_levelModulus_one_false i)) =
+            (T.submatrix (.inl ∘ .inl) id).map
+              (algebraMap _ (ResField (D.chosenPlace i))) := by
+        ext a b; rfl
+      have h_red₂ (i : (k : Fin 2) × D.ChosenPlace k) :
+          (((T.map (Ideal.Quotient.mk 𝔪.ideal)).submatrix ((.inl ∘ .inr) ∘ .inl) id).map
+            (Ideal.Quotient.factor le_rfl)).map
+              (levelResidueAt (S := (lValueData hq₂.hasLiftRank ϑ).toLevelPlaces) (.inl i)) =
+            (T.submatrix ((.inl ∘ .inr) ∘ .inl) id).map
+              (algebraMap _ (ResField (D.chosenPlace i))) := by
+        ext a b; rfl
+      have h_red₃ (i : (k : Fin 2) × D.ChosenPlace k) :
+          (((T.map (Ideal.Quotient.mk 𝔪.ideal)).submatrix ((.inl ∘ .inr) ∘ .inr) id).map
+            (Ideal.Quotient.factor h_untwisted)).map
+              (levelResidueAt (S := (lValueData hq₃.hasLiftRank u).toLevelPlaces) (.inl i)) =
+            (T.submatrix ((.inl ∘ .inr) ∘ .inr) id).map
+              (algebraMap _ (ResField (D.chosenPlace i))) := by
+        ext a b; rfl
+      have h_red₁ (i : (k : Fin 2) × D.ChosenPlace k) :
+          (((T.map (Ideal.Quotient.mk 𝔪.ideal)).submatrix .inr id).map
+            (Ideal.Quotient.factor h_untwisted)).map
+              (levelResidueAt (S := (lValueData hq.hasLiftRank u).toLevelPlaces) (.inl i)) =
+            (T.submatrix .inr id).map
+              (algebraMap _ (ResField (D.chosenPlace i))) := by
+        ext a b; rfl
+      refine ⟨fun h ↦ ?_, fun ⟨h1, ⟨h3, h2⟩, h0⟩ (i : (k : Fin 2) × D.ChosenPlace k) ↦
+          (h_test_eq i).2 ⟨⟨(h_red₀ i).symm.trans (h0 i), (h_red₂ i).symm.trans (h2 i),
+            (h_red₃ i).symm.trans (h3 i)⟩, (h_red₁ i).symm.trans (h1 i)⟩⟩
+      exact ⟨fun (i : (k : Fin 2) × D.ChosenPlace k) ↦ (h_red₁ i).trans ((h_test_eq i).1 (h i)).2,
+        ⟨fun (i : (k : Fin 2) × D.ChosenPlace k) ↦ (h_red₃ i).trans ((h_test_eq i).1 (h i)).1.2.2,
+          fun (i : (k : Fin 2) × D.ChosenPlace k) ↦ (h_red₂ i).trans ((h_test_eq i).1 (h i)).1.2.1⟩,
+        fun (i : (k : Fin 2) × D.ChosenPlace k) ↦ (h_red₀ i).trans ((h_test_eq i).1 (h i)).1.1⟩
     · refine Finset.prod_congr rfl fun i _ ↦ ?_
       have h_tw : ((T.map (Ideal.Quotient.mk 𝔪.ideal)).map (levelResidueAt (.inr i))).submatrix
           (arbitraryIndexEmbedding.trans (.trans .inl (.trans .inr .inl))) id =
@@ -503,15 +538,15 @@ theorem inner_pointForm_kernelForm (hq : q.HasEmptyRow (Fin (2 * p.z - 20)))
   -- Join the four kernels by the seesaw identity.
   simp_rw [← modKernelStdSpace_block (.refl _)]
   rw [Complex.conj_conj, map_smul, smul_eq_mul, modKernelBilin_apply]
-  -- Close leftover goals only up to reducible unfolding, so the finite sums stay folded.
-  congr! (postTransparency := .reducible) 3
+  congr! 3
   · simp [DescentPair.charW]
   · exact h_datum _
   · simp only [map_one, mul_one, rename_rename]
     rfl
-  · rfl -- the block identity, which `congr!` now leaves open
 
-open MvPolynomial Ideal.Quotient Selmer Nat LevelPlaces in
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.sum Finset.prod Finset.univ in
+open MvPolynomial Ideal.Quotient _root_.New.Selmer _root_.New.General.Selmer Nat _root_.New.LevelPlaces in
 /-- Let `l` be a prime, `p` a main pair for `j` with point `z = p.z`, whose `2 z` indices form
 blocks of sizes `12`, `4`, `4`, `2 z - 20`, and `ϑ` a twist. Let `q` be flat on the last block. Take
 the point forms at the block diagonal points `diag (1, h₂, h₃, h₁)` of `U(2 z)(𝔸_f)` whose datum is
@@ -670,7 +705,9 @@ theorem isTestForm_trivialLiftClassSum_pointForm {l : ℕ} [Fact l.Prime]
   simp only [h_period]
   simp only [classSum, smul_zero, finsum_zero, mul_zero]
 
-open MvPolynomial Ideal.Quotient Selmer Nat LevelPlaces in
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.sum Finset.prod Finset.univ in
+open MvPolynomial Ideal.Quotient _root_.New.Selmer _root_.New.General.Selmer Nat _root_.New.LevelPlaces in
 /-- Seesaw factorisation. Let `l` be a prime with a chosen embedding `ℂ → ℂ_l`. Let `p` be a main
 pair for `j` with point `z = p.z`, and let `X` be the lift data of `p` at the twist `ϑ`, with `l`
 prime to `ϑ.normQ`. Let `q₂`, `q₃`, `q` have empty row on blocks of sizes `4`, `4` and `2 z - 20`:
@@ -725,8 +762,7 @@ theorem exists_isTestForm_inner_kernelForm_eq {l : ℕ} [Fact l.Prime]
   -- integrality and orthogonality to the false lifts.
   have h_test (h₂ h₃ : Gf D.E (Fin 4)) :
       X.descentPair.IsTestForm l (trivialLiftClassSum hq u fun h₁ ↦ F h₁ h₂ h₃) := by
-    -- `h_fix` is stated with `X`: unfold it there too, so that `exact` compares equal terms
-    dsimp only [F, X, u] at h_fix ⊢
+    dsimp only [F, X, u]
     exact isTestForm_trivialLiftClassSum_pointForm hq hp ϑ x₀ h_fix h₂ h₃
   refine ⟨trivialLiftClassSum hq₂ ϑ fun h₂ ↦ trivialLiftClassSum hq₃ u fun h₃ ↦
     trivialLiftClassSum hq u fun h₁ ↦ F h₁ h₂ h₃, fun g ↦ ?_,
@@ -771,7 +807,7 @@ lemma norm_map_mul_le_iff_le_div {F : Type*} [NormedField F] (ι : ℂ →+* F) 
 tame part is trivial off the chosen places. Let the critical pairs `q₁ χ` and `q₃ χ` have empty row
 (`HasEmptyRow`) on `n` and on `Fin 4`. Some geometric mean `L` over `χ` of the products of their
 untwisted values `integralAlgebraicPart` is not zero, and its conjugates have size at most
-`exp (x ^ 34) ^ 2`. -/
+`exp (x ^ 35) ^ 2`. -/
 lemma exists_root_prod_integralAlgebraicPart {n : Type} [Fintype n] [DecidableEq n]
     [Fintype (tameChars D.finite_isChosen.toFinset)]
     {q₁ q₃ : tameChars D.finite_isChosen.toFinset → D.CriticalPair}
@@ -782,7 +818,7 @@ lemma exists_root_prod_integralAlgebraicPart {n : Type} [Fintype n] [DecidableEq
         ∏ χ : tameChars D.finite_isChosen.toFinset,
           (q₃ χ).integralAlgebraicPart (hq₃ χ).hasLiftRank .one *
             (q₁ χ).integralAlgebraicPart (hq₁ χ).hasLiftRank .one ∧
-      ∀ σ : ℂ ≃+* ℂ, ‖σ L‖ ≤ exp (D.x ^ 34) ^ 2 := by
+      ∀ σ : ℂ ≃+* ℂ, ‖σ L‖ ≤ exp (D.x ^ 35) ^ 2 := by
   obtain ⟨L, hL_pow⟩ : ∃ L : ℂ, L ^ card (tameChars D.finite_isChosen.toFinset) =
       ∏ χ, (q₃ χ).integralAlgebraicPart (hq₃ χ).hasLiftRank .one *
         (q₁ χ).integralAlgebraicPart (hq₁ χ).hasLiftRank .one :=
@@ -800,7 +836,7 @@ lemma exists_root_prod_integralAlgebraicPart {n : Type} [Fintype n] [DecidableEq
 
 /-- A form with small pairing. Let `1 ≤ j ≤ m`, let `p` be a main pair for `j` (`IsMainPair`) and
 `q₂ = (ν₂, 2)` a pair with empty row on `Fin 4`. There is a number `c₀ ≠ 0` whose conjugates have
-size at most `exp (f m b / k + 3 x ^ 34)` such that, for every prime `l`, every embedding
+size at most `exp (f m b / k + 3 x ^ 35)` such that, for every prime `l`, every embedding
 `ιₚ : ℂ → ℂ_l` (`PadicPlace l`) and every twist `ϑ` with modulus prime to `l`, some test form `Ξ` on
 `U(2 p.z)` has `v ⟪Ξ, φ⟫ ≤ v(c₀ · q₂.ratio ϑ) + localPrimeSumTotal l`. Here `φ` is the normalised
 lift of the character of `p` times `ϑ`, `q₂.ratio ϑ = |L(2, (ν₂ ϑ)⁻¹)| / |L(2, ν₂⁻¹)|` without the
@@ -810,7 +846,7 @@ written with norms. -/
 theorem exists_isTestForm_le_norm_inner_trivialLift {j : D.LiftIndex} {p q₂ : D.CriticalPair}
     (hp : p.IsMainPair j) (hq₂ : q₂.HasEmptyRow (Fin 4)) :
     ∃ c₀ : ℂ, c₀ ≠ 0 ∧
-      (∀ σ : ℂ ≃+* ℂ, ‖σ c₀‖ ≤ exp (D.f * D.m / D.k * D.b + 3 * D.x ^ 34)) ∧
+      (∀ σ : ℂ ≃+* ℂ, ‖σ c₀‖ ≤ exp (D.f * D.m / D.k * D.b + 3 * D.x ^ 35)) ∧
       ∀ (l : ℕ) [Fact l.Prime] [PadicPlace l] (ϑ : D.Twist), l.Coprime ϑ.normQ →
         ∃ Ξ : (lValueData hp.hasLiftRank ϑ).descentPair.FormV,
           (lValueData hp.hasLiftRank ϑ).descentPair.IsTestForm l Ξ ∧
@@ -838,12 +874,10 @@ theorem exists_isTestForm_le_norm_inner_trivialLift {j : D.LiftIndex} {p q₂ : 
   have exists_last (χ : tameChars D.finite_isChosen.toFinset) : ∃ q : D.CriticalPair,
       (rankTwist q.character (Fin (2 * p.z - 20)) = χ.val.1 ∧ q.tamePart = χ.val.2) ∧
         q.HasEmptyRow (Fin (2 * p.z - 20)) :=
-    D.exists_hasEmptyRow (Fin (2 * p.z - 20)) (by lia)
-      (h_card_le.trans (Nat.le_mul_of_pos_left _ (by decide))) ⟨p.z - 10, h_card⟩ χ
+    D.exists_hasEmptyRow (Fin (2 * p.z - 20)) (by lia) h_card_le ⟨p.z - 10, h_card⟩ χ
   have exists_third (χ : tameChars D.finite_isChosen.toFinset) : ∃ q : D.CriticalPair,
       (rankTwist q.character (Fin 4) = χ.val.1 ∧ q.tamePart = χ.val.2) ∧ q.HasEmptyRow (Fin 4) :=
-    D.exists_hasEmptyRow (Fin 4) (by simp)
-      (h_four_le.trans (Nat.le_mul_of_pos_left _ (by decide))) (by simp) χ
+    D.exists_hasEmptyRow (Fin 4) (by simp) h_four_le (by simp) χ
   choose q₁ hχ₁ hq₁ using exists_last
   choose q₃ hχ₃ hq₃ using exists_third
   -- The jet degrees `p.negWeight τ - p.z` of `p` lie in the range where
@@ -856,10 +890,10 @@ theorem exists_isTestForm_le_norm_inner_trivialLift {j : D.LiftIndex} {p q₂ : 
   refine ⟨t * L_twist * L, by simp [L_twist, ht_ne, hL_ne], fun σ ↦ ?_, ?_⟩
   · calc ‖σ (t * L_twist * L)‖ = ‖σ t‖ * ‖σ L_twist‖ * ‖σ L‖ := by
           simp only [map_mul, norm_mul]
-      _ ≤ exp (D.f * D.m / D.k * D.b) * exp (D.x ^ 34) * exp (D.x ^ 34) ^ 2 := by
+      _ ≤ exp (D.f * D.m / D.k * D.b) * exp (D.x ^ 35) * exp (D.x ^ 35) ^ 2 := by
           gcongr
           exacts [ht σ, norm_map_integralAlgebraicPart_le hq₂ σ, hL_le σ]
-      _ = exp (D.f * D.m / D.k * D.b + 3 * D.x ^ 34) := by
+      _ = exp (D.f * D.m / D.k * D.b + 3 * D.x ^ 35) := by
           simp only [sq, ← exp_add]
           ring_nf
   intro l _ _ ϑ hl
@@ -971,55 +1005,71 @@ theorem exists_isTestForm_le_norm_inner_trivialLift {j : D.LiftIndex} {p q₂ : 
         rw [mul_div_assoc, ← Nat.cast_pow, map_mul, norm_mul, map_natCast]
         exact mul_le_of_le_one_left (norm_nonneg _) (norm_natCast_le_one ..)
 
-/-- Let `θ ι` be `m`-fold twists (characters of weight zero whose first `m` powers are ramified at
-every place of the modulus), one for each prime `l` and isomorphism `ι : ℂ ≃ ℚ̄_l`. Let them form a
-regular family (`IsRegularFamily`): the modulus is prime to `l`, the inverse ratios of `L`-values of
-ramified pairs have height at most the second cut-off `x₁ = D.x₁`, and the logarithmic denominators
-of projections to lifts add up over `l` to at most `denominatorBudget`. Let `p = (ν, z)` be a main
-pair for `j` (`IsMainPair`) and `p.ratio ϑ = |L(z, (ν ϑ)⁻¹)| / |L(z, ν⁻¹)|`, without the Euler
-factors at the level. Then the family over `ι` of the inverse ratios at `ϑ = (θ ι) ^ j` has height
-(`TauCeti.PrimePadicIso.HeightLe`) at most `6 denominatorBudget - directionAmount`. Here
-`denominatorBudget = f a log³ b / (m k)`. -/
-theorem heightLe_inv_ratio {θ : PrimePadicIso → D.MFoldTwist} (hθ : D.IsRegularFamily θ)
+/-- Averaged height bound for the inverse ratio of a main pair (`H1 §2 / §3`): for a regular family
+of `m`-fold twists `θ`, the family `(p.ratio ((θ ι).powTwist j))⁻¹` has averaged height
+(`New.AvgHeightLe`) at most `6 denominatorBudget - directionAmount`. -/
+theorem avgHeightLe_inv_ratio {θ : PrimePadicIso → D.MFoldTwist} (hθ : D.IsRegularFamily θ)
     (j : D.LiftIndex) (p : D.CriticalPair) (hp : p.IsMainPair j) :
-    HeightLe (fun ι : PrimePadicIso ↦ (p.ratio ((θ ι).powTwist j))⁻¹)
-      (6 * D.denominatorBudget - D.directionAmount) := by
+    AvgHeightLe (6 * D.denominatorBudget - D.directionAmount) fun ι : PrimePadicIso ↦
+      (p.ratio ((θ ι).powTwist j))⁻¹ := by
   -- Up to a power of `N(Q)`, the inverse ratio is `‖φ₁‖² / ‖φ‖²` for the untwisted lift `φ₁` and
   -- the twisted lift `φ`. With test forms `Ξ`, `Ξ'` at `ι` and at its conjugate it is the product
   -- of four factors: `‖φ₁‖²`, `⟪pr Ξ, pr Ξ'⟫`, `1 / ρ²` and `ρ² / (⟪Ξ, φ⟫ ⟪φ, Ξ'⟫)`, where `pr`
-  -- projects to the line of `φ` and `ρ = q₂.ratio`. Their heights add.
+  -- projects to the line of `φ` and `ρ = q₂.ratio`. Their averaged heights add.
   have h_large : 10000 ≤ D.m := D.ten_thousand_le_m
   have h_rank : p.HasLiftRank (RankOneIndex p.z) := hp.hasLiftRank
   -- The pair `q₂` with empty row over `D.chiM` is ramified and gives the ratio `ρ`.
   have h_tame (w : FinPlace D.E) (hw : w ∉ D.finite_isChosen.toFinset) : D.chiMLocal w = 1 :=
     D.chiMLocal_eq_one_of_not_isChosen (by simpa using hw)
   have h_four_le : card (Fin 4) ≤ D.t := (Fintype.card_fin 4).trans_le D.nat_le_of_hasLogBound
-  obtain ⟨q₂, hχ₂, hq₂⟩ := D.exists_hasEmptyRow (Fin 4) (by simp)
-    (h_four_le.trans (Nat.le_mul_of_pos_left _ (by decide))) (by simp)
+  obtain ⟨q₂, hχ₂, hq₂⟩ := D.exists_hasEmptyRow (Fin 4) (by simp) h_four_le (by simp)
     ⟨(D.chiM, D.chiMLocal), D.chiM_hasWeight, h_tame⟩
   have h_ram : q₂.IsRamified := by
     simpa [CriticalPair.IsRamified, hχ₂] using
       D.chiMLocal_zpow_ne_one_iff_isChosen 1 one_ne_zero (by omega)
   obtain ⟨c₀, hc₀_ne, hc₀_small, h_test⟩ := exists_isTestForm_le_norm_inner_trivialLift hp hq₂
-  have h_budget : D.f * D.m / D.k * D.b + 3 * D.x ^ 34 ≤ D.denominatorBudget := D.le_of_hasLogBound
+  have h_budget : D.f * D.m / D.k * D.b + 3 * D.x ^ 35 ≤ D.denominatorBudget := D.le_of_hasLogBound
   have hc₀_le (σ : ℂ ≃+* ℂ) : ‖σ c₀‖ ≤ exp D.denominatorBudget :=
     (hc₀_small σ).trans (exp_le_exp.2 h_budget)
   let φ (ι : PrimePadicIso) := CriticalPair.trivialLift h_rank ((θ ι).powTwist j)
   let ρ (ι : PrimePadicIso) : ℂ := q₂.ratio ((θ ι).powTwist j)
+  -- Finite level `K = N_gal ⊔ conjField N_gal` carrying both `localPrimeSumTotal` at `ι` and `ι.conj`.
+  let kN : IntermediateField ℚ ℂ := P.N_gal D.towerExp
+  let K : IntermediateField ℚ ℂ := kN ⊔ conjField kN
+  have : FiniteDimensional ℚ K := finiteDimensional_sup kN (conjField kN)
+  let i₁ : kN →ₐ[ℚ] K := IntermediateField.inclusion le_sup_left
+  let i₂ : conjField kN →ₐ[ℚ] K := IntermediateField.inclusion le_sup_right
+  let u₁ (l : Nat.Primes) (emb : K →ₐ[ℚ] PadicAlgCl l) : ℝ :=
+    D.localPrimeSumTotalOfEmb l (emb.comp i₁)
+  let u₂ (l : Nat.Primes) (emb : K →ₐ[ℚ] PadicAlgCl l) : ℝ :=
+    D.localPrimeSumTotalOfEmb l ((emb.comp i₂).comp (conjFieldEquiv kN).toAlgHom)
   -- Multiply the bounds at `ι` and at its conjugate; `ρ` is real.
   have exists_tests (ι : PrimePadicIso) :
       ∃ Ξ Ξ', (lValueData h_rank ((θ ι).powTwist j)).descentPair.IsTestForm ι.prime Ξ ∧
         (lValueData h_rank ((θ ι).powTwist j)).descentPair.IsTestForm ι.prime Ξ' ∧
-        ‖ι.iso (c₀ * star c₀ * ρ ι ^ 2)‖ * ((ι.prime : ℝ) ^ (-D.localPrimeSumTotal ι.prime)) ^ 2 ≤
+        ‖ι.iso (c₀ * star c₀ * ρ ι ^ 2)‖ *
+            ((ι.prime : ℝ) ^ (-u₁ ι.toPrimes (restrictTo K ι.iso)) *
+              (ι.prime : ℝ) ^ (-u₂ ι.toPrimes (restrictTo K ι.iso))) ≤
           ‖ι.iso (inner ℂ Ξ (φ ι) * inner ℂ (φ ι) Ξ')‖ := by
     obtain ⟨Ξ, hΞ, h_le⟩ := @h_test ι.prime _ ⟨complexToCp ι.iso⟩ ((θ ι).powTwist j) (hθ.coprime ι)
-    obtain ⟨Ξ', hΞ', h_le'⟩ := @h_test ι.prime _ ⟨(complexToCp ι.iso).comp starRingAut.toRingHom⟩
+    obtain ⟨Ξ', hΞ', h_le'⟩ := @h_test ι.prime _ ⟨complexToCp (starRingAut.trans ι.iso)⟩
       ((θ ι).powTwist j) (hθ.coprime ι)
+    have hu₁ : @localPrimeSumTotal P D ι.prime _ ⟨complexToCp ι.iso⟩ =
+        u₁ ι.toPrimes (restrictTo K ι.iso) := by
+      rw [D.localPrimeSumTotal_eq_ofEmb ι.prime ι.iso,
+        restrictTo_eq_comp_inclusion (k := kN) (k' := K) le_sup_left ι.iso]
+    have hu₂ : @localPrimeSumTotal P D ι.prime _ ⟨complexToCp (starRingAut.trans ι.iso)⟩ =
+        u₂ ι.toPrimes (restrictTo K ι.iso) := by
+      rw [D.localPrimeSumTotal_eq_ofEmb ι.prime (starRingAut.trans ι.iso),
+        restrictTo_conj kN ι.iso,
+        restrictTo_eq_comp_inclusion (k := conjField kN) (k' := K) le_sup_right ι.iso]
+    rw [hu₁] at h_le
+    rw [hu₂] at h_le'
     refine ⟨Ξ, Ξ', hΞ, hΞ', ?_⟩
-    have h_mul : ‖ι.iso (c₀ * ρ ι)‖ * ι.prime ^ (-D.localPrimeSumTotal ι.prime) *
-        (‖ι.iso (star c₀ * ρ ι)‖ * ι.prime ^ (-D.localPrimeSumTotal ι.prime)) ≤
+    have h_mul : ‖ι.iso (c₀ * ρ ι)‖ * (ι.prime : ℝ) ^ (-u₁ ι.toPrimes (restrictTo K ι.iso)) *
+        (‖ι.iso (star c₀ * ρ ι)‖ * (ι.prime : ℝ) ^ (-u₂ ι.toPrimes (restrictTo K ι.iso))) ≤
         ‖ι.iso (inner ℂ Ξ (φ ι))‖ * ‖ι.iso (inner ℂ (φ ι) Ξ')‖ := by
-      simpa [φ, ρ, star_ratio] using
+      simpa [φ, ρ, star_ratio, complexToCp] using
         mul_le_mul h_le h_le' (by positivity) (norm_nonneg _)
     simp only [map_mul, map_pow, norm_mul, norm_pow] at h_mul ⊢
     exact le_trans (le_of_eq (by ring)) h_mul
@@ -1027,7 +1077,7 @@ theorem heightLe_inv_ratio {θ : PrimePadicIso → D.MFoldTwist} (hθ : D.IsRegu
   have hρ (ι : PrimePadicIso) : ρ ι ≠ 0 := q₂.ratio_ne_zero ((θ ι).powTwist j) 1
   have h_pos (ι : PrimePadicIso) : 0 < ‖ι.iso (inner ℂ (Ξ ι) (φ ι) * inner ℂ (φ ι) (Ξ' ι))‖ := by
     have h_ne : ι.iso (c₀ * star c₀ * ρ ι ^ 2) ≠ 0 := by simp [hc₀_ne, hρ]
-    exact lt_of_lt_of_le (by have := ι.fact_prime.out.pos; positivity) (h_both ι)
+    exact lt_of_lt_of_le (by have := (Fact.out : ι.prime.Prime).pos; positivity) (h_both ι)
   -- The second factor: few congruences.
   obtain ⟨γ, hγ⟩ := hθ.exists_denominator_bound j
   have h_proj : HeightLe (fun ι ↦
@@ -1048,25 +1098,45 @@ theorem heightLe_inv_ratio {θ : PrimePadicIso → D.MFoldTwist} (hθ : D.IsRegu
       exact h_aux h_line
     rw [← h_proj_eq]
     exact (hγ.hasDenominatorsLe ι).mainPair p hp (hΞ ι) (hΞ' ι)
-  -- The fourth factor: small pairings, with the multiplier `c₀ * star c₀`.
-  have h_pair : HeightLe (fun ι ↦ ρ ι ^ 2 / (inner ℂ (Ξ ι) (φ ι) * inner ℂ (φ ι) (Ξ' ι)))
-      (2 * D.denominatorBudget + ∑ τ, D.primeSum (D.weight τ) τ) := by
-    refine .of_mul_le (H := c₀ * star c₀) (α := D.denominatorBudget + D.denominatorBudget)
-      (e := fun l ↦ 2 • (D.localPrimeSumTotal l * log l))
-        (mul_ne_zero hc₀_ne (star_ne_zero.2 hc₀_ne))
-      (fun σ ↦ ?_) (fun ι ↦ ?_) fun T hT ↦ ?_
+  -- The fourth factor: small pairings, with the multiplier `c₀ * star c₀`, averaged over `K`.
+  have h_pair : AvgHeightLe (2 * D.denominatorBudget + ∑ τ, D.primeSum (D.weight τ) τ) fun ι ↦
+      ρ ι ^ 2 / (inner ℂ (Ξ ι) (φ ι) * inner ℂ (φ ι) (Ξ' ι)) := by
+    refine AvgHeightLe.of_mul_le (k := K) (H := c₀ * star c₀)
+      (α := fun _ ↦ D.denominatorBudget + D.denominatorBudget)
+      (e := fun l emb ↦ (u₁ l emb + u₂ l emb) * log (l : ℕ)) (T₀ := ∅)
+      (mul_ne_zero hc₀_ne (star_ne_zero.2 hc₀_ne)) (fun σ ↦ ?_) (fun ι ↦ ?_) fun T _ ↦ ?_
     · rw [exp_add, map_mul]
       exact norm_mul_le_of_le (hc₀_le σ) (hc₀_le (.trans starRingAut σ))
-    · have h_exp : ((ι.prime : ℝ) ^ (-D.localPrimeSumTotal ι.prime)) ^ 2 =
-          (exp (2 • (D.localPrimeSumTotal ι.prime * log ι.prime)))⁻¹ := by
-        rw [rpow_def_of_pos (mod_cast ι.fact_prime.out.pos), Real.exp_nsmul, ← inv_pow,
-          ← Real.exp_neg, mul_neg, mul_comm]
+    · have h_exp : ((ι.prime : ℝ) ^ (-u₁ ι.toPrimes (restrictTo K ι.iso)) *
+          (ι.prime : ℝ) ^ (-u₂ ι.toPrimes (restrictTo K ι.iso))) =
+          (exp ((u₁ ι.toPrimes (restrictTo K ι.iso) + u₂ ι.toPrimes (restrictTo K ι.iso)) *
+            log (ι.prime : ℕ)))⁻¹ := by
+        rw [rpow_def_of_pos (mod_cast (Fact.out : ι.prime.Prime).pos),
+          rpow_def_of_pos (mod_cast (Fact.out : ι.prime.Prime).pos), ← Real.exp_add, ← Real.exp_neg]
+        congr 1
+        ring
       rw [← mul_div_assoc, map_div₀, norm_div, div_le_iff₀' (h_pos ι), ← div_le_iff₀ (exp_pos _),
         div_eq_mul_inv, ← h_exp]
       exact h_both ι
-    · linarith only [D.sum_localPrimeSumTotal_mul_log_le T hT]
-  refine ((((heightLe_norm_trivialLift_sq hp).mul h_proj).mul
-    ((hθ.height_le j q₂ 1 h_ram).pow 2)).mul h_pair).mono ?_ fun ι ↦ ?_
+    · rw [avgOver_const]
+      have h_term (l : Nat.Primes) :
+          avgOver K (fun emb ↦ (u₁ l emb + u₂ l emb) * log (l : ℕ)) =
+            2 • (avgOver kN (D.localPrimeSumTotalOfEmb l) * log (l : ℕ)) := by
+        have h1 : avgOver K (u₁ l) = avgOver kN (D.localPrimeSumTotalOfEmb l) :=
+          avgOver_comp_restrict (k := kN) (k' := K) le_sup_left (D.localPrimeSumTotalOfEmb l)
+        have h2 : avgOver K (u₂ l) = avgOver kN (D.localPrimeSumTotalOfEmb l) := by
+          rw [avgOver_comp_restrict (k := conjField kN) (k' := K) le_sup_right
+              (fun j' ↦ D.localPrimeSumTotalOfEmb l (j'.comp (conjFieldEquiv kN).toAlgHom)),
+            avgOver_conj kN (D.localPrimeSumTotalOfEmb l)]
+        have hmul : avgOver K (fun emb ↦ (u₁ l emb + u₂ l emb) * log (l : ℕ)) =
+            log (l : ℕ) * avgOver K (fun emb ↦ u₁ l emb + u₂ l emb) := by
+          simpa only [mul_comm] using avgOver_smul K (log (l : ℕ)) (fun emb ↦ u₁ l emb + u₂ l emb)
+        rw [hmul, avgOver_add, h1, h2, nsmul_eq_mul, Nat.cast_ofNat]
+        ring
+      simp_rw [h_term]
+      linarith only [D.sum_avgOver_localPrimeSumTotalOfEmb_mul_log_le T]
+  refine (((((heightLe_norm_trivialLift_sq hp).toAvgHeightLe.mul h_proj.toAvgHeightLe).mul
+    ((hθ.height_le j q₂ 1 h_ram).toAvgHeightLe.pow 2)).mul h_pair)).mono ?_ fun ι ↦ ?_
   · rw [directionAmount, sum_sub_distrib, Nat.cast_ofNat]
     linarith only [(D.le_of_hasLogBound : D.x₁ ≤ D.denominatorBudget)]
   -- `‖φ‖²` is the product of the two pairings over the pairing of the projections.
@@ -1191,40 +1261,43 @@ lemma exists_heckeValueProd_eq_mul_prod_ratio (j : D.LiftIndex) :
       Option.getD, ← prod_Ioc_consecutive _ zero_le le_self_add]
     ring
 
-/-- Let `θ ι` be `m`-fold twists, one for each prime `l` and isomorphism `ι : ℂ ≃ ℚ̄_l`. Let them
-form a regular family (`IsRegularFamily`): the modulus is prime to `l`, the inverse ratios of
-`L`-values of ramified pairs have height at most the second cut-off `x₁ = D.x₁`, and the logarithmic
-denominators of projections to lifts add up over `l` to at most `denominatorBudget`. Let
-`1 ≤ j ≤ m`, and let `heckeValueProd j ϑ` be the product of the Hecke values `lValueProd` of the
-three pairs `exchangePair j i`, twisted by `ϑ` or its inverse: the pair made from the character of
-the `j`-th lift, and two flat pairs of tame parts `D.chiMLocal ^ (± j)` at the points `m` and
-`m / 2`. Then the family over `ι` of the inverse ratios of its value at `(θ ι) ^ j` to its value at
-`1` has height (`TauCeti.PrimePadicIso.HeightLe`) at most
-`10 m x₁ + k (6 denominatorBudget - directionAmount)`. -/
-theorem heightLe_inv_heckeValueProd_div {θ : PrimePadicIso → D.MFoldTwist}
+/-- Averaged-height variant of `IsRegularFamily.heightLe_of_eq_zpow_mul`. -/
+lemma IsRegularFamily.avgHeightLe_of_eq_zpow_mul {c c' : ℝ} {y y' : PrimePadicIso → ℂ}
+    {θ : PrimePadicIso → D.MFoldTwist} (hθ : D.IsRegularFamily θ) (h_height : AvgHeightLe c y)
+    (hc : c ≤ c') (hy : ∀ ι : PrimePadicIso, y' ι ≠ 0 → ∃ k : ℤ, y' ι = (θ ι).normQ ^ k * y ι) :
+    AvgHeightLe c' y' := by
+  choose! k hk using hy
+  refine (h_height.rpow_mul hc hθ.coprime fun ι ↦ k ι).mono le_rfl fun ι ↦ ?_
+  by_cases h_zero : y' ι = 0
+  · simp only [h_zero, map_zero, norm_zero, norm_nonneg]
+  · rw [hk ι h_zero, Rat.cast_intCast, Real.rpow_intCast, Complex.ofReal_zpow,
+      Complex.ofReal_natCast]
+
+/-- Averaged height bound for `(heckeValueProd j ((θ ι).powTwist j) / heckeValueProd j 1)⁻¹`. -/
+theorem avgHeightLe_inv_heckeValueProd_div {θ : PrimePadicIso → D.MFoldTwist}
     (hθ : D.IsRegularFamily θ) (j : D.LiftIndex) :
-    HeightLe (fun ι : PrimePadicIso ↦ (heckeValueProd j ((θ ι).powTwist j) / heckeValueProd j 1)⁻¹)
-      (10 * D.m * D.x₁ + D.k * (6 * D.denominatorBudget - D.directionAmount)) := by
+    AvgHeightLe (10 * D.m * D.x₁ + D.k * (6 * D.denominatorBudget - D.directionAmount))
+      fun ι : PrimePadicIso ↦ (heckeValueProd j ((θ ι).powTwist j) / heckeValueProd j 1)⁻¹ := by
   -- A main pair costs `6 denominatorBudget - directionAmount`, and a ramified pair costs `x₁`.
   obtain ⟨e, A, B, p, q, s, hA : 2 * #A = D.k, hB : #B = 5 * D.m,
       h_main : ∀ a ∈ A, (p a).IsMainPair j, h_ram : ∀ b, (q b).IsRamified, h_eq⟩ :=
     exists_heckeValueProd_eq_mul_prod_ratio j
-  have h_height_main : HeightLe (∏ a ∈ A, fun ι ↦ ((p a).ratio ((θ ι).powTwist j))⁻¹)
-      (∑ _a ∈ A, (6 * D.denominatorBudget - D.directionAmount)) :=
-    .prod fun a ha ↦ heightLe_inv_ratio hθ j _ (h_main a ha)
-  have h_height_ram : HeightLe (∏ b ∈ B, fun ι ↦ ((q b).ratio ((θ ι).powTwist j) (s b))⁻¹)
-      (∑ _b ∈ B, D.x₁) :=
-    .prod fun b _ ↦ hθ.height_le j _ _ (h_ram b)
-  refine hθ.heightLe_of_eq_zpow_mul ((h_height_main.mul h_height_ram).pow 2) (le_of_eq ?_)
+  have h_height_main : AvgHeightLe (∑ _a ∈ A, (6 * D.denominatorBudget - D.directionAmount))
+      (∏ a ∈ A, fun ι ↦ ((p a).ratio ((θ ι).powTwist j))⁻¹) :=
+    AvgHeightLe.prod fun a ha ↦ avgHeightLe_inv_ratio hθ j _ (h_main a ha)
+  have h_height_ram : AvgHeightLe (∑ _b ∈ B, D.x₁)
+      (∏ b ∈ B, fun ι ↦ ((q b).ratio ((θ ι).powTwist j) (s b))⁻¹) :=
+    AvgHeightLe.prod fun b _ ↦ (hθ.height_le j _ _ (h_ram b)).toAvgHeightLe
+  refine hθ.avgHeightLe_of_eq_zpow_mul ((h_height_main.mul h_height_ram).pow 2) (le_of_eq ?_)
     fun ι h_ne ↦ ⟨-e, ?_⟩
   · simp [← hA, hB]
     ring
   · have h_one : heckeValueProd j 1 ≠ 0 := fun h ↦ h_ne (by simp [h])
     rw [h_eq, mul_div_cancel_right₀ _ h_one,
       show ((θ ι).powTwist j).normQ = (θ ι).normQ from rfl]
-    simp
+    simp [mul_pow]
     ring
 
-end New.Data
+end New.General.Data
 
 end

@@ -13,7 +13,6 @@ import Lib.General.Algebra.MultivariatePolynomials
 import Lib.General.Measure.IntegralOperators
 import Lib.Weil.CompactLift.DefiniteThetaLift
 import Lib.Weil.Periods.Unfolding
-import Mathlib.Data.Matrix.ColumnRowPartitioned
 import New.OneLift.ComparisonOperator.ExchangeData
 import New.UpperBound.Objects.CharactersAtLevel
 import New.UpperBound.Seesaw.Frequency
@@ -61,6 +60,7 @@ See `New.UpperBound.Seesaw.SeesawIdentity` for related work. See
 -/
 
 @[expose] public section
+open New.Grading
 
 /-!
 ## Two unfolding steps and the double lift of the finite evaluation
@@ -74,10 +74,11 @@ constant term at the map `Y.stringMap Y'` along maps of positive degree. `New.al
 the coefficient of an algebraic form `φ` at a linear form `t`.
 -/
 
-namespace New.Seesaw
+namespace New.General.Seesaw
+open New _root_.New.Seesaw _root_.New.Tower.Seesaw
 
-open Matrix MeasureTheory Space Subtype Fintype Exchange Splitting Grading LinearMap MvPolynomial
-  Subgroup Fock CoordChange Finset
+open Matrix MeasureTheory _root_.New.Space _root_.New.General.Space Subtype Fintype _root_.New.Exchange Splitting _root_.New.Grading LinearMap MvPolynomial
+  Subgroup _root_.New.Fock _root_.New.CoordChange Finset
 
 variable {E ι ι' ι'' X X' X'' X₀ q : Type} [Field E] [CMType E] [WeilData E] [Fintype ι]
   [DecidableEq ι] [Fintype ι'] [DecidableEq ι'] [Fintype ι''] [DecidableEq ι''] [Fintype X]
@@ -87,22 +88,49 @@ variable {E ι ι' ι'' X X' X'' X₀ q : Type} [Field E] [CMType E] [WeilData E
   {Y : Grading V N X s} {Y' : Grading V' N X' s'} {Y'' : Grading V'' N X₀ s''}
 
 omit [WeilData E] in
-/-- For fixed characters `a` and `b`, the map `pairChar a b` on the product of the two
-unitary groups is continuous. -/
-@[fun_prop]
 private lemma continuous_pairChar (a b : AutChar E) :
     Continuous (pairChar (E := E) (s := ε) (s' := ε') a b) :=
   continuous_subtypeVal.comp
     (((b⁻¹.val.continuous.comp G.continuous_det).comp continuous_fst).mul
       ((a.val.continuous.comp G.continuous_det).comp continuous_snd))
 
-/-- Show the theta function of a triple Weil translate is continuous on the group product. -/
 private lemma continuous_theta_tripleWeil (a b : AutChar E)
     (f : 𝒮 (V'.hom (flipSum V V''))) :
     Continuous fun p : G E ε × G E ε' × G E ε'' ↦
       θ (V'.hom (flipSum V V'')) (tripleWeil (V := V) (V' := V') (V'' := V'') a b p f) := by
-  simp only [tripleWeil, _root_.smul_apply, map_smul]
-  fun_prop
+  have h_sum : Continuous (G.sum : G E (-ε) × G E ε'' → G E (-ε ⊕ᵥ ε'')) := by
+    rw [G.continuous_iff]
+    simp only [G.adeleMatrix_sum]
+    refine continuous_pi fun i ↦ continuous_pi fun j ↦ ?_
+    rcases i with i | i <;> rcases j with j | j
+    · exact ((continuous_apply j).comp ((continuous_apply i).comp
+        G.continuous_adeleMatrix)).comp continuous_fst
+    · exact continuous_const
+    · exact continuous_const
+    · exact ((continuous_apply j).comp ((continuous_apply i).comp
+        G.continuous_adeleMatrix)).comp continuous_snd
+  have h_c1 : Continuous fun p : G E ε × G E ε' × G E ε'' ↦
+      pairChar (rankTwist a ι) (rankTwist a ι') (p.1, p.2.1) :=
+    (continuous_pairChar _ _).comp (continuous_fst.prodMk (continuous_fst.comp continuous_snd))
+  have h_c2 : Continuous fun p : G E ε × G E ε' × G E ε'' ↦
+      pairChar (rankTwist b ι') (rankTwist b ι'') p.2 :=
+    (continuous_pairChar _ _).comp continuous_snd
+  have h_c3 : Continuous fun p : G E ε × G E ε' × G E ε'' ↦
+      pairChar (WeilData.upsilonU1 ^ card ι') (WeilData.upsilonU1 ^ card ι) (p.2.1, p.1) :=
+    (continuous_pairChar _ _).comp ((continuous_fst.comp continuous_snd).prodMk continuous_fst)
+  have h_onHom : Continuous fun p : G E ε × G E ε' × G E ε'' ↦
+      G.onHom (p.2.1, G.sum (p.1.neg, p.2.2)) :=
+    G.continuous_onHom.comp ((continuous_fst.comp continuous_snd).prodMk
+      (h_sum.comp ((G.continuous_neg.comp continuous_fst).prodMk
+        (continuous_snd.comp continuous_snd))))
+  have h_ω : Continuous fun p : G E ε × G E ε' × G E ε'' ↦
+      θ (V'.hom (flipSum V V''))
+        ((V'.hom (flipSum V V'')).ω (G.onHom (p.2.1, G.sum (p.1.neg, p.2.2))) f) :=
+    (θ _).continuous.comp
+      ((Space.continuous_omega (V := V'.hom (flipSum V V''))).comp
+        (h_onHom.prodMk continuous_const))
+  simpa only [tripleWeil, _root_.smul_apply, map_smul, smul_eq_mul, Pi.mul_def, Pi.mul_apply] using
+    ((h_c1.mul h_c2).mul h_c3).mul h_ω
 
 /-- A coefficient of an algebraic form times the theta function of a triple Weil translate is
 integrable over the compact quotients of the two definite unitary groups. -/
@@ -337,10 +365,21 @@ lemma formAdjoint_fromRows (A : Matrix ι ι' (𝔸 E)) (B : Matrix ι'' ι' (�
     refine Matrix.ext fun a b ↦ ?_
     rcases a with a | a <;> rcases b with b | b <;>
       simp [flipSum, flipSpace, Space.sum]
-  rw [formAdjoint, formAdjoint, formAdjoint, hJ,
-    Matrix.conjTranspose_fromRows_eq_fromCols_conjTranspose, Matrix.mul_fromCols,
-    Matrix.fromCols_mul_fromBlocks]
-  simp
+  have hM : V'.J⁻¹.map toAdele * (A.fromRows B)ᴴ =
+      (V'.J⁻¹.map toAdele * Aᴴ).fromCols (V'.J⁻¹.map toAdele * Bᴴ) := by
+    refine Matrix.ext fun i j ↦ ?_
+    rcases j with j | j <;> simp [Matrix.mul_apply]
+  rw [formAdjoint, formAdjoint, formAdjoint, hJ, hM]
+  refine Matrix.ext fun i j ↦ ?_
+  rcases j with j | j
+  · rw [fromCols_apply_inl, Matrix.neg_apply, Matrix.mul_apply, Matrix.mul_apply,
+      Fintype.sum_sum_type]
+    simp only [fromCols_apply_inl, fromBlocks_apply₁₁, fromBlocks_apply₂₁, Matrix.zero_apply,
+      mul_zero, Finset.sum_const_zero, add_zero, Matrix.neg_apply, mul_neg,
+      Finset.sum_neg_distrib]
+  · rw [fromCols_apply_inr, Matrix.mul_apply, Matrix.mul_apply, Fintype.sum_sum_type]
+    simp only [fromCols_apply_inr, fromBlocks_apply₁₂, fromBlocks_apply₂₂, Matrix.zero_apply,
+      mul_zero, Finset.sum_const_zero, zero_add]
 
 /-- Let `D` be data for the two consecutive lifts `Y → Y' → Y''`, and let `n` be a unipotent element
 of U(V'), with matrix `V'.ratCoordMatrix n` in rational coordinates. Let
@@ -386,10 +425,10 @@ lemma DoubleLiftData.exists_add_eq_homAtPoint_stackedStringMap (D : DoubleLiftDa
         matrixToVec, Matrix.mul_apply, mulVec, dotProduct]
     · -- degree zero: p is a basis vector of the weight-zero part; compute the entry by
       -- `D.stackedStringMap_apply`
-      simp [u, σ, planes, homZeroPart, GradeZeroPart.hom, D.stackedStringMap_apply, homTarget,
-        removePlanes, inclMatrix, sum_prod_type, apply_ite toAdele, sum_mul, sum_comm, kAdelic,
-        Matrix.mul_assoc, GradeZeroPart.splitting, Matrix.one_apply, matrixToVec, Matrix.mul_apply,
-        mulVec, dotProduct, mul_assoc]
+      simp [u, σ, planes, DoubleLiftData.homZeroPart, GradeZeroPart.hom, D.stackedStringMap_apply,
+        homTarget, removePlanes, inclMatrix, sum_prod_type, apply_ite toAdele, sum_mul, sum_comm,
+        kAdelic, Matrix.mul_assoc, GradeZeroPart.splitting, Matrix.one_apply, matrixToVec,
+        Matrix.mul_apply, mulVec, dotProduct, mul_assoc]
   -- the frame `k` returns `u`, and the frame `i` adds back what was subtracted
   use u ∘ val
   rw [show σ.kAdelic *ᵥ u ∘ val = (↑(V'.hom (flipSum V V'')).x⁻¹ : Matrix _ _ _) *ᵥ u from
@@ -474,7 +513,7 @@ lemma DoubleLiftData.zeroTerm_stackedStringMap_planes (D : DoubleLiftData X'' q 
   -- The zero term ignores translations along `kAdelic`; add the one that completes the
   -- translation vector to `stackedStringMap * (n - 1)`. The two translations compose without a
   -- phase.
-  obtain ⟨y, hy⟩ := D.exists_add_eq_homAtPoint_stackedStringMap hn
+  obtain ⟨y, hy⟩ := DoubleLiftData.exists_add_eq_homAtPoint_stackedStringMap D hn
   have h_beta (v : ((q ⊕ q) ⊕ X ⊕ X'') × X' → 𝔸 E) :
       (adelicHeisenberg E (homSigns ε' (-ε ⊕ᵥ ε''))).β
       (D.homZeroPart.splitting.kAdelic *ᵥ y) (D.homZeroPart.splitting.iAdelic *ᵥ v) = 1 := by
@@ -485,8 +524,9 @@ lemma DoubleLiftData.zeroTerm_stackedStringMap_planes (D : DoubleLiftData X'' q 
   -- phase is 1, because (T*, T')* (T*, T') = -T T* + T'* T' = 0.
   rw [(heisenbergRep _).mul, ← homBicharacter, homBicharacter_eq, ← Matrix.mul_assoc,
     formAdjoint_stackedStringMap_mul_stackedStringMap D]
-  simp [D.constTerm_mul_constTerm_eq_inv_mul_zeroTerm hz hθ, stackedStringMap, Matrix.mul_sub,
-    ← homHeisenbergOp_arrowProduct, formAdjoint_ratCoordMatrix_mul, GradeZeroPart.splitting]
+  simp [DoubleLiftData.constTerm_mul_constTerm_eq_inv_mul_zeroTerm D hz hθ, stackedStringMap,
+    Matrix.mul_sub, ← homHeisenbergOp_arrowProduct, formAdjoint_ratCoordMatrix_mul,
+    GradeZeroPart.splitting]
 
 /-- Let `Y, Y', Y''` be gradings of the hermitian spaces `V, V', V''` over `E` with definite parts
 `X, X', X₀`, and let `D` be data for two consecutive lifts. There is a constant `z` with the
@@ -532,7 +572,8 @@ lemma DoubleLiftData.exists_integral_constTermAtStringMap_mul_eq
   intro F
   have h_cont : Continuous ↿F := by
     have := hW.continuous
-    simp only [F, mul_assoc, D.constTerm_mul_constTerm_eq_inv_mul_zeroTerm hz_ne hθ]
+    simp only [F, mul_assoc,
+      DoubleLiftData.constTerm_mul_constTerm_eq_inv_mul_zeroTerm D hz_ne hθ]
     fun_prop
   have h_fix_left (r : Y'.besselGroup) :
       (Y.ratBessel.subgroupOf Y.besselGroup).FixesLeft (fun g ↦ F g r) := fun γ hγ g ↦ by
@@ -580,13 +621,13 @@ lemma DoubleLiftData.exists_integral_constTermAtStringMap_mul_eq
     -- frequency.
     simpa [F, ι₀, Φ, planes, ω, ω', constTermAtStringMap_unipotent_mul_right (hn := hn),
       constTermAtStringMap_unipotent_mul_left (hn := hn), mul_assoc] using congrArg (W (ι₀ x) * ·)
-        (D.zeroTerm_stackedStringMap_planes hz_ne hθ (ω g f) (ω' g f') hn).symm
+        (DoubleLiftData.zeroTerm_stackedStringMap_planes D hz_ne hθ (ω g f) (ω' g f') hn).symm
   · -- the mean over the planes is the zero term along `D.splitting`, which intertwines the actions
     rw [← Splitting.zeroTerm_apply, ← D.zeroTerm_splitting_tripleWeil]
     -- split the triple action into the two pair actions, which commute with `stackedStringMap`
     simp_rw [stackedStringMap, homHeisenbergOp_arrowProduct, ← arrowProduct_twistedPairWeil,
       pairWeil_homHeisenbergOp, inclX_mul_stringMap_mul_inclX_inv, ← homHeisenbergOp_arrowProduct,
-      ← smul_eq_mul, ← map_smul, splitting, zeroTerm_comp]
+      ← smul_eq_mul, ← map_smul, DoubleLiftData.splitting, zeroTerm_comp]
     rfl
   · -- the mean is continuous in the point of U(X')
     exact continuous_const.mul (continuous_const.mul
@@ -596,16 +637,17 @@ lemma DoubleLiftData.exists_integral_constTermAtStringMap_mul_eq
     congr 2
     simpa only [one_mul] using theta_tripleWeil_rat_mul a b _ (γ := 1) (one_mem _) hγ x g _
 
-end New.Seesaw
+end New.General.Seesaw
 
 /-! ## The functions produced by the unfolding -/
 
-namespace New.Data
+namespace New.General.Data
+open New
 
 open scoped Pointwise
 
 open MeasureTheory Function UniqueFactorizationMonoid Multiset IsDedekindDomain.HeightOneSpectrum
-  Seesaw Space Grading stdLattice Rows Prod Modulus ProbabilityTheory TensorChain
+  _root_.New.Seesaw _root_.New.Tower.Seesaw _root_.New.General.Seesaw _root_.New.Space _root_.New.General.Space _root_.New.Grading _root_.New.stdLattice _root_.New.Rows Prod _root_.New.Modulus ProbabilityTheory _root_.New.TensorChain
 variable {P : Parameters} {D : Data P}
 
 section Stages
@@ -712,7 +754,6 @@ section
 variable (k : ℕ) (hk : k ≤ 2 * D.ϱ + 1) {X : Type} [Fintype X] [DecidableEq X]
   (Y' : Grading (D.spaceY (k + 1)) D.N X (2 * D.ϱ + 1 - (k + 1)))
 
-/-- Show `unfoldStage ϑ t φ ξ y k hk Y'` is continuous. -/
 lemma continuous_unfoldStage : Continuous (unfoldStage ϑ t φ ξ y k hk Y') :=
   continuous_unfoldStep (isEquivariant_unfoldStageOn ϑ t φ ξ y k hk)
 
@@ -835,7 +876,7 @@ lemma exists_unfoldStage_eq_algFormCoeff_of_sourceFn (ξ : ∀ k : ℕ, GInf D.E
   -- U(X_{2i}) × U(X_{2i+1}) (`h_mean`). Its datum is a real vector `v` times the evaluated finite
   -- datum (`hv`), and such an integral against the coefficient `l` is a coefficient `l''` of the
   -- double lift (`hl''`).
-  choose z h_mean using R.exists_integral_constTermAtStringMap_mul_eq
+  choose z h_mean using DoubleLiftData.exists_integral_constTermAtStringMap_mul_eq R
   choose v hv using exists_zeroTerm_eq_integrated ξ i hi R hR x
   have lift (j : ℕ) : IsThetaLift D.columnCount (D.lastEntry j) (D.lastEntry (j + 1))
       (fun ϑ : D.TameChar ↦ rankTwist (D.chainChar ϑ (j + 1)))
@@ -1013,7 +1054,7 @@ lemma valued_twistIdele (w : FinPlace D.E) :
     have h_ideal : 𝔪.ideal = Ideal.span {D.piM} * ∏ v ∈ ϑ.Q, v.asIdeal := by
       change ((∏ i : (k : Fin 2) × D.ChosenPlace k, (D.chosenPlace i).asIdeal) ^ 1) *
         ∏ v : ϑ.Q, v.val.asIdeal = _
-      rw [pow_one, ← span_piM, ϑ.Q.prod_coe_sort]
+      rw [pow_one, ← Rows.span_piM D, ϑ.Q.prod_coe_sort]
     rw [h_ideal, multiplicity_mul w.prime (.of_prime_left w.prime (h_ideal ▸ 𝔪.ne_bot)), h_Q]
   have h_mul : (twistIdele ϑ).val * D.chosenIdele.val = 𝔪.generator.val := by
     rw [← Units.val_mul, twistIdele, div_mul_cancel]
@@ -1100,8 +1141,8 @@ lemma map_stringMapFin_latticePlus_gradingY (k : ℕ) (hk : k + 1 ≤ 2 * D.ϱ +
     ((D.gradingY k).latticePlus 1).map
         (((D.gradingY k).stringMapFin (D.gradingY (k + 1) hk)).restrictScalars (Ô D.E)) =
       D.ideleA.val • (D.gradingY (k + 1) hk).latticeMinus 1 := by
-  have h_spans (j : ℕ) (hj : j ≤ 2 * D.ϱ + 1) : (D.gradingY j hj).SpansLattice D.ideleA D.piNIdele
-      (divStar D.ideleA ^ ((2 * D.ϱ + 1 - j + 2) / 2)) := by
+  have h_spans (j : ℕ) (hj : j ≤ 2 * D.ϱ + 1) : (D.gradingY j hj).TowerSpansLattice D.ideleA D.piNIdele
+      (divStar D.ideleA ^ ((2 * D.ϱ + 1 - j + 2) / 2)) D.uFin := by
     rw [show 2 * D.ϱ + 1 - j + 2 = D.m - j + 1 by have := D.m_eq_two_mul_varrho_add_two; omega]
     exact D.spansLattice_gradingY j hj
   exact (h_spans k _).map_stringMapFin_latticePlus (h_spans (k + 1) hk)
@@ -1222,4 +1263,4 @@ lemma hasLatticeBounds_of_unfoldStage_ne_zero (ϑ : D.TameChar)
     simpa [r₀] using unfoldStage_eq_zero_of_latticeSplitsAt ϑ t φ ξ y hφ j hk ⟨w, hw⟩ r₀⁻¹ a h_split
   exact absurd h_zero h_ne
 
-end New.Data
+end New.General.Data

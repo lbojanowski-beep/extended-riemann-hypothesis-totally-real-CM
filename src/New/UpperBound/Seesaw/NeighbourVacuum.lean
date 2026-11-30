@@ -2,8 +2,8 @@ module
 
 public import New.UpperBound.Seesaw.NeighbourLattice
 public import Lib.Weil.DualPair.TwoEdges
-public import New.UpperBound.Objects.Columns
-import New.UpperBound.Seesaw.EdgePairEvaluation
+public import New.UpperBound.Objects.TowerColumns
+import New.UpperBound.Seesaw.TowerEdgePairEvaluation
 
 /-!
 # The vacuum of the neighbour lattice
@@ -42,7 +42,8 @@ See `New.UpperBound.Seesaw.SeesawIdentity` for related work.
 
 @[expose] public section
 
-namespace New.Seesaw
+namespace New.Tower.Seesaw
+open New.Seesaw
 
 noncomputable section
 
@@ -383,4 +384,4 @@ end Sum
 
 end
 
-end New.Seesaw
+end New.Tower.Seesaw

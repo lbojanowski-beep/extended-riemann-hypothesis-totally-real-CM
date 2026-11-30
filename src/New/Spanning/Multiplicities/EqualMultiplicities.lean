@@ -1,6 +1,5 @@
 module
 
-import TauCeti.LinearAlgebra.Charpoly.Trace
 import TauCeti.LinearAlgebra.Matrix.Charpoly.Newton
 import Mathlib.Data.Rat.Cast.OfScientific
 import Mathlib.LinearAlgebra.PID
@@ -53,11 +52,12 @@ change for unitary groups, 2004; Labesse, Changement de base CM et séries discr
 
 @[expose] public section
 
-namespace New
+namespace New.General
+open New
 
 namespace Data
 
-open Module Submodule LinearMap Gf MonoidAlgebra Representation
+open Module Submodule LinearMap _root_.New.Gf MonoidAlgebra Representation
 
 variable {P : Parameters} (D : Data P) {s s' : D.RowIndex → ℤˣ}
 
@@ -301,8 +301,9 @@ theorem charpoly_heckeOnGood_eq [hs : ∀ v : D.Φ, (toHCParam s (D.paramW v)).H
 Hecke operator away from `M` has the same determinant on the good forms of `V` and of `V'`. -/
 theorem det_heckeOnGood_eq [hs : ∀ v : D.Φ, (toHCParam s (D.paramW v)).HasGap D.gap]
     [hs' : ∀ v : D.Φ, (toHCParam s' (D.paramW v)).HasGap D.gap] (T : D.heckeAlgebra) :
-    (D.heckeOnGood V T).det = (D.heckeOnGood V' T).det :=
-  LinearMap.det_eq_of_charpoly_eq (D.charpoly_heckeOnGood_eq V V' T)
+    (D.heckeOnGood V T).det = (D.heckeOnGood V' T).det := by
+  rw [det_eq_sign_charpoly_coeff, det_eq_sign_charpoly_coeff, ← charpoly_natDegree,
+    ← charpoly_natDegree, D.charpoly_heckeOnGood_eq V V']
 
 /-- Let the parameter `D.paramW` have gap `D.gap` for the signs of `V` and of `V'`. One spherical
 Hecke operator acts on the forms of principal level of both spaces as `D.rallisOperator ϑ j`, the
@@ -422,4 +423,4 @@ theorem targetDim_eq_finrank_goodForms_spaceW (j : D.LiftIndex) :
 
 end Data
 
-end New
+end New.General

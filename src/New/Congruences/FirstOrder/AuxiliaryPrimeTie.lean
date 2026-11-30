@@ -66,15 +66,15 @@ of p-adic groups I, 1980; Clozel–Harris–Taylor, Automorphy for some l-adic l
 -/
 
 @[expose] public section
+open New New.Patching New.Patching.BaseLevel
 
 open Pi Fintype Polynomial Nat Group Submodule ComplexOrder
 
 attribute [local instance low] Fintype.ofFinite
 
--- Ring homomorphisms are additive and multiplicative: the direct instances are tried first.
 attribute [local instance 1100] RingHomClass.toAddMonoidHomClass MonoidHomClass.toMulHomClass
 
-namespace New.Patching.BaseLevel
+namespace New.General.Patching.BaseLevel
 
 variable {ℓ : ℕ} [ThePrime ℓ] [PadicIso ℓ] {E : Type} [Field E] [CMType E]
   [Algebra E Ω] {n : Type} [Fintype n] [DecidableEq n]
@@ -85,11 +85,11 @@ variable {ℓ : ℕ} [ThePrime ℓ] [PadicIso ℓ] {E : Type} [Field E] [CMType 
 /-! ### One place: the operator `∂` -/
 
 omit [Nonempty n] [Fintype J] [DecidableEq J] [V.IsStd] [WeilData E] in
-lemma integralEnd_mul_apply (s s' : D.integralEnd Q.place) (y : D.formsOfLevel Q.place) :
+lemma _root_.New.Patching.BaseLevel.integralEnd_mul_apply (s s' : D.integralEnd Q.place) (y : D.formsOfLevel Q.place) :
     (s * s').val y = s.val (s'.val y) := rfl
 
 omit [Nonempty n] [Fintype J] [DecidableEq J] [V.IsStd] [WeilData E] in
-lemma isSMulRegular_integralEnd {k : ℕ} (hk : k ≠ 0) :
+lemma _root_.New.Patching.BaseLevel.isSMulRegular_integralEnd {k : ℕ} (hk : k ≠ 0) :
     IsSMulRegular (D.integralEnd Q.place) k := by
   intro s s' h
   refine Subtype.ext (FormEnd.ext fun y ↦ ?_)
@@ -102,7 +102,7 @@ omit [DecidableEq J] in
 `q` the order of the residue field at `Q.place j`. If `q = 1` in the target of `σ`, then the traces
 `tr[(frob - q ^ t) H(frob) g]` and `tr[(frob - 1) H(frob) g]` of the `N x` (`traceElement`) act by
 operators with the same image under `σ`. -/
-lemma map_traceElement_sub_pow_mul (hN : IsGalRepTwist N a) {R : Type*} [Ring R]
+lemma _root_.New.Patching.BaseLevel.map_traceElement_sub_pow_mul (hN : IsGalRepTwist N a) {R : Type*} [Ring R]
     (σ : D.integralEnd Q.place →+* R) {j : J} (q_one : ((Q.place j).q : R) = 1)
     (H : EllAdicIntegers[X]) (t : ℕ) (g : Gal(Ω/E)) :
     σ (heckeAction
@@ -133,7 +133,7 @@ translates at `w j`, such that for all `g` in the Galois group, `Nm_j tr[(γ - 1
 `∂ tr[(γ - 1) g] ≡ Nm_j tr[(φ - 1) H(φ) g]`, where `Nm_j` is the sum over `GL_n(𝔽_w)` at `w = w j`,
 and such that each `g ∈ GL_n(𝔽_w)` has an integral operator `Z` with `c ∂ (g - 1) ≡ Nm_j Z` and
 `δ Nm Z = 0`. -/
-theorem exists_mul_traceElement_tameGenerator_eq_frob
+theorem _root_.New.Patching.BaseLevel.exists_mul_traceElement_tameGenerator_eq_frob
     (hQ : ∀ j : J, D.IsOffLevel (ℓ := ℓ) ![] (Q.place j))
     (hN : IsGalRepTwist N a) (ha : ∀ j : J, a (Q.frobData j).isPlaceOver.tameGenerator = 1)
     (j : J) {H : EllAdicIntegers[X]} {t : ℕ} (ht : t ≠ 0) (δ : D.heckeAlgebra Q.place)
@@ -221,7 +221,7 @@ open Algebra in
 omit [Nonempty n] [Fintype J] [DecidableEq J] [V.IsStd] [WeilData E] in
 /-- Integral operators made of translates at two different auxiliary places (`localOperators`)
 commute. -/
-lemma commute_of_mem_localOperators_of_ne (i j : J) (hij : i ≠ j) (s : D.integralEnd Q.place)
+lemma _root_.New.Patching.BaseLevel.commute_of_mem_localOperators_of_ne (i j : J) (hij : i ≠ j) (s : D.integralEnd Q.place)
     (hs : s ∈ D.localOperators Q i)
     (s' : D.integralEnd Q.place) (hs' : s' ∈ D.localOperators Q j) : Commute s s' := by
   obtain ⟨g, hg⟩ := hs
@@ -252,7 +252,7 @@ coefficients of `𝒩 = ∑ 𝒩 S α_S` with `α_S = ∏_{j ∈ S} α j`, that 
 `Y ∅ = δ ^ #J`: one factor `δ` for each place. The first congruence is stated for the coefficient of
 `∏ α j`. As `𝔞` is an ideal, this covers all square-free monomials (multiply by `α_{Sᶜ}`), which are
 all that count where `α j ^ 2 = 0`. -/
-theorem exists_deformed_norm_family (hQ : ∀ j : J, D.IsOffLevel (ℓ := ℓ) ![] (Q.place j))
+theorem _root_.New.Patching.BaseLevel.exists_deformed_norm_family (hQ : ∀ j : J, D.IsOffLevel (ℓ := ℓ) ![] (Q.place j))
     (hN : IsGalRepTwist N a) (ha : ∀ j : J, a (Q.frobData j).isPlaceOver.tameGenerator = 1)
     {H : J → EllAdicIntegers[X]} {t : ℕ} (ht : t ≠ 0) (δ' : D.heckeAlgebra Q.place)
     (h_chain : ∀ (j : J) (x : D.Eigensystem Q.place), x.val ∈ D.Eigensystem ![] → δ'.val x ≠ 0 →
@@ -313,7 +313,7 @@ omit [Nonempty n] [V.IsStd] [WeilData E]
 times a form of base level `![]` is a norm: an integral operator `Ψ` has `Nm (Ψ y) = c y` for all
 such forms `y`, where `Nm` is the sum of the action `residueRep` of the finite group
 `∏ GL_n(𝔽_{w j})` and `c` is the common multiple of the stabiliser orders in `D`. -/
-lemma exists_norm_apply_eq_smul (hQ : ∀ j : J, D.IsOffLevel (ℓ := ℓ) ![] (Q.place j)) :
+lemma _root_.New.Patching.BaseLevel.exists_norm_apply_eq_smul (hQ : ∀ j : J, D.IsOffLevel (ℓ := ℓ) ![] (Q.place j)) :
     ∃ Ψ : D.integralEnd Q.place, ∀ y : D.formsOfLevel Q.place, y.val ∈ D.formsOfLevel ![] →
       ((∑ g : (j : J) → GL (Fin (card n)) (ResField (Q.place j)), D.residueRep Q g) * Ψ).val y =
         c • y := by
@@ -333,7 +333,7 @@ lemma exists_norm_apply_eq_smul (hQ : ∀ j : J, D.IsOffLevel (ℓ := ℓ) ![] (
 omit [DecidableEq J] in
 /-- For `A` and `δ₀` in the Hecke algebra, an integral scalar `n₀` and the constant `c` of the base
 data, `δ₀ - n₀` divides `(c² A δ₀) ^ k - (n₀ c²) ^ k A ^ k` in the Hecke algebra. -/
-lemma sub_dvd_pow_sub_smul_pow (A δ₀ : D.heckeAlgebra Q.place) (n₀ : EllAdicIntegers) (k : ℕ) :
+lemma _root_.New.Patching.BaseLevel.sub_dvd_pow_sub_smul_pow (A δ₀ : D.heckeAlgebra Q.place) (n₀ : EllAdicIntegers) (k : ℕ) :
     δ₀ - algebraMap EllAdicIntegers (D.heckeAlgebra Q.place) n₀ ∣
       (c ^ 2 • (A * δ₀)) ^ k - (n₀ * c ^ 2) ^ k • A ^ k := by
   have h_base : c ^ 2 • (A * δ₀) - (n₀ * c ^ 2) • A =
@@ -347,7 +347,7 @@ omit [DecidableEq J] in
 /-- Let `A`, `δ₀` and `s` be in the Hecke algebra, which acts on forms through `heckeAction`, and
 let `c` be the common multiple of the stabiliser orders in the base data `D`. If `δ₀ y = n₀ y` for
 a form `y`, then `(c² A δ₀) ^ i s y = (n₀ c²) ^ i A ^ i s y`. -/
-lemma heckeAction_pow_apply {A δ₀ : D.heckeAlgebra Q.place} {n₀ : EllAdicIntegers}
+lemma _root_.New.Patching.BaseLevel.heckeAction_pow_apply {A δ₀ : D.heckeAlgebra Q.place} {n₀ : EllAdicIntegers}
     {y : D.formsOfLevel Q.place} (hy : (heckeAction δ₀).val y = n₀ • y) (i : ℕ)
     (s : D.heckeAlgebra Q.place) :
     (heckeAction ((c ^ 2 • (A * δ₀)) ^ i * s)).val y =
@@ -359,7 +359,7 @@ lemma heckeAction_pow_apply {A δ₀ : D.heckeAlgebra Q.place} {n₀ : EllAdicIn
     simp only [Algebra.smul_def]
     ring
   have kill : (heckeAction (v * s * (δ₀ - algebraMap _ _ n₀))).val y = 0 := by
-    simp [map_mul, hy]
+    simp [map_mul, hy, Algebra.algebraMap_eq_smul_one]
   rw [split, map_add, map_smul, AddMemClass.coe_add, FormEnd.add_apply, kill, add_zero]
   rfl
 
@@ -370,7 +370,7 @@ omit [Nonempty n] [V.IsStd] [WeilData E] in
 `residueRep` of the finite group `∏ GL_n(𝔽_{w j})` and `δ = c² A δ₀`, with `A`, `δ₀` in the Hecke
 algebra. If the forms `u`, `l`, `y` satisfy `Nm u = d c l` and `A δ₀ l = n₀ A y`, then
 `Nm δ s u = n₀ c² d c A s y` for all `s` in the Hecke algebra. -/
-lemma norm_mul_heckeAction_apply (hQ : ∀ j : J, D.IsOffLevel (ℓ := ℓ) ![] (Q.place j))
+lemma _root_.New.Patching.BaseLevel.norm_mul_heckeAction_apply (hQ : ∀ j : J, D.IsOffLevel (ℓ := ℓ) ![] (Q.place j))
     {A δ₀ : D.heckeAlgebra Q.place} {n₀ : EllAdicIntegers} {u l y : D.formsOfLevel Q.place} {d : ℕ}
     (hu : (∑ g : (j : J) → GL (Fin (card n)) (ResField (Q.place j)), D.residueRep Q g).val u =
       d • c • l)
@@ -402,7 +402,7 @@ omit [V.IsStd] [WeilData E] in
 `δ = c² A δ₀`, and let `Y ∅ = δ ^ i`. If `Nm u = d c l`, `A δ₀ l = n₀ A y`, `δ₀ y = n₀ y` and the
 Hecke elements `coef S` kill `y` for `S ≠ J`, then `∑ S, Y Sᶜ Nm δ (coef S)` sends `u` to
 `(n₀ c²) ^ (i + 1) d c A ^ (i + 1) (coef J) y`. -/
-lemma sum_mul_residueRep_apply_eq_smul (h_offLevel : ∀ j : J, D.IsOffLevel (ℓ := ℓ) ![] (Q.place j))
+lemma _root_.New.Patching.BaseLevel.sum_mul_residueRep_apply_eq_smul (h_offLevel : ∀ j : J, D.IsOffLevel (ℓ := ℓ) ![] (Q.place j))
     {A δ₀ : D.heckeAlgebra Q.place} {n₀ : EllAdicIntegers} {u l y : D.formsOfLevel Q.place}
     {d i : ℕ}
     (hu : (∑ g : (j : J) → GL (Fin (Fintype.card n)) (ResField (Q.place j)),
@@ -454,7 +454,7 @@ satisfy `A δ₀ l = n₀ A y`, `δ₀ y = n₀ y` and `𝒟_S y = 0` for `S ≠
 divides `ℓ ^ ν`, where `i₀ = #J + 1`, then `d c A ^ i₀ 𝒟_J y` is integral. In the application `𝒟`
 is Ribet's element, `A` is the indicator function of the congruent systems (so `A ^ i₀ = A`), and
 `y` is the projection of `l` to the lifts. -/
-theorem smul_top_coeff_mem_ellIntegralForms (hQ : ∀ j : J, D.IsOffLevel (ℓ := ℓ) ![] (Q.place j))
+theorem _root_.New.Patching.BaseLevel.smul_top_coeff_mem_ellIntegralForms (hQ : ∀ j : J, D.IsOffLevel (ℓ := ℓ) ![] (Q.place j))
     (hN : IsGalRepTwist N a) (ha : ∀ j : J, a (Q.frobData j).isPlaceOver.tameGenerator = 1)
     {H : J → EllAdicIntegers[X]} {t : ℕ} (ht : t ≠ 0) (A δ₀ : D.heckeAlgebra Q.place)
     (n₀ : EllAdicIntegers)
@@ -543,7 +543,7 @@ omit [Fintype J] [DecidableEq J] in
 /-- If `f` multiplies every selected `β (g k)` into the ideal `I`, it multiplies
 `∏ k, (value k - β (g k)) - ∏ k, value k` into `I`: that difference lies in the ideal spanned by
 the selected `β (g k)`. -/
-lemma C_prod_sub_prod_mul_mem {R : Type*} [CommRing R] {ι K : Type*} [Fintype K]
+lemma _root_.New.Patching.BaseLevel.C_prod_sub_prod_mul_mem {R : Type*} [CommRing R] {ι K : Type*} [Fintype K]
     {I : Ideal (MvPolynomial J R)} {f : MvPolynomial J R} {β : ι → R}
     (g : K → ι) (hI : ∀ k : K, .C (β (g k)) * f ∈ I) (value : K → R) :
     .C (∏ k, (value k - β (g k)) - ∏ k, value k) * f ∈ I := by
@@ -557,7 +557,7 @@ lemma C_prod_sub_prod_mul_mem {R : Type*} [CommRing R] {ι K : Type*} [Fintype K
   simp [map_prod, h_zero_mod]
 
 omit [DecidableEq J] in
-open Function Finset Selmer in
+open Function Finset _root_.New.Selmer _root_.New.General.Selmer in
 /-- A trace ideal (`IsTraceIdeal`) is a module `𝒥` of families of polynomials, one for each system,
 over an algebra `S` that contains the variables `α j` and the coefficients of the characteristic
 polynomials of the `N x`, such that `𝒥` contains, for all `g` in the Galois group, the families
@@ -572,7 +572,7 @@ Let `N x` be the twist of `x.galRep` by the character `a` (`hN`), let `m` be any
 algebra `𝕋`, and one polynomial `f` over `𝕋` multiplies every `β i` into `tiedIdeal`, the ideal of
 `𝕋[α]` spanned by the same two kinds of traces. On `𝓧` the `δ i` and the coefficients of `f` below
 `∏ α j` vanish, and the top coefficient of `f` at `π` satisfies the same bound. -/
-lemma exists_heckeAlgebra_ribetElement (hN : IsGalRepTwist N a) {ι : Type}
+lemma _root_.New.Patching.BaseLevel.exists_heckeAlgebra_ribetElement (hN : IsGalRepTwist N a) {ι : Type}
     (δ : ι → D.Eigensystem Q.place → PadicAlgCl ℓ)
     (𝓧 : Set (D.Eigensystem Q.place)) (π : 𝓧) (H : J → EllAdicIntegers[X]) {m : PadicAlgCl ℓ}
     {bound : ENNReal}
@@ -631,7 +631,7 @@ lemma exists_heckeAlgebra_ribetElement (hN : IsGalRepTwist N a) {ι : Type}
   choose β hβ hI using h_each
   exact ⟨β, f, hβ, hI, fun i x hx ↦ h_zero i ⟨x, hx⟩, fun x hx ↦ h_low ⟨x, hx⟩, h_top⟩
 
-open Finset Selmer in
+open Finset _root_.New.Selmer _root_.New.General.Selmer in
 /-- Assume that the places `Q.place j` are off the level of `D`, and `N x` is the twist of
 `x.galRep` by a character `a` that is trivial at the tame generators. Let `c` be the common multiple
 of the stabiliser orders in `D` and `n` the index type of `V`, of cardinality also written `n`. Take
@@ -647,7 +647,7 @@ the `N x` has a common Ribet element for the `δ i` at `π` whose coefficient `r
 Then there is a function `s` on systems with `v (m s π) ≤ bound` such that, for every natural number
 `d`, the form `d c s y` is integral whenever `l` and `y` are forms of base level, `d l` is integral,
 `y` is supported on `𝓧` and agrees with `l` at the systems where `δ₀ ≠ 0`. -/
-lemma exists_diagOp_mem_ellIntegralForms (hQ : ∀ j : J, D.IsOffLevel (ℓ := ℓ) ![] (Q.place j))
+lemma _root_.New.Patching.BaseLevel.exists_diagOp_mem_ellIntegralForms (hQ : ∀ j : J, D.IsOffLevel (ℓ := ℓ) ![] (Q.place j))
     (hN : IsGalRepTwist N a) (ha : ∀ j : J, a (Q.frobData j).isPlaceOver.tameGenerator = 1)
     {ι : Type} (δ : ι → D.Eigensystem Q.place → PadicAlgCl ℓ)
     {K : Type} [Fintype K] (sel : K → ι) (liftValue : K → EllAdicIntegers)
@@ -721,4 +721,4 @@ lemma exists_diagOp_mem_ellIntegralForms (hQ : ∀ j : J, D.IsOffLevel (ℓ := �
   obtain ⟨hA_ne, hδ₀_ne⟩ := mul_ne_zero_iff.1 h_ne
   exact h_chain j x hx (by rwa [← hδ₀_apply]) (by_contra fun h_far ↦ hA_ne (A_zero x h_far))
 
-end New.Patching.BaseLevel
+end New.General.Patching.BaseLevel

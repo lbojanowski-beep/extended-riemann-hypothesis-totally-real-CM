@@ -1,7 +1,6 @@
 module
 
 public import New.UpperBound.Seesaw.EdgePairEvaluation
-import New.OneLift.ComparisonOperator.ExchangeData
 
 /-!
 # Valuations of the chosen ideles, and lattices and levels at the chosen places
@@ -36,17 +35,29 @@ These are auxiliary facts about the data `New.Data`; no external source is cited
 
 @[expose] public section
 
-namespace New.Data
+namespace New.General.Data
+open New
 
-open Rows Ideal WeilData Valued Parameters Gf stdLevel
+open _root_.New.Rows Ideal _root_.New.WeilData Valued _root_.New.General.Parameters _root_.New.Gf _root_.New.stdLevel
 open scoped NumberField
 
 variable {P : Parameters} (D : Data P)
 
+private lemma span_piM_eq :
+    Ideal.span {D.piM} = ∏ i : (k : Fin 2) × D.ChosenPlace k, (D.chosenPlace i).asIdeal := by
+  have h_places (w : FinPlace D.E) : D.piM ∈ w.asIdeal ↔ w ∈ Set.range D.chosenPlace := by
+    simp [D.range_chosenPlace, Data.IsChosen]
+  ext x
+  rw [Ideal.mem_span_singleton, ← dvd_iff_Ô D.piM_ne_zero,
+    dvd_iff_reduceAt_eq_zero D.intValuation_piM,
+    mem_prod_finPlace_iff D.isConjApart_chosenPlace.injective]
+  simp only [h_places, Set.forall_mem_range]
+  exact forall_congr' fun i ↦ by simp
+
 /-- The ideal of `E` spanned by `D.piM`, an integer of `K` of norm `p₀ p₁` viewed in `E`, has norm
 `M ^ f`, where `M = D.M = p₀ p₁` and `f = D.f` is the number of infinite places of `E`. -/
 lemma absNorm_piM : absNorm (span {D.piM}) = D.M ^ D.f := by
-  simp [span_piM, prod_q_chosenPlace]
+  simp [D.span_piM_eq, prod_q_chosenPlace]
 
 /-- At each finite place `w` of `E`, the finite idele `D.chosenIdele` has the same valuation `v` as
 `D.piM`, an integer of `K` of norm `p₀ p₁` viewed in `E`, whose ideal the idele generates. -/
@@ -76,7 +87,9 @@ lemma v_alpha_mul_star_eq_ideleA_norm_mul_M (w : FinPlace D.E) :
       w.valuation D.E (D.M : D.E) := by
     simp [← h_piM_mul_star, v_chosenIdele]
   rw [← h_α, ← h_norm]
-  simp [mul_assoc, mul_comm, mul_left_comm]
+  simp
+  exact (show ∀ a b c d : WithZero (Multiplicative ℤ),
+    a * b * (c * d) = a * c * (d * b) from fun _ _ _ _ ↦ by ac_rfl) _ _ _ _
 
 /-- Let `D` be admissible data, with field `E = P.E D.towerExp`, level `M = D.M = p₀ p₁` and
 `D.m = 2 ϱ + 2` lifts (`ϱ = D.ϱ`), and let `k ≤ 2 ϱ + 1`, that is `k < D.m`. The grading
@@ -89,49 +102,44 @@ Here `j` and `α` are the purely imaginary element and the finite idele of the W
 `a = D.ideleA = α / star D.chosenIdele`. -/
 lemma v_gradingY_genericConst_eq_ideleA_mul_star {k : ℕ} {hk : k ≤ 2 * D.ϱ + 1} (w : FinPlace D.E) :
     v (((D.gradingY k hk).genericConst.val : 𝔸f D.E) w) =
-      v ((D.ideleA.val * star D.ideleA.val) w) := by
+      v ((D.ideleA.val * star D.ideleA.val * (D.uFin⁻¹).val) w) := by
   let j : D.E := WeilData.j
   let α : (𝔸f D.E)ˣ := WeilData.α
-  -- The order of `j α ᾱ` is minus the order of the different, which `δ_E` generates, so
-  -- `j α ᾱ δ_E` is a unit at `w`. As `α ᾱ` has the valuation of `a ā M`, so is `j M δ_E a ā`.
-  have h_deltaE : w.valuation D.E (P.deltaE D.towerExp) =
-      .exp (-multiplicity w.asIdeal (differentIdeal ℤ (𝓞 D.E))) := by
-    rw [w.valuation_of_algebraMap, differentIdeal_eq_span_deltaE,
-      w.intValuation_eq_exp_neg_multiplicity
-        (ne_zero_of_differentIdeal_eq_span differentIdeal_eq_span_deltaE)]
-  have h_unit : v ((algebraMap D.E (𝔸f D.E) j * α.val * star α.val : 𝔸f D.E) w) *
-      w.valuation D.E (P.deltaE D.towerExp) = 1 := by
-    refine (congrArg₂ HMul.hMul (v_weilData_j_mul_alpha_mul_star w) h_deltaE).trans ?_
-    rw [← WithZero.exp_add, add_neg_cancel, WithZero.exp_zero]
   have h_genericConst : v (((D.gradingY k hk).genericConst.val : 𝔸f D.E) w) =
-      (w.valuation D.E j * (w.valuation D.E (D.M : D.E) * w.valuation D.E
-        (P.deltaE D.towerExp)))⁻¹ := by
-    change v (algebraMap D.E (LocField w) (-(j * (D.M * P.deltaE D.towerExp) : D.E)⁻¹)) = _
+      (w.valuation D.E j *
+        (w.valuation D.E (D.M : D.E) * w.valuation D.E (D.deltaE : D.E)))⁻¹ := by
+    change v (algebraMap D.E (LocField w) (-(j * (D.M * (D.deltaE : D.E)))⁻¹)) = _
     rw [v_algebraMap_eq_valuation, Valuation.map_neg, map_inv₀, map_mul, map_mul]
-  refine h_genericConst.trans (inv_eq_of_mul_eq_one_right ?_)
-  calc w.valuation D.E j * (w.valuation D.E (D.M : D.E) * w.valuation D.E (P.deltaE D.towerExp)) *
-        v ((D.ideleA.val * star D.ideleA.val) w)
-    _ = w.valuation D.E j * v ((α.val * star α.val : 𝔸f D.E) w) *
-        w.valuation D.E (P.deltaE D.towerExp) := by
-        rw [D.v_alpha_mul_star_eq_ideleA_norm_mul_M]
-        ac_rfl
-    _ = 1 := by simpa [v_algebraMap_eq_valuation, mul_assoc] using h_unit
+  have h_uFin_inv : v ((D.uFin⁻¹).val w) =
+      (w.valuation D.E (D.deltaE : D.E) *
+        (w.valuation D.E j * v ((α.val * star α.val : 𝔸f D.E) w)))⁻¹ := by
+    rw [(idele_inv_apply_and_ne_zero w D.uFin).1, map_inv₀]
+    simp [uFin, j, α, principalIdele, mul_assoc]
+  rw [h_genericConst, IsDedekindDomain.FiniteAdeleRing.mul_apply, map_mul, h_uFin_inv]
+  have h_norm := D.v_alpha_mul_star_eq_ideleA_norm_mul_M w
+  have hj_ne : w.valuation D.E j ≠ 0 := by simp [j, j_ne_zero]
+  have hM_ne : w.valuation D.E (D.M : D.E) ≠ 0 := by simp [NeZero.ne]
+  have hδ_ne : w.valuation D.E (D.deltaE : D.E) ≠ 0 := by
+    simp [NumberField.RingOfIntegers.coe_ne_zero_iff.2 D.deltaE_ne_zero]
+  have ha_ne : v ((D.ideleA.val * star D.ideleA.val) w) ≠ 0 :=
+    (Valuation.ne_zero_iff _).2 (by
+      simpa [Units.coe_star] using (idele_inv_apply_and_ne_zero w (D.ideleA * star D.ideleA)).2)
+  rw [show v ((α.val * star α.val : 𝔸f D.E) w) = v ((D.ideleA.val * star D.ideleA.val) w) *
+      w.valuation D.E (D.M : D.E) from h_norm]
+  field_simp [hj_ne, hM_ne, hδ_ne, ha_ne]
 
 /-- Let `k ≤ 2 ϱ + 1`, where `ϱ = D.ϱ`. The grading `D.gradingY k` presents the hermitian space
 `Y_k = D.spaceY k` over `E` as an orthonormal part, with last vector `y`, plus a string of
 `s = 2 ϱ + 1 - k` vectors. Let `a = D.ideleA`, let `π = D.piNIdele` be the principal idele of the
-integer `D.piN` of `E` with `π π̄ = D.N`, and let `u = D.latticeScale k = (a / ā) ^ ⌈(2 ϱ + 2 -
-k) / 2⌉`. Then the finite adelic basis `xFin` of `Y_k` spans the same lattice over `Ô` as the
-following basis `New.gradedLatticeBasis`. For odd `s`, multiply the string vectors by `u` and
-replace `y` by `y / π̄ + u z / (π π̄)`, with `z` the middle vector of the string. For even `s`,
-multiply the first half of the string by `u / a` and the second half by `u ā`. All other vectors are
-unchanged. -/
+integer `D.piN` of `E` with `π π̄ = D.N`, let `u = D.latticeScale k = (a / ā) ^ ⌈(2 ϱ + 2 -
+k) / 2⌉`, and let `u_f = D.uFin`. Then the finite adelic basis `xFin` of `Y_k` spans the same
+lattice over `Ô` as `New.Tower.gradedLatticeBasis`. -/
 lemma spansLattice_gradingY (k : ℕ) (hk : k ≤ 2 * D.ϱ + 1) :
-    (D.gradingY k hk).SpansLattice D.ideleA D.piNIdele (D.latticeScale k) := by
+    (D.gradingY k hk).TowerSpansLattice D.ideleA D.piNIdele (D.latticeScale k) D.uFin := by
   have hk_lt : k < D.m := by grind
-  -- By definition of `SpansLattice` and of the index equivalence of `D.gradingY k`:
+  -- By definition of `TowerSpansLattice` and of the index equivalence of `D.gradingY k`:
   change ∃ g ∈ intGL (D.Y k) (Ô D.E), (D.spaceY k).xFin.val =
-    gradedLatticeBasis (D.indexEquivY k hk_lt) D.ideleA D.piNIdele (D.latticeScale k) * g.val
+    gradedLatticeBasis (D.indexEquivY k hk_lt) D.ideleA D.piNIdele (D.latticeScale k) D.uFin * g.val
   obtain ⟨g, -, h_xFin⟩ := D.exists_spaceY_xFin_eq k hk_lt
   exact ⟨g, g.property, h_xFin⟩
 
@@ -155,4 +163,4 @@ lemma chosenLevel_inf_trivialOn_le (ϑ : D.TameChar) {n : Type} [Fintype n] [Dec
   · -- At the places of `ϑ.Q` the component itself is `1`.
     exact reduceAt_eq_one_of_atPlace (mem_trivialOn.1 hg_trivial w.val w.property)
 
-end New.Data
+end New.General.Data

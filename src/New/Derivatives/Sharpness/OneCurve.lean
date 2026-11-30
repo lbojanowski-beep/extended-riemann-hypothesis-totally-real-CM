@@ -1,7 +1,7 @@
 module
 
-import Mathlib.Analysis.SpecialFunctions.RegularizedHypergeometric
 import TauCeti.NumberTheory.Padics.Distribution.Amice.Norm
+import Mathlib.Analysis.SpecialFunctions.RegularizedHypergeometric
 public import Lib.CM.FormalGroup.FormalParameter
 import Lib.General.Algebra.SeriesBounds
 import New.Derivatives.FormalGroup.ThetaProducts
@@ -37,12 +37,13 @@ At inert primes the rate `γ_p` is that of Katz, Divisibilities, congruences, an
 -/
 
 @[expose] public section
+open New New.CMLattice
 
 section LargestCoefficient
 
 open Finset MvPowerSeries IsUltrametricDist Finsupp
 
-namespace New
+namespace New.General
 
 variable {p : ℕ} [Fact p.Prime] {I X : Type} [Fintype X]
 
@@ -69,13 +70,13 @@ lemma exists_monomial_max_norm_coeff [Fintype I] {f : I → MvPowerSeries X ℂ_
   simpa using norm_mul_le_of_le (coeff d G).property
     (hm_max d (by simpa [Nat.lt_succ_iff] using hd))
 
-end New
+end New.General
 
 end LargestCoefficient
 
 open Nat PowerSeries
 
-namespace New
+namespace New.General
 
 /-- If a nonnegative submultiplicative sequence dominates `b ^ q` for arbitrarily large `q`,
 where `0 < b`, then it dominates `b ^ n` for every `n` (Fekete's lemma). -/
@@ -125,12 +126,12 @@ variable {d : ℕ} (C : CMLattice d) [PadicPlace p]
 
 /-- The greatest norm of `g⁽ⁿ⁾(0) = n! · coeff n g` for `g` in `𝒪[[y]] = C.integralSeriesRing`; it
 is `p ^ (-v)` for the least valuation `v` of these derivatives. -/
-noncomputable def maxDerivNorm (n : ℕ) : ℝ :=
+noncomputable def _root_.New.CMLattice.maxDerivNorm (n : ℕ) : ℝ :=
   sSup ((fun g : ℂ_[p]⟦X⟧ ↦ ‖n ! * coeff n g‖) '' C.integralSeriesRing)
 
 /-- Among the `g` in `C.integralSeriesRing`, the power series in `y` over the valuation ring of
 `ℂ_p`, the greatest norm of `g⁽ⁿ⁾(0) = n! · coeff n g` is attained by a power of `y`. -/
-lemma exists_isGreatest_norm_deriv (n : ℕ) : ∃ i : ℕ, IsGreatest
+lemma _root_.New.CMLattice.exists_isGreatest_norm_deriv (n : ℕ) : ∃ i : ℕ, IsGreatest
     ((fun g : ℂ_[p]⟦X⟧ ↦ ‖n ! * coeff n g‖) '' C.integralSeriesRing)
     ‖n ! * coeff n (taylorVia ιₚ C.translatedY ^ i)‖ := by
   obtain ⟨i, h_max⟩ : ∃ i : ℕ, ∀ g ∈ C.integralSeriesRing,
@@ -146,27 +147,26 @@ lemma exists_isGreatest_norm_deriv (n : ℕ) : ∃ i : ℕ, IsGreatest
 
 /-- The greatest norm `C.maxDerivNorm n` of `g⁽ⁿ⁾(0) = n! · coeff n g` is attained by some `g` in
 `𝒪[[y]] = C.integralSeriesRing`. -/
-lemma exists_norm_deriv_eq_maxDerivNorm (n : ℕ) :
+lemma _root_.New.CMLattice.exists_norm_deriv_eq_maxDerivNorm (n : ℕ) :
     ∃ g ∈ C.integralSeriesRing, ‖n ! * coeff n g‖ = C.maxDerivNorm (p := p) n :=
   (C.exists_isGreatest_norm_deriv n).elim fun _i hi ↦ hi.csSup_mem
 
 variable {C} in
 /-- For `g` in `𝒪[[y]] = C.integralSeriesRing`, the norm of `g⁽ⁿ⁾(0) = n! · coeff n g` is at most
 `C.maxDerivNorm n`. -/
-lemma norm_deriv_le_maxDerivNorm {g : ℂ_[p]⟦X⟧} (hg : g ∈ C.integralSeriesRing) (n : ℕ) :
+lemma _root_.New.CMLattice.norm_deriv_le_maxDerivNorm {g : ℂ_[p]⟦X⟧} (hg : g ∈ C.integralSeriesRing) (n : ℕ) :
     ‖n ! * coeff n g‖ ≤ C.maxDerivNorm n :=
   (C.exists_isGreatest_norm_deriv n).elim fun _i hi ↦
     le_csSup hi.bddAbove (Set.mem_image_of_mem _ hg)
 
-/-- The greatest norm `C.maxDerivNorm n` of the `n`-th derivatives at `0` is nonnegative. -/
-lemma maxDerivNorm_nonneg (n : ℕ) : 0 ≤ C.maxDerivNorm (p := p) n :=
+lemma _root_.New.CMLattice.maxDerivNorm_nonneg (n : ℕ) : 0 ≤ C.maxDerivNorm (p := p) n :=
   (norm_nonneg _).trans (norm_deriv_le_maxDerivNorm (zero_mem C.integralSeriesRing) n)
 
 /-- Let `μ_i z = linearSeries (μ i)` be the linear form with coefficients `μ i`. For some monomial
 `∏ y(μ_i z) ^ e i`, the norm of its coefficient at `α` bounds that of every element of
 `C.multiSeriesRing μ`, the ring of power series in the `y(μ_i z)` over the valuation ring of
 `ℂ_p`. -/
-lemma exists_norm_coeff_le_norm_coeff_prod_pow {I σ : Type} [Fintype I] [Fintype σ]
+lemma _root_.New.CMLattice.exists_norm_coeff_le_norm_coeff_prod_pow {I σ : Type} [Fintype I] [Fintype σ]
     (μ : I → σ → ℂ_[p]) (α : σ →₀ ℕ) : ∃ e : I → ℕ, ∀ g ∈ C.multiSeriesRing μ,
     ‖MvPowerSeries.coeff α g‖ ≤ ‖MvPowerSeries.coeff α
       (∏ i : I, (taylorVia ιₚ C.translatedY).subst (linearSeries (μ i)) ^ e i)‖ := by
@@ -180,7 +180,7 @@ variable [PrimeSevenModEight d]
 /-- Substituting `linearSeries ![1, 1]` replaces `z` by `z₀ + z₁`. The coefficient of
 `z₀ ^ m z₁ ^ n` in `y(z₀ + z₁) ^ j` has norm at most that of `coeff m (y ^ a) * coeff n (y ^ b)` for
 some `a` and `b`. -/
-lemma exists_norm_coeff_subst_add_le (j m n : ℕ) : ∃ a b : ℕ,
+lemma _root_.New.CMLattice.exists_norm_coeff_subst_add_le (j m n : ℕ) : ∃ a b : ℕ,
     ‖MvPowerSeries.coeff (.single 0 m + .single 1 n)
       ((taylorVia ιₚ C.translatedY ^ j).subst (linearSeries ![(1 : ℂ_[p]), 1]))‖ ≤
       ‖coeff m (taylorVia ιₚ C.translatedY ^ a) * coeff n (taylorVia ιₚ C.translatedY ^ b)‖ := by
@@ -199,7 +199,7 @@ lemma exists_norm_coeff_subst_add_le (j m n : ℕ) : ∃ a b : ℕ,
 
 /-- The greatest norm `C.maxDerivNorm n` of `g⁽ⁿ⁾(0)`, for `g` a power series in `y` over the
 valuation ring of `ℂ_p`, is submultiplicative in `n`: the least valuation is superadditive. -/
-lemma maxDerivNorm_add_le (m n : ℕ) :
+lemma _root_.New.CMLattice.maxDerivNorm_add_le (m n : ℕ) :
     C.maxDerivNorm (p := p) (m + n) ≤ C.maxDerivNorm (p := p) m * C.maxDerivNorm (p := p) n := by
   -- Differentiate `y(z₀ + z₁) ^ j`, an integral series in `y(z₀)` and `y(z₁)`, `m` times in `z₀`
   -- and `n` times in `z₁`.
@@ -220,7 +220,7 @@ lemma maxDerivNorm_add_le (m n : ℕ) :
 /-- Let `π_p` be `√-d` if `p = d` and `p` otherwise, and let `piPrimeInt d` be its image under the
 map `ιₚ : ℂ →+* ℂ_[p]` of `PadicPlace p`, an integer of norm less than `1`. An integer of `ℂ_p`
 that is `1` modulo `piPrimeInt d` has norm `1`. -/
-lemma norm_eq_one_of_piPrimeInt_dvd_sub_one {x : valRingCp p} (hx : piPrimeInt d ∣ x - 1) :
+lemma _root_.New.CMLattice.norm_eq_one_of_piPrimeInt_dvd_sub_one {x : valRingCp p} (hx : piPrimeInt d ∣ x - 1) :
     ‖(x : ℂ_[p])‖ = 1 := by
   obtain ⟨c, hc⟩ := hx
   set a : ℂ_[p] := ((piPrimeInt d * c : valRingCp p) : ℂ_[p]) with ha
@@ -234,7 +234,7 @@ lemma norm_eq_one_of_piPrimeInt_dvd_sub_one {x : valRingCp p} (hx : piPrimeInt d
 /-- Let `q = primeNorm d p` be the norm of a prime of `ℚ(√-d)` above `p`. If `n + 1` is a power of
 `q`, then the coefficient of `z ^ (n + 1)` in `C.formalParam`, the part of `y` in degrees `≡ 1` mod
 `q - 1`, has valuation `-n ρ_p`. -/
-lemma norm_coeff_formalParam_of_eq_primeNorm_pow {n j : ℕ} (hn : n + 1 = primeNorm d p ^ j) :
+lemma _root_.New.CMLattice.norm_coeff_formalParam_of_eq_primeNorm_pow {n j : ℕ} (hn : n + 1 = primeNorm d p ^ j) :
     ‖coeff (n + 1) C.formalParam‖ = ((p : ℝ) ^ varpiValuation d p) ^ n := by
   -- Take `ϖ` of valuation `ρ_p`. The series `Y(z) = C.formalParam(ϖ z) / ϖ` is integral, and its
   -- coefficient of `z ^ (n + 1)` is `1` modulo `piPrimeInt d`, which has norm less than `1`.
@@ -254,7 +254,7 @@ lemma norm_coeff_formalParam_of_eq_primeNorm_pow {n j : ℕ} (hn : n + 1 = prime
 /-- Let `q = primeNorm d p` be the norm of a prime of `ℚ(√-d)` above `p`. If `n + 1` is a power of
 `q`, then the greatest norm `C.maxDerivNorm (n + 1)` of `g⁽ⁿ⁺¹⁾(0)`, for `g` a power series in `y`
 over the valuation ring of `ℂ_p`, is at least `p ^ (-n γ_p)`. -/
-lemma pow_le_maxDerivNorm_of_eq_primeNorm_pow {n j : ℕ} (hn : n + 1 = primeNorm d p ^ j) :
+lemma _root_.New.CMLattice.pow_le_maxDerivNorm_of_eq_primeNorm_pow {n j : ℕ} (hn : n + 1 = primeNorm d p ^ j) :
     ((p : ℝ) ^ (-gammaPrime d p)) ^ n ≤ C.maxDerivNorm (p := p) (n + 1) := by
   have hp : (0 : ℝ) < p := mod_cast (Fact.out : p.Prime).pos
   calc ((p : ℝ) ^ (-gammaPrime d p)) ^ n
@@ -274,7 +274,7 @@ holds for all series.
 
 For every `n` there is `f` in `C.integralSeriesRing`, the power series in `y` over the valuation
 ring of `ℂ_p`, whose derivative `f⁽ⁿ⁾(0) = n! · coeff n f` has norm at least `p ^ (-n γ_p)`. -/
-lemma katz_divisibility_limit (n : ℕ) : ∃ f ∈ C.integralSeriesRing (p := p),
+lemma _root_.New.CMLattice.katz_divisibility_limit (n : ℕ) : ∃ f ∈ C.integralSeriesRing (p := p),
     ((p : ℝ) ^ (-gammaPrime d p)) ^ n ≤ ‖n ! * coeff n f‖ := by
   have hp : (1 : ℝ) < p := mod_cast (Fact.out : p.Prime).one_lt
   -- With `b = p ^ (-γ_p)`, the bound `b ^ q ≤ C.maxDerivNorm q` holds at the powers of
@@ -297,4 +297,4 @@ lemma katz_divisibility_limit (n : ℕ) : ∃ f ∈ C.integralSeriesRing (p := p
 
 end CMLattice
 
-end New
+end New.General

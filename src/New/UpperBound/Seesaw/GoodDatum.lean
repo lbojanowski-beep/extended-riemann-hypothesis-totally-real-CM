@@ -1,9 +1,10 @@
 module
 
 public import New.UpperBound.Seesaw.AdmissibleEvaluation
+public import New.UpperBound.Seesaw.EdgePairEvaluation
+public import New.UpperBound.Seesaw.LevelIdeles
 import Lib.ClassField.HeckeCharacter.AlgebraicValues
 import New.OneLift.ComparisonOperator.ExchangeData
-import New.UpperBound.Seesaw.LevelIdeles
 import New.UpperBound.Size.ShortColumns
 
 /-!
@@ -36,13 +37,12 @@ See `New.UpperBound.Seesaw.SeesawIdentity` for related work.
 
 @[expose] public section
 
-open IsDedekindDomain (FiniteAdeleRing)
-
 /-! ## Scaling factors and the evaluation of a pair of edges -/
 
-namespace New.Data
+namespace New.General.Data
+open New
 
-open TensorProduct Seesaw Prod Space Ideal Weil Matrix Grading Finset Modulus TensorChain
+open TensorProduct _root_.New.Seesaw _root_.New.Tower.Seesaw _root_.New.General.Seesaw Prod _root_.New.Space _root_.New.General.Space Ideal _root_.New.Weil Matrix _root_.New.Grading Finset _root_.New.Modulus _root_.New.TensorChain
 open scoped NumberField
 
 variable {P : Parameters} (D : Data P)
@@ -63,8 +63,7 @@ lemma chosenRatio_mul_star : D.chosenRatio * star D.chosenRatio = 1 :=
 lemma chosenRatio_apply_of_N_mem {w : FinPlace D.E} (hw : ↑D.N ∈ w.asIdeal) :
     D.chosenRatio w = 1 := by
   obtain ⟨h_self, h_conj⟩ : ¬D.IsChosen w ∧ ¬D.IsChosen (star w) := D.not_isChosen_of_N_mem hw
-  simp [chosenRatio, idele_inv_apply_and_ne_zero, D.chosenIdele_apply_of_not_isChosen, h_self,
-    h_conj]
+  simp [chosenRatio, D.chosenIdele_apply_of_not_isChosen, h_self, h_conj]
 
 /-- The integer `D.piM`, whose prime divisors are the chosen places, is a unit at the places
 above the prime `D.N`. -/
@@ -85,7 +84,7 @@ lemma v_star_piM_mul_chosenRatio (w : FinPlace D.E) :
   calc Valued.v ((star β * D.chosenRatio) w)
     _ = Valued.v ((star β * star (↑D.chosenIdele⁻¹ : 𝔸f D.E)) w) *
           Valued.v ((D.chosenIdele : 𝔸f D.E) w) := by
-      rw [chosenRatio, ← mul_assoc, FiniteAdeleRing.mul_apply, map_mul]
+      rw [chosenRatio, ← mul_assoc, IsDedekindDomain.FiniteAdeleRing.mul_apply, map_mul]
     _ = Valued.v (β w) := by rw [h_conj, one_mul, hβ]
 
 /-- Let `η = normNegOne` be the chosen unit of norm `-1`, `α` the idele of the Weil data and
@@ -97,7 +96,12 @@ lemma flipScale_mul_divStar_ideleA :
   -- The factors `α` and `ᾱ` cancel.
   have h_units : star WeilData.α * WeilData.α⁻¹ * (D.ideleA * star D.ideleA⁻¹) =
       star D.chosenIdele⁻¹ * D.chosenIdele := by
-    simp [ideleA, div_eq_mul_inv, star_mul', mul_comm, mul_left_comm]
+    rw [ideleA, div_eq_mul_inv, mul_inv, inv_inv, star_mul', star_inv, star_inv, star_star]
+    exact (show ∀ a b c d : (𝔸f D.E)ˣ, b * a⁻¹ * (a * d⁻¹ * (b⁻¹ * c)) = d⁻¹ * c from
+      fun a b c d ↦ by
+        rw [show b * a⁻¹ * (a * d⁻¹ * (b⁻¹ * c)) = (b * b⁻¹) * (a⁻¹ * a) * (d⁻¹ * c) by ac_rfl,
+          mul_inv_cancel, inv_mul_cancel, one_mul, one_mul])
+      WeilData.α (star WeilData.α) D.chosenIdele (star D.chosenIdele)
   have h_adeles : (↑(star WeilData.α * WeilData.α⁻¹ : (𝔸f D.E)ˣ) : 𝔸f D.E) * divStar D.ideleA =
       D.chosenRatio := by
     rw [coe_divStar, ← Units.coe_star, ← Units.val_mul, ← Units.val_mul, h_units, Units.val_mul,
@@ -179,9 +183,12 @@ lemma isAdmissibleEval_doubleLiftEvalY (i : ℕ) (hi : i ≤ D.ϱ) :
   have h_scale : (flipScale D.E : 𝔸f D.E) * D.latticeScale (2 * i) =
       star (normNegOne (E := D.E) : 𝔸f D.E) * D.chosenRatio * D.latticeScale (2 * i + 2) := by
     rw [D.latticeScale_two_mul hi, Submonoid.coe_mul, ← mul_assoc, D.flipScale_mul_divStar_ideleA]
+  have hP_w1 : _root_.New.Tower.IsSplitLevel D.piNPlaces D.N :=
+    ⟨D.isSplitLevel_piNPlaces.star_notMem, D.isSplitLevel_piNPlaces.q_eq,
+      D.isSplitLevel_piNPlaces.v_natCast, D.isSplitLevel_piNPlaces.natCast_mem_iff⟩
   unfold doubleLiftEvalY
   split_ifs with h_middle h_last
-  · apply isAdmissibleEval_finEval (hP := D.isSplitLevel_piNPlaces) (hκ := D.isScalingAtM_one)
+  · apply isAdmissibleEval_finEval (hP := hP_w1) (hκ := D.isScalingAtM_one)
       (hπ := D.isSplitSquarefree_piNIdele) (hL := D.spansLattice_gradingY (2 * i + 1) _)
     · apply liftsNeighbours_middleDoubleLift (h_scale := h_scale) <;> apply D.spansLattice_gradingY
     · apply matchesDenominators_middleDoubleLift
@@ -194,7 +201,7 @@ lemma isAdmissibleEval_doubleLiftEvalY (i : ℕ) (hi : i ≤ D.ϱ) :
     have h_one : D.latticeScale (2 * D.ϱ + 2) = 1 := by
       simp [latticeScale, D.m_eq_two_mul_varrho_add_two]
     rw [h_one, OneMemClass.coe_one, mul_one] at h_scale
-    apply isAdmissibleEval_finEval (hP := D.isSplitLevel_piNPlaces)
+    apply isAdmissibleEval_finEval (hP := hP_w1)
       (hκ := D.isScalingAtM_lastScaling) (hπ := D.isSplitSquarefree_piNIdele)
       (hL := D.spansLattice_gradingY (2 * D.ϱ + 1) _)
     · -- `D.piNIdele` is by definition the principal idele of `π`.
@@ -203,13 +210,14 @@ lemma isAdmissibleEval_doubleLiftEvalY (i : ℕ) (hi : i ≤ D.ϱ) :
     · apply matchesDenominators_lastDoubleLift (hδ := D.v_star_piM_mul_chosenRatio)
   · lia
 
-end New.Data
+end New.General.Data
 
 /-! ## The Weil action and products of translates of the vacuum -/
 
-namespace New.Seesaw
+namespace New.General.Seesaw
+open New _root_.New.Seesaw _root_.New.Tower.Seesaw
 
-open Matrix Space Weil Valued
+open Matrix _root_.New.Space _root_.New.General.Space _root_.New.Weil Valued
 
 variable {E n : Type} [Field E] [CMType E] [Fintype n] [DecidableEq n] {q : ℕ} {g : Gf E n}
   {d : 𝔸f E} {x : n → 𝔸f E}
@@ -224,7 +232,7 @@ lemma mulVec_mem_translations (hg : g ∈ localLevel n {w : FinPlace E | ↑q �
   rw [h_cols]
   refine sum_mem fun j _ i w hw ↦ ?_
   calc v ((d * (M i j * x j)) w)
-    _ = v (M i j w) * v ((d * x j) w) := by rw [mul_left_comm, FiniteAdeleRing.mul_apply, map_mul]
+    _ = v (M i j w) * v ((d * x j) w) := by rw [mul_left_comm, IsDedekindDomain.FiniteAdeleRing.mul_apply, map_mul]
     _ ≤ 1 := mul_le_one' ((hg w hw).isIntMatrix i j) (hx j w hw)
 
 omit [Fintype n] [DecidableEq n] in
@@ -256,7 +264,8 @@ lemma isAdmissibleCombination_weil_of_mem_localLevel {s : n → ℤˣ} (V : Spac
   have h_int :
       ((1 : ℕ) : ℂ) * (finMultiplier g / (‖finMultiplier g‖ : ℂ) ^ 2) ∈ integralAway q := by
     intro l _ hl ι
-    rw [Nat.cast_one, one_mul, h_coeff, map_inv₀, norm_inv, Parameters.norm_finMultiplier_eq_one
+    rw [Nat.cast_one, one_mul, h_coeff, map_inv₀, norm_inv,
+      _root_.New.Tower.Parameters.norm_finMultiplier_eq_one
       (localLevel_le_integralAbove_of_coprime hl (inv_mem hg)), inv_one]
   -- If `q = 1` then `g` is integral at all places, so its multiplier is `1`.
   have h_size (h_p : p) (σ : ℂ ≃+* ℂ) : ‖σ (finMultiplier g)‖ ≤ 1 := by
@@ -309,11 +318,12 @@ lemma exists_arrowProduct_eq_smul_finHeisenbergOp {ι ι' ι'' : Type} [Fintype 
   refine ⟨ζ⁻¹, invMonoidHom.isOfFinOrder hζ, z, hz_mem, ?_⟩
   rw [h_split, inv_smul_smul₀ hζ.isUnit.ne_zero]
 
-end New.Seesaw
+end New.General.Seesaw
 
-namespace New.Data
+namespace New.General.Data
+open New
 
-open NumberField TensorProduct Seesaw Space Ideal Matrix Finset TensorChain
+open NumberField TensorProduct _root_.New.Seesaw _root_.New.Tower.Seesaw _root_.New.General.Seesaw _root_.New.Space _root_.New.General.Space Ideal Matrix Finset _root_.New.TensorChain
 
 variable {P : Parameters} (D : Data P)
 
@@ -396,11 +406,11 @@ lemma isAdmissibleCombination_translatedPointDatumY (ϑ : D.TameChar) {y : ∀ k
     rw [← G.onHom_fin]
     rfl
   have hg : g ∈ localLevel _ {w : FinPlace D.E | ↑ϑ.normQ ∉ w.asIdeal} :=
-    G.onHom_mem_localLevel (hy k) (hy (k + 1))
+    fun w hw ↦ G.onHom_atPlace_mem (hy k w hw) (hy (k + 1) w hw)
   -- The number `c` is a quotient of values, at the determinants of `y (k + 1)` and `y k`, of
   -- characters that have a weight.
   have hc_int : c ∈ integralAway ϑ.normQ := fun l _ hl ι ↦ by
-    simp [c, pair, D.hasWeight_liftChar.hasWeight_rankTwist.norm_apply_detFin_eq_one,
+    simp [c, pair, D.hasWeight_liftChar.hasWeight_rankTwist.norm_apply_detFin_eq_one_tower,
       localLevel_le_integralAbove_of_coprime hl (hy _)]
   have hc_size (σ : ℂ ≃+* ℂ) : ‖σ c‖ ≤ 1 := by
     simp [c, pair, D.hasWeight_liftChar.hasWeight_rankTwist.norm_map_eq_one, funext_iff]
@@ -563,7 +573,9 @@ lemma exists_isAdmissibleCombination_gluedVacuum :
       C i • glued i t = c i • D.gluedDoubleLiftDatum (D.translateDatum t) i := by
     have h_const : c i * (κ (2 * i) * κ (2 * i + 1)) = C i := div_mul_cancel₀ _ (by simp [κ])
     simp only [glued, gluedTranslate, gluedDoubleLiftDatum, h_datum, smul_tmul_smul, map_smul,
-      smul_smul, h_const]
+      smul_smul, h_const, _root_.New.Tower.Seesaw.doubleLiftGluing,
+      _root_.New.General.Seesaw.doubleLiftGluing]
+    rfl
   have h_pure (t : D.Translations) : pure (fun i ↦ C i • glued i t) (D.ϱ + 1) =
       (∏ i ∈ range (D.ϱ + 1), c i) • D.gluedVacuum t :=
     pure_smul _ c _ fun i _ ↦ h_factor t i
@@ -580,4 +592,4 @@ lemma exists_isAdmissibleCombination_gluedVacuum :
       (D.residueMatrixCount ^ 4) 1 (D.ϱ + 1) fun i hi ↦ hC i (Nat.le_of_lt_succ hi) ϑ y hy
   simpa only [h_pure, h_den, abs_one, one_pow] using h_tensor
 
-end New.Data
+end New.General.Data

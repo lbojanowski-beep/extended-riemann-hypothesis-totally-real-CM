@@ -1,7 +1,7 @@
 module
 
 public import New.UpperBound.Seesaw.NeighbourVacuum
-public import New.UpperBound.Seesaw.EdgePairEvaluation
+public import New.UpperBound.Seesaw.TowerEdgePairEvaluation
 
 /-!
 # Finite evaluation of edge pairs takes translates of the vacuum to admissible combinations
@@ -42,10 +42,12 @@ See `New.UpperBound.Seesaw.SeesawIdentity` for related work.
 -/
 
 @[expose] public section
+open New.Grading New.Space.Splitting
 
 noncomputable section
 
-namespace New.Seesaw
+namespace New.Tower.Seesaw
+open New.Seesaw
 
 /-! ## Membership in a glued lattice -/
 
@@ -64,8 +66,8 @@ and `0` at the other vectors of the string. If `c`, `π̄ * x e` and the other e
 integral, then `vec` lies in that lattice. -/
 lemma inv_xFin_mulVec_mem_of_spansLattice {E : Type} [Field E] [CMType E]
     [DecidableEq n] [Finite n₀] [DecidableEq n₀]
-    {s : n → ℤˣ} {N : E} {m : ℕ} {a π : (𝔸f E)ˣ} {u : unitary (𝔸f E)} {V : Space E n s}
-    {Y : Grading V N (n₀ ⊕ Unit) m} (hL : Y.SpansLattice a π u) (hm : Odd m) {x : n₀ ⊕ Unit → 𝔸f E}
+    {s : n → ℤˣ} {N : E} {m : ℕ} {a π u_f : (𝔸f E)ˣ} {u : unitary (𝔸f E)} {V : Space E n s}
+    {Y : Grading V N (n₀ ⊕ Unit) m} (hL : Y.TowerSpansLattice a π u u_f) (hm : Odd m) {x : n₀ ⊕ Unit → 𝔸f E}
     {c : 𝔸f E} (hx_int : ∀ i : n₀, x (Sum.inl i) ∈ Ô E)
     (hx_last : star (π : 𝔸f E) * x (Sum.inr ()) ∈ Ô E)
     (hc : c ∈ Ô E) {vec : n → 𝔸f E}
@@ -75,7 +77,7 @@ lemma inv_xFin_mulVec_mem_of_spansLattice {E : Type} [Field E] [CMType E]
     V.xFin⁻¹.val *ᵥ vec ∈ stdLattice E n := by
   let := Fintype.ofFinite n₀
   obtain ⟨k, hk, h_point⟩ : ∃ k ∈ intGL n (Ô E),
-      V.xFin.val = gradedLatticeBasis Y.indexEquiv a π u * k.val := hL
+      V.xFin.val = gradedLatticeBasis Y.indexEquiv a π u u_f * k.val := hL
   -- The coordinates of `vec` in `gradedLatticeBasis`: `x` on `n₀`, `π̄ * x e` at the glue vector,
   -- `c` at the middle vector of the string, and `0` elsewhere.
   let y : (n₀ ⊕ Unit) ⊕ Fin m → 𝔸f E :=
@@ -85,7 +87,7 @@ lemma inv_xFin_mulVec_mem_of_spansLattice {E : Type} [Field E] [CMType E]
     obtain ⟨(i | i) | b, rfl⟩ := Y.indexEquiv.surjective j <;>
       simp [y, hx_int, hx_last, hc, ite_mem]
   have h_cancel : star (↑π⁻¹ : 𝔸f E) * star (π : 𝔸f E) = 1 := by simp [← star_mul]
-  have h_basis : vec = gradedLatticeBasis Y.indexEquiv a π u *ᵥ (y ∘ Y.indexEquiv.symm) := by
+  have h_basis : vec = gradedLatticeBasis Y.indexEquiv a π u u_f *ᵥ (y ∘ Y.indexEquiv.symm) := by
     funext j
     obtain ⟨i, rfl⟩ := Y.indexEquiv.surjective j
     simp only [gradedLatticeBasis, ite_eq_left hm, reindex_apply, submatrix_mulVec_equiv]
@@ -93,16 +95,21 @@ lemma inv_xFin_mulVec_mem_of_spansLattice {E : Type} [Field E] [CMType E]
     · simp [y, h_gradeZero, fromBlocks_mulVec, mulVec_diagonal]
     · simp [y, h_gradeZero, fromBlocks_mulVec, mulVec_diagonal, ← mul_assoc, h_cancel]
     · -- Only the middle vector of the string is fixed by the reversal, and there the glue vector
-      -- contributes `u (π̄ π)⁻¹ π̄ x e = u π⁻¹ x e`.
+      -- contributes `u (π̄ π)⁻¹ π̄ x e = u π⁻¹ x e` and `stringExponent m b = 0`.
       have h_middle : b = b.rev ↔ 2 * b.val + 1 = m := by grind
       have h_glue : (u : 𝔸f E) * (↑π⁻¹ * star (↑π⁻¹ : 𝔸f E)) * (star (π : 𝔸f E) * x (Sum.inr ())) =
           u * (↑π⁻¹ * x (Sum.inr ())) := by
         linear_combination u * ↑π⁻¹ * x (Sum.inr ()) * h_cancel
-      by_cases hb : 2 * b.val + 1 = m <;>
-        simp [y, h_string, fromBlocks_mulVec, mulVec, dotProduct, h_middle,
-          hb, mul_add, h_glue]
+      have hy_comp : (y ∘ Y.indexEquiv.symm) ∘ Y.indexEquiv.symm.symm = y := by ext z; simp
+      rw [hy_comp]
+      simp only [Function.comp_apply, Equiv.symm_apply_apply, fromBlocks_mulVec, Pi.add_apply,
+        Sum.elim_inr, mulVec_diagonal]
+      by_cases hb : 2 * b.val + 1 = m
+      · have h_exp : stringExponent m b.val = 0 := stringExponent_of_eq_rev (h_middle.2 hb)
+        simp [y, h_string, mulVec, dotProduct, h_middle, hb, h_exp, mul_add, h_glue]
+      · simp [y, h_string, mulVec, dotProduct, h_middle, hb]
   -- The point of `V` is `gradedLatticeBasis * k` with `k` integral and integrally invertible.
-  have h_inv : V.xFin⁻¹.val * gradedLatticeBasis Y.indexEquiv a π u = k⁻¹.val := by
+  have h_inv : V.xFin⁻¹.val * gradedLatticeBasis Y.indexEquiv a π u u_f = k⁻¹.val := by
     rw [Units.inv_mul_eq_iff_eq_mul, Units.eq_mul_inv_iff_mul_eq, h_point]
   rw [h_basis, mulVec_mulVec, h_inv]
   exact IsIntMatrix.mulVec (mem_intGL.1 hk).2 hy_int
@@ -168,11 +175,11 @@ omit [WeilData E] [Fintype X'] in
 finite point of `V'` spans the lattice of `gradedLatticeBasis` for `a`, `π`, `u`. For even length
 this basis is the identity on `X' ⊕ Unit` and scales the string vectors by `u a⁻¹` or `u ā`. Then
 the rows of the point at `X' ⊕ Unit` are integral. -/
-lemma _root_.New.Grading.isIntMatrix_gradeZeroRows [Finite X'] {a π : (𝔸f E)ˣ} {u : unitary (𝔸f E)}
-    (hL : Y'.SpansLattice a π u) (h_even : ¬Odd m') : IsIntMatrix (Ô E) Y'.gradeZeroRows := by
+lemma _root_.New.Grading.isIntMatrix_gradeZeroRows [Finite X'] {a π u_f : (𝔸f E)ˣ} {u : unitary (𝔸f E)}
+    (hL : Y'.TowerSpansLattice a π u u_f) (h_even : ¬Odd m') : IsIntMatrix (Ô E) Y'.gradeZeroRows := by
   let := Fintype.ofFinite X'
   obtain ⟨k, hk, h_point⟩ : ∃ k ∈ intGL ι' (Ô E),
-      V'.xFin.val = gradedLatticeBasis Y'.indexEquiv a π u * k.val := hL
+      V'.xFin.val = gradedLatticeBasis Y'.indexEquiv a π u u_f * k.val := hL
   intro l j
   have h_row : Y'.gradeZeroRows l j = k.val (Y'.indexEquiv (Sum.inl l)) j := by
     -- The row of the graded basis at an index of `X' ⊕ Unit` is that of the identity matrix.
@@ -342,7 +349,8 @@ its grading `Y'` and that all neighbour vectors lift to the lattice of `V⁻ ⊕
 its columns lie in the lattice `L` of the vacuum of `Hom (V', V⁻ ⊕ V'')`. -/
 lemma isIntMatrix_latticeLift
     [Finite X'] (hP : IsSplitLevel P N) (hπ : IsSplitSquarefree P (N : E) π)
-    (hκ : IsScalingAtM N β δ κ) {u' : unitary (𝔸f E)} (hL : Y'.SpansLattice a π u')
+    (hκ : IsScalingAtM N β δ κ) {u' : unitary (𝔸f E)} {u_f : (𝔸f E)ˣ}
+    (hL : Y'.TowerSpansLattice a π u' u_f)
     (h_lift : D.LiftsNeighbours π u κ δ) : IsIntMatrix (Ô E) (D.latticeLift P π u κ) := by
   intro i j
   have h_entry : D.neighbourLift P π u κ i.1 j.1 ∈ Ô E :=
@@ -364,8 +372,9 @@ standard integral lattice of `Hom (V', V⁻ ⊕ V'')` and `I` the isotropic subs
 of `D`. Then the image of `L ∩ I^⊥` in `I^⊥ / I` is `neighbourLattice`, the image of the standard
 lattice under `latticeUnitary`. -/
 lemma zeroTermLattice_splitting_eq (hP : IsSplitLevel P N)
-    (hπ : IsSplitSquarefree P (N : E) π) (hκ : IsScalingAtM N β δ κ) {u' : unitary (𝔸f E)}
-    (hL : Y'.SpansLattice a π u') (h_lift : D.LiftsNeighbours π u κ δ) :
+    (hπ : IsSplitSquarefree P (N : E) π) (hκ : IsScalingAtM N β δ κ)
+    {u' : unitary (𝔸f E)} {u_f : (𝔸f E)ˣ}
+    (hL : Y'.TowerSpansLattice a π u' u_f) (h_lift : D.LiftsNeighbours π u κ δ) :
     zeroTermLattice D.splitting = neighbourLattice (X' ⊕ Unit) hπ hκ := by
   -- The neighbour lattice lies in the image of `L ∩ I^⊥`, and both lattices are their own duals.
   have h_le : neighbourLattice (X' ⊕ Unit) hπ hκ ≤ zeroTermLattice D.splitting :=
@@ -579,8 +588,9 @@ points. Here `r` consists of residues at `P`, which give the vector `neighbourTr
 modulo integral points of vectors of `neighbourLattice` that vanish above `N`
 (`AwayLatticeQuotient`); the representative is the sum of that vector and a member of the class. -/
 lemma exists_zeroTermFin_splitting_vacElem_eq_sum (hP : IsSplitLevel P N)
-    (hπ : IsSplitSquarefree P (N : E) π) (hκ : IsScalingAtM N β δ κ) {u' : unitary (𝔸f E)}
-    (hL : Y'.SpansLattice a π u') (h_lift : D.LiftsNeighbours π u κ δ) :
+    (hπ : IsSplitSquarefree P (N : E) π) (hκ : IsScalingAtM N β δ κ)
+    {u' : unitary (𝔸f E)} {u_f : (𝔸f E)ˣ}
+    (hL : Y'.TowerSpansLattice a π u' u_f) (h_lift : D.LiftsNeighbours π u κ δ) :
     ∃ c ≠ (0 : ℂ), zeroTermFin D.splitting (vacElem (V'.hom (flipSum V V''))) =
       c • ∑ r : (X' ⊕ Unit → P → ZMod N) × AwayLatticeQuotient (X' ⊕ Unit) hπ hκ,
         (stdPairSpace E X (X' ⊕ Unit) X'').finHeisenbergOp (neighbourCosetRep r)
@@ -610,11 +620,11 @@ with `β̄ t₁`, `β̄ t₂` integral away from `n`. The coefficients have a de
 that depends only on `β` and the index types, and absolute sum at most `1` under every automorphism
 of `ℂ` (`IsAdmissibleEval`). -/
 theorem isAdmissibleEval_finEval {Y'' : Grading V'' N μ m''} [Fact N.Prime]
-    {P : Finset (FinPlace E)} {a π : (𝔸f E)ˣ} {u u' : unitary (𝔸f E)} {β : Ô E} {δ : 𝔸f E}
+    {P : Finset (FinPlace E)} {a π u_f : (𝔸f E)ˣ} {u u' : unitary (𝔸f E)} {β : Ô E} {δ : 𝔸f E}
     {κ : PairIndex X X'' → 𝔸f E}
     (D : DoubleLiftData (X'' ⊕ Unit) q Y Y' Y'') (hP : IsSplitLevel P N)
     (hπ : IsSplitSquarefree P (N : E) π) (hκ : IsScalingAtM N β δ κ)
-    (hL : Y'.SpansLattice a π u') (h_lift : D.LiftsNeighbours π u κ δ)
+    (hL : Y'.TowerSpansLattice a π u' u_f) (h_lift : D.LiftsNeighbours π u κ δ)
     (h_match : D.MatchesDenominators κ β) :
     IsAdmissibleEval N P β D.finEval (selfOrConj β) := by
   -- Replace `y` by its part `y'` away from `N`. The evaluation is `0` or a root of unity times the
@@ -675,8 +685,8 @@ lemma liftsNeighbours_middleDoubleLift {V : Space E ι ε} {V' : Space E ι' ε'
     {Y' : Grading V' N (X' ⊕ Unit) m'} {Y'' : Grading V'' N (X'' ⊕ Unit) m''}
     (h_string : HasConsecutiveStrings Y Y' Y'')
     (h_card : Even (Fintype.card ι + Fintype.card ι'')) (hm : m ≠ 1)
-    {a π : (𝔸f E)ˣ} {u u'' : unitary (𝔸f E)} {δ : 𝔸f E}
-    (hL : Y.SpansLattice a π u) (hL'' : Y''.SpansLattice a π u'')
+    {a π u_f : (𝔸f E)ˣ} {u u'' : unitary (𝔸f E)} {δ : 𝔸f E}
+    (hL : Y.TowerSpansLattice a π u u_f) (hL'' : Y''.TowerSpansLattice a π u'' u_f)
     (h_scale : (flipScale E : 𝔸f E) * u = star (normNegOne (E := E) : 𝔸f E) * δ * u'') :
     (middleDoubleLift Y Y' Y'' h_string h_card hm).LiftsNeighbours π u 1 δ := by
   intro c x hx
@@ -748,8 +758,8 @@ lemma liftsNeighbours_lastDoubleLift {V : Space E ι ε} {V' : Space E ι' ε'}
     {Y' : Grading V' N (X' ⊕ Unit) m'} [V''.IsStd] {Y'' : Grading V'' N X'' m''}
     (h_string : HasConsecutiveStrings Y Y' Y'')
     (h_card : Even (Fintype.card ι + Fintype.card ι'')) {p : E} (hp : p * star p = N) (hm : m = 1)
-    {a π : (𝔸f E)ˣ} {u : unitary (𝔸f E)} {δ : 𝔸f E}
-    (hπ : (↑π⁻¹ : 𝔸f E) = algebraMap E (𝔸f E) p⁻¹) (hL : Y.SpansLattice a π u)
+    {a π u_f : (𝔸f E)ˣ} {u : unitary (𝔸f E)} {δ : 𝔸f E}
+    (hπ : (↑π⁻¹ : 𝔸f E) = algebraMap E (𝔸f E) p⁻¹) (hL : Y.TowerSpansLattice a π u u_f)
     (h_scale : (flipScale E : 𝔸f E) * u = star (normNegOne (E := E) : 𝔸f E) * δ) :
     (lastDoubleLift Y Y' Y'' h_string h_card hp hm).LiftsNeighbours π u (lastScaling X X'' δ)
       δ := by
@@ -823,6 +833,6 @@ end Pairs
 
 end AdmissibleEvaluation
 
-end New.Seesaw
+end New.Tower.Seesaw
 
 end

@@ -30,12 +30,13 @@ See `New.OneLift.HeckeValues.TwistedValueHeights` for related work.
 -/
 
 @[expose] public section
+open New New.Selmer
 
 noncomputable section
 
-namespace New
+namespace New.General
 
-open Matrix Submodule Real Seesaw LValueData
+open Matrix Submodule Real _root_.New.Seesaw _root_.New.General.Seesaw LValueData
 
 variable {P : Parameters} {D : Data P} {n : Type} [Fintype n] [DecidableEq n]
 variable (Y : LValueData D.E n)
@@ -179,7 +180,7 @@ lemma LValueData.normalizedCentralOp_inv_mem_integralForms {ℓ : ℕ} [Fact ℓ
     simp only [mem_localLevel, mem_intGL, ← map_inv, k] at hz ⊢
     simp_all [scalarFin, U.det, diagonal, apply_ite, Gf.atPlace, -map_inv]
   have h_norm : ‖ιₚ (Y.descentPair.charV.val (detFin 1 z⁻¹) : ℂ)‖ = 1 :=
-    Y.charV_hasWeight.norm_apply_detFin_eq_one (hg := inv_mem hz)
+    Y.charV_hasWeight.norm_apply_detFin_eq_one_tower (hg := inv_mem hz)
   have h_value : Y.normalizedCentralOp z⁻¹ Ξ g = (Y.descentPair.charV.val (detFin 1 z⁻¹) : ℂ) • Ξ
     (g * k) := rfl
   calc weylGauge Y.descentPair.columnCount Y.descentPair.detExp g (Y.normalizedCentralOp z⁻¹ Ξ g)
@@ -272,7 +273,7 @@ stabilisers of `U(1)` at the chosen level be trivial. Let `Ξ`, `Ξ'` be integra
 orthogonal to the false lifts in the kernel of the descent (`IsTestForm`). Then the class number of
 `U(1)` at that level times the inner product of `Ξ` with the projection of `Ξ'` to the line has norm
 at most `exp β` under `ι`. -/
-lemma Selmer.DenominatorLe.norm_card_mul_inner_starProjection_le {ℓ : ℕ} [Fact ℓ.Prime]
+lemma _root_.New.Selmer.DenominatorLe.norm_card_mul_inner_starProjection_le {ℓ : ℕ} [Fact ℓ.Prime]
     {ι : ℂ ≃+* PadicAlgCl ℓ} {β : ℝ}
     (h_denom : DenominatorLe ι Y.descentPair
       (tupleIdem Unit fun _ : Y.descentPair.ChosenIndex ↦ Polynomial.X - 1) (ℂ ∙ Y.trivialLift) β)
@@ -324,7 +325,7 @@ stabilisers of `U(1)` at the chosen level be trivial. Let `Ξ`, `Ξ'` be integra
 orthogonal to the false lifts in the kernel of the descent (`IsTestForm`). Then the inner product of
 their projections to the line has norm under `ι` at most `exp β` times the `ℓ`-part of the class
 number of `U(1)` at that level. -/
-lemma Selmer.DenominatorLe.norm_inner_starProjection_le {ℓ : ℕ} [Fact ℓ.Prime]
+lemma _root_.New.Selmer.DenominatorLe.norm_inner_starProjection_le {ℓ : ℕ} [Fact ℓ.Prime]
     {ι : ℂ ≃+* PadicAlgCl ℓ} {β : ℝ}
     (h_denom : DenominatorLe ι Y.descentPair
       (tupleIdem Unit fun _ : Y.descentPair.ChosenIndex ↦ Polynomial.X - 1) (ℂ ∙ Y.trivialLift) β)
@@ -346,6 +347,6 @@ lemma Selmer.DenominatorLe.norm_inner_starProjection_le {ℓ : ℕ} [Fact ℓ.Pr
     starProjection_eq_self_iff.2 (starProjection_apply_mem _ Ξ'), exp_add, exp_natCast_mul,
     exp_log hℓ, mul_comm]
 
-end New
+end New.General
 
 end

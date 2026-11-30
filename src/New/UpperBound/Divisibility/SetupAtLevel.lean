@@ -1,6 +1,7 @@
 module
 
 import Mathlib.Algebra.Order.Star.Int
+import Lib.General.Algebra.LevelModulus
 public import New.UpperBound.Divisibility.MarkedPrimes
 
 /-!
@@ -23,14 +24,16 @@ Notions from other files:
 -/
 
 @[expose] public section
+open New.IsSplitLevel
 
 noncomputable section
 
 section PlacesAtLevel
 
-open Matrix Finset Valued WithZero New IsSplitLevel Gf
+open Matrix Finset Valued WithZero New New.General IsSplitLevel Gf
 
-namespace New.Data
+namespace New.General.Data
+open New
 
 variable {P : Parameters} (D : Data P) [PadicPlace D.N]
 
@@ -48,23 +51,141 @@ lemma natCast_mem_of_mem_nonInducedPlaces {w : FinPlace D.E} (hw : w ∈ D.nonIn
     ↑D.N ∈ w.asIdeal := by
   grind [p_mem_inducedPlace, mem_star_place, star_natCast, nonInducedPlaces]
 
+private lemma inducedPlace_ne_star_at_N (τ σ : D.Φ) :
+    D.inducedPlace σ ≠ star (D.inducedPlace τ) := by
+  open NumberField _root_.New.QuadField _root_.New.Parameters _root_.New.General.Parameters in
+  let q : 𝓞 P.K →+* 𝓞 D.E ⧸ (D.inducedPlace (P.tautPlace D.towerExp)).asIdeal := algebraMap _ _
+  have h_mem (u : D.Φ) (x : 𝓞 P.K) :
+      algebraMap (𝓞 P.K) (𝓞 D.E) x ∈ (D.inducedPlace u).asIdeal ↔ ‖ιₚ (x : ℂ)‖ < 1 := by
+    change _ ∈ (placeOfEmb (ιₚ.comp (Φ u))).asIdeal ↔ _
+    exact (mem_placeOfEmb _ _).trans
+      (congrArg (fun z : ℂ ↦ ‖ιₚ z‖ < 1) (P.phi_algebraMap D.towerExp u (x : P.K))).to_iff
+  have h_ker (x : 𝓞 P.K) : q x = 0 ↔ ‖ιₚ (x : ℂ)‖ < 1 :=
+    Ideal.Quotient.eq_zero_iff_mem.trans (h_mem (P.tautPlace D.towerExp) x)
+  have h_card : Nat.card (𝓞 D.E ⧸ (D.inducedPlace (P.tautPlace D.towerExp)).asIdeal) = D.N :=
+    (Ideal.absNorm_eq_natCard _).symm.trans
+      (D.N_splits _ (D.p_mem_inducedPlace (P.tautPlace D.towerExp))).1
+  obtain ⟨c, hc⟩ : ∃ c : ℕ, c • 1 = q (betaK P.d) := mem_multiples_of_prime_card h_card one_ne_zero
+  let δ : 𝓞 P.K := betaK P.d - c
+  have h_ne : q (star δ * P.d) ≠ 0 := by
+    suffices 1 - q (betaK P.d) - c ≠ 0 ∧ q P.d ≠ 0 by simpa [δ] using this
+    have hc' : (c : 𝓞 D.E ⧸ (D.inducedPlace (P.tautPlace D.towerExp)).asIdeal) = q (betaK P.d) := by
+      simpa using hc
+    have h_qd : q P.d ≠ 0 := by
+      rw [map_natCast, Ne,
+        (FinPlace.charP_quotient _ (D.p_mem_inducedPlace (P.tautPlace D.towerExp))).cast_eq_zero_iff]
+      exact fun h ↦ not_dvd_q₁_mul_d_of_modEq_one D.N_modEq_one (dvd_mul_of_dvd_right h _)
+    refine ⟨fun h ↦ h_qd ?_, h_qd⟩
+    have hsq : (-q (sqrtNegDInt P.d)) ^ 2 = (1 - q (betaK P.d) - c) ^ 2 := by
+      rw [hc', sqrtNegDInt, map_sub, map_mul, map_ofNat, map_one]
+      ring
+    rw [neg_sq, map_sqrtNegDInt_sq q, ← map_natCast q P.d, h, sq, mul_zero,
+      neg_eq_zero] at hsq
+    exact hsq
+  have h_star_ge : 1 ≤ ‖ιₚ ((star δ : 𝓞 P.K) : ℂ)‖ := by
+    have h1 : 1 ≤ ‖ιₚ (((star δ * P.d : 𝓞 P.K) : ℂ))‖ := by
+      simpa using (h_ker _).2.mt h_ne
+    have h2 : ‖ιₚ ((P.d : 𝓞 P.K) : ℂ)‖ ≤ 1 := by
+      simpa using IsUltrametricDist.norm_natCast_le_one (PadicComplex D.N) P.d
+    have h3 : ‖ιₚ (((star δ * P.d : 𝓞 P.K) : ℂ))‖ =
+        ‖ιₚ ((star δ : 𝓞 P.K) : ℂ)‖ * ‖ιₚ ((P.d : 𝓞 P.K) : ℂ)‖ := by
+      rw [← norm_mul, ← map_mul]
+      simp
+    rw [h3] at h1
+    exact h1.trans (mul_le_of_le_one_right (norm_nonneg _) h2)
+  have hδ_in_σ : algebraMap (𝓞 P.K) (𝓞 D.E) δ ∈ (D.inducedPlace σ).asIdeal :=
+    (h_mem σ δ).2 ((h_ker δ).1 (by simp [δ, ← hc]))
+  intro h_eq
+  have hstar_alg : star (algebraMap (𝓞 P.K) (𝓞 D.E) δ) = algebraMap (𝓞 P.K) (𝓞 D.E) (star δ) := by
+    apply RingOfIntegers.coe_injective
+    apply (Φ τ).injective
+    simp only [← RingOfIntegers.coe_eq_algebraMap, coe_star_ringOfIntegers, map_star_complex]
+    change star ((Φ τ) (algebraMap P.K D.E (δ : P.K))) = (Φ τ) (algebraMap P.K D.E (star δ : P.K))
+    rw [P.phi_algebraMap, P.phi_algebraMap]
+    exact (QuadField.coe_star_eq_conj P.d (δ : P.K)).symm
+  rw [h_eq, mem_star_place, hstar_alg] at hδ_in_σ
+  exact not_lt_of_ge h_star_ge ((h_mem τ (star δ)).1 hδ_in_σ)
+
+private lemma exists_inducedPlace_eq_or_star_at_N {w : FinPlace D.E}
+    (hw : (D.N : NumberField.RingOfIntegers D.E) ∈ w.asIdeal) :
+    ∃ τ : D.Φ, D.inducedPlace τ = w ∨ star (D.inducedPlace τ) = w := by
+  open NumberField in
+  let L := P.E_gal D.towerExp
+  have hE_le : P.E_field D.towerExp ≤ L := IntermediateField.le_normalClosure _
+  let _ : Algebra D.E L := (IntermediateField.inclusion hE_le).toAlgebra
+  have : IsScalarTower ℚ D.E L := IsScalarTower.of_algebraMap_eq' rfl
+  have : FiniteDimensional D.E L := FiniteDimensional.right ℚ D.E L
+  have : Module.Finite (𝓞 D.E) (𝓞 L) := Module.Finite.of_restrictScalars_finite ℤ (𝓞 D.E) (𝓞 L)
+  have hunder_bot : Ideal.under (𝓞 D.E) (⊥ : Ideal (𝓞 L)) ≤ w.asIdeal := by
+    intro x hx
+    rw [Ideal.mem_under, Ideal.mem_bot] at hx
+    have hx0 : x = 0 := RingOfIntegers.coe_injective
+      ((algebraMap D.E L).injective
+        (show algebraMap D.E L (x : D.E) = algebraMap D.E L 0 by
+          rw [map_zero]
+          exact congrArg Subtype.val hx))
+    rw [hx0]
+    exact w.asIdeal.zero_mem
+  obtain ⟨𝔓, -, h𝔓_prime, h𝔓_over⟩ :=
+    Ideal.exists_ideal_over_prime_of_isIntegral w.asIdeal (⊥ : Ideal (𝓞 L)) hunder_bot
+  have : 𝔓.IsPrime := h𝔓_prime
+  let 𝔓₀ : Ideal (𝓞 L) := (placeOfEmb (ιₚ.comp L.val.toRingHom)).asIdeal
+  have : 𝔓₀.IsPrime := (placeOfEmb (ιₚ.comp L.val.toRingHom)).isPrime
+  let pZ : Ideal ℤ := Ideal.span {(D.N : ℤ)}
+  have hpZ_prime : pZ.IsPrime :=
+    (Ideal.span_singleton_prime (Nat.cast_ne_zero.2 D.N_prime.ne_zero)).2
+      (Nat.prime_iff_prime_int.1 D.N_prime)
+  have hpZ_max : pZ.IsMaximal := hpZ_prime.isMaximal (by simp [pZ, D.N_prime.ne_zero])
+  have h_under_eq : 𝔓.under ℤ = 𝔓₀.under ℤ := by
+    have h1 : 𝔓.under ℤ = pZ :=
+      (hpZ_max.eq_of_le (Ideal.IsPrime.under ℤ 𝔓).ne_top (by
+        rw [Ideal.span_singleton_le_iff_mem, Ideal.mem_under]
+        have hmem_w : algebraMap (𝓞 D.E) (𝓞 L) (D.N : 𝓞 D.E) ∈ 𝔓 := by
+          have : (D.N : 𝓞 D.E) ∈ 𝔓.under (𝓞 D.E) := h𝔓_over.symm ▸ hw
+          exact (Ideal.mem_under (𝓞 D.E) 𝔓).1 this
+        simpa using hmem_w)).symm
+    have h2 : 𝔓₀.under ℤ = pZ :=
+      (hpZ_max.eq_of_le (Ideal.IsPrime.under ℤ 𝔓₀).ne_top (by
+        rw [Ideal.span_singleton_le_iff_mem, Ideal.mem_under, map_natCast]
+        exact natCast_mem_placeOfEmb (ιₚ.comp L.val.toRingHom))).symm
+    exact h1.trans h2.symm
+  obtain ⟨g, hg⟩ := Algebra.IsInvariant.exists_smul_of_under_eq ℤ (𝓞 L) Gal(L / ℚ) 𝔓 𝔓₀ h_under_eq
+  let ψ : D.E →ₐ[ℚ] ℂ := L.val.comp (g.toAlgHom.comp (IntermediateField.inclusion hE_le))
+  have hplace : placeOfEmb (ιₚ.comp ψ.toRingHom) = w := by
+    ext x
+    rw [mem_placeOfEmb]
+    have h_iff : ‖(ιₚ.comp ψ.toRingHom) (algebraMap (𝓞 D.E) D.E x)‖ < 1 ↔
+        g • (algebraMap (𝓞 D.E) (𝓞 L) x) ∈ 𝔓₀ := by
+      rw [mem_placeOfEmb]
+      rfl
+    exact h_iff.trans (by
+      rw [hg, Ideal.smul_mem_pointwise_smul_iff, ← Ideal.mem_under (𝓞 D.E), ← h𝔓_over])
+  let τ : D.Φ := NumberField.InfinitePlace.mk ψ.toRingHom
+  have hmk : NumberField.InfinitePlace.mk (Φ τ) = NumberField.InfinitePlace.mk ψ.toRingHom :=
+    mk_Φ τ
+  rcases NumberField.InfinitePlace.mk_eq_iff.1 hmk with h_eq | h_conj
+  · exact ⟨τ, .inl (by rw [inducedPlace, h_eq, hplace])⟩
+  · refine ⟨τ, .inr ?_⟩
+    rw [← hplace, inducedPlace, ← placeOfEmb_comp_star]
+    congr 1
+    ext x
+    have h1 := RingHom.congr_fun h_conj x
+    rw [ComplexEmbedding.conjugate_coe_eq] at h1
+    rw [RingHom.comp_apply, RingHom.comp_apply, RingHom.comp_apply, starRingEnd_apply,
+      map_star_complex, ← starRingEnd_apply, h1]
+
 /-- The set `Σ_N = D.nonInducedPlaces` is a split level for `N`: it contains exactly one place of
 each pair `w, w̄` above `N`, and these places are unramified of degree one. -/
 instance isSplitLevel_nonInducedPlaces : IsSplitLevel D.nonInducedPlaces D.N where
   star_notMem := by
-    -- The induced places form one orbit of `Φ`, which contains no conjugate pair as `N` splits.
-    have h_ne (τ σ : D.Φ) : (σ / τ) • D.inducedPlace τ ≠ star (D.inducedPlace τ) :=
-      P.smul_ne_star D.N_modEq_one (D.p_mem_inducedPlace τ)
-    simpa [nonInducedPlaces, ← inducedPlace_mul] using h_ne
-  q_eq w hw := P.q_eq_of_modEq_one D.N_modEq_one (D.natCast_mem_of_mem_nonInducedPlaces hw)
+    simpa [nonInducedPlaces] using fun τ σ ↦ D.inducedPlace_ne_star_at_N τ σ
+  q_eq w hw := (D.N_splits w (D.natCast_mem_of_mem_nonInducedPlaces hw)).1
   v_natCast w hw := D.v_N_eq_exp_neg_one (D.natCast_mem_of_mem_nonInducedPlaces hw)
   natCast_mem_iff w := by
     refine ⟨fun hw ↦ ?_, ?_⟩
-    · -- Every place above `N` is an induced place or the conjugate of one.
-      obtain ⟨τ, hτ⟩ : ∃ τ : D.Φ, τ • D.inducedPlace 1 = w ∨ star (τ • D.inducedPlace 1) = w :=
-        P.exists_smul_eq_or_star (D.p_mem_inducedPlace 1) hw
-      rw [← inducedPlace_mul, one_mul] at hτ
-      rcases hτ with rfl | rfl <;> simp [D.star_inducedPlace_mem_nonInducedPlaces τ]
+    · obtain ⟨τ, rfl | rfl⟩ := D.exists_inducedPlace_eq_or_star_at_N hw
+      · exact .inr (D.star_inducedPlace_mem_nonInducedPlaces τ)
+      · exact .inl (D.star_inducedPlace_mem_nonInducedPlaces τ)
     · rintro (hw | hw) <;> simpa using D.natCast_mem_of_mem_nonInducedPlaces hw
 
 /-- The point supported above `N` that is `diag (1, …, 1, N)` at the places of `Σ_N` in `S`, and `1`
@@ -205,14 +326,19 @@ of the unitary group of the hermitian space `X_j` (basis `D.X j`) that lie in th
 lemma atPlaces_conj_mem_mirabolic {j : ℕ} (k : D.levelX j) :
     atPlaces D.nonInducedPlaces ((D.diagPointN j)⁻¹ * k.val * D.diagPointN j) ∈ mirabolic := by
   have h_ne (k' : D.levelX j) : directDatum
-      (atPlaces D.nonInducedPlaces ((D.diagPointN j)⁻¹ * k'.val * D.diagPointN j)).val ≠ 0 :=
-    (D.directDatum_conj_ne_zero_iff _).2 fun w _ ↦
-      ⟨(mem_stdLevel_iff.1 (levelOf_le_stdLevel (D.mem_levelX.1 k'.prop).1) w).isIntMatrix,
-        (D.mem_levelX.1 k'⁻¹.prop).2 (star w), (D.mem_levelX.1 k'.prop).2 w⟩
-  obtain ⟨a, h_col, ha⟩ := exists_inclGL_eq (h_ne k)
-    (show directDatum _ ≠ 0 by simpa [mul_assoc] using h_ne k⁻¹)
+      (atPlaces D.nonInducedPlaces ((D.diagPointN j)⁻¹ * k'.val * D.diagPointN j)).val ≠ 0 := by
+    obtain ⟨h_level, h_row⟩ := D.mem_levelX.1 k'.prop
+    obtain ⟨-, h_row_inv⟩ := D.mem_levelX.1 k'⁻¹.prop
+    exact (D.directDatum_conj_ne_zero_iff _).2 fun w _ ↦
+      ⟨(mem_stdLevel_iff.1 (levelOf_le_stdLevel h_level) w).isIntMatrix, h_row_inv (star w),
+        h_row w⟩
+  have h_ne_inv : directDatum
+      (atPlaces D.nonInducedPlaces ((D.diagPointN j)⁻¹ * k.val * D.diagPointN j))⁻¹.val ≠ 0 := by
+    simpa [mul_assoc] using h_ne k⁻¹
+  obtain ⟨a, h_col, ha⟩ := exists_inclGL_eq (h_ne k) h_ne_inv
   -- `h_col`: the indicator of "the last column is the last basis vector" is non-zero at `a`
-  exact ⟨a, (mulVec_single_one ..).trans (ite_ne_right_iff.1 h_col).1, ha⟩
+  have h_last : (reductionGL a).valᵀ (.inr ()) = lastBasisVector := (ite_ne_right_iff.1 h_col).1
+  exact ⟨a, (mulVec_single_one ..).trans h_last, ha⟩
 
 /-- Let `Σ_N = D.nonInducedPlaces` be the conjugates of the places of `E` above `N = D.N` induced by
 the embedding `ιₚ` of `[PadicPlace D.N]`, and let `δ_j = D.diagPointN j` be the point supported
@@ -327,7 +453,7 @@ abbrev upIntegralForms : Submodule embValRing (D.FormX 0) :=
   (integralFormsAt D.SourceForm (D.diagPointN 0)).comap
     ((upOperator (D.formRepAtN 0) ^ (D.ϱ + 1)).restrictScalars embValRing)
 
-end New.Data
+end New.General.Data
 
 end PlacesAtLevel
 

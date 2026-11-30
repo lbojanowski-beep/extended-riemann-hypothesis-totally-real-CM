@@ -1,18 +1,18 @@
 module
 
 public import Mathlib.Analysis.CStarAlgebra.CStarMatrix
-public import Lib.GLn.SchurModule.Basic
 import TauCeti.Topology.Algebra.Group.Units
 import TauCeti.Topology.Instances.Matrix
-public import Lib.GLn.SchurModule.Basic
 public import New.Appendix.DiscreteSeries.PositionGroup
 public import New.Spanning.Bessel.Average
-public import New.Spanning.Bessel.Basic
+public import Lib.GLn.SchurModule.Basic
+public import New.Spanning.Bessel.TowerBasic
 import Lib.DiscreteSeries.Bessel.SchurBound
 import Lib.DiscreteSeries.Bessel.UnipotentHaarMeasure
 import Lib.DiscreteSeries.FlenstedJensen.PsiKTypes
 import Lib.DiscreteSeries.FlenstedJensen.SquareIntegrability
 import Lib.DiscreteSeries.Haar.TotalMass
+import Lib.Shimura.Uniformisation.HolomorphicFamilies
 import New.Appendix.DiscreteSeries.StationaryPosition
 
 /-!
@@ -55,6 +55,7 @@ See `New.Appendix.DiscreteSeries.Periods` for related work. See
 -/
 
 @[expose] public section
+open New.DiscreteSeries New.Filling
 
 noncomputable section
 
@@ -64,24 +65,14 @@ open Matrix MeasureTheory
 
 /-- A fixed unitary matrix p with pᴴJ₁p the diagonal matrix of the signs ε, where
 J₁ = `New.Shape.J₁`. -/
-class New.DiscreteSeries.UnitarySignFrame (𝔰 : Shape)
+class New.Tower.DiscreteSeries.UnitarySignFrame (𝔰 : Shape)
     (ε : outParam (𝔰.BesselIndex → ℤˣ)) extends SignFrame 𝔰.J₁ ε where
   /-- The matrix `p` is unitary. -/
   mem_unitary : matrix.val ∈ unitary (Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ)
 
-open scoped Matrix.Norms.L2Operator in
-/-- Conjugating a matrix by the unitary sign frame preserves its operator norm. -/
-lemma New.DiscreteSeries.UnitarySignFrame.norm_conj {𝔰 : Shape} {ε : 𝔰.BesselIndex → ℤˣ}
-    (p : New.DiscreteSeries.UnitarySignFrame 𝔰 ε)
-    (A : Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ) :
-    ‖p.matrix⁻¹.val * A * p.matrix.val‖ = ‖A‖ := by
-  rw [Units.inv_eq_of_mul_eq_one_left (Unitary.star_mul_self_of_mem p.mem_unitary),
-    CStarRing.norm_mul_mem_unitary _ p.mem_unitary,
-    CStarRing.norm_mem_unitary_mul _ (Unitary.star_mem p.mem_unitary)]
-
 /-- The Bessel system `B` has type `(l, kw)`: its full function is the Bessel function of the
 discrete series of parameter `l`, with values in the representation of `H` of weight `kw`. -/
-structure New.Filling.IsDiscreteSeriesBessel {𝔰 : Shape} {ε : 𝔰.BesselIndex → ℤˣ} {b : ℝ} {f : ℕ}
+structure New.Tower.Filling.IsDiscreteSeriesBessel {𝔰 : Shape} {ε : 𝔰.BesselIndex → ℤˣ} {b : ℝ} {f : ℕ}
     [DiscreteSeries.UnitarySignFrame 𝔰 ε] (B : BesselSystem 𝔰 b f) (l : HCParam ε)
     (kw : ℕ → ℕ) where
   /-- The degree is given by Weyl's dimension polynomial at `l`. -/
@@ -117,7 +108,8 @@ The point `x` carries the stationary position of `H` in `G₁` to the standard f
 theorem.
 -/
 
-namespace New
+open New.RealPlace
+namespace New.Tower
 
 open Matrix Complex Norms.L2Operator ComplexConjugate Finset Fin RealPlace Filling
   IsHermitianInvolution MeasureTheory Subgroup
@@ -143,6 +135,10 @@ private lemma continuousMul_G₁ : ContinuousMul 𝔰.G₁ := inferInstance
 
 private lemma continuousInv_G₁ : ContinuousInv 𝔰.G₁ := inferInstance
 
+private lemma measurableMul_besselGraph : MeasurableMul 𝔰.besselGraph := inferInstance
+
+private lemma borelSpace_besselGraph : BorelSpace 𝔰.besselGraph := inferInstance
+
 /-- The measure on `R` unfolds 𝖴∖G₁ to G₁: for measurable `f ≥ 0`, the integral of `f (x s y)` over
 `s` in `R` and then over `y` in G₁ for `besselQuotMeasure`, which computes integrals over 𝖴∖G₁,
 is the integral of `f` over G₁. -/
@@ -152,11 +148,14 @@ lemma lintegral_unfold_besselGraphMeasure {x : 𝔰.G₁} (f : 𝔰.G₁ → ENN
   -- Write `s = k * u` with `k` in `H` and `u` in `𝖴`. The integrals over `u` and `y` unfold to one
   -- over the whole group, where left invariance removes `x * k`; and `H` has total mass `1`.
   have : ContinuousMul 𝔰.G₁ := continuousMul_G₁
-  have : MeasurableSMul₂ (𝔰.middleGram (1 : ℂ)).besselU 𝔰.G₁ := ⟨by fun_prop⟩
+  have : MeasurableSMul₂ (𝔰.middleGram (1 : ℂ)).besselU 𝔰.G₁ :=
+    ⟨((continuous_subtypeVal.comp continuous_fst).fun_mul continuous_snd).measurable⟩
   have : SMulInvariantMeasure (𝔰.middleGram (1 : ℂ)).besselU 𝔰.G₁ volume :=
     ⟨fun c s _ ↦ measure_preimage_mul volume c.val s⟩
   have hf_kg : Measurable fun p : 𝔰.G₁ × U (1 : Matrix 𝔰.κ 𝔰.κ ℂ) ↦
-      f (x * (embedH p.2 * p.1)) := by fun_prop
+      f (x * (embedH p.2 * p.1)) :=
+    hf.comp (continuous_const.fun_mul
+      ((continuous_embedH.comp continuous_snd).fun_mul continuous_fst)).measurable
   have h_orbit :
       ∫⁻ y : 𝔰.G₁, ∫⁻ u : (𝔰.middleGram (1 : ℂ)).besselU, ∫⁻ k : U (1 : Matrix 𝔰.κ 𝔰.κ ℂ),
           f (x * (embedH k * (u.val * y))) ∂volume ∂𝔰.besselHaar ∂besselQuotMeasure =
@@ -166,7 +165,9 @@ lemma lintegral_unfold_besselGraphMeasure {x : 𝔰.G₁} (f : 𝔰.G₁ → ENN
   have h_inner (y : 𝔰.G₁) : ∫⁻ s : 𝔰.besselGraph, f (x * (s.val.fst * y)) ∂𝔰.besselGraphMeasure =
       ∫⁻ u : (𝔰.middleGram (1 : ℂ)).besselU, ∫⁻ k : U (1 : Matrix 𝔰.κ 𝔰.κ ℂ),
         f (x * (embedH k * (u.val * y))) ∂volume ∂𝔰.besselHaar := by
-    have hf_s : Measurable fun s : 𝔰.besselGraph ↦ f (x * (s.val.fst * y)) := by fun_prop
+    have hf_s : Measurable fun s : 𝔰.besselGraph ↦ f (x * (s.val.fst * y)) :=
+      hf.comp (continuous_const.fun_mul
+        ((continuous_fst.comp continuous_subtypeVal).fun_mul continuous_const)).measurable
     rw [Shape.besselGraphMeasure, lintegral_map hf_s 𝔰.besselGraphChart.measurable]
     simp only [Shape.besselGraphChart_apply_coe]
     rw [lintegral_prod
@@ -310,18 +311,83 @@ lemma norm_frame_mulVec_le {M : ℝ} (hM : 0 ≤ M) {w : 𝔰.BesselIndex → �
       ≤ √(𝔰.r * M ^ 2) := Real.sqrt_le_sqrt h_sum
     _ = √𝔰.r * M := by rw [Real.sqrt_mul (Nat.cast_nonneg _), Real.sqrt_sq hM]
 
-/-- Bound `besselLength x ≤ 8 * 𝔰.n * (√𝔰.r * M)` once `(x.val * p.matrix).val * v =`
-`𝔰.frameCols` and `w a` are columns of `v` of norm at most `M` with dual pairings `-1` or `0`
-along `signMatrix ε`. -/
-private lemma besselLength_le_of_mul_eq_frameCols {𝔰 : Shape} {ε : 𝔰.BesselIndex → ℤˣ}
-    (p : UnitarySignFrame 𝔰 ε) {v : Matrix 𝔰.BesselIndex (Fin (𝔰.ϱ + 1)) ℂ}
-    {M : ℝ} (hM : 1 ≤ M) {w : ℕ → 𝔰.BesselIndex → ℂ}
-    (hw : ∀ a : Fin (𝔰.ϱ + 1), w a = v.col a)
+/-- Take a position (`IsPosition`) of `H = U(X₀)` in `U(ε)`: independent vectors `v₁, …, v_n` (the
+columns of `v`) whose products for the form `signMatrix ε` vanish except that of `v_n` with itself,
+and an isometry `i₀` of `X₀` into their orthogonal complement. Let `v_n` have norm `-1`. Let
+`w 0 = v₁, …, w (n - 1) = v_n` continue to a sequence such that `w 0, …, w (2 n - 2)` have entries
+of modulus at most `M ≥ 1`, and the product of `w a` and `w b` is `0` for `a + b < 2 n - 2` and `-1`
+for `a + b = 2 n - 2`. Then there is an `x` in `G₁` such that `x p`, where `p` is the frame of signs
+`ε`, takes `i₀` to the inclusion of `X₀` and `v₁, …, v_n` to `e₁, …, e_ϱ, z`, and such that
+`besselLength x`, the infimum of `‖s x‖ + 1` over `s` in the Bessel group, is at most `8 n √r M`. -/
+lemma _root_.New.DiscreteSeries.IsPosition.exists_mul_eq_frameCols_and_besselLength_le (hP : IsPosition ε 1 𝔰.ϱ v i₀)
+    (h_norm : (vᴴ * signMatrix ε * v) (last 𝔰.ϱ) (last 𝔰.ϱ) = -1) {M : ℝ} (hM : 1 ≤ M)
+    {w : ℕ → 𝔰.BesselIndex → ℂ} (hw : ∀ a : Fin (𝔰.ϱ + 1), w a = v.col a)
     (hw_le : ∀ a ≤ 2 * 𝔰.ϱ, ∀ i : 𝔰.BesselIndex, ‖w a i‖ ≤ M)
     (hw_dual : ∀ a b : ℕ, a + b ≤ 2 * 𝔰.ϱ →
-      star (w a) ⬝ᵥ signMatrix ε *ᵥ w b = if a + b = 2 * 𝔰.ϱ then -1 else 0)
-    {x : 𝔰.G₁} (hx_frame : (x.val * p.matrix).val * v = 𝔰.frameCols) :
-    besselLength x ≤ 8 * 𝔰.n * (√𝔰.r * M) := by
+      star (w a) ⬝ᵥ signMatrix ε *ᵥ w b = if a + b = 2 * 𝔰.ϱ then -1 else 0) :
+    ∃ x : 𝔰.G₁,
+      (x.val * p.matrix).val * i₀ = 𝔰.definiteCols ∧
+      (x.val * p.matrix).val * v = 𝔰.frameCols ∧
+      besselLength x ≤ 8 * 𝔰.n * (√𝔰.r * M) := by
+  -- The columns of `i₀` and `v₁, …, v_n` have the Gram matrix of the basis of `X₀` and the frame.
+  have h_entry (a b : Fin (𝔰.ϱ + 1)) :
+      (vᴴ * signMatrix ε * v) a b = if a = last 𝔰.ϱ ∧ b = last 𝔰.ϱ then -1 else 0 := by
+    split_ifs with hab
+    · rw [hab.1, hab.2, h_norm]
+    · exact hP.gram_eq_zero a b (not_and_or.1 hab)
+  have h_frame : vᴴ * signMatrix ε * v = 𝔰.frameColsᴴ * 𝔰.J₁ * 𝔰.frameCols := by
+    rw [Matrix.mul_assoc 𝔰.frameColsᴴ, mul_inclMatrix, conjTranspose_inclMatrix_mul]
+    ext a b
+    rw [h_entry, submatrix_apply, submatrix_apply, id_eq]
+    refine Fin.lastCases ?_ (fun a ↦ ?_) a <;> refine Fin.lastCases ?_ (fun b ↦ ?_) b
+    · simp [Shape.besselFrame, Shape.J₁, splitGram, middleGram]
+    · simp [Shape.besselFrame, Shape.J₁, splitGram, middleGram]
+    · simp [Shape.besselFrame, Shape.J₁, splitGram, middleGram, (castSucc_lt_last a).ne]
+    · simp [Shape.besselFrame, Shape.J₁, splitGram, middleGram, (castSucc_lt_last a).ne]
+  have h_gram : (p.matrix.val * fromCols i₀ v)ᴴ * 𝔰.J₁ * (p.matrix.val * fromCols i₀ v) =
+      (fromCols 𝔰.definiteCols 𝔰.frameCols)ᴴ * 𝔰.J₁ * fromCols 𝔰.definiteCols 𝔰.frameCols := by
+    rw [gram_mul, p.gram_eq]
+    simp only [conjTranspose_fromCols_eq_fromRows_conjTranspose, fromRows_mul, mul_fromCols]
+    rw [hP.isometry, hP.orthogonal, hP.vec_orthogonal, h_frame, signMatrix_one]
+    refine congrArg₂ fromCols (congrArg₂ fromRows ?_ ?_) (congrArg₂ fromRows ?_ rfl)
+    · rw [Matrix.mul_assoc 𝔰.definiteColsᴴ, mul_inclMatrix, conjTranspose_inclMatrix_mul]
+      ext i j
+      simp [Shape.J₁, splitGram, middleGram, Matrix.one_apply]
+    · rw [Matrix.mul_assoc 𝔰.frameColsᴴ, mul_inclMatrix, conjTranspose_inclMatrix_mul]
+      ext a j
+      refine Fin.lastCases ?_ (fun c ↦ ?_) a <;>
+        simp [Shape.besselFrame, Shape.J₁, splitGram, middleGram]
+    · rw [Matrix.mul_assoc 𝔰.definiteColsᴴ, mul_inclMatrix, conjTranspose_inclMatrix_mul]
+      ext i b
+      refine Fin.lastCases ?_ (fun c ↦ ?_) b <;>
+        simp [Shape.besselFrame, Shape.J₁, splitGram, middleGram]
+  -- Both families are independent, so Witt's theorem gives `x`.
+  have h_indep : HasLeftInv (p.matrix.val * fromCols i₀ v) := by
+    obtain ⟨Z, hZ⟩ := hP.hasLeftInv
+    exact ⟨Z * p.matrix⁻¹.val, by
+      rw [Matrix.mul_assoc, ← Matrix.mul_assoc _ p.matrix.val, Units.inv_mul, Matrix.one_mul, hZ]⟩
+  have h_indep' : HasLeftInv (fromCols 𝔰.definiteCols 𝔰.frameCols) := by
+    refine ⟨(fromCols 𝔰.definiteCols 𝔰.frameCols)ᴴ, ?_⟩
+    rw [conjTranspose_fromCols_eq_fromRows_conjTranspose, fromRows_mul_fromCols,
+      conjTranspose_inclMatrix_mul, conjTranspose_inclMatrix_mul,
+      conjTranspose_inclMatrix_mul, conjTranspose_inclMatrix_mul, ← fromBlocks_one]
+    refine fromBlocks_inj.2 ⟨?_, ?_, ?_, ?_⟩
+    · ext i j
+      simp only [submatrix_apply, id_eq, inclMatrix, Matrix.one_apply, Sum.inr.injEq, Sum.inl.injEq]
+    · ext i b
+      refine Fin.lastCases ?_ (fun c ↦ ?_) b <;>
+        simp [Shape.besselFrame, inclMatrix]
+    · ext a j
+      refine Fin.lastCases ?_ (fun c ↦ ?_) a <;>
+        simp [Shape.besselFrame, inclMatrix]
+    · ext a b
+      simp only [submatrix_apply, id_eq, inclMatrix, Matrix.one_apply, besselFrame_injective.eq_iff]
+  obtain ⟨x, hx⟩ : ∃ x : 𝔰.G₁,
+      x.val.val * (p.matrix.val * fromCols i₀ v) = fromCols 𝔰.definiteCols 𝔰.frameCols :=
+    witt ⟨Complex.I, by simp⟩ isHermitian.eq IsHermitianInvolution.isUnit h_indep h_indep' h_gram
+  rw [← Matrix.mul_assoc, ← Units.val_mul, mul_fromCols, fromCols_ext_iff] at hx
+  obtain ⟨hx_isometry, hx_frame⟩ := hx
+  refine ⟨x, hx_isometry, hx_frame, ?_⟩
   -- For `a ≤ 2 n - 2` the vectors `p (w a)` have length at most `√r M`, and their products for
   -- `J₁` are those of the `w a` for `signMatrix ε`.
   have h_vec (a : Fin (𝔰.ϱ + 1)) : frameVector x a = WithLp.toLp 2 (p.matrix.val *ᵥ w a) := by
@@ -342,90 +408,6 @@ private lemma besselLength_le_of_mul_eq_frameCols {𝔰 : Shape} {ε : 𝔰.Bess
     (fun a : ℕ ↦ WithLp.toLp 2 (p.matrix.val *ᵥ w a)) h_vec
     (fun a ha ↦ norm_frame_mulVec_le (zero_le_one.trans hM) (hw_le a ha))
     fun a b hab ↦ (dotProduct_comm _ _).trans (h_form a b hab)
-
-/-- For a position (`IsPosition`) of `H = U(X₀)` in `U(ε)` given by columns `v₁, …, v_n` of `v`
-and an isometry `i₀` in which `v_n` has norm `-1` for `signMatrix ε`, the matrix
-`p.matrix.val * fromCols i₀ v` has the same `𝔰.J₁`-Gram matrix as
-`fromCols 𝔰.definiteCols 𝔰.frameCols`, where `p` is the unitary sign frame of signs `ε`,
-`definiteCols` is the inclusion of `X₀`, and `frameCols` is the frame `e₁, …, e_ϱ, z`. -/
-private lemma IsPosition.gram_mul_fromCols_eq (hP : IsPosition ε 1 𝔰.ϱ v i₀)
-    (h_norm : (vᴴ * signMatrix ε * v) (last 𝔰.ϱ) (last 𝔰.ϱ) = -1) :
-    (p.matrix.val * fromCols i₀ v)ᴴ * 𝔰.J₁ * (p.matrix.val * fromCols i₀ v) =
-      (fromCols 𝔰.definiteCols 𝔰.frameCols)ᴴ * 𝔰.J₁ * fromCols 𝔰.definiteCols 𝔰.frameCols := by
-  -- The columns of `i₀` and `v₁, …, v_n` have the Gram matrix of the basis of `X₀` and the frame.
-  have h_frame : vᴴ * signMatrix ε * v = 𝔰.frameColsᴴ * 𝔰.J₁ * 𝔰.frameCols := by
-    rw [conjTranspose_inclMatrix_mul_mul_inclMatrix, middleGram_submatrix_besselFrame]
-    ext a b
-    by_cases h : a = 𝔰.top ∧ b = 𝔰.top
-    · obtain ⟨rfl, rfl⟩ := h
-      simpa using h_norm
-    · simpa [Matrix.single_apply, eq_comm (a := 𝔰.top), h]
-        using hP.gram_eq_zero a b (not_and_or.1 h)
-  rw [gram_mul, p.gram_eq]
-  simp only [conjTranspose_fromCols_eq_fromRows_conjTranspose, fromRows_mul, mul_fromCols]
-  rw [hP.isometry, hP.orthogonal, hP.vec_orthogonal, h_frame, signMatrix_one]
-  refine congrArg₂ fromCols (congrArg₂ fromRows ?_ ?_) (congrArg₂ fromRows ?_ rfl)
-  · rw [Matrix.mul_assoc 𝔰.definiteColsᴴ, mul_inclMatrix, conjTranspose_inclMatrix_mul]
-    ext i j
-    simp [Shape.J₁, splitGram, middleGram, Matrix.one_apply]
-  · rw [Matrix.mul_assoc 𝔰.frameColsᴴ, mul_inclMatrix, conjTranspose_inclMatrix_mul]
-    ext a j
-    refine Fin.lastCases ?_ (fun c ↦ ?_) a <;>
-      simp [Shape.besselFrame, Shape.J₁, splitGram, middleGram]
-  · rw [Matrix.mul_assoc 𝔰.definiteColsᴴ, mul_inclMatrix, conjTranspose_inclMatrix_mul]
-    ext i b
-    refine Fin.lastCases ?_ (fun c ↦ ?_) b <;>
-      simp [Shape.besselFrame, Shape.J₁, splitGram, middleGram]
-
-/-- For a position (`IsPosition`) of `H = U(X₀)` in `U(ε)` given by `v` and `i₀` in which the
-last column of `v` has norm `-1` for `signMatrix ε`, there is an element `x` in `G₁` such that
-`x p` sends `i₀` to `𝔰.definiteCols` and `v` to `𝔰.frameCols`, where `p` is the unitary sign
-frame of signs `ε`. -/
-private lemma IsPosition.exists_mul_eq_frameCols (hP : IsPosition ε 1 𝔰.ϱ v i₀)
-    (h_norm : (vᴴ * signMatrix ε * v) (last 𝔰.ϱ) (last 𝔰.ϱ) = -1) :
-    ∃ x : 𝔰.G₁,
-      (x.val * p.matrix).val * i₀ = 𝔰.definiteCols ∧
-      (x.val * p.matrix).val * v = 𝔰.frameCols := by
-  -- Both families are independent, so Witt's theorem gives `x`.
-  have h_indep : HasLeftInv (p.matrix.val * fromCols i₀ v) :=
-    HasLeftInv.mul ⟨_, p.matrix.inv_mul⟩ hP.hasLeftInv
-  have h_indep' : HasLeftInv (fromCols 𝔰.definiteCols 𝔰.frameCols) := by
-    let e := Sum.elim 𝔰.indexX₀ 𝔰.besselFrame
-    have he : Function.Injective e := Sum.elim_injective.2
-      ⟨by simp [Function.Injective], besselFrame_injective,
-        by simp [forall_fin_succ', Shape.besselFrame]⟩
-    have h_cols : fromCols 𝔰.definiteCols 𝔰.frameCols = inclMatrix ℂ e := by
-      ext i (a | b) <;> rfl
-    rw [h_cols]
-    exact ⟨_, inclMatrix_gram_eq_one (fun _ _ h ↦ he h)⟩
-  obtain ⟨x, hx⟩ : ∃ x : 𝔰.G₁,
-      x.val.val * (p.matrix.val * fromCols i₀ v) = fromCols 𝔰.definiteCols 𝔰.frameCols :=
-    witt ⟨Complex.I, by simp⟩ isHermitian.eq IsHermitianInvolution.isUnit h_indep h_indep'
-      (hP.gram_mul_fromCols_eq h_norm)
-  rw [← Matrix.mul_assoc, ← Units.val_mul, mul_fromCols, fromCols_ext_iff] at hx
-  exact ⟨x, hx⟩
-
-/-- Take a position (`IsPosition`) of `H = U(X₀)` in `U(ε)`: independent vectors `v₁, …, v_n` (the
-columns of `v`) whose products for the form `signMatrix ε` vanish except that of `v_n` with itself,
-and an isometry `i₀` of `X₀` into their orthogonal complement. Let `v_n` have norm `-1`. Let
-`w 0 = v₁, …, w (n - 1) = v_n` continue to a sequence such that `w 0, …, w (2 n - 2)` have entries
-of modulus at most `M ≥ 1`, and the product of `w a` and `w b` is `0` for `a + b < 2 n - 2` and `-1`
-for `a + b = 2 n - 2`. Then there is an `x` in `G₁` such that `x p`, where `p` is the frame of signs
-`ε`, takes `i₀` to the inclusion of `X₀` and `v₁, …, v_n` to `e₁, …, e_ϱ, z`, and such that
-`besselLength x`, the infimum of `‖s x‖ + 1` over `s` in the Bessel group, is at most `8 n √r M`. -/
-lemma IsPosition.exists_mul_eq_frameCols_and_besselLength_le (hP : IsPosition ε 1 𝔰.ϱ v i₀)
-    (h_norm : (vᴴ * signMatrix ε * v) (last 𝔰.ϱ) (last 𝔰.ϱ) = -1) {M : ℝ} (hM : 1 ≤ M)
-    {w : ℕ → 𝔰.BesselIndex → ℂ} (hw : ∀ a : Fin (𝔰.ϱ + 1), w a = v.col a)
-    (hw_le : ∀ a ≤ 2 * 𝔰.ϱ, ∀ i : 𝔰.BesselIndex, ‖w a i‖ ≤ M)
-    (hw_dual : ∀ a b : ℕ, a + b ≤ 2 * 𝔰.ϱ →
-      star (w a) ⬝ᵥ signMatrix ε *ᵥ w b = if a + b = 2 * 𝔰.ϱ then -1 else 0) :
-    ∃ x : 𝔰.G₁,
-      (x.val * p.matrix).val * i₀ = 𝔰.definiteCols ∧
-      (x.val * p.matrix).val * v = 𝔰.frameCols ∧
-      besselLength x ≤ 8 * 𝔰.n * (√𝔰.r * M) := by
-  obtain ⟨x, hx_isometry, hx_frame⟩ := hP.exists_mul_eq_frameCols h_norm
-  exact ⟨x, hx_isometry, hx_frame,
-    besselLength_le_of_mul_eq_frameCols p hM hw hw_le hw_dual hx_frame⟩
 
 section Point
 
@@ -552,7 +534,7 @@ period. The period is the integral over `s` in `R`, with image `t` in `H`, of `c
 the conjugate of `c_u(t)` times `exp (conj σ - σ)`. Here `c_l = l.dsCoeff` and `c_u = u.dsCoeff` are
 the discrete series coefficients, and `σ = simpleRootSum s` is the sum of the entries of `s` just
 above the diagonal on the frame `e₁, …, e_ϱ, z`. -/
-theorem IsSteep.exists_stationary_point {X : Type} [Fintype X] {l : HCParam ε}
+theorem _root_.New.DiscreteSeries.IsSteep.exists_stationary_point {X : Type} [Fintype X] {l : HCParam ε}
     {u : HCParam (1 : 𝔰.κ → ℤˣ)} {e : X ⊕ Fin (2 * 𝔰.ϱ + 2) ≃ 𝔰.BesselIndex} {B b β : ℝ}
     {a L excess : ℕ} (h_steep : IsSteep l B e) (τ : X ⊕ Unit ≃ 𝔰.κ)
     (ha : ∀ i : 𝔰.κ, u.lowestKType i = if i = τ (Sum.inr ()) then (a : ℤ) else 0)
@@ -570,6 +552,11 @@ theorem IsSteep.exists_stationary_point {X : Type} [Fintype X] {l : HCParam ε}
             (fun s' : 𝔰.besselGraph ↦ simpleRootSum s'.val.fst - conj (simpleRootSum s'.val.fst)) s
             ∂𝔰.besselGraphMeasure‖ := by
   classical
+  have : MeasurableMul 𝔰.besselGraph := measurableMul_besselGraph
+  have : BorelSpace 𝔰.besselGraph := borelSpace_besselGraph
+  have : 𝔰.besselGraphMeasure.IsMulRightInvariant := 𝔰.besselGraphMeasure_isMulRightInvariant
+  have : IsFiniteMeasureOnCompacts 𝔰.besselGraphMeasure :=
+    𝔰.besselGraphMeasure_finiteOnCompacts
   have : Nonempty 𝔰.κ := ⟨τ (Sum.inr ())⟩
   -- The stationary position with `n` vectors, where the weight of `u` lies in `[0, a]`; there are
   -- `2 n` coordinates of `G₁` and one coordinate of `H` outside `X`.
@@ -623,11 +610,12 @@ theorem IsSteep.exists_stationary_point {X : Type} [Fintype X] {l : HCParam ε}
 
 end DiscreteSeries
 
-end New
+end New.Tower
 
 /-! ## The Bessel integral -/
 
-namespace New.DiscreteSeries
+open New.RealPlace
+namespace New.Tower.DiscreteSeries
 
 open Matrix Fintype Complex Norms.L2Operator MeasureTheory ComplexConjugate ENNReal HCParam
   InnerProductSpace ContinuousLinearMap
@@ -635,6 +623,8 @@ open Matrix Fintype Complex Norms.L2Operator MeasureTheory ComplexConjugate ENNR
 variable {𝔰 : Shape} {I : Type*} {ε : 𝔰.BesselIndex → ℤˣ} [Fintype I] [DecidableEq I]
   [UnitarySignFrame 𝔰 ε]
 
+private lemma sFinite_besselGraphMeasure : SFinite 𝔰.besselGraphMeasure :=
+  @Measure.instSFiniteMap _ _ _ _ (𝔰.besselHaar.prod volume) 𝔰.besselGraphChart inferInstance
 
 private lemma continuous_uncurry_smul_mul_left {G S E : Type*} [TopologicalSpace G] [Mul G]
     [ContinuousMul G] [TopologicalSpace S] [TopologicalSpace E] [SMul ℂ E] [ContinuousSMul ℂ E]
@@ -648,6 +638,7 @@ Haar measure of G₁. -/
 lemma measurePreserving_unfold_besselGraphMeasure :
     MeasurePreserving (fun q : 𝔰.G₁ × 𝔰.besselGraph ↦ q.snd.val.fst * q.fst)
       (besselQuotMeasure.prod 𝔰.besselGraphMeasure) volume := by
+  have : SFinite 𝔰.besselGraphMeasure := sFinite_besselGraphMeasure
   have h_meas : Measurable (fun q : 𝔰.G₁ × 𝔰.besselGraph ↦ q.snd.val.fst * q.fst) :=
     (measurable_fst.comp (measurable_subtypeVal.comp measurable_snd)).mul measurable_fst
   refine ⟨h_meas, Measure.ext_of_lintegral _ fun (g : 𝔰.G₁ → ℝ≥0∞) (hg : Measurable g) ↦ ?_⟩
@@ -669,6 +660,9 @@ noncomputable def besselBallVolume : ℝ≥0∞ :=
 /-- The ball whose volume is `besselBallVolume x` has finite measure, as the conjugation by `x` is
 proper on `R`. -/
 lemma besselBallVolume_ne_top : besselBallVolume (ε := ε) x ≠ ∞ := by
+  have : MeasurableMul 𝔰.besselGraph := measurableMul_besselGraph
+  have : 𝔰.besselGraphMeasure.IsMulRightInvariant := 𝔰.besselGraphMeasure_isMulRightInvariant
+  have : IsFiniteMeasureOnCompacts 𝔰.besselGraphMeasure := 𝔰.besselGraphMeasure_finiteOnCompacts
   exact measure_ball_ne_top_of_isProperMap 𝔰.besselGraphMeasure
     (j := (MonoidHom.fst _ _).comp (besselPairHom x)) (isProperMap_besselPairHom_fst x) 1
 
@@ -692,6 +686,10 @@ lemma lintegral_decay_le_besselBallVolume (y : 𝔰.G₁) :
           Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ)‖) ^ (9 * 𝔰.r ^ 2))
         ∂𝔰.besselGraphMeasure ≤
       .ofReal (16 ^ (9 * 𝔰.r ^ 2)) * besselBallVolume (ε := ε) x := by
+  have : MeasurableMul 𝔰.besselGraph := measurableMul_besselGraph
+  have : 𝔰.besselGraphMeasure.IsMulRightInvariant := 𝔰.besselGraphMeasure_isMulRightInvariant
+  have : IsFiniteMeasureOnCompacts 𝔰.besselGraphMeasure := 𝔰.besselGraphMeasure_finiteOnCompacts
+  have : BorelSpace 𝔰.besselGraph := borelSpace_besselGraph
   let j : 𝔰.besselGraph →* USign ε := (MonoidHom.fst _ _).comp (besselPairHom x)
   have hj_apply (s : 𝔰.besselGraph) : j s = frameEquiv (x⁻¹ * s.val.fst * x) := rfl
   -- The general covering bound for the proper map `j`, at the point `x⁻¹ y`.
@@ -782,11 +780,13 @@ private lemma besselValueRep_mul_val (k₁ k₂ : U (1 : Matrix 𝔰.κ 𝔰.κ 
       (besselValueRep rep k₁).val ((besselValueRep rep k₂).val w) := by
   rw [(besselValueRep rep).map_mul k₁ k₂, Submonoid.coe_mul, mul_apply_eq_comp]
 
-/-- Conjugating a matrix coefficient exchanges its vectors and inverts the group element. -/
-private lemma conj_inner_besselValueRep (k : U (1 : Matrix 𝔰.κ 𝔰.κ ℂ)) (u w : EuclideanSpace ℂ I) :
-    conj ⟪u, (besselValueRep rep k).val w⟫_ℂ = ⟪w, (besselValueRep rep k⁻¹).val u⟫_ℂ := by
-  rw [inner_conj_symm, map_inv]
-  exact (ContinuousLinearMap.adjoint_inner_right (besselValueRep rep k).val w u).symm
+private lemma besselValueRep_inv_val (k : U (1 : Matrix 𝔰.κ 𝔰.κ ℂ)) :
+    (besselValueRep rep k⁻¹).val = ContinuousLinearMap.adjoint (besselValueRep rep k).val := by
+  have hBA : (besselValueRep rep k⁻¹).val * (besselValueRep rep k).val = 1 := by
+    have h : besselValueRep rep k⁻¹ * besselValueRep rep k = 1 := by
+      rw [← (besselValueRep rep).map_mul, inv_mul_cancel, (besselValueRep rep).map_one]
+    exact congrArg Subtype.val h
+  exact left_inv_eq_right_inv hBA (besselValueRep rep k).property.2
 
 /-- Let `rep` be a continuous unitary representation of `H` on `ℂ^I`, `v` a unit vector of `ℂ^I`,
 `x` a point of `G₁`, and `l = 2λ` a parameter with coefficient `c_λ = l.dsCoeffInFrame` and large
@@ -799,6 +799,8 @@ lemma besselAverage_mul (h_cont : Continuous rep) (hv_norm : ‖v‖ = 1)
     besselAverage l rep x v (s.val.fst * y) =
       wave (simpleRootSum s.val.fst) •
         (besselValueRep rep s.val.snd).val (besselAverage l rep x v y) := by
+  have : MeasurableMul 𝔰.besselGraph := measurableMul_besselGraph
+  have : 𝔰.besselGraphMeasure.IsMulRightInvariant := 𝔰.besselGraphMeasure_isMulRightInvariant
   -- Substitute `t * s⁻¹` for `t`; the measure is right invariant and `simpleRootSum` is additive.
   have h_wave (t : 𝔰.besselGraph) : wave (-simpleRootSum (t.val.fst * s.val.fst⁻¹)) =
       wave (simpleRootSum s.val.fst) * wave (-simpleRootSum t.val.fst) := by
@@ -833,6 +835,7 @@ on the unipotent group `𝖴`. Then `W = besselAverage l rep x v`, given by
 lemma isBesselFunction_besselAverage (h_cont : Continuous rep) (hv_norm : ‖v‖ = 1)
     (h_gap : l.HasLargeGap excess) : IsBesselFunction rep (besselAverage l rep x v) where
   stronglyMeasurable := by
+    have : SFinite 𝔰.besselGraphMeasure := sFinite_besselGraphMeasure
     exact (continuous_besselIntegrand x h_cont).stronglyMeasurable.integral_prod_right
   bounded :=
     have h_le (y : 𝔰.G₁) : ‖besselAverage l rep x v y‖ₑ ≤
@@ -862,25 +865,6 @@ lemma integral_formalDegree_mul_dsCoeffInFrame_mul (h_gap : l.HasLargeGap excess
   simp_rw [mul_comm _ (conj _), ← dsCoeff_inv h_gap] at h
   simpa [dsCoeffInFrame, mul_assoc, integral_const_mul] using h
 
-/-- For a parameter `l` with large gap, convolution with the kernel `deg c_λ` (formal degree times
-coefficient `c_λ = l.dsCoeffInFrame`) reproduces the integrand of `besselAverage` at each `s` in
-`R`: `∫ deg c_λ(a⁻¹) besselIntegrand(y a, s) da = besselIntegrand(y, s)`. -/
-lemma integral_formalDegree_smul_besselIntegrand_mul (h_gap : l.HasLargeGap excess) (y : 𝔰.G₁)
-    (s : 𝔰.besselGraph) :
-    ∫ a : 𝔰.G₁, (l.formalDegree * l.dsCoeffInFrame a⁻¹) • besselIntegrand l rep x v (y * a) s =
-      besselIntegrand l rep x v y s := by
-  have h_eq (a : 𝔰.G₁) :
-      (l.formalDegree * l.dsCoeffInFrame a⁻¹) • besselIntegrand l rep x v (y * a) s =
-        (l.formalDegree * l.dsCoeffInFrame a⁻¹ *
-          l.dsCoeffInFrame (x⁻¹ * (s.val.fst * y) * a)) •
-          (wave (-simpleRootSum s.val.fst) • (besselValueRep rep s.val.snd⁻¹).val v) := by
-    dsimp only [besselIntegrand]
-    rw [smul_smul, ← mul_assoc s.val.fst y a, ← mul_assoc x⁻¹]
-  simp_rw [h_eq]
-  rw [integral_smul_const,
-    integral_formalDegree_mul_dsCoeffInFrame_mul h_gap (x⁻¹ * (s.val.fst * y))]
-  rfl
-
 /-- Let `rep` be a continuous unitary representation of `H` on `ℂ^I`, `v` a unit vector of `ℂ^I`,
 `x` a point of `G₁`, and `l = 2λ` a parameter with coefficient `c_λ = l.dsCoeffInFrame`, formal
 degree `deg` and large gap. Let `W = besselAverage l rep x v`. Then convolution with the idempotent
@@ -891,10 +875,29 @@ lemma convolve_besselAverage (h_cont : Continuous rep) (hv_norm : ‖v‖ = 1)
       besselAverage l rep x v := by
   have : ContinuousMul 𝔰.G₁ := continuousMul_G₁
   have : ContinuousInv 𝔰.G₁ := continuousInv_G₁
-  funext y
-  -- The double integral converges, by the covering bound and the integrability of the kernel.
+  have : SFinite 𝔰.besselGraphMeasure := sFinite_besselGraphMeasure
+  -- Exchange the two integrals and use the product formula of the kernel `deg * c_λ`.
   have h_kernel : IsIdempotentKernel fun g : 𝔰.G₁ ↦ l.formalDegree * l.dsCoeffInFrame g :=
     isIdempotentKernel_dsCoeffInFrame h_gap
+  have h_reprod (g : 𝔰.G₁) :
+      ∫ a : 𝔰.G₁, l.formalDegree * l.dsCoeffInFrame a⁻¹ * l.dsCoeffInFrame (g * a) =
+        l.dsCoeffInFrame g :=
+    integral_formalDegree_mul_dsCoeffInFrame_mul h_gap g
+  funext y
+  have h_reprod_integrand (s : 𝔰.besselGraph) :
+      ∫ a : 𝔰.G₁, (l.formalDegree * l.dsCoeffInFrame a⁻¹) • besselIntegrand l rep x v (y * a) s =
+        besselIntegrand l rep x v y s := by
+    have h_eq (a : 𝔰.G₁) :
+        (l.formalDegree * l.dsCoeffInFrame a⁻¹) • besselIntegrand l rep x v (y * a) s =
+          (l.formalDegree * l.dsCoeffInFrame a⁻¹ *
+            l.dsCoeffInFrame (x⁻¹ * (s.val.fst * y) * a)) •
+            (wave (-simpleRootSum s.val.fst) • (besselValueRep rep s.val.snd⁻¹).val v) := by
+      dsimp only [besselIntegrand]
+      rw [smul_smul, ← mul_assoc s.val.fst y a, ← mul_assoc x⁻¹]
+    simp_rw [h_eq]
+    rw [integral_smul_const, h_reprod (x⁻¹ * (s.val.fst * y))]
+    rfl
+  -- The double integral converges, by the covering bound and the integrability of the kernel.
   have h_ker_cont : Continuous fun a : 𝔰.G₁ ↦ (l.formalDegree : ℂ) * l.dsCoeffInFrame a⁻¹ :=
     continuous_const.fun_mul (continuous_dsCoeffInFrame.comp continuous_inv)
   have h_int : Integrable (Function.uncurry fun (a : 𝔰.G₁) (s : 𝔰.besselGraph) ↦
@@ -918,9 +921,8 @@ lemma convolve_besselAverage (h_cont : Continuous rep) (hv_norm : ‖v‖ = 1)
             (continuous_eNorm.comp h_ker_cont).measurable)]
         exact mul_lt_top h_kernel.integrable.comp_inv.hasFiniteIntegral
           (mul_lt_top ofReal_lt_top (besselBallVolume_ne_top x).lt_top)
-  -- Exchange the two integrals and use the product formula of the kernel `deg * c_λ`.
   simp only [besselAverage, convolve, ← integral_smul, integral_integral_swap h_int,
-    integral_formalDegree_smul_besselIntegrand_mul x h_gap y]
+    h_reprod_integrand]
 
 /-- For a unit vector `v`, the norm of `besselAverage l rep x v y` is at most the integral of
 `|c_λ(x⁻¹ s y)|` over `s` in `R`, where `c_λ = l.dsCoeffInFrame`. -/
@@ -961,6 +963,7 @@ lemma formalDegree_mul_integral_norm_sq_besselAverage (h_cont : Continuous rep) 
     ((l.formalDegree * ∫ y : 𝔰.G₁, ‖besselAverage l rep x v y‖ ^ 2 ∂besselQuotMeasure : ℝ) : ℂ) =
       ⟪v, besselAverage l rep x v x⟫_ℂ := by
   have : ContinuousMul 𝔰.G₁ := continuousMul_G₁
+  have : SFinite 𝔰.besselGraphMeasure := sFinite_besselGraphMeasure
   -- Insert the integral for one factor of `⟪W y, W y⟫`, unfold, and use that `e_λ` reproduces `W`
   -- at the point `x`.
   set W : 𝔰.G₁ → EuclideanSpace ℂ I := besselAverage l rep x v
@@ -985,10 +988,14 @@ lemma formalDegree_mul_integral_norm_sq_besselAverage (h_cont : Continuous rep) 
         congr 1
         simp only [map_sub, map_neg, RingHomCompTriple.comp_apply, RingHom.id_apply]
         ring
+      have h_adj : ⟪v, (besselValueRep rep s.val.snd).val (W y)⟫_ℂ =
+          conj ⟪W y, (besselValueRep rep s.val.snd⁻¹).val v⟫_ℂ := by
+        rw [inner_conj_symm, besselValueRep_inv_val]
+        exact (ContinuousLinearMap.adjoint_inner_left
+          (besselValueRep rep s.val.snd).val (W y) v).symm
       dsimp only [Φ, W, besselIntegrand]
       rw [besselAverage_mul x h_cont hv_norm h_gap s y, inner_smul_right, inner_smul_right,
-        inner_smul_right, map_mul, map_mul, map_mul, Complex.conj_ofReal, h_wave_conj,
-        conj_inner_besselValueRep, inv_inv]
+        inner_smul_right, map_mul, map_mul, map_mul, Complex.conj_ofReal, h_wave_conj, h_adj]
       ring
     simp_rw [h_point, integral_const_mul, integral_conj,
       integral_inner (integrable_besselIntegrand x h_cont hv_norm h_gap y), inner_conj_symm]
@@ -997,27 +1004,17 @@ lemma formalDegree_mul_integral_norm_sq_besselAverage (h_cont : Continuous rep) 
           ∂𝔰.besselGraphMeasure ∂besselQuotMeasure := by
         simp_rw [h_insert, integral_const_mul, ← Complex.ofReal_pow, integral_complex_ofReal,
           Complex.ofReal_mul]
-    _ = ∫ g : 𝔰.G₁, Φ g :=
-      (measurePreserving_unfold_besselGraphMeasure (𝔰 := 𝔰)).integral_integral_comp hΦ_int
+    _ = ∫ g : 𝔰.G₁, Φ g := by
+      have h_unfold := measurePreserving_unfold_besselGraphMeasure (𝔰 := 𝔰)
+      rw [← h_unfold.map_eq] at hΦ_int ⊢
+      rw [integral_map h_unfold.aemeasurable hΦ_int.aestronglyMeasurable]
+      exact (integral_prod _ (hΦ_int.comp_measurable h_unfold.measurable)).symm
     _ = ∫ a : 𝔰.G₁, ⟪v, (l.formalDegree * l.dsCoeffInFrame a⁻¹) • W (x * a)⟫_ℂ := by
       rw [← integral_mul_left_eq_self _ x]
       simp only [Φ, inv_mul_cancel_left, inner_smul_right, ← h_kernel.apply_inv]
     _ = ⟪v, convolve W (fun g : 𝔰.G₁ ↦ l.formalDegree * l.dsCoeffInFrame g) x⟫_ℂ :=
       integral_inner (hW.integrable_smul h_kernel.integrable.comp_inv x) v
     _ = ⟪v, W x⟫_ℂ := by rw [convolve_besselAverage x h_cont hv_norm h_gap]
-
-/-- If the matrix coefficients `⟪v, rep k v⟫` are the discrete series coefficients of `u`, then `v`
-is a unit vector. -/
-lemma norm_eq_one_of_inner_eq_dsCoeff {u : HCParam (1 : 𝔰.κ → ℤˣ)}
-    (hv : ∀ k : U (1 : Matrix 𝔰.κ 𝔰.κ ℂ), ⟪v, (besselValueRep rep k).val v⟫_ℂ = u.dsCoeff k) :
-    ‖v‖ = 1 := by
-  have h_sq : ‖v‖ ^ 2 = 1 := by
-    have h1 := hv 1
-    rw [(besselValueRep rep).map_one, OneMemClass.coe_one, one_apply_eq_self,
-      inner_self_eq_norm_sq_to_K] at h1
-    have h2 : (‖v‖ : ℂ) ^ 2 = 1 := h1.trans dsCoeff_one
-    exact_mod_cast h2
-  exact (pow_eq_one_iff_of_nonneg (norm_nonneg v) two_ne_zero).1 h_sq
 
 /-- Let `rep` be a continuous unitary representation of `H` on `ℂ^I`, `v` a vector of `ℂ^I` such
 that `⟪v, rep k v⟫` is the coefficient of the parameter `u` at each `k` in `H`, and `l = 2λ` a
@@ -1038,7 +1035,13 @@ lemma besselBallVolume_le_of_period (h_cont : Continuous rep) (h_gap : l.HasLarg
     besselBallVolume (ε := ε) x ≤ .ofReal P *
       (.ofReal l.formalDegree *
         ∫⁻ y : 𝔰.G₁, ‖besselAverage l rep x v y‖ₑ ^ 2 ∂besselQuotMeasure) := by
-  have hv_norm : ‖v‖ = 1 := norm_eq_one_of_inner_eq_dsCoeff hv
+  have h_sq : ‖v‖ ^ 2 = 1 := by
+    have h1 := hv 1
+    rw [(besselValueRep rep).map_one, OneMemClass.coe_one, one_apply_eq_self,
+      inner_self_eq_norm_sq_to_K] at h1
+    have h2 : (‖v‖ : ℂ) ^ 2 = 1 := h1.trans dsCoeff_one
+    exact_mod_cast h2
+  have hv_norm : ‖v‖ = 1 := (pow_eq_one_iff_of_nonneg (norm_nonneg v) two_ne_zero).1 h_sq
   have h_deg : 0 ≤ l.formalDegree := (formalDegree_pos h_gap).le
   -- The period is `⟪v, W x⟫`, as `conj c_u(h) = conj ⟪v, π(h) v⟫ = ⟪v, π(h)⁻¹ v⟫`.
   have h_inner : ∫ s : 𝔰.besselGraph, l.laplaceIntegrand u (besselPairHom x)
@@ -1051,6 +1054,11 @@ lemma besselBallVolume_le_of_period (h_cont : Continuous rep) (h_gap : l.HasLarg
       rw [mul_assoc]
     have h_snd : u.dsCoeff (besselPairHom (ε := ε) x s).snd =
         ⟪v, (besselValueRep rep s.val.snd).val v⟫_ℂ := (hv s.val.snd).symm
+    have h_adj : conj ⟪v, (besselValueRep rep s.val.snd).val v⟫_ℂ =
+        ⟪v, (besselValueRep rep s.val.snd⁻¹).val v⟫_ℂ := by
+      rw [inner_conj_symm, besselValueRep_inv_val]
+      exact (ContinuousLinearMap.adjoint_inner_right
+        (besselValueRep rep s.val.snd).val v v).symm
     have h_exp : cexp (-(simpleRootSum s.val.fst - conj (simpleRootSum s.val.fst))) =
         wave (-simpleRootSum s.val.fst) := by
       rw [wave]
@@ -1058,8 +1066,7 @@ lemma besselBallVolume_le_of_period (h_cont : Continuous rep) (h_gap : l.HasLarg
       rw [map_neg]
       ring
     dsimp only [laplaceIntegrand, besselIntegrand]
-    rw [h_fst, ← dsCoeffInFrame, h_snd, conj_inner_besselValueRep, h_exp, inner_smul_right,
-      inner_smul_right]
+    rw [h_fst, ← dsCoeffInFrame, h_snd, h_adj, h_exp, inner_smul_right, inner_smul_right]
     ring
   have h_nonneg :
       0 ≤ l.formalDegree * ∫ y : 𝔰.G₁, ‖besselAverage l rep x v y‖ ^ 2 ∂besselQuotMeasure :=
@@ -1072,6 +1079,6 @@ lemma besselBallVolume_le_of_period (h_cont : Continuous rep) (h_gap : l.HasLarg
     ← ENNReal.ofReal_mul h_deg, ← ENNReal.ofReal_mul hP,
     le_ofReal_iff_toReal_le (besselBallVolume_ne_top x) (mul_nonneg hP h_nonneg)]
 
-end New.DiscreteSeries
+end New.Tower.DiscreteSeries
 
 end

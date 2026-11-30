@@ -7,7 +7,7 @@ import TauCeti.MeasureTheory.Integral.Pi
 import TauCeti.Topology.Algebra.Group.Units
 import TauCeti.Topology.Instances.Matrix
 public import Lib.DiscreteSeries.Bessel.UnipotentHaarMeasure
-public import New.Spanning.Unfolding.Setup
+public import New.Spanning.Unfolding.TowerSetup
 import Lib.Cohomology.Etale.Basic
 import New.Spanning.Bessel.Orthonormality
 import New.Spanning.Unfolding.CutoffIntegral
@@ -71,7 +71,8 @@ section AmplitudeSums
 
 open NumberField MeasureTheory Measure Complex ENNReal Finset Fintype
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 
 section GeneralBlocks
 
@@ -178,19 +179,19 @@ lemma lintegral_classCutoff_mul_prod [HasPrimitiveRoot5040 E] [S.IsAdmissible]
     _ = ∫⁻ x, (∫⁻ u, S.classCutoff c (fun v ↦ ((u v).val : 𝔰.G₁) * x v)
           ∂(Measure.pi fun _ : InfinitePlace E ↦ 𝔰.besselHaar)) *
         ∏ v, w v (x v) ∂(Measure.pi fun _ : InfinitePlace E ↦ besselQuotMeasure) := by
-      simp (disch := first | fun_prop | simp) [lintegral_prod, Pi.mul_def, hw_inv,
-        lintegral_mul_const, ← (measurePreserving_pi_orbitMeasure 𝔰.besselHaar).lintegral_comp]
+      simp (disch := measurability) [lintegral_prod, Pi.mul_def, hw_inv, lintegral_mul_const,
+        ← (measurePreserving_pi_orbitMeasure 𝔰.besselHaar).lintegral_comp]
     _ = .ofReal S.unipotentCovolume *
         ∫⁻ x, ∏ v, w v (x v) ∂(.pi fun _ : InfinitePlace E ↦ besselQuotMeasure) := by
       simp only [lintegral_classCutoff_eq_unipotentCovolume]
       exact lintegral_const_mul' _ _ ofReal_ne_top
-    _ = _ := by rw [TauCeti.lintegral_fintype_prod_eq_prod _ hw_meas]
+    _ = _ := by simp (disch := measurability) [TauCeti.lintegral_fintype_prod_eq_prod]
 
-/-- Summation by layers. Let `u ≥ 1`. If the points with `u p ≤ R` have total weight at
+/-- Summation by layers. Let `u ≥ 1` and `K ≥ 0`. If the points with `u p ≤ R` have total weight at
 most `(K R ^ e) ^ d` for all `R ≥ 1`, then the weighted sum of `u p ^ (-i)` is at most `2 K ^ d` as
 soon as `2 e d < i`. -/
 lemma tsum_mul_inv_pow_le_of_layers {α : Type*} {w : α → ℝ≥0∞} {u : α → ℝ} {K : ℝ} {e d i : ℕ}
-    (hu : ∀ p : α, 1 ≤ u p)
+    (hu : ∀ p : α, 1 ≤ u p) (hK : 0 ≤ K)
     (h_count : ∀ R ≥ (1 : ℝ), ∑' p : α, {p : α | u p ≤ R}.indicator w p ≤ .ofReal ((K * R ^ e) ^ d))
     (hi : 2 * (e * d) < i) :
     ∑' p : α, w p * .ofReal ((u p)⁻¹ ^ i) ≤ .ofReal (2 * K ^ d) := by
@@ -283,7 +284,8 @@ lemma tsum_classCutoff_mul_inv_pow_le [HasPrimitiveRoot5040 E] [S.IsAdmissible]
         .ofReal ((S.scaledBesselLengthProd (z p))⁻¹ ^ (𝔰.r ^ 3 * numInfPlaces E)) :=
       (tsum_sigma' _).symm
     _ ≤ .ofReal (2 * (S.b ^ (6 * 𝔰.n ^ 2)) ^ (2 * 𝔰.n * 𝔰.r * numInfPlaces E)) :=
-      tsum_mul_inv_pow_le_of_layers (fun p ↦ one_le_scaledBesselLengthProd (z p)) h_count h_exp
+      tsum_mul_inv_pow_le_of_layers (fun p ↦ one_le_scaledBesselLengthProd (z p)) (by positivity)
+        h_count h_exp
     _ = _ := by rw [← pow_mul]; ring_nf
 
 /-- Let `besselKernel γ y` be the tensor `besselFn(y) ⊗ besselFn(γ⁻¹ y)^*` of Bessel functions.
@@ -430,7 +432,6 @@ losses in the tail bound plus the saving k³ f is at most the gain 2 r³ f. -/
 lemma cut_exponent_le {n r k f : ℕ} (hk : 12 * n ^ 3 + 500 ≤ k) (hr : k + 1 ≤ r) (hf : 1 ≤ f) :
     12 * n ^ 3 * r * f + 1 + 400 * r ^ 2 * f + 2 * k * f + k ^ 3 * f ≤ 2 * (r ^ 3 * f) := by
   have h_count : 12 * n ^ 3 * r ≤ r ^ 2 := by grw [sq, show 12 * n ^ 3 ≤ r by lia]
-  -- Compare with (k + 1) ^ 2, which is at most r ^ 2 by the rank bound.
   have h_dim : 2 * k + 1 ≤ r ^ 2 := by nlinarith
   have h_small : 402 * r ^ 2 ≤ r ^ 3 := by grw [pow_succ' r 2, show 402 ≤ r by lia]
   have h_cube : k ^ 3 ≤ r ^ 3 := Nat.pow_le_pow_left (by lia) 3
@@ -917,7 +918,7 @@ lemma amplitudeSum_besselS_one_eq_ite {E : Type} [Field E] [CMType E] {𝔰 : Sh
     exact (tsum_congr fun a ↦ by
       convert tsum_ite_eq (a * γ) (fun _ ↦ S.classCutoff c (S.ratToInf ↑a * y))).trans
       (tsum_classCutoff_eq_one c y)
-  have φ_meas (γ : S.G E) : Measurable (φ γ) := by dsimp only [φ]; split_ifs <;> fun_prop
+  have φ_meas (γ : S.G E) : Measurable (φ γ) := by measurability
   obtain ⟨hasSum, integrable, -⟩ :=
     hasSum_amplitudeSum_of_cutoff (side := .full) isStable_besselS c 1 c φ φ_sum φ_meas
   let F (v : InfinitePlace E) (y : 𝔰.G₁) : ℂ :=
@@ -953,6 +954,6 @@ lemma amplitudeSum_besselS_one_eq_ite {E : Type} [Field E] [CMType E] {𝔰 : Sh
       exact congrArg _ (prod_congr rfl fun v _ ↦ (S.besselSystem v).orthonormal (i v) (j v))
     _ = _ := by simp [Fintype.prod_boole, funext_iff, apply_ite ofReal]
 
-end New.Filling
+end New.Tower.Filling
 
 end AmplitudeSums

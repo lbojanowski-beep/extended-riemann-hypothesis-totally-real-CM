@@ -57,10 +57,11 @@ L-functions and the oscillator representation, 1987.
 -/
 
 @[expose] public section
+open New New.DescentPair New.DescentPair.FitsParams
 
 noncomputable section
 
-namespace New
+namespace New.General
 
 /-!
 ## The theta lift of a descent pair as an equivariant map of forms
@@ -73,7 +74,7 @@ namespace New
 
 section ThetaLift
 
-open Set MulChar Space stdLevel DescentPair
+open Set MulChar _root_.New.Space _root_.New.General.Space _root_.New.stdLevel _root_.New.DescentPair
 
 variable {E r n : Type} [Field E] [CMType E] [WeilData E] [Fintype r] [DecidableEq r] [Fintype n]
   [DecidableEq n] (O : DescentPair E r n)
@@ -84,7 +85,7 @@ omit [WeilData E] in
 sits on the rows `O.incl`, the embedding of the indices of `W` into those of `V`. Translation is the
 representation `algFormRep` on algebraic forms of weight `O.columnCount`, twisted by the power
 `O.detExp` of the determinant. -/
-lemma DescentPair.coe_formAction (s : O.ChosenGL r) (Ξ : O.FormV) :
+lemma _root_.New.DescentPair.coe_formAction (s : O.ChosenGL r) (Ξ : O.FormV) :
     (O.formAction s Ξ).val =
       (∏ i : O.ChosenIndex, O.tamePart (O.chosenPlace i) (s i).val.det) • algFormRep O.columnCount
         O.detExp
@@ -93,7 +94,7 @@ lemma DescentPair.coe_formAction (s : O.ChosenGL r) (Ξ : O.FormV) :
 
 /-- If the parameter `l` on `W` fits the pair, the datum of the highest vector is an arrow from `W`
 to `V`: the theta lift by it takes forms of parameter `l` to forms of parameter `O.paramV`. -/
-lemma DescentPair.FitsParams.isArrow_fockDatum [Nonempty r] {O : DescentPair E r n}
+lemma _root_.New.DescentPair.FitsParams.isArrow_fockDatum [Nonempty r] {O : DescentPair E r n}
     {l : NumberField.InfinitePlace E → r → ℤ} (hfit : O.FitsParams l) :
     IsArrow O.pairThetaKernel (typeKernel l O.signs) (typeKernel O.paramV 1)
       (O.fockDatum (highestVector O.columnCount O.paramV)) :=
@@ -104,7 +105,7 @@ algebraic forms on `V`: the theta lift by the datum `O.fockDatum` of the highest
 algebraic form. That `l` fits the pair (`New.DescentPair.FitsParams`) means that it corresponds to
 the parameter `O.paramV` on `V` and to the numbering and column multiplicities of the pair;
 `O.signs` are the signs of `W` and `typeKernel l O.signs` is the type of parameter `l` there. -/
-noncomputable def DescentPair.thetaLift [Nonempty r] {l : NumberField.InfinitePlace E → r → ℤ}
+noncomputable def _root_.New.DescentPair.thetaLift [Nonempty r] {l : NumberField.InfinitePlace E → r → ℤ}
     (hfit : O.FitsParams l) : O.W.Form (typeKernel l O.signs) →ₗ[ℂ] O.FormV :=
   (((stdSpace E n).toAlgForm O.isHCParam_paramV).toLinearMap ∘ₗ formLift O.pairThetaKernel
     (typeKernel l O.signs) (typeKernel O.paramV 1)
@@ -119,7 +120,7 @@ noncomputable def DescentPair.thetaLift [Nonempty r] {l : NumberField.InfinitePl
 
 /-- The function on the adelic group of `V` attached to the algebraic form `Θ_W y` is the theta lift
 of `y` by the datum of the highest vector. -/
-lemma DescentPair.ofAlgForm_thetaLift [Nonempty r] {l : NumberField.InfinitePlace E → r → ℤ}
+lemma _root_.New.DescentPair.ofAlgForm_thetaLift [Nonempty r] {l : NumberField.InfinitePlace E → r → ℤ}
     (hfit : O.FitsParams l) (y : O.W.Form (typeKernel l O.signs)) :
     ofAlgForm O.paramV 1 (O.thetaLift hfit y).val =
       formLift O.pairThetaKernel (typeKernel l O.signs) (typeKernel O.paramV 1)
@@ -130,7 +131,7 @@ lemma DescentPair.ofAlgForm_thetaLift [Nonempty r] {l : NumberField.InfinitePlac
 in the stabiliser of the standard lattice in the finite adelic group of `W`, with reduction `s` at
 the chosen places. Then the lift `Θ_W` of the translate of `y` by `k` is `O.formAction s` applied to
 `Θ_W y`. -/
-lemma DescentPair.thetaLift_formRep [Nonempty r] {l : NumberField.InfinitePlace E → r → ℤ}
+lemma _root_.New.DescentPair.thetaLift_formRep [Nonempty r] {l : NumberField.InfinitePlace E → r → ℤ}
     (hfit : O.FitsParams l) (k : stdLevel E r) {s : O.ChosenGL r}
     (hk : reduceFamily O.chosenPlace k = s) (y : O.W.Form (typeKernel l O.signs)) :
     O.thetaLift hfit (O.W.formRep (typeKernel l O.signs) k y) =
@@ -166,7 +167,7 @@ spherical at `w` and the Hecke polynomial at `X` acts on it by
 `∏_{i<t}(1 − q^i α X) · p(q^t α β⁻¹ X)`. Here `q` is the norm of `w`, `t` is the rank of `V` minus
 the rank of `W`, and `α`, `β` are the values `New.AutChar.frobValue` at `w` of the characters
 `O.charW` of `W` and `O.charV` of `V`, respectively. -/
-lemma DescentPair.hasHeckePolynomial_thetaLift [Nonempty r]
+lemma _root_.New.DescentPair.hasHeckePolynomial_thetaLift [Nonempty r]
     {l : NumberField.InfinitePlace E → r → ℤ}
     (hfit : O.FitsParams l) {w : FinPlace E} (hw : star w ≠ w)
     (hw_off : w ∉ O.places.conjClosure) {p : ℂ → ℂ} {y : O.W.Form (typeKernel l O.signs)}
@@ -232,7 +233,7 @@ the twist.
 
 section AdjointOfClassSum
 
-open Matrix Finset Fintype SiegelWeil Rows Space DescentPair LevelPlaces Fin Function Sum AutChar
+open Matrix Finset Fintype _root_.New.SiegelWeil _root_.New.Rows _root_.New.Space _root_.New.General.Space _root_.New.DescentPair _root_.New.LevelPlaces Fin Function Sum _root_.New.AutChar
 
 attribute [local instance low] Fintype.ofFinite
 
@@ -242,7 +243,7 @@ variable {E r n : Type} [Field E] [CMType E] [Fintype n] [DecidableEq n] [Fintyp
 /-- The descent `O.normalizedDescent` is adjoint to the lift `Θ_W = O.thetaLift hfit`: for a form
 `y` on `W` whose parameter fits the pair `O` and a form `Ξ` on `V`, the inner product of `Θ_W y` and
 `Ξ` on `V` equals the Petersson product of `y` and `O.normalizedDescent Ξ` on `W`. -/
-lemma DescentPair.inner_thetaLift [WeilData E]
+lemma _root_.New.DescentPair.inner_thetaLift [WeilData E]
     [Nonempty r] {l : NumberField.InfinitePlace E → r → ℤ}
     (hfit : O.FitsParams l) (y : O.W.Form (typeKernel l O.signs)) (Ξ : O.FormV) :
     inner ℂ (O.thetaLift hfit y) Ξ = O.W.petersson y (O.normalizedDescent Ξ) := by
@@ -277,7 +278,7 @@ lemma DescentPair.inner_thetaLift [WeilData E]
 
 /-- If the parameter `l` on `W` fits the pair (`New.DescentPair.FitsParams`), the descent
 `O.normalizedDescent Ξ` of a form `Ξ` on `V` is a form of parameter `l` on `W`. -/
-lemma DescentPair.isForm_normalizedDescent [WeilData E]
+lemma _root_.New.DescentPair.isForm_normalizedDescent [WeilData E]
     [Nonempty r] {l : NumberField.InfinitePlace E → r → ℤ} (hfit : O.FitsParams l) (Ξ : O.FormV) :
       O.W.IsForm (typeKernel l O.signs) (O.normalizedDescent Ξ) := by
   -- `O.normalizedDescent Ξ` is a multiple of the descent from `V` to `W` of the form of `Ξ`.
@@ -292,7 +293,7 @@ lemma DescentPair.isForm_normalizedDescent [WeilData E]
 
 /-- For a form `y` on `W` whose parameter fits the pair, the function `g ↦ y(g) θ_W(g, ·)` with
 values in the forms on `V` is integrable on `[U(W)]`. Here `θ_W(g, ·) = O.vectorKernelForm g`. -/
-lemma DescentPair.integrable_smul_vectorKernelForm [WeilData E] [Nonempty r]
+lemma _root_.New.DescentPair.integrable_smul_vectorKernelForm [WeilData E] [Nonempty r]
     {l : NumberField.InfinitePlace E → r → ℤ} (hfit : O.FitsParams l)
     (y : O.W.Form (typeKernel l O.signs)) :
     MeasureTheory.Integrable (fun g : G E O.signs ↦ y g • O.vectorKernelForm g)
@@ -315,7 +316,7 @@ an algebraic form on the definite space `V = stdSpace E n`, and `ofAlgForm O.par
 into a function on `U(V)(𝔸)` (all signs `1`). This function is the theta kernel
 `h ↦ θ(ω(g, h) φ_W)` of the pair, with the characters `O.charW` of `W` and `O.charV` of `V`, where
 `φ_W` is the datum `O.fockDatum` of the highest weight vector of weight `O.columnCount`. -/
-lemma DescentPair.ofAlgForm_vectorKernelForm [WeilData E] (g : G E O.signs) (h : G E (1 : n → ℤˣ)) :
+lemma _root_.New.DescentPair.ofAlgForm_vectorKernelForm [WeilData E] (g : G E O.signs) (h : G E (1 : n → ℤˣ)) :
     ofAlgForm O.paramV 1 (O.vectorKernelForm g).val h =
       pairTheta O.W (stdSpace E n) O.charW O.charV
         (O.fockDatum (highestVector O.columnCount O.paramV)) (g, h) := by
@@ -339,7 +340,7 @@ lemma DescentPair.ofAlgForm_vectorKernelForm [WeilData E] (g : G E O.signs) (h :
 `Θ_W y = O.thetaLift hfit y` is `∫ y(g) θ_W(g, ·) dg` over `[U(W)]`. Here
 `θ_W(g, ·) = O.vectorKernelForm g`, the measure is that of the Petersson product, and the integral
 has values in the forms on `V`. -/
-lemma DescentPair.thetaLift_eq_integral [WeilData E]
+lemma _root_.New.DescentPair.thetaLift_eq_integral [WeilData E]
     [Nonempty r] {l : NumberField.InfinitePlace E → r → ℤ}
     (hfit : O.FitsParams l) (y : O.W.Form (typeKernel l O.signs)) :
     O.thetaLift hfit y = ∫ g : G E O.signs, y g • O.vectorKernelForm g ∂O.W.quotMeasure := by
@@ -387,14 +388,14 @@ lemma card_isUnit_submatrix {R : Type} [CommRing R] (ι : r ↪ n) :
 /-- The mass `c_Ψ` of the block datum: the sum of `|O.blockFn x|²` over the `n × r` matrices `x`
 modulo `π_M Q` (`New.DescentPair.blockFn_normSq`), divided by the number of these matrices and by
 the index `∏_{w ∈ M} |GL_r(k_w)|` of the level `J_M`. -/
-def DescentPair.blockMass : ℂ :=
+def _root_.New.DescentPair.blockMass : ℂ :=
   Nat.card (O.TwistGL r) * (∏ i : O.TwistIndex, (O.twistPlace i).q) ^ (O.rankDiff * card r) /
     card (n × r → (O.levelModulus 1).ResidueRing) / Nat.card (O.ChosenGL r)
 
 /-- Suppose that the signs of `W` agree or that `π_M Q ≠ (1)`. Then the finite datum `O.blockDatum`
 is sharp (`New.SiegelWeil.IsSharp`) for the level `J_M = levelOf O.chosenPlace ⊥`, off the places of
 `π_M Q` and their conjugates, and its mass is `c_Ψ = O.blockMass`. -/
-lemma DescentPair.isSharp_blockDatum [WeilData E]
+lemma _root_.New.DescentPair.isSharp_blockDatum [WeilData E]
     (hW : (∀ i j : r, O.signs i = O.signs j) ∨ Nonempty (O.levelModulus 1).places) :
     IsSharp O.charV (O.levelModulus 1).places.conjClosure O.blockDatum.val (levelOf O.chosenPlace ⊥)
       O.blockMass := by
@@ -504,11 +505,11 @@ lemma DescentPair.isSharp_blockDatum [WeilData E]
 number of these matrices, it is the index of the level on `V` times the mass `c_Ψ` of the block
 datum (`New.DescentPair.stdLevelIndex_mul_blockMass`), and this is `c_Q` times a factor of the
 chosen places (`New.DescentPair.gramFactor_div_card`). -/
-def DescentPair.gramFactor : ℂ :=
+def _root_.New.DescentPair.gramFactor : ℂ :=
   stdLevelIndex O.levelGroup * Nat.card (O.TwistGL r) *
     (∏ w : O.TwistIndex, (O.twistPlace w).q : ℕ) ^ (O.rankDiff * card r) / Nat.card (O.ChosenGL r)
 
-lemma DescentPair.stdLevelIndex_mul_blockMass : stdLevelIndex O.levelGroup * O.blockMass =
+lemma _root_.New.DescentPair.stdLevelIndex_mul_blockMass : stdLevelIndex O.levelGroup * O.blockMass =
     O.gramFactor / card (n × r → (O.levelModulus 1).ResidueRing) := by
   rw [blockMass, gramFactor]
   ring
@@ -516,7 +517,7 @@ lemma DescentPair.stdLevelIndex_mul_blockMass : stdLevelIndex O.levelGroup * O.b
 /-- The constant `c_Q = (Nm Q) ^ (r t) ∏_{w ∈ Q} ∏_{i = t + 1}^{t + r} (1 - q_w ^ (-i))`. Here `r`
 is the rank of `W`, `t = O.rankDiff`, so that `V` has rank `r + t`, `q_w` is the norm of `w`, and
 `Nm Q` is the product of the `q_w` over `w ∈ Q`. -/
-def DescentPair.twistFactor : ℂ :=
+def _root_.New.DescentPair.twistFactor : ℂ :=
   (∏ w : O.TwistIndex, ((O.twistPlace w).q : ℂ)) ^ (card r * O.rankDiff) *
     ∏ w : O.TwistIndex, ∏ i ∈ Icc (O.rankDiff + 1) (O.rankDiff + card r),
       (1 - ((O.twistPlace w).q : ℂ)⁻¹ ^ i)
@@ -524,14 +525,14 @@ def DescentPair.twistFactor : ℂ :=
 /-- The contribution of the chosen places to the norm of one lift: the product over the chosen
 places `w` of `∏_{i = t + 1}^{t + r} (1 - q_w ^ (-i))` divided by the order of `GL_r(k_w)`, with
 `r` the rank of `W` and `t = O.rankDiff`. -/
-def DescentPair.chosenFactor : ℂ :=
+def _root_.New.DescentPair.chosenFactor : ℂ :=
   ∏ w : O.ChosenIndex,
     (∏ i ∈ Icc (O.rankDiff + 1) (O.rankDiff + card r), (1 - ((O.chosenPlace w).q : ℂ)⁻¹ ^ i)) /
       Nat.card (GL r (ResField (O.chosenPlace w)))
 
 omit [DecidableEq n] in
 /-- The factor of the chosen places is not zero, since `q_w ^ i ≠ 1` for `i ≥ 1`. -/
-lemma DescentPair.chosenFactor_ne_zero : O.chosenFactor ≠ 0 := by
+lemma _root_.New.DescentPair.chosenFactor_ne_zero : O.chosenFactor ≠ 0 := by
   refine prod_ne_zero_iff.2 fun w _ ↦
     div_ne_zero (prod_ne_zero_iff.2 fun i hi ↦ ?_) (Nat.cast_ne_zero.2 Nat.card_pos.ne')
   rw [sub_ne_zero, inv_pow, ne_comm, Ne, inv_eq_one]
@@ -541,7 +542,7 @@ lemma DescentPair.chosenFactor_ne_zero : O.chosenFactor ≠ 0 := by
 /-- The index of the level on `V`, times the order of `∏_{w ∈ Q} GL_r(k_w)`, is the product over all
 places `w` of `M` and `Q` of the index in `GL_n(k_w)` of the group that fixes the basis vectors
 indexed by `O.incl`. -/
-lemma DescentPair.stdLevelIndex_levelGroup_mul_card :
+lemma _root_.New.DescentPair.stdLevelIndex_levelGroup_mul_card :
     stdLevelIndex O.levelGroup * Nat.card (O.TwistGL r) =
       ∏ i : O.ChosenIndex ⊕ O.TwistIndex, (MulAction.stabilizer (GL n (ResField (O.placeAt i)))
         (inclMatrix (ResField (O.placeAt i)) O.incl).col).index := by
@@ -557,7 +558,7 @@ the number of `n × r` matrices modulo `π_M Q = O.levelModulus 1`, the product 
 `t = O.rankDiff = n - r` and `f(q) = ∏_{i = t + 1}^{t + r} (1 - q ^ (-i))`, the first is
 `∏_{w ∈ M} f(q_w) / |GL_r(k_w)|` and the second is `c_Q = (Nm Q) ^ (r t) ∏_{w ∈ Q} f(q_w)`, where
 `q_w` is the norm of `w` and `k_w` its residue field. -/
-lemma DescentPair.gramFactor_div_card :
+lemma _root_.New.DescentPair.gramFactor_div_card :
     O.gramFactor / card (n × r → (O.levelModulus 1).ResidueRing) = O.chosenFactor *
       O.twistFactor := by
   -- At `w ∈ Q` the index of the parabolic times the order of `GL_r(k_w)` is the index of the group
@@ -600,7 +601,7 @@ end AdjointOfClassSum
 
 section AdjointLift
 
-open Matrix Finset Fintype SiegelWeil Rows Space DescentPair LevelPlaces Fin Function Sum AutChar
+open Matrix Finset Fintype _root_.New.SiegelWeil _root_.New.Rows _root_.New.Space _root_.New.General.Space _root_.New.DescentPair _root_.New.LevelPlaces Fin Function Sum _root_.New.AutChar
 
 attribute [local instance low] Fintype.ofFinite
 
@@ -815,19 +816,6 @@ theorem singleLift_injective (ϑ : D.TameChar) {j : D.LiftIndex} :
   rw [hy]
   exact map_zero _
 
-/-- The factor of the chosen places does not depend on the tame character. -/
-lemma chosenFactor_descentPair (ϑ ϑ' : D.TameChar) (j : ℕ) :
-    (D.descentPair ϑ j).chosenFactor = (D.descentPair ϑ' j).chosenFactor :=
-  rfl
-
-/-- The Fock polynomial of the highest vector does not depend on the tame character. -/
-lemma fockPoly_highestVector_descentPair (ϑ ϑ' : D.TameChar) (j : ℕ) :
-    (D.descentPair ϑ j).fockPoly
-      (highestVector (D.descentPair ϑ j).columnCount (D.descentPair ϑ j).paramV) =
-    (D.descentPair ϑ' j).fockPoly
-      (highestVector (D.descentPair ϑ' j).columnCount (D.descentPair ϑ' j).paramV) :=
-  rfl
-
 /-- For `1 ≤ j ≤ m` there is a constant `A ≠ 0` such that for every tame character `ϑ` the Gram form
 `⟨Θ_j x, Θ_j y⟩` of the theta lift `Θ_j = D.singleLift ϑ j` on the forms of level `J_M` on `W_j` is
 `A` times `gramFactor` times the sum over `γ` of `mc(γ)⟨x, γ y⟩ / #matrices`. Here
@@ -858,9 +846,6 @@ theorem exists_hasSum_rallisTerm_inner_singleLift (j : D.LiftIndex) :
   let term : Gf D.E D.RowIndex ⧸ localLevel D.RowIndex (D.twistModulus ϑ 1).places.conjClosureᶜ →
     ℂ :=
     cosetTerm (card (D.Y 1)) O.charV (D.twistModulus ϑ 1).places.conjClosureᶜ x.val y.val
-  -- The Fock vector of the trivial character is that of `ϑ`, which does not enter the real data.
-  -- Rewriting it first spares the unifier from comparing the two vectors by evaluating them.
-  rw [fockPoly_highestVector_descentPair D .one ϑ j] at h_rallis
   have h_gram : HasSum (fun γ ↦ C * O.blockMass * term γ) (V.petersson (L x.val) (L y.val)) :=
     (h_rallis O.charW O.charV (O.isSharp_blockDatum (.inr nonempty_modulus_places)) y.val
       (mem_levelSpace_formRep_iff.1 y.property)).right x.val
@@ -898,9 +883,8 @@ theorem exists_adjoint_singleLift_comp_eq (j : D.LiftIndex) :
   rw [LinearMap.comp_apply, LinearMap.adjoint_inner_right, LinearMap.smul_apply, inner_smul_right]
   have h_factor : (D.descentPair ϑ j).gramFactor /
       card (D.Y 1 × D.RowIndex → (D.twistModulus ϑ 1).ResidueRing) =
-      (D.descentPair .one j).chosenFactor * (D.descentPair ϑ j).twistFactor := by
-    rw [chosenFactor_descentPair D .one ϑ j]
-    exact (D.descentPair ϑ j).gramFactor_div_card
+      (D.descentPair .one j).chosenFactor * (D.descentPair ϑ j).twistFactor :=
+    (D.descentPair ϑ j).gramFactor_div_card
   refine (h_gram ϑ x y).unique
     (((D.hasSum_inner_rallisOperator ϑ j (D.spaceW j) x y).mul_left _).congr_fun fun γ ↦ ?_)
   rw [mul_assoc A (D.descentPair .one j).chosenFactor, ← h_factor, rallisTerm]
@@ -980,6 +964,6 @@ end Data
 
 end AdjointLift
 
-end New
+end New.General
 
 end

@@ -214,7 +214,7 @@ lemma traceOneAdele_mem : traceOneAdele ∈ Ô E := algebraMap_mem_Ô.mpr isInte
 /-- The finite adele `c₀` satisfies `c₀ + c̄₀ = 1`. -/
 @[simp]
 lemma traceOneAdele_add_star : traceOneAdele + star traceOneAdele = (1 : 𝔸f E) := by
-  simp [traceOneAdele, WeilData.traceOne, ← map_add, ← add_div]
+  simp [traceOneAdele, ← map_add, WeilData.traceOne_add_star]
 
 omit [WeilData E] in
 /-- Twice the finite adele `½` is `1`. -/

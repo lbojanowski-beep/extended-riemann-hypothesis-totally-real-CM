@@ -1,5 +1,6 @@
 module
 
+import New.Appendix.DiscreteSeries.Periods
 import Mathlib.Algebra.Order.Star.Real
 import Mathlib.Data.Rat.Cast.OfScientific
 import Mathlib.Dynamics.Ergodic.Action.Regular
@@ -8,9 +9,9 @@ import Mathlib.RingTheory.Coalgebra.CoassocSimps
 import Mathlib.Topology.UniformSpace.Uniformizable
 import TauCeti.Topology.Algebra.Group.Units
 import TauCeti.Topology.Instances.Matrix
-import New.Appendix.DiscreteSeries.Periods
 public import New.Appendix.DiscreteSeries.SteepParameters
 public import New.UpperBound.Objects.Parameters
+public import Lib.General.LinearAlgebra.BlockEmbeddings
 import Lib.Adelic.Unitary.RationalPoints
 import Lib.DiscreteSeries.FlenstedJensen.PsiKTypes
 import Lib.DiscreteSeries.Haar.TotalMass
@@ -62,12 +63,13 @@ Notions from other files:
 -/
 
 @[expose] public section
+open New New.Space New.Exchange New.G
 
 /-! ## Steepness of the discrete series parameters at infinite places -/
 
 section SteepParameters
 
-local grind_pattern New.Data.liftWeight_add_gap_le => D.liftWeight a τ, D.liftWeight b τ
+local grind_pattern New.General.Data.liftWeight_add_gap_le => D.liftWeight a τ, D.liftWeight b τ
 
 /-- At an infinite place `τ`, let `ν` number the indices `D.GridIndex z 0 0` of the node `(0, 0)` of
 the grid `Y` (`z = false`) or `Ỹ`, sending an index `y` to `i = ν y`. Assume its doubled parameter
@@ -77,7 +79,7 @@ entries, `i + 1 < k`; `k = D.k` is the rank of the source) and alternating on th
 `2 (D.targetParameter τ i) + z.toNat` minus twice the weight of the lowest `K`-type at `y`, and let
 `N = D.r + z.toNat` be the number of indices. Then `|L| ≤ N`. At a near entry,
 `L + N = N + min N k - 1 - 2 i - (N - k) % 2`. -/
-lemma New.Data.abs_targetParameter_sub_lowestKType_le_and_eq {P : Parameters} (D : Data P)
+lemma New.General.Data.abs_targetParameter_sub_lowestKType_le_and_eq {P : Parameters} (D : Data P)
     {z : Bool} {τ : D.Φ} {ν : D.GridIndex z 0 0 ≃ Fin (D.r + z.toNat)}
     (h_entry : ∀ x : D.GridIndex z 0 0,
       D.gridSigns z 0 0 0 x = entrySign 0 0 (ν x + 1 - D.k) ∧
@@ -126,7 +128,7 @@ other than the last. On the other `2 ϱ + 2` (and for `Ỹ^0_0` one more) indice
 number of hyperbolic planes of `Y₀`, the signs alternate and the weight decreases strictly within
 `[-3 B, -B]`, where `B = D.liftWeight 0 τ` is the weight `κ + Δ / 2` for the weight `κ` and gap
 `Δ` of the data. -/
-lemma New.Data.exists_isSteep {P : Parameters} (D : Data P) (z : Bool) :
+lemma New.General.Data.exists_isSteep {P : Parameters} (D : Data P) (z : Bool) :
     ∃ e : D.InitIndex 0 ⊕ Fin (2 * D.ϱ + 2 + z.toNat) ≃ D.GridIndex z 0 0,
       ∀ τ : D.Φ, DiscreteSeries.IsSteep (D.gridParam z 0 0 0 τ) (D.liftWeight 0 τ) e := by
   -- Number the indices by `ν`. By `two_mul_lowestKType`, `2 * lowestKType` is the doubled parameter
@@ -180,12 +182,12 @@ the identity.
 
 section DeepLevelPeriod
 
-open New MeasureTheory Matrix Space G EuclideanSpace Fintype Set Measure Subtype U Norms.L2Operator
+open New New.General MeasureTheory Matrix Space G EuclideanSpace Fintype Set Measure Subtype U Norms.L2Operator
   ComplexConjugate
 
 /-- Unfolding: the translates by the rational points `V.Γ` of an integrable function on the adelic
 group are integrable for the quotient measure, and their integrals sum to its integral. -/
-lemma New.Space.hasSum_integral_translates {E n : Type} {s : n → ℤˣ} [Field E] [CMType E]
+lemma _root_.New.Space.hasSum_integral_translates {E n : Type} {s : n → ℤˣ} [Field E] [CMType E]
     [Fintype n] [DecidableEq n] (V : Space E n s) {𝕜 : Type*} [RCLike 𝕜]
     {f : G E s → 𝕜} (hf : Integrable f) :
     (∀ δ : V.Γ, Integrable (fun h : G E s ↦ f (δ * h)) V.quotMeasure) ∧
@@ -202,7 +204,7 @@ section RealSlices
 
 /-- The product over the infinite places `w` of the conjugate of the Flensted-Jensen matrix
 coefficient `(l w).dsCoeff` of the doubled parameter `l w`, evaluated at `(α w)⁻¹ * g w * ω w`. -/
-noncomputable def New.Exchange.translatedCoeff {E : Type*} {n : Type} {s : n → ℤˣ} [Field E]
+noncomputable def New.General.Exchange.translatedCoeff {E : Type*} {n : Type} {s : n → ℤˣ} [Field E]
     [CMType E] [Fintype n] [DecidableEq n] (l : NumberField.InfinitePlace E → HCParam s)
     (α ω g : GInf E s) : ℂ :=
   ∏ w : NumberField.InfinitePlace E, conj ((l w).dsCoeff ((α w)⁻¹ * g w * ω w : USign s))
@@ -210,7 +212,7 @@ noncomputable def New.Exchange.translatedCoeff {E : Type*} {n : Type} {s : n →
 /-- The constant in the decay of the slices of `translatedCoeff l α ω`: the product over the
 infinite places `w` of `(2 (‖α w‖ ‖ω w‖)²) ^ A` and `16 ^ A` times the volume of the unit ball
 around `1` in `U(s)`. -/
-noncomputable def New.Exchange.sliceConst {E : Type*} {n : Type} {s : n → ℤˣ} [Field E]
+noncomputable def New.General.Exchange.sliceConst {E : Type*} {n : Type} {s : n → ℤˣ} [Field E]
     [CMType E] [Fintype n] [DecidableEq n] (A : ℕ) (α ω : GInf E (s ⊕ᵥ (1 : Unit → ℤˣ))) : ℝ :=
   ∏ w : NumberField.InfinitePlace E,
     (2 * (‖(α w : Matrix (n ⊕ Unit) (n ⊕ Unit) ℂ)‖ *
@@ -220,7 +222,7 @@ noncomputable def New.Exchange.sliceConst {E : Type*} {n : Type} {s : n → ℤ�
 /-- Decay of a translated matrix coefficient on `U(diag s)`: if `l` has a large gap for `2 A`, then
 the norm of `l.dsCoeff` at `α⁻¹ x ω` is at most `(2 (‖α‖ ‖ω‖)²) ^ A * (2 / ‖x‖) ^ A * ‖x‖⁻¹ ^ A`
 in the operator norm. -/
-lemma New.Exchange.norm_dsCoeff_translate_le {n : Type} {s : n → ℤˣ} [Fintype n] [DecidableEq n]
+lemma New.General.Exchange.norm_dsCoeff_translate_le {n : Type} {s : n → ℤˣ} [Fintype n] [DecidableEq n]
     [Nonempty n] {A : ℕ} {l : HCParam s} (h_gap : l.HasLargeGap (2 * A)) (α x ω : USign s) :
     ‖l.dsCoeff (α⁻¹ * x * ω : USign s)‖ ≤
       (2 * (‖(α : Matrix n n ℂ)‖ * ‖(ω : Matrix n n ℂ)‖) ^ 2) ^ A *
@@ -252,7 +254,7 @@ of the conjugates of the discrete series matrix coefficients of parameters `l w`
 `(α w)⁻¹ * g w * ω w`. Its slice `r ↦ translatedCoeff l α ω (g * inl s 1 ∘ r)` is integrable on the
 real group `GInf E s` (one copy of `U(diag s)` for each place). The integral of its norm is at most
 `sliceConst A α ω * t⁻¹ ^ A`. -/
-lemma New.Exchange.integrable_translatedCoeff_and_integral_norm_le {E : Type*} {n : Type}
+lemma New.General.Exchange.integrable_translatedCoeff_and_integral_norm_le {E : Type*} {n : Type}
     {s : n → ℤˣ} [Field E] [CMType E] [Fintype n] [DecidableEq n] {A : ℕ}
     {l : NumberField.InfinitePlace E → HCParam (s ⊕ᵥ (1 : Unit → ℤˣ))}
     (hA_sq : 8 * (card n + 1) ^ 2 < A)
@@ -301,12 +303,12 @@ end RealSlices
 
 /-- The embedding `h ↦ h ⊕ 1` of the unitary group of signs `s` in that of signs `s ⊕ 1`. Its
 image fixes the last basis vector. -/
-noncomputable def New.G.inlLine (E : Type) {n : Type} (s : n → ℤˣ) [Field E] [CMType E]
+noncomputable def _root_.New.G.inlLine (E : Type) {n : Type} (s : n → ℤˣ) [Field E] [CMType E]
     [Fintype n] [DecidableEq n] : G E s →* G E (s ⊕ᵥ (1 : Unit → ℤˣ)) :=
   sum.comp (.inl (G E s) (G E 1))
 
 /-- The block matrix `h ⊕ 1` has principal level `a` if and only if `h` has. -/
-lemma New.G.inlLine_snd_mem_principalLevel_iff {E n : Type} {s : n → ℤˣ} [Field E] [CMType E]
+lemma _root_.New.G.inlLine_snd_mem_principalLevel_iff {E n : Type} {s : n → ℤˣ} [Field E] [CMType E]
     [Fintype n] [DecidableEq n] {a : NumberField.RingOfIntegers E} (h : G E s) :
     (inlLine E s h).2 ∈ principalLevel (n ⊕ Unit) a ↔ h.2 ∈ principalLevel n a := by
   have zero_dvd (c : 𝔸f E) : ∃ y ∈ Ô E, 0 = c * y := ⟨0, by simp⟩
@@ -316,7 +318,7 @@ lemma New.G.inlLine_snd_mem_principalLevel_iff {E n : Type} {s : n → ℤˣ} [F
 /-- The rational vector `y` of `V ⊕ ⟨1⟩` is the last column of `γ`: in the coordinates at any point
 `u` it is the last column of the adelic matrix of `u⁻¹ γ (k ⊕ 1)`, for every `k`. Here `⟨1⟩` is
 the standard line `signedSpace E 1`; it needs a primitive root of unity of order `5040` in `E`. -/
-def New.Space.IsLastColumn {E n : Type} {s : n → ℤˣ} [Field E] [CMType E] [Fintype n]
+def _root_.New.Space.IsLastColumn {E n : Type} {s : n → ℤˣ} [Field E] [CMType E] [Fintype n]
     [DecidableEq n] [HasPrimitiveRoot5040 E] (V : Space E n s)
     (γ : G E (s ⊕ᵥ (1 : Unit → ℤˣ))) (y : n ⊕ Unit → E) : Prop :=
   ∀ (k : G E s) (u : G E (s ⊕ᵥ (1 : Unit → ℤˣ))),
@@ -326,7 +328,7 @@ def New.Space.IsLastColumn {E n : Type} {s : n → ℤˣ} [Field E] [CMType E] [
 /-- If `E` has a primitive root of unity of order `5040`, every rational point `γ` of `V ⊕ ⟨1⟩`
 has a last column: a rational vector whose coordinates are those of the image under `γ` of the
 last basis vector. -/
-lemma New.Space.exists_isLastColumn {E n : Type} {s : n → ℤˣ} [Field E]
+lemma _root_.New.Space.exists_isLastColumn {E n : Type} {s : n → ℤˣ} [Field E]
     [CMType E] [Fintype n] [DecidableEq n] [HasPrimitiveRoot5040 E] (V : Space E n s)
     (γ : (V.sum (signedSpace (n := Unit) E 1)).Γ) : ∃ y : n ⊕ Unit → E, V.IsLastColumn γ y := by
   obtain ⟨_, g, rfl⟩ := γ
@@ -337,11 +339,11 @@ lemma New.Space.exists_isLastColumn {E n : Type} {s : n → ℤˣ} [Field E]
     rw [sum_vecAtPoint]
     simp [funext_iff, inlLine, Space.vecAtPoint, signedSpace]
   rw [vecAtPoint_move, ← ratEmbed_mulVec_vecAtPoint, ← column_eq, mulVec_mulVec, mulVec_mulVec]
-  simp
+  simp [mul_assoc]
 
 /-- If `γ` and `γ'` have the same last column `y` (`V.IsLastColumn`), then `γ⁻¹ * γ'` lies in the
 image of `inlLine E s`. -/
-lemma New.Space.IsLastColumn.inv_mul_mem_range {E n : Type} {s : n → ℤˣ} [Field E]
+lemma _root_.New.Space.IsLastColumn.inv_mul_mem_range {E n : Type} {s : n → ℤˣ} [Field E]
     [CMType E] [Fintype n] [DecidableEq n] [HasPrimitiveRoot5040 E] {V : Space E n s}
     {γ γ' : G E (s ⊕ᵥ (1 : Unit → ℤˣ))} {y : n ⊕ Unit → E} (hγ : V.IsLastColumn γ y)
     (hγ' : V.IsLastColumn γ' y) : γ⁻¹ * γ' ∈ (inlLine E s).range := by
@@ -367,7 +369,7 @@ lemma New.Space.IsLastColumn.inv_mul_mem_range {E n : Type} {s : n → ℤˣ} [F
 `(x ⊕ 1)⁻¹ γ' (k' ⊕ 1)` have finite part of level `a ≠ 0`. If `|a| ≥ R ≥ 0` at all infinite
 places, the distance of `y` and `y'` at the point `x ⊕ 1` is at least `R` times the first minimum
 of `V` at `x`: the least length of a nonzero lattice vector there, cut off at `1`. -/
-lemma New.Space.IsLastColumn.le_norm_archCoords_sub {E n : Type} {s : n → ℤˣ} [Field E]
+lemma _root_.New.Space.IsLastColumn.le_norm_archCoords_sub {E n : Type} {s : n → ℤˣ} [Field E]
     [CMType E] [Fintype n] [DecidableEq n] [HasPrimitiveRoot5040 E]
     {V : Space E n s} {γ γ' : G E (s ⊕ᵥ (1 : Unit → ℤˣ))} {y y' : n ⊕ Unit → E}
     (hγ : V.IsLastColumn γ y) (hγ' : V.IsLastColumn γ' y') (h_ne : y ≠ y')
@@ -399,9 +401,7 @@ lemma New.Space.IsLastColumn.le_norm_archCoords_sub {E n : Type} {s : n → ℤ�
     exact h_left.symm.trans (h_entry.trans h_right)
   -- the definite summand `⟨1⟩` has no short vector, so it does not lower the first minimum
   have firstMinimum_le_sum : (V.move x).firstMinimum ≤ Zx.firstMinimum := by
-    change _ ≤ ((V.sum (signedSpace (n := Unit) E 1)).move (G.sum (x, 1))).firstMinimum
-    rw [Rows.firstMinimum_sum]
-    refine le_inf le_rfl ?_
+    refine .trans (le_inf le_rfl ?_) Rows.firstMinimum_sum.ge
     exact firstMinimum_le_one.trans (one_le_firstMinimum fun _ _ ↦ rfl)
   -- a nonzero lattice vector has norm at least `firstMinimum`; `a` stretches it by at least `R`
   calc
@@ -418,7 +418,7 @@ lemma New.Space.IsLastColumn.le_norm_archCoords_sub {E n : Type} {s : n → ℤ�
 /-- If `y` is the last column of `1` in `V ⊕ ⟨1⟩` (`hy : V.IsLastColumn 1 y`), then in the space
 moved to the point `x ⊕ 1` the length of `y` (the norm of `archCoords y`) is at most the number of
 infinite places of `E`. -/
-lemma New.Space.IsLastColumn.norm_archCoords_one_le {E n : Type} {s : n → ℤˣ} [Field E]
+lemma _root_.New.Space.IsLastColumn.norm_archCoords_one_le {E n : Type} {s : n → ℤˣ} [Field E]
     [CMType E] [Fintype n] [DecidableEq n] [HasPrimitiveRoot5040 E]
     {V : Space E n s} {y : n ⊕ Unit → E}
     (hy : V.IsLastColumn 1 y) (x : G E s) :
@@ -430,7 +430,7 @@ lemma New.Space.IsLastColumn.norm_archCoords_one_le {E n : Type} {s : n → ℤ�
 
 /-- At the point `x ⊕ 1`, the last column of `γ` has length at most the number of infinite places
 times the product of the local operator norms of `(x ⊕ 1)⁻¹ γ (k ⊕ 1)`, for every `k`. -/
-lemma New.Space.IsLastColumn.norm_archCoords_le {E n : Type} {s : n → ℤˣ} [Field E]
+lemma _root_.New.Space.IsLastColumn.norm_archCoords_le {E n : Type} {s : n → ℤˣ} [Field E]
     [CMType E] [Fintype n] [DecidableEq n] [HasPrimitiveRoot5040 E] {V : Space E n s}
     {γ : G E (s ⊕ᵥ (1 : Unit → ℤˣ))} {y : n ⊕ Unit → E} (hy : V.IsLastColumn γ y) (x k : G E s) :
     ‖((V.sum (signedSpace (n := Unit) E 1)).move (inlLine E s x)).archCoords y‖ ≤
@@ -453,7 +453,7 @@ lemma New.Space.IsLastColumn.norm_archCoords_le {E n : Type} {s : n → ℤˣ} [
 `V ⊕ ⟨1⟩` is a sum over the cosets of the rational points of `V`, embedded by
 `inlLine E s : h ↦ h ⊕ 1`. Here `C` is a set of representatives, and `W ⊆ C` contains every `σ`
 for which `p` is nonzero somewhere on `σ (G E s ⊕ 1)`, in adelic points. -/
-lemma New.Space.tsum_eq_tsum_cosets {E n : Type} {s : n → ℤˣ} [Field E]
+lemma _root_.New.Space.tsum_eq_tsum_cosets {E n : Type} {s : n → ℤˣ} [Field E]
     [CMType E] [Fintype n] [DecidableEq n] [HasPrimitiveRoot5040 E] (V : Space E n s)
     {C : Set (V.sum (signedSpace (n := Unit) E 1)).Γ}
     (hC : Subgroup.IsComplement C
@@ -483,7 +483,7 @@ lemma New.Space.tsum_eq_tsum_cosets {E n : Type} {s : n → ℤˣ} [Field E]
 /-- Unfolding of a countable family `P` of integrable functions whose `L¹` norms are summable: the
 integrals of the `P i` over the group sum to the integral over the quotient of the sum of all
 translates of all `P i` by `V.Γ`. -/
-lemma New.Space.hasSum_integral_of_summable_integral_norm {E n : Type} {s : n → ℤˣ} [Field E]
+lemma _root_.New.Space.hasSum_integral_of_summable_integral_norm {E n : Type} {s : n → ℤˣ} [Field E]
     [CMType E] [Fintype n] [DecidableEq n] (V : Space E n s) {ι : Type*} [Countable ι]
     {P : ι → G E s → ℂ} (hP_int : ∀ i : ι, Integrable (P i))
     (hP_sum : Summable fun i : ι ↦ ∫ h : G E s, ‖P i h‖) :
@@ -507,7 +507,7 @@ lemma New.Space.hasSum_integral_of_summable_integral_norm {E n : Type} {s : n �
 
 /-- The product of an integrable function on the real group and the indicator function of the level
 `a ≠ 0` is integrable on the adelic group. -/
-lemma New.Exchange.integrable_mul_indicator {E n : Type} {s : n → ℤˣ} [Field E] [CMType E]
+lemma New.General.Exchange.integrable_mul_indicator {E n : Type} {s : n → ℤˣ} [Field E] [CMType E]
     [Fintype n] [DecidableEq n] {a : NumberField.RingOfIntegers E} (ha : a ≠ 0)
     {ψ : GInf E s → ℂ} (hψ : Integrable ψ) :
     Integrable fun h : G E s ↦ ψ h.1 * indicator (principalLevel n a) 1 h.2 := by
@@ -518,7 +518,7 @@ lemma New.Exchange.integrable_mul_indicator {E n : Type} {s : n → ℤˣ} [Fiel
 
 /-- The `L¹` norm of `ψ` times the indicator function of the level `a ≠ 0` is the `L¹` norm of
 `ψ` on the real group times the volume of the level. -/
-lemma New.Exchange.integral_norm_mul_indicator {E n : Type} {s : n → ℤˣ} [Field E] [CMType E]
+lemma New.General.Exchange.integral_norm_mul_indicator {E n : Type} {s : n → ℤˣ} [Field E] [CMType E]
     [Fintype n] [DecidableEq n] {a : NumberField.RingOfIntegers E} (ha : a ≠ 0) (ψ : GInf E s → ℂ) :
     ∫ h : G E s, ‖ψ h.1 * indicator (principalLevel n a) 1 h.2‖ =
       (∫ r : GInf E s, ‖ψ r‖) * volume.real (principalLevel n a : Set (Gf E n)) := by
@@ -529,7 +529,7 @@ lemma New.Exchange.integral_norm_mul_indicator {E n : Type} {s : n → ℤˣ} [F
 /-- For `F` of level `a`, the integral of `ψ` times the indicator function of the level against the
 translate of `F` by `x` is the volume of the level times `realConv ψ F x`, the integral of
 `r ↦ ψ r * F (x * (r, 1))` over the real group (right convolution). -/
-lemma New.Exchange.integral_mul_indicator_mul_eq_smul_realConv {E n : Type} {s : n → ℤˣ} [Field E]
+lemma New.General.Exchange.integral_mul_indicator_mul_eq_smul_realConv {E n : Type} {s : n → ℤˣ} [Field E]
     [CMType E] [Fintype n] [DecidableEq n] {F : G E s → ℂ}
     {a : NumberField.RingOfIntegers E} (ha : a ≠ 0) (hF_level : HasLevel F (principalLevel n a))
     (ψ : GInf E s → ℂ) (x : G E s) :
@@ -547,14 +547,14 @@ lemma New.Exchange.integral_mul_indicator_mul_eq_smul_realConv {E n : Type} {s :
 
 /-- The kernel of a Poincaré series: the function `φ` of the real part of `g` times the indicator
 function of the level `K` at its finite part. -/
-noncomputable def New.Exchange.poincareKernel {E n : Type} {s : n → ℤˣ} [Field E] [CMType E]
+noncomputable def New.General.Exchange.poincareKernel {E n : Type} {s : n → ℤˣ} [Field E] [CMType E]
     [Fintype n] [DecidableEq n] (φ : GInf E s → ℂ) (K : Subgroup (Gf E n)) (g : G E s) : ℂ :=
   φ g.1 * indicator K 1 g.2
 
 /-- Let `E` be a CM field and let the finite part of `g` have principal level `a`. Then the kernel
 of level `a` at `g (h ⊕ 1)` is the value of `φ` at the real part of `g (h ⊕ 1)` times the indicator
 function of the level `a` at the finite part of `h`. -/
-lemma New.Exchange.poincareKernel_mul_inlLine {E n : Type} {s : n → ℤˣ} [Field E] [CMType E]
+lemma New.General.Exchange.poincareKernel_mul_inlLine {E n : Type} {s : n → ℤˣ} [Field E] [CMType E]
     [Fintype n] [DecidableEq n] (φ : GInf E (s ⊕ᵥ (1 : Unit → ℤˣ)) → ℂ)
     {a : NumberField.RingOfIntegers E} {g : G E (s ⊕ᵥ (1 : Unit → ℤˣ))}
     (hg : g.2 ∈ principalLevel (n ⊕ Unit) a) (h : G E s) :
@@ -574,7 +574,7 @@ series coefficients of parameters `l w` at `(α w)⁻¹ * g w * ω w`, and `K` i
 finite part of level `a ≠ 0`. Let `t > 0` bound below the products over the infinite places of the
 operator norms of `g (h ⊕ 1)`. Then the kernel at `g (h ⊕ 1)` is integrable in `h`. Its `L¹` norm is
 at most the volume of the principal level `a` in `Gf E n` times `sliceConst A α ω * t⁻¹ ^ A`. -/
-lemma New.Exchange.integral_norm_poincareKernel_le {E n : Type} {s : n → ℤˣ} [Field E] [CMType E]
+lemma New.General.Exchange.integral_norm_poincareKernel_le {E n : Type} {s : n → ℤˣ} [Field E] [CMType E]
     [Fintype n] [DecidableEq n] {a : NumberField.RingOfIntegers E} (ha : a ≠ 0)
     {A : ℕ} {l : NumberField.InfinitePlace E → HCParam (s ⊕ᵥ (1 : Unit → ℤˣ))}
     (hA_sq : 8 * (card n + 1) ^ 2 < A)
@@ -615,7 +615,7 @@ lemma New.Exchange.integral_norm_poincareKernel_le {E n : Type} {s : n → ℤˣ
 /-- The packing bound. Let the points `col i` of a real normed space of finite dimension at most
 `A - 2` have mutual distances at least `d²`, and let `‖col base‖ ≤ d` with `d ≥ 10`. Then the sum
 of `(d / ‖col i‖) ^ A` over `i ≠ base` converges and is at most `10 / d`. -/
-lemma New.Exchange.tsum_div_norm_pow_le_of_separated {ι X : Type*} [NormedAddCommGroup X]
+lemma New.General.Exchange.tsum_div_norm_pow_le_of_separated {ι X : Type*} [NormedAddCommGroup X]
     [NormedSpace ℝ X] [FiniteDimensional ℝ X] {col : ι → X} {base : ι} {d : ℝ} {A : ℕ}
     (hd_ten_le : 10 ≤ d) (h_sep : Pairwise fun i j : ι ↦ d ^ 2 ≤ ‖col i - col j‖)
     (h_base : ‖col base‖ ≤ d) (hA : Module.finrank ℝ X + 2 ≤ A) :
@@ -650,7 +650,7 @@ the point `x`, cut off at `1`. Let `d ≥ 10` be at least the number `f` of infi
 on the real group of `V` is integrable. The period against `F` of the series with centre `x ⊕ 1`
 differs from the volume of `principalLevel n a` times `realConv ψ F x` by at most that volume times
 `sliceConst A α ω * S * (10 / d)`. -/
-lemma New.Exchange.norm_poincare_period_sub_le {E n : Type} {s : n → ℤˣ} [Field E] [CMType E]
+lemma New.General.Exchange.norm_poincare_period_sub_le {E n : Type} {s : n → ℤˣ} [Field E] [CMType E]
     [Fintype n] [DecidableEq n] {V : Space E n s} [HasPrimitiveRoot5040 E]
     {F : G E s → ℂ} {S : ℝ} {a : NumberField.RingOfIntegers E} {R : ℝ} {A : ℕ} {d : ℝ}
     (hF : V.IsAutomorphic F) (hS : ∀ g : G E s, ‖F g‖ ≤ S) (ha : a ≠ 0)

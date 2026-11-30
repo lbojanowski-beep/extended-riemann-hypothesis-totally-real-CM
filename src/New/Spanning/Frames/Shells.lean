@@ -35,7 +35,8 @@ Contents of this file:
 
 noncomputable section
 
-namespace New.Floors
+namespace New.Tower.Floors
+open New.Floors
 
 open MeasureTheory ENNReal Fintype PlaceData Finset Place
 
@@ -82,37 +83,6 @@ lemma Gauge.IsShell.inv_height_mul_height {Γ : Gauge F} {j : ℕ} {p q : ℕ �
     {W : T.G → EuclideanSpace ℂ I} {S : Set T.G} {height : ℝ≥0∞}
     (hS : Γ.IsShell j p q W S height) : height⁻¹ * height = 1 :=
   ENNReal.inv_mul_cancel (one_pos.trans_le hS.one_le_height).ne' hS.height_ne_top
-
-/-- Let `S` be a shell of height `height`, let `e ≤ 1` and `9 * 10 ^ 7 * 𝔰.n ^ 4 + r ≤
-F.volumeExponent`. If `a` is bounded with the gain `V * g ^ F.volumeExponent` for some `g ≤ e` such
-that `g ^ (9 * 10 ^ 7 * 𝔰.n ^ 4)` pays for `height ^ (1 + 10 ^ 5 * 𝔰.n ^ 2)`, then `a` is at most
-`height⁻¹ * (V * e ^ r * Γ.loss ^ (3 * 10 ^ 8 * 𝔰.n ^ 4) * F.shellNormalization W)`. -/
-private lemma Gauge.IsShell.le_inv_height_of_exists_gain {Γ : Gauge F} {j r : ℕ}
-    {p q : ℕ → Aˣ} {W : T.G → EuclideanSpace ℂ I} {S : Set T.G} {height V e a : ℝ≥0∞}
-    (hS : Γ.IsShell j p q W S height) (he : e ≤ 1)
-    (hr : 9 * 10 ^ 7 * 𝔰.n ^ 4 + r ≤ F.volumeExponent)
-    (h_split : ∃ g : ℝ≥0∞, g ≤ e ∧
-      g ^ (9 * 10 ^ 7 * 𝔰.n ^ 4) * height ^ (1 + 10 ^ 5 * 𝔰.n ^ 2) ≤
-        Γ.loss ^ (29 * 10 ^ 7 * 𝔰.n ^ 4) ∧
-      a ≤ V * g ^ F.volumeExponent * Γ.loss ^ (2 * 10 ^ 6 * 𝔰.n ^ 3) * height ^ (10 ^ 5 * 𝔰.n ^ 2) *
-        F.shellNormalization W) :
-    a ≤ height⁻¹ * (V * e ^ r * Γ.loss ^ (3 * 10 ^ 8 * 𝔰.n ^ 4) * F.shellNormalization W) := by
-  obtain ⟨g, hg, h_pay, h_bound⟩ := h_split
-  have h_exp : g ^ F.volumeExponent ≤ g ^ (9 * 10 ^ 7 * 𝔰.n ^ 4) * e ^ r := by
-    grw [pow_le_pow_right_of_le_one' (hg.trans he) hr, pow_add, ← hg]
-  have h_scale : Γ.loss ^ (29 * 10 ^ 7 * 𝔰.n ^ 4) * Γ.loss ^ (2 * 10 ^ 6 * 𝔰.n ^ 3) ≤
-      Γ.loss ^ (3 * 10 ^ 8 * 𝔰.n ^ 4) := by
-    rw [← pow_add]
-    exact pow_le_pow_right₀ Γ.one_le_loss (by lia)
-  calc a
-      = height⁻¹ * height * a := by rw [hS.inv_height_mul_height, one_mul]
-    _ ≤ height⁻¹ * (V * e ^ r *
-          (g ^ (9 * 10 ^ 7 * 𝔰.n ^ 4) * height ^ (1 + 10 ^ 5 * 𝔰.n ^ 2) *
-            Γ.loss ^ (2 * 10 ^ 6 * 𝔰.n ^ 3)) * F.shellNormalization W) := by
-        grw [h_bound, h_exp]
-        exact le_of_eq (by ring)
-    _ ≤ height⁻¹ * (V * e ^ r * Γ.loss ^ (3 * 10 ^ 8 * 𝔰.n ^ 4) * F.shellNormalization W) := by
-        grw [h_pay, h_scale]
 
 variable [F.groupMeasure.IsHaarMeasure] {Γ : Gauge F} {j r : ℕ} {p q : ℕ → Aˣ}
   {W : T.G → EuclideanSpace ℂ I} {f : T.G → ℝ≥0∞} {e V : ℝ≥0∞}
@@ -218,25 +188,53 @@ theorem Gauge.IsShell.setLIntegral_le_inv_height {S : Set T.G} {height : ℝ≥0
   -- It suffices to find `g ≤ e` such that the integral has the bound with the gain
   -- `V * g ^ F.volumeExponent` and `g ^ (9 · 10⁷ n⁴) height ^ (1 + 10⁵ n²) ≤ Γ.loss ^ (29 · 10⁷
   -- n⁴)`.
-  refine hS.le_inv_height_of_exists_gain he hr ?_
-  let τ : ℝ≥0∞ := height⁻¹ ^ ((800 * 𝔰.n ^ 2 : ℕ) : ℝ)⁻¹
-  have hτ : τ ^ (800 * 𝔰.n ^ 2) = height⁻¹ := rpow_inv_natCast_pow (by positivity) _
-  have hτ_pay : τ ^ (9 * 10 ^ 7 * 𝔰.n ^ 4) * height ^ (1 + 10 ^ 5 * 𝔰.n ^ 2) ≤ 1 := by
-    have h_exp : 1 + 10 ^ 5 * 𝔰.n ^ 2 ≤ 112500 * 𝔰.n ^ 2 := by lia
-    rw [show 9 * 10 ^ 7 * 𝔰.n ^ 4 = 800 * 𝔰.n ^ 2 * (112500 * 𝔰.n ^ 2) by ring, pow_mul]
-    grw [pow_le_pow_right₀ hS.one_le_height h_exp, hτ, ← mul_pow, h_cancel, one_pow]
-  -- If the height is beyond `Γ.loss ^ (2400 n²)` and `τ < e`, take `g = τ`; otherwise take
-  -- `g = e`, which pays either because the height is small or because `e ≤ τ`.
-  by_cases h_remote : Γ.loss ^ (2400 * 𝔰.n ^ 2) < height ∧ τ < e
-  · refine ⟨τ, h_remote.2.le, hτ_pay.trans (one_le_pow₀ Γ.one_le_loss), ?_⟩
-    grw [lintegral_mono hf]
-    exact hS.setLIntegral_formMajorant_le hW hj hp hq h_mass hV h_remote.1 hτ
-  · refine ⟨e, le_rfl, ?_, hS.setLIntegral_le hW hj hq h_gain⟩
-    rcases not_and_or.1 h_remote with h_close | h_le
-    · grw [he, one_pow, one_mul, le_of_not_gt h_close, ← pow_mul]
+  suffices h_split : ∃ g : ℝ≥0∞, g ≤ e ∧
+      g ^ (9 * 10 ^ 7 * 𝔰.n ^ 4) * height ^ (1 + 10 ^ 5 * 𝔰.n ^ 2) ≤
+        Γ.loss ^ (29 * 10 ^ 7 * 𝔰.n ^ 4) ∧
+      F.headDensity j p q * ∫⁻ x in S, f x ∂F.groupMeasure ≤
+        V * g ^ F.volumeExponent * Γ.loss ^ (2 * 10 ^ 6 * 𝔰.n ^ 3) * height ^ (10 ^ 5 * 𝔰.n ^ 2) *
+          F.shellNormalization W by
+    obtain ⟨g, hg, h_pay, h_bound⟩ := h_split
+    have h_exp : g ^ F.volumeExponent ≤ g ^ (9 * 10 ^ 7 * 𝔰.n ^ 4) * e ^ r := by
+      grw [pow_le_pow_right_of_le_one' (hg.trans he) hr, pow_add, ← hg]
+    have h_scale : Γ.loss ^ (29 * 10 ^ 7 * 𝔰.n ^ 4) * Γ.loss ^ (2 * 10 ^ 6 * 𝔰.n ^ 3) ≤
+        Γ.loss ^ (3 * 10 ^ 8 * 𝔰.n ^ 4) := by
+      rw [← pow_add]
       exact pow_le_pow_right₀ Γ.one_le_loss (by lia)
-    · grw [le_of_not_gt h_le, hτ_pay]
-      exact one_le_pow₀ Γ.one_le_loss
+    calc F.headDensity j p q * ∫⁻ x in S, f x ∂F.groupMeasure
+        = height⁻¹ * height * (F.headDensity j p q * ∫⁻ x in S, f x ∂F.groupMeasure) := by
+          rw [h_cancel, one_mul]
+      _ ≤ height⁻¹ * (V * e ^ r *
+            (g ^ (9 * 10 ^ 7 * 𝔰.n ^ 4) * height ^ (1 + 10 ^ 5 * 𝔰.n ^ 2) *
+              Γ.loss ^ (2 * 10 ^ 6 * 𝔰.n ^ 3)) * F.shellNormalization W) := by
+          grw [h_bound, h_exp]
+          exact le_of_eq (by ring)
+      _ ≤ height⁻¹ * (V * e ^ r * Γ.loss ^ (3 * 10 ^ 8 * 𝔰.n ^ 4) * F.shellNormalization W) := by
+          grw [h_pay, h_scale]
+  obtain h_close | h_remote := le_or_gt height (Γ.loss ^ (2400 * 𝔰.n ^ 2))
+  · -- Up to the height `Γ.loss ^ (2400 n²)` take `g = e`.
+    refine ⟨e, le_rfl, ?_, hS.setLIntegral_le hW hj hq h_gain⟩
+    grw [he, one_pow, one_mul, h_close, ← pow_mul]
+    exact pow_le_pow_right₀ Γ.one_le_loss (by lia)
+  -- Beyond it take the smaller of `e` and `τ = height ^ (-1 / (800 n²))`.
+  obtain ⟨τ, hτ⟩ : ∃ τ : ℝ≥0∞, τ ^ (800 * 𝔰.n ^ 2) = height⁻¹ :=
+    ⟨height⁻¹ ^ ((800 * 𝔰.n ^ 2 : ℕ) : ℝ)⁻¹, rpow_inv_natCast_pow (by positivity) _⟩
+  refine ⟨min e τ, min_le_left e τ, ?_, ?_⟩
+  · have h_exp : 800 * 𝔰.n ^ 2 * (112500 * 𝔰.n ^ 2) = 9 * 10 ^ 7 * 𝔰.n ^ 4 := by ring
+    calc min e τ ^ (9 * 10 ^ 7 * 𝔰.n ^ 4) * height ^ (1 + 10 ^ 5 * 𝔰.n ^ 2)
+        ≤ (τ ^ (800 * 𝔰.n ^ 2)) ^ (112500 * 𝔰.n ^ 2) * height ^ (112500 * 𝔰.n ^ 2) := by
+          rw [← pow_mul, h_exp]
+          gcongr
+          · exact min_le_right e τ
+          · exact hS.one_le_height
+          · lia
+      _ = 1 := by rw [hτ, ← mul_pow, h_cancel, one_pow]
+      _ ≤ Γ.loss ^ (29 * 10 ^ 7 * 𝔰.n ^ 4) := one_le_pow₀ Γ.one_le_loss
+  · obtain h_le | h_le := le_total e τ
+    · rw [min_eq_left h_le]
+      exact hS.setLIntegral_le hW hj hq h_gain
+    · grw [min_eq_right h_le, lintegral_mono hf]
+      exact hS.setLIntegral_formMajorant_le hW hj hp hq h_mass hV h_remote hτ
 
 /-- **The sum over the shells.** Let each `S i` be a shell of height `2 ^ i` for the gauge `Γ` and
 `p`, `q`. Let the `S i` cover the support of `f`. Let `j ≤ 𝔰.ϱ`, and let `p`, `q` be heads of length
@@ -284,6 +282,6 @@ theorem Gauge.lintegral_le_of_shells {S : ℕ → Set T.G}
         rw [hB]
         ring
 
-end New.Floors
+end New.Tower.Floors
 
 end

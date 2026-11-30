@@ -1,5 +1,6 @@
 module
 
+public import TauCeti.RingTheory.MvPolynomial.JetPairing
 import Mathlib.Algebra.Order.Star.Real
 import Mathlib.Data.Rat.Cast.OfScientific
 public import New.OneLift.ComparisonOperator.DeterminantProducts
@@ -7,7 +8,7 @@ public import New.UpperBound.Kernels.JetConjugatesAndBounds
 import Lib.DiscreteSeries.Holomorphic.MaximalCompactMinors
 import Lib.GLn.SchurModule.SchurNorm
 import New.Derivatives.Vacuum.Divisibility
-import New.Derivatives.Vacuum.Scale
+import New.Derivatives.Vacuum.GeneralScale
 import New.UpperBound.Kernels.ThetaLiftGauge
 
 /-!
@@ -35,19 +36,24 @@ Notions from other files:
 * `New.modKernelStdSpace`: the theta kernel of the datum made of a function `Ψ` on matrices modulo
   `𝔪` and the Fock vector of a polynomial `Q`, for the Weil action twisted by two characters of
   `U(1)`.
-* `New.Space.jetSeries`, `MvPolynomial.jetPairing`: the Taylor series of a theta function in Fock's
-  coordinates, and the pairing `P(∂) F (0)` of a polynomial `P` with a power series `F`.
+* `New.Space.jetSeries`, `New.jet`: the Taylor series of a theta function in Fock's coordinates, and
+  the pairing `P(∂) F (0)` of a polynomial `P` with a power series `F`.
 * `New.Rows.twoSidedSubst`: the substitution `x_τ ↦ c_τᵀ x_τ g_τᵀ` on complex polynomials in the
   entries of `N × L` matrices `x_τ`.
 -/
 
 @[expose] public section
 
+open MvPolynomial (jetPairing jetPairing_eq_sum jetPairing_monomial jetPairing_mul_X
+  map_jetPairing)
+open New.Space
+
 noncomputable section
 
-namespace New.Rows
+namespace New.General.Rows
+open New New.Rows
 
-open Matrix MvPolynomial Real Fintype Finset Space Parameters RingHom NeZero
+open Matrix MvPolynomial Real Fintype Finset _root_.New.Space _root_.New.General.Space _root_.New.Parameters _root_.New.General.Parameters RingHom NeZero
 open NumberField (InfinitePlace)
 
 variable {E L N : Type} [Field E] [CMType E] [WeilData E] [Fintype L] [DecidableEq L] [Fintype N]
@@ -160,7 +166,7 @@ lemma jet_jetSeries_pairWeil_vacuumDatum {P : Parameters} {D : Data P} {d : ℕ}
       V.θ (V.integrated (Fock.polyVector _ Q) (ω (vacuumDatum _ _ 𝔪 Ψ).val)) := by
     rw [← pairWeil_integrated_fin, modKernelStdSpace, modKernel, pairTheta]
     rfl
-  simp [ω, V, h_kernel, jet_jetSeries_of_isHomogeneous _ hQ, mul_assoc, mul_left_comm s]
+  simp [ω, V, h_kernel, jet_jetSeries_of_isHomogeneous_general _ hQ, mul_assoc, mul_left_comm s]
 
 /-- Let the automorphic characters `a`, `b` of `U(1)` have exponents `ea`, `eb` at the infinite
 places and residue characters `ψ`, `ψ'`, let `𝔪` contain `q * D.M ^ 2`, let the values of `Ψ` be
@@ -207,7 +213,8 @@ lemma norm_map_eval_le_of_isHomogeneous {ι : Type*} {Q : MvPolynomial ι ℂ} {
     ‖σ (Q.eval z)‖ ≤ B * t ^ d := by
   -- Scale `z` by `u = σ⁻¹ (t⁻¹)`: this divides `σ z` by `t` and `σ (Q z)` by `t ^ d`.
   let u : ℂ := σ.symm (t : ℂ)⁻¹
-  have h_eval : Q.eval (fun i ↦ u * z i) = u ^ d * Q.eval z := hQ.eval_smul u z
+  have h_eval : Q.eval (fun i ↦ u * z i) = u ^ d * Q.eval z := by
+    simpa only [Pi.smul_def, smul_eq_mul] using hQ.eval_smul u z
   have h_scaled : ‖σ (Q.eval fun i ↦ u * z i)‖ ≤ B :=
     hB _ fun i ↦ by simpa [u, abs_of_pos ht, inv_mul_le_iff₀ ht] using hz i
   rw [h_eval] at h_scaled
@@ -256,18 +263,18 @@ lemma hasConjugateGrowth_of_isHomogeneous {P : Parameters} {D : Data P} {d : ℕ
 data `D` for the parameters `P` fix a cut-off `D.x₁` (a large integer), a rank `D.r` (a power of
 `3`), a level `D.M` and a CM field `D.E = P.E s` with `s = D.towerExp`, generated over
 `K = ℚ(√-P.d)` by a root of unity of order `P.q₁ s`; `P.Φ s` is the set of its infinite places, and
-`P.constantBound` bounds the constants that depend on `P` only. Let `L`, `N` have at most
+`P.jetExpConst` bounds the constants that depend on `P` only. Let `L`, `N` have at most
 `D.gap = 2 * D.r ^ 8` elements, let `d ≤ D.M`, and let the ideal `𝔪` of `𝓞 D.E` contain `D.M ^ 2`.
 The three factors are the cleared denominator, the number of matrices over
 `𝔪.ResidueRing = 𝓞 D.E / 𝔪`, and the exponential in `Parameters.jetSizeBound`. -/
 lemma M_pow_mul_card_mul_exp_le {P : Parameters} {D : Data P} {d : ℕ} {𝔪 : Modulus D.E}
     (hL : card L ≤ D.gap) (hN : card N ≤ D.gap) (hd : d ≤ D.M) (h𝔪 : ↑(D.M ^ 2) ∈ 𝔪.ideal) :
     ((D.M : ℝ) ^ 2) ^ (2 * Core.numInfPlaces D.E * card (N × L)) * card (N × L → 𝔪.ResidueRing) *
-        exp (P.constantBound * (P.q₁ D.towerExp * card (N × L) + 1) ^ 2 +
+        exp (P.jetExpConst * (P.q₁ D.towerExp * card (N × L) + 1) ^ 2 +
           card (P.Φ D.towerExp × N × L) * log (2 * d + 2)) ≤
       exp D.x₁ := by
   let k : ℕ := 2 * Core.numInfPlaces D.E * card (N × L)
-  let e : ℝ := P.constantBound * (P.q₁ D.towerExp * card (N × L) + 1) ^ 2 +
+  let e : ℝ := P.jetExpConst * (P.q₁ D.towerExp * card (N × L) + 1) ^ 2 +
     card (P.Φ D.towerExp × N × L) * log (2 * d + 2)
   have h_card : (card (N × L → 𝔪.ResidueRing) : ℝ) ≤ (D.M ^ 2) ^ k := by
     rw [card_fun, card_eq_nat_card (α := 𝔪.ResidueRing), pow_mul]
@@ -278,9 +285,8 @@ lemma M_pow_mul_card_mul_exp_le {P : Parameters} {D : Data P} {d : ℕ} {𝔪 : 
   have h_log : k * (2 * log D.M) + k * (2 * log D.M) + e ≤ D.x₁ := by
     simp only [k, e, card_prod]
     norm_cast
-    grw [le_abs_self P.constantBound, hd, hL, hN]
-    refine D.le_of_hasLogBound (h_exp := ?_)
-    scale_grind D
+    grw [le_abs_self P.jetExpConst, hd, hL, hN]
+    exact D.le_of_hasLogBound
   grw [h_card, h_pow, ← exp_add, ← exp_add, h_log]
 
 /-- Let `L`, `N` have at most `D.gap = 2 * D.r ^ 8` elements and let `d ≤ D.M`. Let the automorphic
@@ -317,7 +323,7 @@ lemma norm_modKernelScale_mul_modKernelStdSpace_le {P : Parameters} {D : Data P}
   have hB₀ : 0 ≤ B := (norm_nonneg _).trans (hB 0 (by simp))
   -- The coefficients of `f₀` have total size at most `card (N × L → 𝔪.ResidueRing) * A`; the free
   -- exponent is taken to be `0`, and `ha`, `hb` enter as instance arguments.
-  let e : ℝ := P.constantBound * (P.q₁ D.towerExp * card (N × L) + 1) ^ 2 +
+  let e : ℝ := P.jetExpConst * (P.q₁ D.towerExp * card (N × L) + 1) ^ 2 +
     card (P.Φ D.towerExp × N × L) * log (2 * d + 2)
   have h_jet : ‖σ J‖ ≤ card (N × L → 𝔪.ResidueRing) * A * exp e * B := by
     simpa only [jetSizeBound, add_zero] using P.norm_jet_le_of_isVacuumCombination
@@ -379,6 +385,6 @@ lemma exists_ne_zero_isModKernelScale (L N : Type) [Fintype L] [DecidableEq L] [
   ⟨modKernelScale L N D d, modKernelScale_ne_zero L N D d,
     norm_modKernelScale_mul_modKernelStdSpace_le_one, norm_modKernelScale_mul_modKernelStdSpace_le⟩
 
-end New.Rows
+end New.General.Rows
 
 end

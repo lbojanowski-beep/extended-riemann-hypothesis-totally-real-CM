@@ -2,6 +2,7 @@ module
 
 import Mathlib.Data.Rat.Cast.OfScientific
 import Mathlib.RingTheory.Coalgebra.CoassocSimps
+public import New.Reduction.AvgComparison
 public import New.Reduction.IntegralTargetForms
 public import New.Determinant.AuxiliaryForms.Turns
 public import New.Reduction.PrimeSums
@@ -34,16 +35,17 @@ Notions from other files:
 * `D.chainDeterminant ξ` is `Z(ξ) = det (Θ_ξ* Θ_ξ)`, and `D.liftDeterminant ξ j` is `Z_j(ξ ^ j)`,
   the same determinant for the `j`-th single lift.
 * `HeightLe y c`: the family `y` of complex numbers, one for each pair `ι` of a prime `l` and an
-  isomorphism `ℂ ≃ ℚ̄_l` (`PrimePadicIso`), has height at most `c`. Both are Tau Ceti's.
+  isomorphism `ℂ ≃ ℚ̄_l` (`PrimePadicIso`), has height at most `c`.
 * `D.HasSmallRatios θ`: the `m`-fold twists `ξ_ι = θ ι` have `Nm Q(ξ_ι)` prime to the prime of `ι`
   and inverse ratios of Hecke values of height at most `x₁`.
 -/
 
 @[expose] public section
 
-namespace New.Data
+namespace New.General.Data
+open New
 
-open Submodule Module Real Finset Matrix LevelPlaces.LevelForm LinearMap
+open Submodule Module Real Finset Matrix _root_.New.LevelPlaces.LevelForm LinearMap
 
 variable {P : Parameters} {D : Data P}
 
@@ -146,13 +148,13 @@ lemma mul_completion_cost_le {n n' : ℕ} (hn : (1 - 4 / D.b ^ 2) * D.targetDim 
 /-! ### The inverse ratio -/
 
 variable (D) in
-/-- **Single lifts at good twists.** There is a family of `m`-fold twists `ξ_ι = θ ι`, one for each
-prime `l` and `ι : ℂ ≃ ℚ̄_l`, with small ratios such that for `1 ≤ j ≤ m` the family
-`Z_j(1) / Z_j(ξ_ι ^ j)` has height at most `d (f a log⁴ b / m - k D.directionAmount)`. -/
-theorem exists_hasSmallRatios_heightLe_liftDeterminant_div :
+/-- **Single lifts at good twists (averaged height).** There is a family of `m`-fold twists
+`ξ_ι = θ ι` with small ratios such that for `1 ≤ j ≤ m` the family
+`Z_j(1) / Z_j(ξ_ι ^ j)` has averaged height at most `d (f a log⁴ b / m - k D.directionAmount)`. -/
+theorem exists_hasSmallRatios_avgHeightLe_liftDeterminant_div :
     ∃ θ : PrimePadicIso → D.MFoldTwist, D.HasSmallRatios θ ∧ ∀ j ∈ Icc 1 D.m,
-      HeightLe (fun ι : PrimePadicIso ↦ D.liftDeterminant 1 j / D.liftDeterminant (θ ι) j)
-        (D.targetDim * (D.f * D.a * D.logB ^ 4 / D.m - D.k * D.directionAmount)) := by
+      AvgHeightLe (D.targetDim * (D.f * D.a * D.logB ^ 4 / D.m - D.k * D.directionAmount))
+        fun ι : PrimePadicIso ↦ D.liftDeterminant 1 j / D.liftDeterminant (θ ι) j := by
   -- Every regular family serves.
   obtain ⟨θ, hθ⟩ := exists_isRegularFamily D
   refine ⟨θ, hθ.toHasSmallRatios, fun j hj ↦ ?_⟩
@@ -161,17 +163,10 @@ theorem exists_hasSmallRatios_heightLe_liftDeterminant_div :
     rw [denominatorBudget, errorUnit]
     field_simp
   rw [← h_budget, ← mul_sub]
-  exact heightLe_liftDeterminant_ratio hθ ⟨j, mem_Icc.1 hj⟩
+  exact avgHeightLe_liftDeterminant_ratio hθ ⟨j, mem_Icc.1 hj⟩
 
 variable (D) in
-/-- The inverted factorisation of the Gram determinant `D.chainDeterminant ϑ` of the lift `D.Θ ϑ`:
-for an integer `e` independent of the `m`-fold twist `ϑ`, the quotient
-`D.chainDeterminant 1 / D.chainDeterminant ϑ` is the product of the same quotients for the Gram
-determinants `D.liftDeterminant` of the single lifts, times the `D.targetDim`-th power of the
-inverse of a scalar. The scalar is the norm `ϑ.normQ` of the modulus of `ϑ` to the power `e / 2`,
-times the numbers `D.quotientRatio i j ϑ` for `1 ≤ i < j ≤ m`, each the product of `D.t` ratios of
-Hecke L-values of the character `D.untwistedLiftChar j / D.untwistedLiftChar i` at `ϑ ^ (j - i)`;
-the characters `D.untwistedLiftChar j` of `U(1)(𝔸)` are those of the lifts at the trivial twist. -/
+/-- The inverted factorisation of the Gram determinant `D.chainDeterminant ϑ` of the lift `D.Θ ϑ`. -/
 lemma exists_chainDeterminant_one_div_eq :
     ∃ e : ℤ, ∀ ϑ : D.MFoldTwist,
       D.chainDeterminant 1 / D.chainDeterminant ϑ =
@@ -184,20 +179,16 @@ lemma exists_chainDeterminant_one_div_eq :
   rw [← inv_div, h_ratio, mul_inv, inv_pow, ← prod_inv_distrib]
   simp only [inv_div]
 
-/-- **The inverse ratio.** Let the family of `m`-fold twists `ξ_ι = θ ι`, one for each
-`ι : ℂ ≃ ℚ̄_l`, have small ratios, and suppose that for `1 ≤ j ≤ m` the family
-`D.liftDeterminant 1 j / D.liftDeterminant ξ_ι j` of quotients of Gram determinants of the `j`-th
-single lift has height at most `d (f a log⁴ b / m - k D.directionAmount)`. Then the family
-`Z(1) / Z(ξ_ι)` has height at most `d (b + f a log⁴ b - D.mainAmount)`, where
-`D.mainAmount = m k D.directionAmount`. -/
-lemma heightLe_chainDeterminant_one_div {θ : PrimePadicIso → D.MFoldTwist} (hθ : D.HasSmallRatios θ)
+/-- **The inverse ratio (averaged height).** Given small ratios and averaged single-lift bounds,
+`Z(1) / Z(ξ_ι)` has averaged height at most `d (b + f a log⁴ b - D.mainAmount)`. -/
+lemma avgHeightLe_chainDeterminant_one_div {θ : PrimePadicIso → D.MFoldTwist}
+    (hθ : D.HasSmallRatios θ)
     (h_single : ∀ j ∈ Icc 1 D.m,
-      HeightLe (fun ι : PrimePadicIso ↦ D.liftDeterminant 1 j / D.liftDeterminant (θ ι) j)
-        (D.targetDim * (D.f * D.a * D.logB ^ 4 / D.m - D.k * D.directionAmount))) :
-    HeightLe
-      (fun ι : PrimePadicIso ↦ D.chainDeterminant (1 : D.MFoldTwist) / D.chainDeterminant (θ ι))
-      (D.targetDim * (D.b + D.f * D.a * D.logB ^ 4 - D.mainAmount)) := by
-  -- Add the heights of the factors of `Z(1) / Z(ξ_ι)`.
+      AvgHeightLe (D.targetDim * (D.f * D.a * D.logB ^ 4 / D.m - D.k * D.directionAmount))
+        fun ι : PrimePadicIso ↦ D.liftDeterminant 1 j / D.liftDeterminant (θ ι) j) :
+    AvgHeightLe (D.targetDim * (D.b + D.f * D.a * D.logB ^ 4 - D.mainAmount))
+      fun ι : PrimePadicIso ↦ D.chainDeterminant (1 : D.MFoldTwist) / D.chainDeterminant (θ ι) := by
+  -- Add the averaged heights of the factors of `Z(1) / Z(ξ_ι)`.
   obtain ⟨e, h_factor⟩ := D.exists_chainDeterminant_one_div_eq
   let scalar (ϑ : D.MFoldTwist) : ℝ := (ϑ.normQ : ℝ) ^ (e / 2 : ℝ) *
     ∏ i ∈ Ioc 0 D.m, ∏ j ∈ Ioc i D.m, D.quotientRatio i j ϑ
@@ -207,85 +198,53 @@ lemma heightLe_chainDeterminant_one_div {θ : PrimePadicIso → D.MFoldTwist} (h
     have h_cost : D.m * D.m * (D.t * D.x₁) ≤ D.b := D.le_of_hasLogBound
     exact (hθ.heightLe_inv_rpow_mul_prod_quotientRatio e).mono h_cost fun _ ↦ le_rfl
   -- The `m` bounds for the single lifts add up, as `m k D.directionAmount = D.mainAmount`.
-  have h_lifts : HeightLe
-      (∏ j ∈ Icc 1 D.m, fun ι : PrimePadicIso ↦ D.liftDeterminant 1 j / D.liftDeterminant (θ ι) j)
-      (D.targetDim * (D.f * D.a * D.logB ^ 4 - D.mainAmount)) := by
+  have h_lifts : AvgHeightLe (D.targetDim * (D.f * D.a * D.logB ^ 4 - D.mainAmount))
+      (∏ j ∈ Icc 1 D.m, fun ι : PrimePadicIso ↦
+        D.liftDeterminant 1 j / D.liftDeterminant (θ ι) j) := by
     have hm : (D.m : ℝ) ≠ 0 := (HasLogBound.pos D).ne'
-    refine (TauCeti.PrimePadicIso.HeightLe.prod h_single).mono (le_of_eq ?_) fun _ ↦ le_rfl
+    refine (AvgHeightLe.prod h_single).mono (le_of_eq ?_) fun _ ↦ le_rfl
     rw [sum_const, Nat.card_Icc, add_tsub_cancel_right, nsmul_eq_mul, mainAmount]
     field_simp
-  refine ((h_scalar.pow D.targetDim).mul h_lifts).mono (le_of_eq (by ring)) fun ι ↦ le_of_eq ?_
+  refine ((h_scalar.toAvgHeightLe.pow D.targetDim).mul h_lifts).mono (le_of_eq (by ring))
+      fun ι ↦ le_of_eq ?_
   rw [h_factor, Pi.mul_apply, Pi.pow_apply, Finset.prod_apply]
 
-/-! ### The lower bound -/
+/-! ### The averaged lower bound (`(C)^av`) -/
 
-/-- The covolume bound with the cost of each of the `d - n` auxiliary forms made explicit.
-Here `d = D.targetDim`, and every independent family with index at most `δ` and covolume at most
-`c` can be completed using forms of cost at most `2 x₁² b² + b` each. -/
-theorem integral_forms_long_with_completion_cost {n : ℕ} {y : Fin n → D.targetForms} {δ c : ℝ}
-    (hy : LinearIndependent ℂ y)
-    (hδ : D.targetLattice.IndexLe y δ) (hc : D.targetLattice.CovolumeLe y c) :
-    D.targetDim * (D.mainAmount - D.f * D.a * D.logB ^ 4 - D.b) ≤
-      c + 2 * δ + ((D.targetDim : ℝ) - n) * (2 * D.x₁ ^ 2 * D.b ^ 2 + D.b) := by
-  -- Choose local twists and complete `y` to a basis with auxiliary forms `z`. The number of
-  -- added vectors is the codimension, which is the multiplier of the completion cost.
-  obtain ⟨θ, h_small_ratios, h_single_lift_heights⟩ :=
-    D.exists_hasSmallRatios_heightLe_liftDeterminant_div
-  obtain ⟨e, γ, hγ_ne, -, hγ_norm, h_auxiliary_span⟩ := D.exists_span_isAuxiliaryForm_eq_top
-  obtain ⟨n', z, hz, h_completed_indep, h_completed_card⟩ :=
-    exists_extend_basis_of_span_eq_top hy h_auxiliary_span
-  have hz_aux (i : Fin n') : D.IsAuxiliaryForm γ (z i) := hz i
-  have hz_int (i : Fin n') (ι : PrimePadicIso) (ϑ : D.MFoldTwist)
-      (hϑ : Nat.Coprime ι.prime ϑ.normQ) : γ ϑ • D.Θ ϑ (z i) ∈ integralForms ι.place :=
-    (hz_aux i).smul_lift_mem_integralForms ι ϑ hϑ
-  have hz_short (i : Fin n') (σ : ℂ ≃+* ℂ) :
-      D.targetLattice.normSqAt (z i) σ ≤ exp (2 * D.x₁ ^ 2 * D.b ^ 2) :=
-    (normSqAt_targetLattice (z i) σ).trans_le ((hz_aux i).normSqAt_lift_le σ)
-  -- `|γ| ^ (-2)` is a power of `Nm Q` times `2 m² t` inverse ratios of Hecke values.
-  have h_auxiliary_scalar_height :
-      HeightLe (fun ι : PrimePadicIso ↦ ((‖γ (θ ι)‖ : ℂ) ^ 2)⁻¹) D.b := by
-    have h_cost : 2 * (D.m * D.m * (D.t * D.x₁)) ≤ D.b := D.le_of_hasLogBound
-    refine ((h_small_ratios.heightLe_inv_rpow_mul_prod_turnRatio e).pow 2).mono (mod_cast h_cost)
-      fun ι ↦ le_of_eq ?_
-    rw [hγ_norm, Pi.pow_apply, inv_pow]
-  have h_chain_ratio_height : HeightLe
-      (fun ι : PrimePadicIso ↦ D.targetLattice.volume 1 / D.targetLattice.volume (θ ι))
-      (D.targetDim * (D.b + D.f * D.a * D.logB ^ 4 - D.mainAmount)) :=
-    heightLe_chainDeterminant_one_div h_small_ratios h_single_lift_heights
-  -- Compare the Gram determinants for the local twists with the untwisted determinant.
-  -- The product formula gives one inequality, including the cost of the completion.
-  have h_product_formula : 0 ≤ c + 2 * δ + n' * (2 * D.x₁ ^ 2 * D.b ^ 2 + D.b) +
-      D.targetDim * (D.b + D.f * D.a * D.logB ^ 4 - D.mainAmount) :=
-    TwistedLattice.covolume_add_index_nonneg (injective_lift_targetLattice 1) h_completed_indep
-      h_completed_card h_small_ratios.coprime
-      (fun ι ↦ TwistedLattice.volume_ne_zero (injective_lift_targetLattice (θ ι)))
-      hc hδ (γ := fun ι ↦ γ (θ ι)) (fun ι ↦ hγ_ne (θ ι))
-      (fun ι i ↦ hz_int i ι (θ ι) (h_small_ratios.coprime ι))
-      (fun ι i ↦ hz_int i ι.conj (θ ι) (h_small_ratios.coprime ι))
-      hz_short h_auxiliary_scalar_height h_chain_ratio_height
-  have h_dim : (D.targetDim : ℝ) = n + n' := mod_cast h_completed_card
-  have h_missing_dimension : (n' : ℝ) = D.targetDim - n := by linarith
-  rw [h_missing_dimension] at h_product_formula
-  linarith
-
-/-- **Theorem C: integral forms are long.** Let `y_1, …, y_n` be independent target forms with
-`n ≥ (1 - 4 / b²) d`. Suppose that `y` has index at most `δ`: there are `δ_l ≥ 0` with
-`∑ δ_l log l ≤ δ` such that for each `ι` an `ι`-integral matrix, with determinant of valuation at
-most `δ_l`, takes `y` to forms integral at `ι`. Suppose that `y` has covolume at most `c`: the Gram
-determinant of every conjugate of the untwisted lift `D.Θ 1 y` is at most `exp c` in absolute value.
-Then `c + 2 δ ≥ d (D.mainAmount - 3 f a log⁴ b)`. -/
-theorem integral_forms_long {n : ℕ} {y : Fin n → D.targetForms} {δ c : ℝ}
+/-- **Theorem C (averaged): integral forms are long.** Derived via `New.avg_long_forms`
+(`H1` Proposition 5.2) from the averaged inverse-volume height bound
+`avgHeightLe_chainDeterminant_one_div`. -/
+theorem integral_forms_long_avg {n : ℕ} {y : Fin n → D.targetForms}
+    {k : IntermediateField ℚ ℂ} [FiniteDimensional ℚ k] {c : (k →ₐ[ℚ] ℂ) → ℝ} {δ : ℝ}
     (hy : LinearIndependent ℂ y) (hn : (1 - 4 / D.b ^ 2) * D.targetDim ≤ n)
-    (hδ : D.targetLattice.IndexLe y δ) (hc : D.targetLattice.CovolumeLe y c) :
-    D.targetDim * (D.mainAmount - 3 * (D.f * D.a * D.logB ^ 4)) ≤ c + 2 * δ := by
-  have h_long := integral_forms_long_with_completion_cost hy hδ hc
+    (hc : D.targetLattice.CovFn y k c) (hδ : D.targetLattice.AvgIndexLe y δ) :
+    D.targetDim * (D.mainAmount - 3 * (D.f * D.a * D.logB ^ 4)) ≤ avgOver k c + 2 * δ := by
+  obtain ⟨θ, h_small_ratios, h_single_lift_heights⟩ :=
+    D.exists_hasSmallRatios_avgHeightLe_liftDeterminant_div
+  obtain ⟨e, γ, hγ_ne, -, hγ_norm, h_auxiliary_span⟩ := D.exists_span_isAuxiliaryForm_eq_top
+  have h_aux_scalar_height :
+      AvgHeightLe D.b fun ι : PrimePadicIso ↦ ((‖γ (θ ι)‖ : ℂ) ^ 2)⁻¹ := by
+    have h_cost : 2 * (D.m * D.m * (D.t * D.x₁)) ≤ D.b := D.le_of_hasLogBound
+    refine (((h_small_ratios.heightLe_inv_rpow_mul_prod_turnRatio e).pow 2).mono
+      (mod_cast h_cost) fun ι ↦ le_of_eq ?_).toAvgHeightLe
+    rw [hγ_norm, Pi.pow_apply, inv_pow]
+  have h_chain_ratio_height :
+      AvgHeightLe (D.targetDim * (D.b + D.f * D.a * D.logB ^ 4 - D.mainAmount))
+        fun ι : PrimePadicIso ↦ D.targetLattice.volume 1 / D.targetLattice.volume (θ ι) :=
+    avgHeightLe_chainDeterminant_one_div h_small_ratios h_single_lift_heights
   have h_rank : n ≤ D.targetDim := by simpa using hy.fintype_card_le_finrank
   have h_card : D.targetDim = n + (D.targetDim - n) := by omega
-  have h_completion := mul_completion_cost_le hn h_card
-  rw [Nat.cast_sub h_rank] at h_completion
-  -- The two terms `d b` are absorbed in the error.
-  have h_b_le_error : D.targetDim * D.b ≤ D.targetDim * (D.f * D.a * D.logB ^ 4) :=
-    mul_le_mul_of_nonneg_left D.le_of_hasLogBound D.targetDim.cast_nonneg
-  linarith
+  have h_completion :
+      ((D.targetDim : ℝ) - n) * (2 * D.x₁ ^ 2 * D.b ^ 2 + D.b) ≤ D.targetDim * D.b := by
+    have h := mul_completion_cost_le hn h_card
+    rwa [Nat.cast_sub h_rank] at h
+  exact avg_long_forms (L := D.targetLattice) (injective_lift_targetLattice 1)
+    h_small_ratios.coprime
+    (fun ι ↦ TwistedLattice.volume_ne_zero (injective_lift_targetLattice (θ ι)))
+    h_auxiliary_span (fun ι ↦ hγ_ne (θ ι))
+    (fun z hz ι ↦ hz.smul_lift_mem_integralForms ι (θ ι) (h_small_ratios.coprime ι))
+    (fun z hz ι ↦ hz.smul_lift_mem_integralForms ι.conj (θ ι) (h_small_ratios.coprime ι))
+    (fun z hz σ ↦ (normSqAt_targetLattice z σ).trans_le (hz.normSqAt_lift_le σ))
+    h_aux_scalar_height h_chain_ratio_height hy hc hδ h_completion D.le_of_hasLogBound
 
-end New.Data
+end New.General.Data

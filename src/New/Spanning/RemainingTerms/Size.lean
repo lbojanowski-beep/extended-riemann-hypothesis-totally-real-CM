@@ -76,7 +76,8 @@ section SecondMoment
 
 open MeasureTheory ENNReal Finset
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 
 variable {E : Type} [Field E] [CMType E] {𝔰 : Shape} {V : Type*}
   {S : Filling E 𝔰} [NormedAddCommGroup V]
@@ -219,7 +220,7 @@ lemma secondMoment_sub_cut_le [HasPrimitiveRoot5040 E] [S.IsAdmissible]
         sourceDim, ← Nat.card_pos.succ_le, ← le_mul_of_one_le_right' NeZero.one_le]
       simp [hη, field]
 
-end New.Filling
+end New.Tower.Filling
 
 end SecondMoment
 
@@ -235,7 +236,8 @@ section SizeOfBlocks
 
 open DoubleCoset MeasureTheory Matrix Finset Set ENNReal
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 
 variable {E : Type} [Field E] [CMType E] {𝔰 : Shape} {S : Filling E 𝔰} {T : Set (S.G E)}
 
@@ -345,13 +347,12 @@ theorem enorm_integral_besselKernel_le {γ : S.G E} (h_near : S.IsNear γ)
   have h_kernel (σ : FullOrCut) (y : NumberField.InfinitePlace E → 𝔰.G₁) :
       S.besselKernel σ γ y = BesselSystem.pairKernel S.besselSystem σ (S.ratToInf γ) y := by
     ext
-    simp [besselKernel, besselFn, BesselSystem.pairKernel, BesselSystem.piKernel,
-      prod_mul_distrib]
+    simp [besselKernel, besselFn, BesselSystem.pairKernel, prod_mul_distrib]
   have h_pos (v : NumberField.InfinitePlace E) :
       0 < RealPlace.gramDiscReal (realFrameGram (S.ratToInf γ v)) := by
     simp [gramDiscReal_realFrameGram_ratToInf, prod_pos, h_disc]
   have h_radius (_ : NumberField.InfinitePlace E) : S.b ^ (6 * 𝔰.n + 2) ≤ S.frameBoxRadius :=
-    pow_right_mono₀ S.one_le_b (by linarith [S.ten_pow_five_le_varrho])
+    pow_right_mono₀ S.one_le_b (by nlinarith [S.ten_pow_five_le_varrho])
   -- Apply the bound for one pairing to the weight `φ`, which is `ω` with complex values.
   let φ (z : NumberField.InfinitePlace E → 𝔰.G₁) : ℂ := (ω z).toReal
   have φ_meas : Measurable φ := by fun_prop
@@ -416,17 +417,90 @@ lemma exists_isNearRepresentative_of_besselKernel_ne_zero [HasPrimitiveRoot5040 
   exact ((DoubleCoset.eq ..).2 ⟨a, ha, u⁻¹ * b, mul_mem (inv_mem hu) hb_unip, by group⟩).symm
 
 omit [S.IsAdmissible] in
-/-- The element `𝗀(γ) = |D_{ϱ+1}|² - N² |D_ϱ|²` (`termDisc γ`), formed from the last two leading
-minors of the matrix of frame products, is an algebraic integer for a rational `γ` in
-`S.termsOver c s c'`. -/
-lemma isIntegral_termDisc {c c' : S.Classes} {s : S.ResidueGL} {γ : S.G E}
-    (hγ : γ ∈ S.termsOver c s c') : IsIntegral ℤ (S.termDisc γ) := by
-  have h_entries : ∀ i k, IsIntegral ℤ (S.frameProducts γ i k) := isIntegral_frameProducts hγ
-  have h_det : IsIntegral ℤ (S.frameProducts γ).det := IsIntegral.det h_entries
-  have h_minor : IsIntegral ℤ (leadingMinor (S.frameProducts γ) 𝔰.top.castSucc) :=
-    IsIntegral.det fun i k ↦ h_entries _ _
-  exact (h_det.mul (map_isIntegral_int (starRingEnd E) h_det)).sub
-    (((isIntegral_natCast ..).pow 2).mul (h_minor.mul (map_isIntegral_int (starRingEnd E) h_minor)))
+/-- For a rational `γ` in `S.termsOver c s c'`, rescaling `S.termDisc γ` by
+`u_f ^ (4 * ∑_{a < ϱ} (ϱ - a))` lands in the integral finite adeles `Ô E`. -/
+lemma uFin_pow_mul_termDisc_mem_Ô {c c' : S.Classes} {s : S.ResidueGL} {γ : S.G E}
+    (hγ : γ ∈ S.termsOver c s c') :
+    S.uFin.val ^ (4 * ∑ a ∈ Finset.range 𝔰.ϱ, (𝔰.ϱ - a)) *
+        algebraMap E (𝔸f E) (S.termDisc γ) ∈ Ô E := by
+  let M : Matrix (Fin (𝔰.ϱ + 1)) (Fin (𝔰.ϱ + 1)) (𝔸f E) :=
+    (S.latticeMiddle (𝔸f E)).frameGram (S.translateByClassReps c c' γ)
+  have hM_int : IsIntMatrix (Ô E) M := by
+    have hk_int : IsIntMatrix (Ô E) (S.translateByClassReps c c' γ).val.val :=
+      termsOver.isIntMatrix_translateByClassReps hγ
+    have h1_int : IsIntMatrix (Ô E) (frameImage (1 : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E))) := by
+      intro i j
+      simp only [frameImage, Matrix.submatrix_apply, id_eq, Matrix.one_apply]
+      split_ifs
+      · exact one_mem (Ô E)
+      · exact zero_mem (Ô E)
+    have h1_star :
+        IsIntMatrix (Ô E) (frameImage (1 : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E)))ᴴ :=
+      fun i j ↦ star_mem_Ô (h1_int j i)
+    have h_s_int : IsIntMatrix (Ô E) (S.latticeMiddle (𝔸f E)).splitGram :=
+      S.isUnimodular_latticeMiddle.splitGram.isIntMatrix
+    have h_fr_int : IsIntMatrix (Ô E) (frameImage (S.translateByClassReps c c' γ).val.val) :=
+      fun i j ↦ hk_int i (𝔰.besselFrame j)
+    change IsIntMatrix (Ô E) ((S.latticeMiddle (𝔸f E)).frameGram (S.translateByClassReps c c' γ))
+    rw [frameGram_eq_frameImage]
+    exact h1_star.mul (h_s_int.mul h_fr_int)
+  let S₁ : ℕ := ∑ a ∈ Finset.range 𝔰.ϱ, (𝔰.ϱ - a)
+  let d : Fin (𝔰.ϱ + 1) → 𝔸f E := fun a ↦ S.uFin.val ^ (𝔰.ϱ - a.val)
+  have hM_eq : M = Matrix.diagonal d * finAdeleMatrix (S.frameProducts γ) * Matrix.diagonal d :=
+    frameGram_translateByClassReps
+  have hd_prod : ∏ a : Fin (𝔰.ϱ + 1), d a = S.uFin.val ^ S₁ := by
+    simp only [d, prod_pow_eq_pow_sum, S₁]
+    congr 1
+    rw [Fin.sum_univ_castSucc, ← Fin.sum_univ_eq_sum_range]
+    simp
+  have h_det_eq : M.det =
+      S.uFin.val ^ (2 * S₁) * algebraMap E (𝔸f E) (S.frameProducts γ).det := by
+    have h_map : (finAdeleMatrix (S.frameProducts γ)).det =
+        algebraMap E (𝔸f E) (S.frameProducts γ).det :=
+      (RingHom.map_det (algebraMap E (𝔸f E)) (S.frameProducts γ)).symm
+    rw [hM_eq, Matrix.det_mul, Matrix.det_mul, Matrix.det_diagonal, hd_prod, h_map]
+    ring
+  have h_minor_eq : leadingMinor M 𝔰.top.castSucc =
+      S.uFin.val ^ (2 * S₁) *
+        algebraMap E (𝔸f E) (leadingMinor (S.frameProducts γ) 𝔰.top.castSucc) := by
+    have h_sub : leadingMinor M 𝔰.top.castSucc =
+        (Matrix.diagonal (fun a : Fin 𝔰.ϱ ↦ d a.castSucc) *
+          (finAdeleMatrix (S.frameProducts γ)).submatrix Fin.castSucc Fin.castSucc *
+          Matrix.diagonal (fun a : Fin 𝔰.ϱ ↦ d a.castSucc)).det := by
+      simp only [leadingMinor]
+      congr 1
+      refine Matrix.ext fun a b ↦ ?_
+      simp only [Matrix.submatrix_apply, hM_eq, Matrix.mul_diagonal, Matrix.diagonal_mul,
+        show ∀ x : Fin 𝔰.ϱ, Fin.castLE 𝔰.top.castSucc.is_le x = x.castSucc from
+          fun _ ↦ Fin.ext rfl]
+    have hd_sub : ∏ a : Fin 𝔰.ϱ, d a.castSucc = S.uFin.val ^ S₁ := by
+      simp only [d, prod_pow_eq_pow_sum, S₁, Fin.val_castSucc, ← Fin.sum_univ_eq_sum_range]
+    have h_map : ((finAdeleMatrix (S.frameProducts γ)).submatrix Fin.castSucc Fin.castSucc).det =
+        algebraMap E (𝔸f E) (leadingMinor (S.frameProducts γ) 𝔰.top.castSucc) :=
+      (RingHom.map_det (algebraMap E (𝔸f E))
+        ((S.frameProducts γ).submatrix Fin.castSucc Fin.castSucc)).symm
+    rw [h_sub, Matrix.det_mul, Matrix.det_mul, Matrix.det_diagonal, hd_sub, h_map]
+    ring
+  have h_det_mem : M.det ∈ Ô E := hM_int.det_mem
+  have h_minor_mem : leadingMinor M 𝔰.top.castSucc ∈ Ô E :=
+    IsIntMatrix.det_mem fun a b ↦ hM_int _ _
+  have h_disc_mem : M.det * star M.det -
+      ((S.N : 𝔸f E) ^ 2) *
+        (leadingMinor M 𝔰.top.castSucc * star (leadingMinor M 𝔰.top.castSucc)) ∈ Ô E :=
+    sub_mem (mul_mem h_det_mem (star_mem_Ô h_det_mem))
+      (mul_mem (pow_mem (natCast_mem (Ô E) S.N) 2)
+        (mul_mem h_minor_mem (star_mem_Ô h_minor_mem)))
+  have h_star_af (x : E) : star (algebraMap E (𝔸f E) x) = algebraMap E (𝔸f E) (star x) :=
+    (congrFun₂ (finAdeleMatrix_conjTranspose (Matrix.diagonal fun _ : Unit ↦ x)) () ()).symm
+  have h_eq_disc : M.det * star M.det -
+      ((S.N : 𝔸f E) ^ 2) *
+        (leadingMinor M 𝔰.top.castSucc * star (leadingMinor M 𝔰.top.castSucc)) =
+      S.uFin.val ^ (4 * S₁) * algebraMap E (𝔸f E) (S.termDisc γ) := by
+    rw [h_det_eq, h_minor_eq, star_mul', star_pow, S.star_uFin, h_star_af,
+      star_mul', star_pow, S.star_uFin, h_star_af]
+    simp only [termDisc, frameDisc, map_sub, map_mul, map_pow, map_natCast, leadingMinor]
+    ring
+  rwa [h_eq_disc] at h_disc_mem
 
 /-- If no element `δ` of the double coset `U⁰_c γ U_c'` is near and the chosen element of
 `U⁰_c δ U⁰_c'` (`IsNearRepresentative`), then the cut Bessel kernel of `γ` is zero at every reduced
@@ -538,8 +612,23 @@ lemma enorm_amplitudeSum_le_orbitBound_top (hT : S.IsStable T)
     have hν : 0 < S.unipotentCovolume := S.unipotentCovolume_pos
     obtain ⟨h_near, -⟩ := h_nearRep
     set ε : ℝ := S.unipotentCovolume * S.orbitBound ⊤ (S.termDiscNorm γ) / 2 with h_eps
-    have h_one_le : 1 ≤ S.termDiscNorm γ :=
-      one_le_prod_norm_Φ (isIntegral_termDisc hγ_over) (h_disc γ hγT)
+    have h_one_le : 1 ≤ S.termDiscNorm γ := by
+      have h_mem := uFin_pow_mul_termDisc_mem_Ô hγ_over
+      let S₁ : ℕ := ∑ a ∈ Finset.range 𝔰.ϱ, (𝔰.ϱ - a)
+      let gU : (𝔸f E)ˣ := S.uFin ^ (4 * S₁) * principalIdele (.mk0 (S.termDisc γ) (h_disc γ hγT))
+      have hgU : gU.val = S.uFin.val ^ (4 * S₁) * algebraMap E (𝔸f E) (S.termDisc γ) := by
+        simp [gU]
+      have h_gen_one : 1 ≤ genIndex gU.val := one_le_genIndex (hgU ▸ h_mem) gU.isUnit
+      have h_sq : genIndex gU.val = S.termDiscNorm γ ^ 2 := by
+        rw [hgU, map_mul genIndex, map_pow genIndex, genIndex_algebraMap,
+          abs_norm_eq_prod_norm_sq, termDiscNorm, mul_pow, ← pow_mul, ← Finset.prod_pow]
+        congr 1
+        congr 1
+        ring
+      have h_nonneg : 0 ≤ S.termDiscNorm γ :=
+        mul_nonneg (pow_nonneg (genIndex_pos S.uFin).le _)
+          (Finset.prod_nonneg fun _ _ ↦ norm_nonneg _)
+      exact le_of_sq_le_sq (by simpa [h_sq] using h_gen_one) h_nonneg
     have hε : 0 ≤ ε := by simp only [h_eps, orbitBound]; positivity
     calc
       _ ≤ .ofReal ε + ∫⁻ y, ω y * ‖S.besselKernel .full γ y - S.besselKernel .cut γ y‖ₑ :=
@@ -558,18 +647,28 @@ lemma enorm_amplitudeSum_le_orbitBound_top (hT : S.IsStable T)
       fun h_same ↦ h_nearRep (by simpa [h_rep] using h_maximal h_same (fun _ ↦ hδ) hδ)
     simp [ω, toReal_smul_besselKernel_eq_zero h_none]
 
-omit [S.IsAdmissible] [HasPrimitiveRoot5040 E] in
 /-- If the majorant `S.amplitudeMajorant .cut c c' γ` of the amplitude of `γ` over the classes `c`,
 `c'` is nonzero, then `γ` is near (`S.IsNear γ`): some archimedean point `y` has both `y` and
 `γ⁻¹ y` in `S.boxedPoints`. -/
 lemma isNear_of_amplitudeMajorant_ne_zero {c c' : S.Classes} {γ : S.G E}
     (hγ : S.amplitudeMajorant .cut c c' γ ≠ 0) : S.IsNear γ := by
   by_contra h_far
-  apply hγ
-  rw [amplitudeMajorant, ← lintegral_zero]
-  refine lintegral_congr fun y ↦ ?_
-  by_contra hy
-  exact h_far ⟨y, mem_boxedPoints_of_cut_integrand_ne_zero hy⟩
+  -- If `γ` is not near, the boxed cutoffs at `y` and at `γ⁻¹ y` are never both nonzero, so the
+  -- first factor in the bound of Schur's test vanishes.
+  have h_cutoff (y : NumberField.InfinitePlace E → 𝔰.G₁) :
+      S.boxCutoff c y = 0 ∨ S.boxCutoff c' ((S.ratToInf γ)⁻¹ * y) = 0 := by
+    by_contra! ⟨hy, hγy⟩
+    exact h_far ⟨y, mem_of_indicator_ne_zero hy, mem_of_indicator_ne_zero hγy⟩
+  have h_integral : S.schurIntegral c c' γ 0 = 0 := by
+    rw [schurIntegral, ← lintegral_zero]
+    refine lintegral_congr fun y ↦ ?_
+    obtain hy | hγy := h_cutoff y
+    · simp [hy]
+    · simp [schurWeight, hγy]
+  have h_schur : S.amplitudeMajorant .cut c c' γ ^ 2 ≤
+      S.schurIntegral c c' γ 0 * S.schurIntegral c' c γ⁻¹ 0 := amplitudeMajorant_sq_le 0
+  rw [h_integral, zero_mul] at h_schur
+  exact pow_ne_zero 2 hγ (nonpos_iff_eq_zero.1 h_schur)
 
 open scoped Classical in
 /-- The bound for a block by Schur's test. Write `D_l(γ)` for the leading minors of the matrix of
@@ -675,7 +774,9 @@ lemma enorm_amplitudeSum_le_orbitBound (hT : S.IsStable T) {j : Fin (𝔰.ϱ + 2
     and_congr (hT u hu u' hu' γ) (K_stable u hu u' hu' γ).not
   have disc_ne (γ : S.G E) (hγ : γ ∈ K) : S.termDisc γ ≠ 0 := fun h_zero ↦ hγ.out.not_ge <| by
     rw [show S.termDiscNorm γ = 0 by simp [termDiscNorm, h_zero], minorNorm]
-    positivity
+    exact mul_nonneg (pow_nonneg (Nat.cast_nonneg _) _)
+      (div_nonneg (mul_nonneg (pow_nonneg (genIndex_pos S.uFin).le _) (abs_nonneg _))
+        (pow_nonneg (Nat.cast_nonneg _) _))
   have on_K : ‖S.amplitudeSum .cut (T ∩ K) c s c'‖ₑ ≤
       ∑' γ : ↥(T ∩ K ∩ S.termsOver c s c'), bound γ := by
     refine (enorm_amplitudeSum_le_orbitBound_top on_stable (fun γ hγ ↦ disc_ne γ hγ.2) c s c').trans
@@ -781,6 +882,6 @@ theorem enorm_amplitudeSum_le_tsum_termSize (hT : S.IsStable T) (h_sub : T ⊆ S
     _ = ∑' γ : near, size γ := tsum_congr fun γ ↦ by simp only [size, termSize, near_rank γ]
     _ ≤ _ := tsum_comp_le_tsum_of_injective incl_injective fun γ ↦ size γ.val
 
-end New.Filling
+end New.Tower.Filling
 
 end SizeOfBlocks

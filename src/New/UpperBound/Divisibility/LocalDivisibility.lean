@@ -43,8 +43,9 @@ row, the exponents below are built from the following numbers.
   of lifts keeps integrality.
 * `New.Data.IsWeakChainDatum.gaugeLe_restrictedChain_collisionSum`: at a non-split prime `p < x₁`
   the bounds for single lifts add up to the gain, less the loss and `m` times the collision sum.
-* `New.Data.IsWeakChainDatum.gaugeLe_restrictedChain_of_isMarked`: the bound on the image of the
-  `m`-th power of the marked Hecke product includes one collision sum per lift.
+* `New.Data.IsWeakChainDatum.gaugeLe_restrictedChain_of_isFullMark`: for a full mark Λ, the bound
+  for `New.Data.restrictedChain` on the image of the m-th power of the product of the operators
+  `New.Data.IsMarked.scaledHeckeOperator`.
 * `New.Data.IsMarked.isOntoUpToColength_prod_scaledHeckeOperator_pow`: this power keeps the integral
   source forms and is onto modulo `p ^ j_p` up to a small colength.
 * `New.Data.exists_colengthDvd_gaugeLe_compositeLift`: there is a module of source forms whose
@@ -84,10 +85,11 @@ functions at p for theta lifts of Hida families, arXiv 2510.21644, 2025.
 -/
 
 @[expose] public section
+open New
 
 open Module Finset Submodule Real
 
-namespace New.GaugeLe
+namespace New.General.GaugeLe
 
 /-! ## Gauge bounds under sums, scalars and larger exponents -/
 
@@ -98,14 +100,14 @@ variable {E n : Type} [Field E] [CMType E] [Fintype n] [DecidableEq n]
 /-- Gauge bounds can be weakened. If the `p`-adic gauge of every value `φ g` of a form, taken at
 `g * d` for a fixed adelic point `d` (`New.GaugeLe`), is at most `p ^ r`, then it is at most
 `p ^ r'` for every `r' ≥ r`. -/
-lemma rpow_mono {r r' : ℝ} {φ : AlgForm (E := E) n κ e} (hφ : GaugeLe d (p ^ r) φ) (hr : r ≤ r') :
+lemma _root_.New.GaugeLe.rpow_mono {r r' : ℝ} {φ : AlgForm (E := E) n κ e} (hφ : GaugeLe d (p ^ r) φ) (hr : r ≤ r') :
     GaugeLe d (p ^ r') φ :=
   fun g ↦ (hφ g).trans (rpow_le_rpow_of_exponent_le (mod_cast hp.out.pos) hr)
 
 /-- The `p`-adic gauge is ultrametric. If, for a fixed adelic point `d` and every `g`, the gauges of
 the values of two forms at `g`, taken at `g * d` (`New.GaugeLe`), are at most `c`, then the same
 holds for the sum of the two forms. -/
-lemma add {c : ℝ} {φ ψ : AlgForm (E := E) n κ e} (hφ : GaugeLe d c φ) (hψ : GaugeLe d c ψ) :
+lemma _root_.New.GaugeLe.add {c : ℝ} {φ ψ : AlgForm (E := E) n κ e} (hφ : GaugeLe d c φ) (hψ : GaugeLe d c ψ) :
     GaugeLe d c (φ + ψ) := fun g ↦ by
   simpa [weylGauge, Matrix.mulVec_add] using
     (IsUltrametricDist.norm_add_le_max _ _).trans (max_le (hφ g) (hψ g))
@@ -113,7 +115,7 @@ lemma add {c : ℝ} {φ ψ : AlgForm (E := E) n κ e} (hφ : GaugeLe d c φ) (h�
 /-- Let `c` bound, for a fixed adelic point `d` and every `g`, the `p`-adic gauge of the value `φ g`
 at `g * d` (`New.GaugeLe`). Then the values of `a • φ` are bounded in the same sense by `c` times
 the `p`-adic absolute value of the complex number `a`. -/
-lemma smul {c : ℝ} {φ : AlgForm (E := E) n κ e} (hφ : GaugeLe d c φ) (a : ℂ) :
+lemma _root_.New.GaugeLe.smul {c : ℝ} {φ : AlgForm (E := E) n κ e} (hφ : GaugeLe d c φ) (a : ℂ) :
     GaugeLe d (‖ιₚ a‖ * c) (a • φ) := fun g ↦ by
   rw [Submodule.coe_smul, Pi.smul_apply, weylGauge_smul]
   exact mul_le_mul_of_nonneg_left (hφ g) (norm_nonneg _)
@@ -121,7 +123,7 @@ lemma smul {c : ℝ} {φ : AlgForm (E := E) n κ e} (hφ : GaugeLe d c φ) (a : 
 /-- Let `p ^ r` bound, for a fixed adelic point `d` and every `g`, the `p`-adic gauge of the value
 `φ g` at `g * d` (`New.GaugeLe`), and let `β` be an integer with `β ≤ -r`. Then `p ^ (-β) • φ` has
 these gauges at most `1`. -/
-lemma zpow_neg_smul {r : ℝ} {β : ℤ} {φ : AlgForm (E := E) n κ e} (hφ : GaugeLe d (p ^ r) φ)
+lemma _root_.New.GaugeLe.zpow_neg_smul {r : ℝ} {β : ℤ} {φ : AlgForm (E := E) n κ e} (hφ : GaugeLe d (p ^ r) φ)
     (hβ : β ≤ -r) : GaugeLe d 1 ((p : ℂ) ^ (-β) • φ) := by
   have hp_pos : (0 : ℝ) < p := mod_cast hp.out.pos
   have h_norm : ‖ιₚ ((p : ℂ) ^ (-β))‖ = p ^ (β : ℝ) := by simp [norm_p_eq_inv]
@@ -130,9 +132,9 @@ lemma zpow_neg_smul {r : ℝ} {β : ℤ} {φ : AlgForm (E := E) n κ e} (hφ : G
     exact hφ.smul _
   simpa using h_smul.rpow_mono (r' := 0) (by linarith)
 
-end New.GaugeLe
+end New.General.GaugeLe
 
-namespace New.Data
+namespace New.General.Data
 
 section FixedPrime
 
@@ -199,7 +201,8 @@ Here `gain p` is the divisibility asked of the chain at `p` and `loss p = f a (l
 lemma IsWeakChainDatum.gaugeLe_restrictedChain_collisionSum (hΨ : IsWeakChainDatum ϑ Ψ)
     (hQ : p.Coprime ϑ.normQ)
     {v : D.SourceForm} (hv : v ∈ D.integralSourceForms) (hp_small : D.IsSmallNonsplit p) :
-    GaugeLe 1 (p ^ (D.m * D.collisionSum p ∅ + D.loss p - D.gain p)) (restrictedChain ϑ Ψ v) := by
+    GaugeLe 1 (p ^ (D.m * D.collisionSum p ∅ + D.loss p + D.lossAtD p - D.gain p))
+      (restrictedChain ϑ Ψ v) := by
   obtain ⟨hp_M, hp_N, -⟩ := hp_small.not_dvd_M_mul_N
   have hm_pos : (0 : ℝ) < D.m := HasLogBound.pos D
   -- As `p` does not divide `D.M`, the product of the two level primes, the data are standard for
@@ -209,19 +212,21 @@ lemma IsWeakChainDatum.gaugeLe_restrictedChain_collisionSum (hΨ : IsWeakChainDa
     D.mem_raises_neg_divisibilityBound hp_small.2 ϑ
       (hΨ.translateDatum_mem_standardData hQ hp_N hx j (.inr hp_M))
   have h_lift (j : ℕ) (hj : j ∈ range D.m) :
-      -D.divisibilityBound p j ∅ ≤ D.collisionSum p ∅ + (D.loss p - D.gain p) / D.m := by
-    have h_bound : D.gain p / D.m - D.collisionSum p ∅ - D.f * D.logB ^ 2 * (D.a / p) / D.m ≤
-        D.divisibilityBound p j ∅ := by
+      -D.divisibilityBound p j ∅ ≤
+        D.collisionSum p ∅ + (D.loss p + D.lossAtD p - D.gain p) / D.m := by
+    have h_bound : D.gain p / D.m - D.collisionSum p ∅ - D.f * D.logB ^ 2 * (D.a / p) / D.m -
+        D.lossAtD p / D.m ≤ D.divisibilityBound p j ∅ := by
       simpa [Finset.inter_empty _] using le_divisibilityBound (mem_range.1 hj) hp_small ∅
     have h_loss : D.f * D.logB ^ 2 * (D.a / p) / D.m ≤ D.loss p / D.m :=
       div_le_div_of_nonneg_right (D.le_loss p) hm_pos.le
-    rw [sub_div]
+    rw [sub_div, add_div]
     linarith
   refine (hΨ.gaugeLe_restrictedChain_of_mem_raises hQ hp_N
     (fun x hx j _ ↦ h_raises x hx j) hv).rpow_mono ?_
   calc ∑ j ∈ range D.m, -D.divisibilityBound p j ∅
-      ≤ ∑ _j ∈ range D.m, (D.collisionSum p ∅ + (D.loss p - D.gain p) / D.m) := sum_le_sum h_lift
-    _ = D.m * D.collisionSum p ∅ + D.loss p - D.gain p := by
+      ≤ ∑ _j ∈ range D.m, (D.collisionSum p ∅ + (D.loss p + D.lossAtD p - D.gain p) / D.m) :=
+        sum_le_sum h_lift
+    _ = D.m * D.collisionSum p ∅ + D.loss p + D.lossAtD p - D.gain p := by
         rw [sum_const, card_range, nsmul_eq_mul]
         field
 
@@ -232,7 +237,7 @@ lemma IsWeakChainDatum.gaugeLe_restrictedChain_collisionSum (hΨ : IsWeakChainDa
 lemma IsWeakChainDatum.gaugeLe_pow_collisionExponent_smul (hΨ : IsWeakChainDatum ϑ Ψ)
     (hQ : p.Coprime ϑ.normQ) {v : D.SourceForm} (hv : v ∈ D.integralSourceForms)
     (hp_small : D.IsSmallNonsplit p) :
-    GaugeLe 1 (p ^ (D.loss p - D.gain p))
+    GaugeLe 1 (p ^ (D.loss p + D.lossAtD p - D.gain p))
       (restrictedChain ϑ Ψ ((p : ℂ) ^ D.collisionExponent p • v)) := by
   have hp_pos : (0 : ℝ) < p := mod_cast hp.out.pos
   -- Every collision `(τ, e)` has `e ≥ 1`, so `j_p` pays for the collisions of all `m` lifts.
@@ -244,50 +249,55 @@ lemma IsWeakChainDatum.gaugeLe_pow_collisionExponent_smul (hΨ : IsWeakChainDatu
   have h_norm : ‖ιₚ ((p : ℂ) ^ D.collisionExponent p)‖ = p ^ (-D.collisionExponent p : ℝ) := by
     simp [norm_p_eq_inv, rpow_neg]
   have h_gauge :
-      GaugeLe 1 (p ^ (-D.collisionExponent p + (D.m * D.collisionSum p ∅ + D.loss p - D.gain p)))
+      GaugeLe 1 (p ^ (-D.collisionExponent p +
+          (D.m * D.collisionSum p ∅ + D.loss p + D.lossAtD p - D.gain p)))
         ((p : ℂ) ^ D.collisionExponent p • restrictedChain ϑ Ψ v) := by
     rw [rpow_add hp_pos, ← h_norm]
     exact (hΨ.gaugeLe_restrictedChain_collisionSum hQ hv hp_small).smul _
   rw [map_smul]
   exact h_gauge.rpow_mono (by linarith)
 
-/-- **Valuation.** Let `Λ` be a marked set of primes above an exceptional prime `p` below `x₁`,
-and let `Y` be the product of the scaled Hecke operators at its members. The restricted chain on
-`(Y ^ m) v`, for an integral source form `v`, has valuation at least
-`gain p - 2 * loss p - m * C`. Each lift pays the collision sum `C` outside the places inducing
-`Λ`. A full mark covers every conjugate pair and gives `C = 0`. Equivalently, the `p`-adic
-gauge is at most `p ^ (m * C + 2 * loss p - gain p)`. Here `gain p` is the divisibility asked of
-the chain. At an exceptional prime `loss p = f a (log b)² / p` since `p ≢ ±1` modulo `m`. -/
-theorem IsWeakChainDatum.gaugeLe_restrictedChain_of_isMarked (hΨ : IsWeakChainDatum ϑ Ψ)
-    (hQ : p.Coprime ϑ.normQ) {v : D.SourceForm} (hv : v ∈ D.integralSourceForms)
-    (hΛ : D.IsMarked Λ) :
-    GaugeLe 1 (p ^ (D.m * D.collisionSum p (placesInducing Λ) + 2 * D.loss p - D.gain p))
+/-- **Valuation.** Let `Ψ` be a weak chain datum for the twist `ϑ` (`New.Data.IsWeakChainDatum`) and
+let `p` be prime to the norm of the level of `ϑ`. Let `Λ` be a full mark: a set of primes above `p`,
+disjoint from its conjugate and induced by a-places, that contains the prime of each a-place or its
+conjugate, where `p < x₁` is exceptional and non-split. Let `Y` be the product over `l ∈ Λ` of
+`scaledHeckeOperator l`, the Hecke operator at `l` of index `D.ceilLogLifts p` scaled by
+`p ^ heckeScalingExponent l`.
+
+For an integral source form `v`, the image of `(Y ^ m) v` under the combination
+`restrictedChain ϑ Ψ` of chains of `m` theta lifts has valuation at least `gain p - 2 * loss p`,
+that is, `p`-adic gauge at most `p ^ (2 * loss p - gain p)`. Here `gain p` is the divisibility asked
+of the chain and `loss p = f a (log b)² / p`, times `m` if `p ≡ ±1` modulo `m`. -/
+theorem IsWeakChainDatum.gaugeLe_restrictedChain_of_isFullMark (hΨ : IsWeakChainDatum ϑ Ψ)
+    (hQ : p.Coprime ϑ.normQ)
+    {v : D.SourceForm} (hv : v ∈ D.integralSourceForms) (hΛ : D.IsFullMark Λ) :
+    GaugeLe 1 (p ^ (2 * D.loss p - D.gain p))
       (restrictedChain ϑ Ψ (((Λ.attach.toList.map hΛ.scaledHeckeOperator).prod ^ D.m) v)) := by
-  have hm_pos : 0 < (D.m : ℝ) := HasLogBound.pos D
-  let C := D.collisionSum p (placesInducing Λ)
-  -- Each lift loses C. The surplus at the marked places and the loss allowance pay for the
-  -- low columns and the transfer exponents.
+  have hm_pos : (0 : ℝ) < D.m := HasLogBound.pos D
+  -- No collision is left. The surplus `a / x₁` at each a-place inducing a prime of `Λ`, with
+  -- `loss p / m`, pays for the low columns (`lowColumns`) and for the powers
+  -- `p ^ transferExponent p`.
   have h_lift (j : ℕ) (hj : j ∈ range D.m) :
-      #Λ * D.transferExponent p + liftLoss Λ j ≤ C + (2 * D.loss p - D.gain p) / D.m := by
-    have h_bound : D.gain p / D.m - C + #(D.aPlaces ∩ placesInducing Λ) * (D.a / D.x₁) -
+      #Λ * D.transferExponent p + liftLoss Λ j ≤ (2 * D.loss p - D.gain p) / D.m := by
+    have h_bound : D.gain p / D.m + #(D.aPlaces ∩ placesInducing Λ) * (D.a / D.x₁) -
         D.f * D.logB ^ 2 * (D.a / p) / D.m ≤ D.divisibilityBound p j (placesInducing Λ) := by
       have h_ne : p ≠ P.d := ne_of_chiK_ne_zero (by simp [hΛ.isExceptional.chiK_eq_neg_one])
-      simpa [C, piPrimeValuation_of_ne h_ne] using
+      simpa [hΛ.collisionSum_placesInducing_eq_zero, piPrimeValuation_of_ne h_ne,
+        D.lossAtD_of_ne h_ne] using
         le_divisibilityBound (mem_range.1 hj) hΛ.isSmallNonsplit (placesInducing Λ)
     have h_low : #Λ * D.transferExponent p + D.ceilLogLifts p * ∑ σ ∈ placesInducing Λ,
-        D.lowColumns j σ ≤ D.loss p / D.m + #(D.aPlaces ∩ placesInducing Λ) * (D.a / D.x₁) :=
+          D.lowColumns j σ ≤
+        D.loss p / D.m + #(D.aPlaces ∩ placesInducing Λ) * (D.a / D.x₁) :=
       hΛ.card_mul_transferExponent_add_sum_lowColumns_le (mem_range.1 hj)
     have h_loss : D.f * D.logB ^ 2 * (D.a / p) / D.m ≤ D.loss p / D.m :=
       div_le_div_of_nonneg_right (D.le_loss p) hm_pos.le
     rw [liftLoss, sub_div, mul_div_assoc]
     linarith
-  refine (hΨ.gaugeLe_scaledHeckeOperator_pow hQ hΛ hv).rpow_mono ?_
+  refine (hΨ.gaugeLe_scaledHeckeOperator_pow hQ hΛ.toIsMarked hv).rpow_mono ?_
   calc ∑ j ∈ range D.m, (#Λ * D.transferExponent p + liftLoss Λ j)
-      ≤ ∑ _j ∈ range D.m, (C + (2 * D.loss p - D.gain p) / D.m) := sum_le_sum h_lift
-    _ = D.m * D.collisionSum p (placesInducing Λ) + 2 * D.loss p - D.gain p := by
-      rw [sum_const, card_range, nsmul_eq_mul, mul_add, mul_div_cancel₀ _ hm_pos.ne']
-      dsimp [C]
-      ring
+      ≤ ∑ _j ∈ range D.m, (2 * D.loss p - D.gain p) / D.m := sum_le_sum h_lift
+    _ = 2 * D.loss p - D.gain p := by
+        rw [sum_const, card_range, nsmul_eq_mul, mul_div_cancel₀ _ hm_pos.ne']
 
 /-! ## The index of the image of the scaled Hecke operators -/
 
@@ -374,12 +384,11 @@ lemma chiK_eq_one_or_le_of_notMem_smallNonsplitPrimes (h_notMem : p ∉ D.smallN
   rwa [mem_smallNonsplitPrimes_iff_isSmallNonsplit, not_and_or, not_lt, not_ne_iff, or_comm]
     at h_notMem
 
-omit [PadicPlace p] in
 /-- Outside the small non-split primes and the level prime, neither a gain nor a loss occurs. -/
 lemma gain_allowedLoss_eq_zero (h_notMem : p ∉ D.smallNonsplitPrimes) (hN : p ≠ D.N) :
     D.gain p = 0 ∧ D.allowedLoss p = 0 :=
   ⟨D.gain_eq_zero (chiK_eq_one_or_le_of_notMem_smallNonsplitPrimes h_notMem),
-    by simp [allowedLoss, h_notMem, hN]⟩
+    by simp [D.allowedLoss_of_notMem h_notMem, hN]⟩
 
 open scoped Pointwise in
 /-- Let `Ψ` be a chain datum for the twist `ϑ`, with `p` prime to the norm of the level of `ϑ`. Let
@@ -406,10 +415,10 @@ lemma IsChainDatum.gaugeLe_compositeLift_of_isFullMark (hΨ : IsChainDatum ϑ Ψ
         (p : ℂ) ^ D.collisionExponent p • v = φ := by
     obtain ⟨_, ⟨u, hu, rfl⟩, _, ⟨v, hv, rfl⟩, h_sum⟩ := mem_sup.1 hφ
     exact ⟨u, hu, v, hv, h_sum⟩
+  have h_d : D.lossAtD p = 0 :=
+    D.lossAtD_of_ne (ne_of_chiK_ne_zero (by simp [hΛ.isExceptional.chiK_eq_neg_one]))
   rw [h_eq, map_add]
-  have h_mark := hΨ'.gaugeLe_restrictedChain_of_isMarked hQ hu hΛ.toIsMarked
-  rw [hΛ.collisionSum_placesInducing_eq_zero, mul_zero, zero_add] at h_mark
-  exact h_mark.add
+  exact (hΨ'.gaugeLe_restrictedChain_of_isFullMark hQ hu hΛ).add
     ((hΨ'.gaugeLe_pow_collisionExponent_smul hQ hv hΛ.isSmallNonsplit).rpow_mono (by linarith))
 
 end FixedPrime
@@ -427,37 +436,45 @@ theorem exists_colengthDvd_gaugeLe_compositeLift {P : Parameters} {D : Data P} {
       ∀ (ϑ : D.Twist) (Ψ : D.Translations →₀ ℂ), IsChainDatum ϑ Ψ → p.Coprime ϑ.normQ →
         ∀ φ ∈ S, φ ∈ D.ramifiedSourceForms →
           GaugeLe 1 (p ^ (D.allowedLoss p - D.gain p)) (compositeLift ϑ Ψ φ) := by
-  -- There are three cases. If `p ≠ N` is split or at least `x₁`, or if `p < x₁` is non-split and
-  -- not exceptional, every integral source form works: away from `N`, a chain datum expands into
-  -- a weak chain datum. The other two cases are `p < x₁` exceptional and `p = N`.
+  -- There are four cases: `p ≠ N` split or at least `x₁`; `p < x₁` non-split and not exceptional;
+  -- `p < x₁` exceptional; and `p = N`. Away from `N`, a chain datum expands into a weak chain
+  -- datum.
   have h_loss : 0 ≤ D.loss p := le_trans (by positivity) (D.le_loss p)
-  have h_cases : ((p ∉ D.smallNonsplitPrimes ∧ p ≠ D.N) ∨
-      (p ∈ D.smallNonsplitPrimes ∧ ¬D.IsExceptional p)) ∨
-    (p ∈ D.smallNonsplitPrimes ∧ D.IsExceptional p) ∨ (p ∉ D.smallNonsplitPrimes ∧ p = D.N) := by
+  have h_cases : (p ∉ D.smallNonsplitPrimes ∧ p ≠ D.N) ∨
+    (p ∈ D.smallNonsplitPrimes ∧ ¬D.IsExceptional p) ∨
+      (p ∈ D.smallNonsplitPrimes ∧ D.IsExceptional p) ∨ (p ∉ D.smallNonsplitPrimes ∧ p = D.N) := by
     tauto
-  obtain h_full | ⟨h_mem, h_exc⟩ | ⟨h_mem, hN⟩ := h_cases
-  · -- For split or large primes away from `N`, and for non-exceptional small primes, every
-    -- integral source form satisfies the bound after expansion into a weak chain datum.
-    refine ⟨0, D.integralSourceForms,
-      by simpa using mul_nonneg (D.allowedLoss_nonneg p) (Nat.cast_nonneg _),
-      .of_le le_rfl, fun ϑ Ψ hΨ hQ φ hφ _ ↦ ?_⟩
-    obtain ⟨Ψ', hΨ', h_eq⟩ := hΨ.exists_isWeakChainDatum_compositeLift_eq
+  obtain ⟨h_mem, hN⟩ | ⟨h_mem, h_exc⟩ | ⟨h_mem, h_exc⟩ | ⟨h_mem, hN⟩ := h_cases
+  · -- `p ≠ N` is split or at least `x₁`, so it differs from `d` and has no gain.
+    obtain ⟨h_gain, h_loss_zero⟩ := gain_allowedLoss_eq_zero h_mem hN
+    rw [h_loss_zero]
+    have hd : p ≠ P.d := by
+      rintro rfl
+      exact h_mem (mem_smallNonsplitPrimes_iff_isSmallNonsplit.2
+        ⟨D.lt_of_hasLogBound, by simp [chiK, ZMod.natCast_self]⟩)
+    refine ⟨0, D.integralSourceForms, by simp, .of_le le_rfl, fun ϑ Ψ hΨ hQ φ hφ _ ↦ ?_⟩
+    obtain ⟨Ψ', hΨ', h_eq⟩ : ∃ Ψ' : D.Translations →₀ ℂ, IsWeakChainDatum ϑ Ψ' ∧
+        ∀ φ : D.SourceForm, compositeLift ϑ Ψ φ = restrictedChain ϑ Ψ' φ :=
+      hΨ.exists_isWeakChainDatum_compositeLift_eq
+    rw [h_eq, h_gain, sub_zero, rpow_zero]
+    exact hΨ'.gaugeLe_restrictedChain_one hQ hφ hN hd
+  · -- `p < x₁` is not exceptional: the loss pays for the collisions on all integral source forms.
+    rw [D.allowedLoss_of_mem h_mem]
+    have h_nonsplit : D.IsSmallNonsplit p := mem_smallNonsplitPrimes_iff_isSmallNonsplit.1 h_mem
+    have h_collision_budget : D.m * D.collisionSum p ∅ ≤ D.loss p :=
+      mul_collisionSum_le_loss h_nonsplit h_exc
+    refine ⟨0, D.integralSourceForms, by
+      push_cast
+      exact mul_nonneg (add_nonneg (mul_nonneg zero_le_two h_loss) (D.lossAtD_nonneg p))
+        (Nat.cast_nonneg _), .of_le le_rfl,
+      fun ϑ Ψ hΨ hQ φ hφ _ ↦ ?_⟩
+    obtain ⟨Ψ', hΨ', h_eq⟩ : ∃ Ψ' : D.Translations →₀ ℂ, IsWeakChainDatum ϑ Ψ' ∧
+        ∀ φ : D.SourceForm, compositeLift ϑ Ψ φ = restrictedChain ϑ Ψ' φ :=
+      hΨ.exists_isWeakChainDatum_compositeLift_eq
     rw [h_eq]
-    obtain ⟨h_mem, hN⟩ | ⟨h_mem, h_exc⟩ := h_full
-    · obtain ⟨h_gain, h_loss_zero⟩ := gain_allowedLoss_eq_zero h_mem hN
-      have hd : p ≠ P.d := by
-        rintro rfl
-        exact h_mem (mem_smallNonsplitPrimes_iff_isSmallNonsplit.2
-          ⟨D.lt_of_hasLogBound, by simp [chiK, ZMod.natCast_self]⟩)
-      rw [h_gain, h_loss_zero, sub_zero, rpow_zero]
-      exact hΨ'.gaugeLe_restrictedChain_one hQ hφ hN hd
-    · rw [allowedLoss, ite_eq_left h_mem]
-      have h_nonsplit := mem_smallNonsplitPrimes_iff_isSmallNonsplit.1 h_mem
-      have h_collision_budget := mul_collisionSum_le_loss h_nonsplit h_exc
-      exact (hΨ'.gaugeLe_restrictedChain_collisionSum hQ hφ h_nonsplit).rpow_mono (by linarith)
+    exact (hΨ'.gaugeLe_restrictedChain_collisionSum hQ hφ h_nonsplit).rpow_mono (by linarith)
   · -- `p < x₁` is exceptional: for a full mark `Λ` with operator `Y`, the module is
     -- `Y ^ m M + p ^ j_p M`, where `M` is the module of integral source forms.
-    rw [allowedLoss, ite_eq_left h_mem]
     obtain ⟨Λ, hΛ⟩ : ∃ Λ : Finset (FinPlace D.E), D.IsFullMark Λ :=
       D.exists_isFullMark (mem_smallNonsplitPrimes_iff_isSmallNonsplit.1 h_mem).1 h_exc
     -- Trade collision loss in valuation for the colength of this submodule.
@@ -466,6 +483,8 @@ theorem exists_colengthDvd_gaugeLe_compositeLift {P : Parameters} {D : Data P} {
         ((Λ.attach.toList.map hΛ.scaledHeckeOperator).prod ^ D.m)
           (D.loss p * finrank ℂ D.SourceForm) :=
       hΛ.isOntoUpToColength_prod_scaledHeckeOperator_pow
+    rw [D.allowedLoss_of_mem h_mem, D.lossAtD_of_ne (ne_of_chiK_ne_zero
+      (by simp [hΛ.isExceptional.chiK_eq_neg_one])), add_zero]
     have h_colength_budget :
         D.loss p * finrank ℂ D.SourceForm ≤ 2 * D.loss p * finrank ℂ D.SourceForm := by
       gcongr
@@ -474,7 +493,7 @@ theorem exists_colengthDvd_gaugeLe_compositeLift {P : Parameters} {D : Data P} {
       hΨ.gaugeLe_compositeLift_of_isFullMark hQ hΛ hφ⟩
   · -- `p = N`: the module consists of the source forms in `upIntegralForms`, and `x₁ ≤ N` makes the
     -- gain zero.
-    rw [allowedLoss, ite_eq_right h_mem, ite_eq_left hN]
+    rw [D.allowedLoss_of_notMem h_mem, ite_eq_left hN]
     subst hN
     obtain ⟨l, hl, h_colength⟩ : ∃ l : ℕ, l ≤ D.m * D.f * D.b * finrank ℂ D.SourceForm ∧
         ColengthDvd (integralFormsAt D.SourceForm 1) D.upIntegralForms (D.N ^ l) :=
@@ -490,4 +509,58 @@ theorem exists_colengthDvd_gaugeLe_compositeLift {P : Parameters} {D : Data P} {
     rw [D.gain_eq_zero (.inr D.le_of_hasLogBound), sub_zero]
     exact D.gaugeLe_compositeLift_at_N hΨ h_ram hφ
 
-end New.Data
+/-- Gain-divisor form of `exists_colengthDvd_gaugeLe_compositeLift` at an explicit `ι : PrimePadicIso`:
+scaling the composite lift by `(D.gainDivisor.scale ι)⁻¹` makes it integral (`GaugeLe 1 1`) on the
+ramified members of the submodule `S` of colength dividing `ι.prime ^ l` with
+`l ≤ D.allowedLoss ι.prime * finrank ℂ D.SourceForm`. -/
+theorem exists_colengthDvd_gaugeLe_compositeLift_gainDivisor {P : Parameters} {D : Data P}
+    (ι : PrimePadicIso) :
+    let _ : PadicPlace ι.prime := ⟨complexToCp ι.iso⟩
+    ∃ (l : ℕ) (S : Submodule embValRing D.SourceForm),
+      l ≤ D.allowedLoss ι.prime * finrank ℂ D.SourceForm ∧
+      ColengthDvd D.integralSourceForms S ((ι.prime : ℕ) ^ l) ∧
+      ∀ (ϑ : D.Twist) (Ψ : D.Translations →₀ ℂ), IsChainDatum ϑ Ψ →
+        (ι.prime : ℕ).Coprime ϑ.normQ →
+        ∀ φ ∈ S, φ ∈ D.ramifiedSourceForms →
+          GaugeLe 1 1 ((D.gainDivisor.scale ι)⁻¹ • compositeLift ϑ Ψ φ) := by
+  let _ : PadicPlace ι.prime := ⟨complexToCp ι.iso⟩
+  obtain ⟨l, S, hl, h_col, h_gauge⟩ := exists_colengthDvd_gaugeLe_compositeLift (D := D) (p := ι.prime)
+  refine ⟨l, S, hl, h_col, fun ϑ Ψ hΨ hQ φ hφ h_ram ↦ ?_⟩
+  have h_raw := h_gauge ϑ Ψ hΨ hQ φ hφ h_ram
+  have h_scale_norm : ‖ιₚ ((D.gainDivisor.scale ι)⁻¹)‖ =
+      ((ι.prime : ℕ) : ℝ) ^ (D.gainDivisor.val ι.toPrimes (restrictTo (P.N_gal D.towerExp) ι.iso) : ℝ) := by
+    calc ‖ιₚ ((D.gainDivisor.scale ι)⁻¹)‖
+        = ‖complexToCp ι.iso (D.gainDivisor.scale ι)‖⁻¹ := by
+          change ‖complexToCp ι.iso (D.gainDivisor.scale ι)⁻¹‖ = _
+          rw [map_inv₀, norm_inv]
+      _ = ‖ι.iso (D.gainDivisor.scale ι)‖⁻¹ :=
+          congrArg Inv.inv (PadicComplex.norm_extends (ι.prime : ℕ) (ι.iso (D.gainDivisor.scale ι)))
+      _ = ((ι.prime : ℕ) : ℝ) ^
+            (D.gainDivisor.val ι.toPrimes (restrictTo (P.N_gal D.towerExp) ι.iso) : ℝ) := by
+          rw [D.gainDivisor.norm_iso_scale ι, Real.rpow_neg (Nat.cast_nonneg _), inv_inv]
+          rfl
+  have h_val_le : (D.gainDivisor.val ι.toPrimes (restrictTo (P.N_gal D.towerExp) ι.iso) : ℝ) ≤
+      D.gain ι.prime - D.allowedLoss ι.prime := by
+    rw [D.gain_eq_ofEmb ι.prime ι.iso]
+    by_cases hmem : ι.toPrimes ∈ D.gainDivisor.support
+    · rw [D.gainDivisor_val_eq_floor hmem, Rat.cast_intCast]
+      exact Int.floor_le _
+    · have hv0 : D.gainDivisor.val ι.toPrimes (restrictTo (P.N_gal D.towerExp) ι.iso) = 0 :=
+        D.gainDivisor.val_eq_zero ι.toPrimes hmem _
+      have hnot : (ι.prime : ℕ) ∉ D.smallNonsplitPrimes ∧ (ι.prime : ℕ) ≠ D.N := by
+        rw [mem_gainDivisor_support, Finset.mem_union, Finset.mem_singleton, not_or] at hmem
+        exact hmem
+      obtain ⟨h_gain0, h_loss0⟩ := gain_allowedLoss_eq_zero (D := D) hnot.1 hnot.2
+      rw [D.gain_eq_ofEmb ι.prime ι.iso] at h_gain0
+      linarith [show (D.gainDivisor.val ι.toPrimes (restrictTo (P.N_gal D.towerExp) ι.iso) : ℝ) = 0
+        from by exact_mod_cast hv0]
+  have hp_pos : (0 : ℝ) < (ι.prime : ℕ) := mod_cast (Fact.out : ι.prime.Prime).pos
+  have h_smul : GaugeLe 1 (((ι.prime : ℕ) : ℝ) ^
+      ((D.gainDivisor.val ι.toPrimes (restrictTo (P.N_gal D.towerExp) ι.iso) : ℝ) +
+        (D.allowedLoss ι.prime - D.gain ι.prime)))
+      ((D.gainDivisor.scale ι)⁻¹ • compositeLift ϑ Ψ φ) := by
+    rw [Real.rpow_add hp_pos, ← h_scale_norm]
+    exact h_raw.smul _
+  simpa using h_smul.rpow_mono (r' := 0) (by linarith)
+
+end New.General.Data

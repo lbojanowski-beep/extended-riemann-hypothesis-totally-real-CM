@@ -3,7 +3,7 @@ module
 import Mathlib.Tactic.Linter.Style
 public import Lib.Weil.DualPair.FiniteAction
 public import Lib.Weil.Periods.PointLattice
-public import New.UpperBound.Seesaw.AdmissibleCombinations
+public import New.UpperBound.Seesaw.TowerAdmissibleCombinations
 import Lib.Weil.Periods.GradedLattice
 import New.UpperBound.Seesaw.StandardLines
 
@@ -41,14 +41,15 @@ See `New.UpperBound.Seesaw.SeesawIdentity` for related work.
 -/
 
 @[expose] public section
+open New.Grading
 
 open Matrix Pointwise Valued
 
 noncomputable section
 
-namespace New
+namespace New.Tower
 
-open Seesaw Gf Space
+open _root_.New.Seesaw Gf _root_.New.Space
 
 variable {E X X' ι ι' : Type} [Field E] [CMType E] [Fintype ι] [DecidableEq ι] [Fintype ι']
   [DecidableEq ι'] [Fintype X] [DecidableEq X] [DecidableEq X']
@@ -62,12 +63,12 @@ section Splitting
 be the lattice of the point `x` of the finite adelic unitary group. Then `Λ'` splits along `X` at
 the place `w` if there the projection `Λ'⁺` of `Λ'` to `X^⊥` lies in the intersection `Λ'⁻` of `Λ'`
 with `X^⊥`, so the two are equal. The idempotent `idem {w}` cuts out the component at `w`. -/
-def LatticeSplitsAt (Y : Grading V N X s) (w : FinPlace E) (x : Gf E ι) : Prop :=
+def _root_.New.Grading.LatticeSplitsAt (Y : Grading V N X s) (w : FinPlace E) (x : Gf E ι) : Prop :=
   (idem {w} : 𝔸f E) • Y.latticePlus x ≤ Y.latticeMinus x
 
 /-- If the lattice of `x` splits along `X` at the place `w`, then it splits at the complex conjugate
 place `star w` too. -/
-lemma LatticeSplitsAt.conj {Y : Grading V N X s} {w : FinPlace E} {x : Gf E ι}
+lemma _root_.New.Grading.LatticeSplitsAt.conj {Y : Grading V N X s} {w : FinPlace E} {x : Gf E ι}
     (h_split : Y.LatticeSplitsAt w x) : Y.LatticeSplitsAt (star w) x := by
   have h_idem : (idem {star w} : 𝔸f E) = star (idem {w}) := by
     rw [star_idem]
@@ -78,7 +79,7 @@ lemma LatticeSplitsAt.conj {Y : Grading V N X s} {w : FinPlace E} {x : Gf E ι}
 /-- In rational coordinates, the finite point `Y.inclXFin (scalarFin X z)` of `U(V)`, which scales
 `X` by `z`, sends a vector `y` to `y + (z - 1) (y - p y)`, where `p = Y.stringProj` is the
 projection to `X^⊥`. -/
-lemma inclXFin_scalarFin_mulVec {Y : Grading V N X s} (z : unitary (𝔸f E)) (y : ι → 𝔸f E) :
+lemma _root_.New.Grading.inclXFin_scalarFin_mulVec {Y : Grading V N X s} (z : unitary (𝔸f E)) (y : ι → 𝔸f E) :
     V.ratCoordMatrixFin (Y.inclXFin (scalarFin X z)) *ᵥ y =
       y + (z.val - 1) • (y - Y.stringProj y) := by
   ext1 i
@@ -90,7 +91,7 @@ omit [Fintype X] in
 /-- Let the lattice of `x` split along `X` at the place `w`: there its projection to `X^⊥` lies in
 the lattice. For every vector `y` of the lattice, the component at `w` (cut out by `idem {w}`) of
 the part `y - Y.stringProj y` of `y` in `X` lies in the lattice. -/
-lemma LatticeSplitsAt.idem_smul_sub_stringProj_mem {Y : Grading V N X s} {w : FinPlace E}
+lemma _root_.New.Grading.LatticeSplitsAt.idem_smul_sub_stringProj_mem {Y : Grading V N X s} {w : FinPlace E}
     {x : Gf E ι} (h_split : Y.LatticeSplitsAt w x) {y : ι → 𝔸f E} (hy : y ∈ V.lattice x) :
     (idem {w} : 𝔸f E) • (y - Y.stringProj y) ∈ V.lattice x := by
   have h_minus : (idem {w} : 𝔸f E) • Y.stringProj y ∈ Y.latticeMinus x :=
@@ -100,7 +101,7 @@ lemma LatticeSplitsAt.idem_smul_sub_stringProj_mem {Y : Grading V N X s} {w : Fi
 
 /-- At a place `u` where the unitary adele `z` is `1`, the finite point that scales `X` by `z`,
 conjugated by the finite frame `V.xFin` into rational coordinates, has the identity matrix. -/
-lemma inclXFin_scalarFin_map_evalAt {Y : Grading V N X s} {z : unitary (𝔸f E)} {u : FinPlace E}
+lemma _root_.New.Grading.inclXFin_scalarFin_map_evalAt {Y : Grading V N X s} {z : unitary (𝔸f E)} {u : FinPlace E}
     (hz : z.val u = 1) :
     (V.xFin * Y.inclXFin (scalarFin X z) * V.xFin⁻¹).map (evalAt u) = 1 := by
   refine Units.ext ?_
@@ -112,27 +113,12 @@ lemma inclXFin_scalarFin_map_evalAt {Y : Grading V N X s} {z : unitary (𝔸f E)
     simpa [Matrix.mulVec_single_one, Matrix.col, hz, Pi.single_apply, Matrix.one_apply, hij,
       eq_comm] using h
 
-/-- For a place `w : FinPlace E` with `star w ≠ w` and an integral unitary adele `z`
-that is `1` off `w` and `star w`, `z.val - 1` factors through `idem {w} + idem {star w}`. -/
-private lemma sub_one_eq_mul_idem_add_star_idem {E : Type} [Field E] [CMType E]
-    {w : FinPlace E} (hw : star w ≠ w) {z : unitary (𝔸f E)}
-    (hz_off : ∀ u : FinPlace E, u ≠ w → star u ≠ w → z.val u = 1) :
-    z.val - 1 = (z.val - 1) * (idem {w} + idem {star w}) := by
-  ext u
-  by_cases hu : u = w
-  · simp [hu, hw.symm]
-  by_cases hu' : u = star w
-  · simp [hu', hw]
-  -- At a place other than `w` and `w̄` both sides are `0`.
-  have h_off : z.val u = 1 := hz_off u hu fun h_eq ↦ hu' (eq_star_of_eq_star h_eq.symm)
-  simp [h_off]
-
 /-- Let `x` be a point of the finite adelic unitary group `Gf E ι` whose lattice, spanned by the
 columns of `V.xFin * x`, splits along `X` at a place `w ≠ w̄`: there its projection to `X^⊥` lies in
 the lattice. Let `z` be an integral unitary adele that is `1` off `w` and `w̄`. Then the conjugate
 by `x` of the scaling `Y.inclXFin (scalarFin X z)` of `X` by `z` lies in `maxCompactAt ι w`: it is
 integral and trivial off `w` and `w̄`. -/
-lemma LatticeSplitsAt.conj_scalarFin_mem {Y : Grading V N X s} {w : FinPlace E} {x : Gf E ι}
+lemma _root_.New.Grading.LatticeSplitsAt.conj_scalarFin_mem {Y : Grading V N X s} {w : FinPlace E} {x : Gf E ι}
     (h_split : Y.LatticeSplitsAt w x) (hw : star w ≠ w)
     {z : unitary (𝔸f E)} (hz_int : z.val ∈ Ô E)
     (hz_off : ∀ u : FinPlace E, u ≠ w → star u ≠ w → z.val u = 1) :
@@ -140,8 +126,15 @@ lemma LatticeSplitsAt.conj_scalarFin_mem {Y : Grading V N X s} {w : FinPlace E} 
   refine ⟨V.conj_mem_stdLevel_of_mapsTo_lattice fun y hy ↦ ?_, mem_supportedOn.2 fun u hu hu' ↦ ?_⟩
   · -- The conjugate is integral, as the scaling by `z` maps the lattice of `x` into itself.
     show V.ratCoordMatrixFin (Y.inclXFin (scalarFin X z)) *ᵥ y ∈ V.lattice x
-    have h_supp : z.val - 1 = (z.val - 1) * (idem {w} + idem {star w}) :=
-      sub_one_eq_mul_idem_add_star_idem hw hz_off
+    have h_supp : z.val - 1 = (z.val - 1) * (idem {w} + idem {star w}) := by
+      ext u
+      by_cases hu : u = w
+      · simp [hu, hw.symm]
+      by_cases hu' : u = star w
+      · simp [hu', hw]
+      -- At a place other than `w` and `w̄` both sides are `0`.
+      have h_off : z.val u = 1 := hz_off u hu fun h_eq ↦ hu' (eq_star_of_eq_star h_eq.symm)
+      simp [h_off]
     rw [inclXFin_scalarFin_mulVec, h_supp, mul_smul, add_smul]
     -- The two components of the part of `y` in `X`, at `w` and at `w̄`, lie in the lattice.
     exact add_mem hy ((V.lattice x).smul_mem ⟨_, sub_mem hz_int (one_mem _)⟩ (add_mem
@@ -157,7 +150,7 @@ end Splitting
 for their intersections with `X^⊥`, and `M⁻` and `M'⁻` for the intersections with `X'^⊥` of the
 lattices of `1` and `x'` in `V'`. Let `sh Λ⁺ = a M⁻` and `(q̄ / a) sh Λ'⁺ ⊆ M'⁻` for finite ideles
 `a`, `q`. Then the upper bound `q ^ k Λ'⁻ ⊆ Λ⁻` on `V` gives `q̄ ^ (k + 1) M⁻ ⊆ M'⁻` on `V'`. -/
-lemma smul_latticeMinus_le_of_map_latticePlus {Y : Grading V N X s} {Y' : Grading V' N X' (s - 1)}
+lemma _root_.New.Grading.smul_latticeMinus_le_of_map_latticePlus {Y : Grading V N X s} {Y' : Grading V' N X' (s - 1)}
     {a q : (𝔸f E)ˣ} {k : ℕ} {x : Gf E ι} {x' : Gf E ι'}
     (h_shift_one_eq : (Y.latticePlus 1).map ((Y.stringMapFin Y').restrictScalars (Ô E)) =
       a.val • Y'.latticeMinus 1)
@@ -183,7 +176,7 @@ omit [Fintype X] in
 lattices of `1` and `x`, and `v` for the valuation at a place. Let `q` and `q̄` be units at `w`, let
 `q̄ ^ k Λ⁻ ⊆ Λ'⁻` and `q ^ k Λ'⁺ ⊆ Λ⁺`, and let `y ∈ Λ'⁻` be such that `q ^ k y` generates `Λ⁺` over
 `Λ⁻` at `w`. Then the lattice of `x` splits at `w`: there `Λ'⁺ ⊆ Λ⁺ = Λ⁻ + Ô y ⊆ Λ'⁻`. -/
-lemma latticeSplitsAt_of_generates {Y : Grading V N X s} {q : (𝔸f E)ˣ} {k : ℕ} {x : Gf E ι}
+lemma _root_.New.Grading.latticeSplitsAt_of_generates {Y : Grading V N X s} {q : (𝔸f E)ˣ} {k : ℕ} {x : Gf E ι}
     {w : FinPlace E} {y : ι → 𝔸f E}
     (h_lower : star q.val ^ k • Y.latticeMinus 1 ≤ Y.latticeMinus x)
     (h_dual : q.val ^ k • Y.latticePlus x ≤ Y.latticePlus 1)
@@ -214,18 +207,26 @@ lemma latticeSplitsAt_of_generates {Y : Grading V N X s} {q : (𝔸f E)ˣ} {k : 
   exact add_mem ((Y.latticeMinus x).smul_mem ⟨_, hn⟩ h_sub_mem)
     ((Y.latticeMinus x).smul_mem ⟨_, mul_mem (idem_mem_Ô _) hc⟩ hy)
 
-/-- A vector of `Λ'⁻` whose `q ^ k` multiple is not in `Λ⁻` forces `s` odd and a
-place `w ∈ P` where the lattice of `x` splits. -/
-private lemma odd_and_exists_mem_latticeSplitsAt_of_notMem {E X ι : Type}
-    [Field E] [CMType E] [Fintype ι] [DecidableEq ι] [Fintype X] [DecidableEq X]
-    {ε : ι → ℤˣ} {s : ℕ} {N : E} {V : Space E ι ε} {Y : Grading V N (X ⊕ Unit) s}
-    {a π q : (𝔸f E)ˣ} {u : unitary (𝔸f E)} {P : Finset (FinPlace E)} {k : ℕ}
-    {x : Gf E ι} (hL : Y.SpansLattice a π u) (hπ : IsSplitSquarefree P N π)
+/-- Let the lattice of `1` have the basis `gradedLatticeBasis` built from the ideles `a`, `π` and
+the unitary adele `u`. Let `N = π π̄` with `π` a uniformiser at the places of `P`, none of which has
+its conjugate in `P`, and a unit elsewhere, and let `q` be a unit at the places of `P` and their
+conjugates. Write `Λ⁻` and `Λ'⁻` for the intersections of the lattices of `1` and `x` with
+`(X ⊕ Unit)^⊥`, and assume the lower bound `q̄ ^ k Λ⁻ ⊆ Λ'⁻`. Then the upper bound `q ^ k Λ'⁻ ⊆ Λ⁻`
+holds too, or `s` is odd and the lattice of `x` splits at some `w ∈ P`: there its projection to
+`(X ⊕ Unit)^⊥` lies in `Λ'⁻`. -/
+lemma _root_.New.Grading.TowerSpansLattice.hasLatticeBounds_or_latticeSplitsAt {Y : Grading V N (X ⊕ Unit) s}
+    {a π q u_f : (𝔸f E)ˣ} {u : unitary (𝔸f E)} {P : Finset (FinPlace E)} {k : ℕ} {x : Gf E ι}
+    (hL : Y.TowerSpansLattice a π u u_f) (hπ : _root_.New.Tower.Seesaw.IsSplitSquarefree P N π)
     (hq : ∀ w : FinPlace E, w ∈ P ∨ star w ∈ P → v (q.val w) = 1)
-    (h_lower : star q.val ^ k • Y.latticeMinus 1 ≤ Y.latticeMinus x)
-    (h_dual : q.val ^ k • Y.latticePlus x ≤ Y.latticePlus 1)
-    {y : ι → 𝔸f E} (hy : y ∈ Y.latticeMinus x) (hy_notMem : q.val ^ k • y ∉ Y.latticeMinus 1) :
-    Odd s ∧ ∃ w ∈ P, Y.LatticeSplitsAt w x := by
+    (h_lower : star q.val ^ k • Y.latticeMinus 1 ≤ Y.latticeMinus x) :
+    Y.HasLatticeBounds q.val k x ∨ Odd s ∧ ∃ w ∈ P, Y.LatticeSplitsAt w x := by
+  have h_dual : q.val ^ k • Y.latticePlus x ≤ Y.latticePlus 1 := by
+    simpa only [star_pow, star_star] using smul_latticeMinus_le_iff.1 h_lower
+  refine or_iff_not_imp_left.2 fun h_fail ↦ ?_
+  obtain ⟨y, hy, hy_notMem⟩ : ∃ y ∈ Y.latticeMinus x, q.val ^ k • y ∉ Y.latticeMinus 1 := by
+    by_contra! h_upper
+    exact h_fail ⟨h_lower, smul_le_iff_forall.2 h_upper⟩
+  -- The vector `q ^ k y` of `Λ⁺` is not in `Λ⁻`, so it generates `Λ⁺` over `Λ⁻` at some `w ∣ N`.
   have h_plus : q.val ^ k • y ∈ Y.latticePlus 1 :=
     smul_le_iff_forall.1 h_dual y (latticeMinus_le_latticePlus hy)
   obtain ⟨hs, w, hw, h_gen⟩ : Odd s ∧ ∃ w : FinPlace E, (w ∈ P ∨ star w ∈ P) ∧
@@ -239,34 +240,11 @@ private lemma odd_and_exists_mem_latticeSplitsAt_of_notMem {E X ι : Type}
   · exact ⟨hs, w, hw, h_split⟩
   · exact ⟨hs, star w, hw, h_split.conj⟩
 
-/-- Let the lattice of `1` have the basis `gradedLatticeBasis` built from the ideles `a`, `π` and
-the unitary adele `u`. Let `N = π π̄` with `π` a uniformiser at the places of `P`, none of which has
-its conjugate in `P`, and a unit elsewhere, and let `q` be a unit at the places of `P` and their
-conjugates. Write `Λ⁻` and `Λ'⁻` for the intersections of the lattices of `1` and `x` with
-`(X ⊕ Unit)^⊥`, and assume the lower bound `q̄ ^ k Λ⁻ ⊆ Λ'⁻`. Then the upper bound `q ^ k Λ'⁻ ⊆ Λ⁻`
-holds too, or `s` is odd and the lattice of `x` splits at some `w ∈ P`: there its projection to
-`(X ⊕ Unit)^⊥` lies in `Λ'⁻`. -/
-lemma SpansLattice.hasLatticeBounds_or_latticeSplitsAt {Y : Grading V N (X ⊕ Unit) s}
-    {a π q : (𝔸f E)ˣ} {u : unitary (𝔸f E)} {P : Finset (FinPlace E)} {k : ℕ} {x : Gf E ι}
-    (hL : Y.SpansLattice a π u) (hπ : IsSplitSquarefree P N π)
-    (hq : ∀ w : FinPlace E, w ∈ P ∨ star w ∈ P → v (q.val w) = 1)
-    (h_lower : star q.val ^ k • Y.latticeMinus 1 ≤ Y.latticeMinus x) :
-    Y.HasLatticeBounds q.val k x ∨ Odd s ∧ ∃ w ∈ P, Y.LatticeSplitsAt w x := by
-  have h_dual : q.val ^ k • Y.latticePlus x ≤ Y.latticePlus 1 := by
-    simpa only [star_pow, star_star] using smul_latticeMinus_le_iff.1 h_lower
-  refine or_iff_not_imp_left.2 fun h_fail ↦ ?_
-  obtain ⟨y, hy, hy_notMem⟩ : ∃ y ∈ Y.latticeMinus x, q.val ^ k • y ∉ Y.latticeMinus 1 := by
-    by_contra! h_upper
-    exact h_fail ⟨h_lower, smul_le_iff_forall.2 h_upper⟩
-  -- The vector `q ^ k y` of `Λ⁺` is not in `Λ⁻`, so it generates `Λ⁺` over `Λ⁻` at some `w ∣ N`.
-  exact odd_and_exists_mem_latticeSplitsAt_of_notMem hL hπ hq h_lower h_dual
-    hy hy_notMem
-
 /-- Suppose that each translate `r x` by the finite Bessel subgroup `Y.besselFin` whose lattice is
 graded (closed under the projections to the grades) has the bounds `Y.HasLatticeBounds q k`. Then
 the orbit of `x` is bounded: some translate has both properties, as every orbit has a graded
 lattice. The field `E` is assumed to contain a primitive root of unity of order `5040`. -/
-lemma HasBoundedOrbit.of_forall [HasPrimitiveRoot5040 E] {Y : Grading V N X s} {q : 𝔸f E} {k : ℕ}
+lemma _root_.New.Grading.HasBoundedOrbit.of_forall [HasPrimitiveRoot5040 E] {Y : Grading V N X s} {q : 𝔸f E} {k : ℕ}
     {x : Gf E ι} (h_bounds : ∀ r ∈ Y.besselFin,
       Y.IsGraded (V.lattice (r * x)) → Y.HasLatticeBounds q k (r * x)) :
     Y.HasBoundedOrbit q k x := by
@@ -281,8 +259,9 @@ lemma HasBoundedOrbit.of_forall [HasPrimitiveRoot5040 E] {Y : Grading V N X s} {
 finite Bessel subgroup `Y.besselFin` has an integral point `r x ∈ stdLevel E ι`, then some point of
 the orbit has a graded lattice with the bounds for `k = 0`: the lattice of `r x` is the one of
 `1`. -/
-lemma SpansLattice.hasBoundedOrbit_zero {Y : Grading V N (X ⊕ Unit) s} {a π : (𝔸f E)ˣ}
-    {u : unitary (𝔸f E)} (hL : Y.SpansLattice a π u) (q : 𝔸f E) {r x : Gf E ι}
+lemma _root_.New.Grading.TowerSpansLattice.hasBoundedOrbit_zero {Y : Grading V N (X ⊕ Unit) s}
+    {a π u_f : (𝔸f E)ˣ}
+    {u : unitary (𝔸f E)} (hL : Y.TowerSpansLattice a π u u_f) (q : 𝔸f E) {r x : Gf E ι}
     (hr : r ∈ Y.besselFin) (hx : r * x ∈ stdLevel E ι) : Y.HasBoundedOrbit q 0 x := by
   have h_lattice : V.lattice (r * x) = V.lattice 1 := (lattice_eq_iff.2 (by simpa using hx)).symm
   have h_minus : Y.latticeMinus (r * x) = Y.latticeMinus 1 := by simp [latticeMinus, h_lattice]
@@ -293,6 +272,6 @@ lemma SpansLattice.hasBoundedOrbit_zero {Y : Grading V N (X ⊕ Unit) s} {a π :
 
 end Grading
 
-end New
+end New.Tower
 
 end

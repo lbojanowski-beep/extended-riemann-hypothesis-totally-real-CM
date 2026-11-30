@@ -45,30 +45,14 @@ See `New.Congruences.FirstOrder.RibetElement` for related work.
 -/
 
 @[expose] public section
+open New New.Selmer New.Selmer.IsLatticeIn
 
-namespace New.Selmer
+namespace New.General.Selmer
 
-open Period Lift Polynomial GaloisRep Multiset minpoly Pi Filter Function
+open _root_.New.Period _root_.New.Lift Polynomial _root_.New.GaloisRep Multiset minpoly Pi Filter Function
 
 variable {P : Parameters} {D : Data P} {ℓ : ℕ} [ThePrime ℓ] {O : CoeffRing ℓ}
   {n : Type} [Fintype n] [DecidableEq n]
-
-/-- Let y in ℚ̄_ℓ be a root of X^(ℓ^a − 1) − 1 for some 1 ≤ a ≤ r. Then the minimal polynomial of y
-over ℤ_ℓ is monic of degree at most r, as y is a Teichmüller lift in the unramified ring of
-degree a. -/
-private lemma minpoly_monic_and_natDegree_le_of_pow_eq_one {r : ℕ} {y : PadicAlgCl ℓ}
-    (h_root : ∃ a ∈ Set.Icc 1 r, y ^ (ℓ ^ a - 1) = 1) :
-    (minpoly ℤ_[ℓ] y).Monic ∧ (minpoly ℤ_[ℓ] y).natDegree ≤ r := by
-  obtain ⟨a, ⟨ha_pos, ha_le⟩, hya⟩ := h_root
-  obtain ⟨x, rfl⟩ : ∃ x : flatFq (a.toPNat ha_pos),
-      wittToQpBar (WittVector.teichmuller ℓ x) = y :=
-    exists_flatFq_teichmuller_eq (f := a.toPNat ha_pos) wittToQpBar.toRingHom y fun _ ↦ hya
-  rw [minpoly.algHom_eq _ wittToQpBar_injective]
-  refine ⟨minpoly.monic (.of_finite ℤ_[ℓ] _), ?_⟩
-  calc
-    _ ≤ Module.finrank ℤ_[ℓ] (WittFq (a.toPNat ha_pos)) := minpoly.natDegree_le _
-    _ ≤ a := KummerChart.JumpLattice.finrank_wittFq.le
-    _ ≤ r := ha_le
 
 /-- Let M be a multiset of at most N elements of ℚ̄_ℓ, each a root of X^(ℓ^a − 1) − 1 for some
 1 ≤ a ≤ r, and K a property of polynomials over O that holds for all those vanishing on M. Then
@@ -82,8 +66,17 @@ lemma isTameType_of_roots {N r : ℕ} {K : O[X] → Prop} {M : Multiset (PadicAl
   -- A root of `y ^ (ℓ ^ a - 1) = 1` is a Teichmüller lift in the unramified ring of degree `a ≤ r`,
   -- so its minimal polynomial over `ℤ_[ℓ]` is monic of degree at most `r`; take their product.
   have h_minpoly (y : PadicAlgCl ℓ) (hy : y ∈ M) :
-      (minpoly ℤ_[ℓ] y).Monic ∧ (minpoly ℤ_[ℓ] y).natDegree ≤ r :=
-    minpoly_monic_and_natDegree_le_of_pow_eq_one (h_root y hy)
+      (minpoly ℤ_[ℓ] y).Monic ∧ (minpoly ℤ_[ℓ] y).natDegree ≤ r := by
+    obtain ⟨a, ⟨ha_pos, ha_le⟩, hya⟩ := h_root y hy
+    obtain ⟨x, hx⟩ : ∃ x : flatFq (a.toPNat ha_pos),
+        wittToQpBar (WittVector.teichmuller ℓ x) = y :=
+      exists_flatFq_teichmuller_eq (f := a.toPNat ha_pos) wittToQpBar.toRingHom y fun _ ↦ hya
+    rw [← hx, minpoly.algHom_eq _ wittToQpBar_injective]
+    refine ⟨minpoly.monic (.of_finite ℤ_[ℓ] _), ?_⟩
+    calc
+      _ ≤ Module.finrank ℤ_[ℓ] (WittFq (a.toPNat ha_pos)) := minpoly.natDegree_le _
+      _ ≤ a := KummerChart.JumpLattice.finrank_wittFq.le
+      _ ≤ r := ha_le
   let q : ℤ_[ℓ][X] := (M.map (minpoly ℤ_[ℓ])).prod
   have hq_monic : q.Monic := monic_multiset_prod_of_monic _ _ fun y hy ↦ (h_minpoly y hy).1
   have hq_natDegree : q.natDegree ≤ N * r :=
@@ -106,7 +99,7 @@ noncomputable abbrev localLattice {m : Type} [Fintype m] [DecidableEq m]
 /-- Let u be a lattice in R, that is, conjugate to R over ℚ̄_ℓ. Then there is an injective map F
 from Oⁿ to ℚ̄_ℓⁿ that is semilinear for the inclusion `O.val.val` of O, sends the standard basis to
 a basis, and carries the action of u to that of R. -/
-lemma IsLatticeIn.exists_equivariant_embedding {u : AbsGal D →* Matrix n n O} {R : GalRep ℓ D.E n}
+lemma _root_.New.Selmer.IsLatticeIn.exists_equivariant_embedding {u : AbsGal D →* Matrix n n O} {R : GalRep ℓ D.E n}
     (hu : IsLatticeIn R u) :
     ∃ (F : (n → ↑O) →ₗ[ℤ_[ℓ]] (n → PadicAlgCl ℓ))
       (b : Module.Basis n (PadicAlgCl ℓ) (n → PadicAlgCl ℓ)),
@@ -134,7 +127,7 @@ group at w that is coarser than `nearOne`, the filter of neighbourhoods of 1 pul
 Gal(ℚ̄_ℓ/ℚ_ℓ). A representation on T is admissible along 𝓕 if the elements of B_max ⊗ T fixed by
 𝓕-almost all group elements span it over B_max. If R at w is admissible along 𝓕, then so is u at
 w. -/
-lemma IsLatticeIn.isAdmissible_localLattice {u : AbsGal D →* Matrix n n O} {R : GalRep ℓ D.E n}
+lemma _root_.New.Selmer.IsLatticeIn.isAdmissible_localLattice {u : AbsGal D →* Matrix n n O} {R : GalRep ℓ D.E n}
     (hu : IsLatticeIn R u) {w : placesDividing D.E ℓ}
     {𝓕 : Filter (decompGroup (AbsGal D) (placeOver w.val))}
     (h_le : nearOne (decompGroup (AbsGal D) (placeOver w.val)) ≤ 𝓕)
@@ -151,7 +144,7 @@ m) on a representation ρ on T (`IsKilledBy`) if ρ is potentially crystalline a
 vanishes at the B_max-linear operator on B_max ⊗ T that extends φ^m s ⊗ ρ(s), with φ the Frobenius,
 from the elements fixed by all g near 1. If the polynomial Q over O, read in ℚ̄_ℓ, kills (s, m) on R
 at w, then Q kills (s, m) on u at w. -/
-lemma IsLatticeIn.isKilledBy_localLattice {u : AbsGal D →* Matrix n n O} {R : GalRep ℓ D.E n}
+lemma _root_.New.Selmer.IsLatticeIn.isKilledBy_localLattice {u : AbsGal D →* Matrix n n O} {R : GalRep ℓ D.E n}
     (hu : IsLatticeIn R u) {w : placesDividing D.E ℓ}
     {s : decompGroup (AbsGal D) (placeOver w.val)} {m : ℕ} {Q : O[X]}
     (hs : IsWeilPair (OverGp.toGp s : Gp ℓ) m)
@@ -261,8 +254,11 @@ lemma IsConjSelfDualOfLevel.inClass_localLattice {τ : (D.E →+* ℂ) → Multi
     · obtain ⟨-, h_crys⟩ := h_good hw
       simp [crystallinityFilter, hw, h_crys]
   · -- a jump of nonzero multiplicity at `γ` is a member of `τ` at any `g` that induces `γ`
-    rwa [jumpSetAt, mem_toFinset, ← count_ne_zero, ← h_selfDual.hasJumps_localLattice hu w _ i,
-      surjInv_eq coefficientEmbedding_surjective γ]
+    let g : Gp ℓ := surjInv coefficientEmbedding_surjective γ
+    have hg : coefficientEmbedding O g = γ := surjInv_eq coefficientEmbedding_surjective γ
+    have h_count : jump (localLattice u w).ρ γ i = count i (τ (complexEmbeddingAt w g)) := by
+      simpa only [hg] using h_selfDual.hasJumps_localLattice hu w g i
+    rwa [jumpSetAt, mem_toFinset, ← count_ne_zero, ← h_count]
   · -- `Q` kills `s` on every member of `𝓡`, in particular on `R`
     exact hu.isKilledBy_localLattice hs (h_kills R hR)
 
@@ -283,4 +279,4 @@ lemma hasJumps_and_inClass_localLattice {τ : (D.E →+* ℂ) → Multiset ℤ}
       InClass (crystallinityFilter w) (KillsAboveM 𝓡 w) (jumpSetAt τ w) (localLattice u w) :=
   ⟨h_selfDual.hasJumps_localLattice hu w, h_selfDual.inClass_localLattice hR hu w⟩
 
-end New.Selmer
+end New.General.Selmer

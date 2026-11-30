@@ -44,12 +44,30 @@ Notions from other files:
 -/
 
 @[expose] public section
+open New New.Shape
 
 noncomputable section
 
-namespace New.Data
+/-- The bijection from κ plus a string of length 2ϱ + 1 to the basis indices
+`New.Shape.BesselIndex`: κ goes to the x_i, and the string index a goes to e_a if a < ϱ, to z if
+a = ϱ and to e*_{2ϱ−a} if a > ϱ (e and e* numbered from 0). It is definitionally
+`New.Shape.towerBesselIndexEquiv`; it is restated here so that this file does not import
+`New.UpperBound.Objects.TowerRows`, which would bring `New.Parameters` into scope. -/
+def _root_.New.Shape.generalBesselIndexEquiv (𝔰 : New.Shape) : 𝔰.κ ⊕ Fin (2 * 𝔰.ϱ + 1) ≃ 𝔰.BesselIndex :=
+  -- The inverse sends `e_i` to `i`, keeps `κ`, sends `z` to `ϱ` and `e*_i` to `2 ϱ - i`.
+  Equiv.symm <|
+    Equiv.ofBijective
+        (Sum.elim (fun i ↦ Sum.inr ⟨i, by grind⟩)
+          (Sum.elim (Sum.elim Sum.inl fun _ ↦ Sum.inr ⟨𝔰.ϱ, by grind⟩) fun i ↦
+            Sum.inr ⟨2 * 𝔰.ϱ - i, by grind⟩)) <| by
+      -- an injection between finite sets of the same size
+      rw [Fintype.bijective_iff_injective_and_card]
+      exact ⟨fun a b h ↦ by grind, by simp; grind⟩
 
-open Ideal Seesaw
+
+namespace New.General.Data
+
+open Ideal _root_.New.General.Seesaw
 
 variable {P : Parameters} (D : Data P) (ϑ : D.TameChar) (j : ℕ) {s : D.RowIndex → ℤˣ}
   (V : Space D.E D.RowIndex s) {w : FinPlace D.E}
@@ -62,7 +80,7 @@ instance {u : Bool} : D.HasLogBound u D.ϱ (D.logX / 2 + (if u then 2 else -4)) 
   have h_mem : (D.ϱ : ℝ) ∈ Set.Icc (D.m / 4 : ℝ) D.m := by
     have h_nat : D.m ≤ 4 * D.ϱ ∧ D.ϱ ≤ D.m := by grind [ten_thousand_le_m]
     simpa [field] using mod_cast h_nat
-  exact .of_mem_Icc (D.m / 4) D.m h_mem (by cases u <;> scale_arith D)
+  exact .of_mem_Icc (D.m / 4) D.m h_mem (by cases u <;> grind [D.scale_inequalities])
 
 /-- A place w of the modulus Q of ϑ, or the conjugate of one, divides the product `ϑ.normQ` of
 the norms of the places of Q, and divides neither π̄₀π̄₁ (`D.piM`) nor the level N. -/
@@ -108,7 +126,7 @@ with `ϖ` the product of the chosen places. -/
 lemma nonempty_modulus_places {D : Data P} {ϑ : D.TameChar} {c : ℕ} {b : Bool} [NeZero c] :
     Nonempty (D.twistModulus ϑ c b).places := by
   -- Any chosen place `x` above `D.levelPrime 0` divides the product of the chosen places.
-  let x : Σ i : Fin 2, D.ChosenPlace i := ⟨0, chosenEquiv 0 1⟩
+  let x : Σ i : Fin 2, D.ChosenPlace i := ⟨0, chosenEquiv 0 (P.tautPlace D.towerExp)⟩
   refine ⟨D.chosenPlace x, ?_⟩
   calc
     (D.twistModulus ϑ c b).ideal ≤ (∏ i, (D.chosenPlace i).asIdeal) ^ c := mul_le_left
@@ -144,6 +162,47 @@ def ideleA : (𝔸f D.E)ˣ := WeilData.α / star D.chosenIdele
 /-- The principal finite idele of E given by the nonzero element π. -/
 def piNIdele : (𝔸f D.E)ˣ := principalIdele (Units.mk0 D.piN (by simp) : D.Eˣ)
 
+/-- Purely imaginary different multiple `ϖ = n₀ · phase · Φ'_{q₁}(ζ) · √(-d) ∈ 𝓞 D.E`. -/
+def deltaE : NumberField.RingOfIntegers D.E :=
+  (P.n₀ : NumberField.RingOfIntegers D.E) *
+    (P.differentGenPhase D.towerExp *
+      (P.relDifferentGen D.towerExp * P.sqrtNegDInE D.towerExp))
+
+lemma star_deltaE : star D.deltaE = -D.deltaE := by
+  rw [deltaE, star_mul', star_natCast, ← mul_assoc, star_mul',
+    P.star_differentGenPhase_mul_relDifferentGen, P.star_sqrtNegDInE, mul_neg, mul_neg, mul_assoc]
+
+lemma deltaE_ne_zero : D.deltaE ≠ 0 := by
+  rw [deltaE]
+  refine mul_ne_zero (Nat.cast_ne_zero.2 (NeZero.ne P.n₀)) ?_
+  refine mul_ne_zero P.isUnit_differentGenPhase.ne_zero ?_
+  refine mul_ne_zero (NumberField.RingOfIntegers.coe_ne_zero_iff.1 (P.relDifferentGen_ne_zero _)) ?_
+  exact ne_zero_of_dvd_ne_zero (Nat.cast_ne_zero.2 P.d_prime.ne_zero) P.sqrtNegDInE_dvd_d
+
+/-- Self-adjoint excess finite idele `uFin = ϖ · (j · α · ᾱ)`, so `star uFin = uFin`
+and `genericConst` has the finite-place valuations of `ideleA * star ideleA * uFin⁻¹`. -/
+def uFin : (𝔸f D.E)ˣ :=
+  principalIdele (Units.mk0 (D.deltaE : D.E)
+    (NumberField.RingOfIntegers.coe_ne_zero_iff.2 D.deltaE_ne_zero)) *
+    (principalIdele (Units.mk0 (WeilData.j : D.E) WeilData.j_ne_zero) *
+      WeilData.α * star WeilData.α)
+
+lemma star_uFin : star (D.uFin : 𝔸f D.E) = D.uFin := by
+  let x_delta : 𝔸f D.E := algebraMap D.E (𝔸f D.E) (D.deltaE : D.E)
+  let x_weil : 𝔸f D.E :=
+    algebraMap D.E (𝔸f D.E) (WeilData.j : D.E) * (WeilData.α : (𝔸f D.E)ˣ).val *
+      star (WeilData.α : (𝔸f D.E)ˣ).val
+  have hx_delta : star x_delta = -x_delta := by
+    change star (algebraMap D.E (𝔸f D.E) (D.deltaE : D.E)) = _
+    rw [star_algebraMap_finAdele, ← coe_star_ringOfIntegers, D.star_deltaE]
+    simp [x_delta]
+  have hx_weil : star x_weil = -x_weil := by
+    simp only [x_weil, star_mul', star_algebraMap_finAdele, WeilData.star_j, map_neg, star_star]
+    ring
+  change star (x_delta * x_weil) = x_delta * x_weil
+  rw [star_mul', hx_delta, hx_weil]
+  ring
+
 /-- The principal idele of `π` satisfies `N = π π̄`, is a uniformiser at the places `D.piNPlaces`
 that divide `π` and a unit elsewhere, and no place of `D.piNPlaces` has its conjugate there. -/
 lemma isSplitSquarefree_piNIdele : IsSplitSquarefree D.piNPlaces D.N D.piNIdele := by
@@ -161,10 +220,10 @@ the idele `New.Data.ideleA`. -/
 def latticeScale : unitary (𝔸f D.E) := divStar D.ideleA ^ ((D.m - j + 1) / 2)
 
 /-- For j < m, a bijection from the indices of X_j plus 2ϱ + 1 − j string indices to those of Y_j:
-`New.Shape.besselIndexEquiv` for j = 0, an arbitrary one (the two sides have the same number of
+`New.Shape.generalBesselIndexEquiv` for j = 0, an arbitrary one (the two sides have the same number of
 elements) otherwise. -/
 def indexEquivY : ∀ j < D.m, D.X j ⊕ Fin (2 * D.ϱ + 1 - j) ≃ D.Y j
-  | 0, _ => D.shape.besselIndexEquiv
+  | 0, _ => _root_.New.Shape.generalBesselIndexEquiv D.shape
   | _ + 1, _ =>
     Fintype.equivOfCardEq <| by
       simp
@@ -186,7 +245,7 @@ lemma exists_space_isStd_of_le_and_gram_eq_of_lt :
         ∃ k : intGL (D.Y j) (Ô D.E),
           (∀ x : Σ i : Fin 2, D.ChosenPlace i, intGL.map (reduceAt (D.chosenPlace x)) k = 1) ∧
           V.xFin.val =
-            gradedLatticeBasis (D.indexEquivY j hj) D.ideleA D.piNIdele (D.latticeScale j) *
+            gradedLatticeBasis (D.indexEquivY j hj) D.ideleA D.piNIdele (D.latticeScale j) D.uFin *
               (k : GL (D.Y j) (𝔸f D.E)).val := by
   by_cases! hj : D.m ≤ j
   · -- For `D.m ≤ j` all signs are `1` and the standard space does it.
@@ -194,7 +253,7 @@ lemma exists_space_isStd_of_le_and_gram_eq_of_lt :
       fun h_lt ↦ absurd hj h_lt.not_ge⟩
   let J : Matrix (D.Y j) (D.Y j) D.E := gradedGram (D.indexEquivY j hj) (D.N : D.E)
   let L : Matrix (D.Y j) (D.Y j) (𝔸f D.E) :=
-    gradedLatticeBasis (D.indexEquivY j hj) D.ideleA D.piNIdele (D.latticeScale j)
+    gradedLatticeBasis (D.indexEquivY j hj) D.ideleA D.piNIdele (D.latticeScale j) D.uFin
   -- The number of signs `-1` is half the length `2 * D.ϱ + 1 - j` of the string, rounded up; so at
   -- each infinite place there is a frame `y w` for `J` with the right signs.
   have h_frame (w : D.Φ) : ∃ y : GL (D.Y j) ℂ,
@@ -213,7 +272,8 @@ lemma exists_space_isStd_of_le_and_gram_eq_of_lt :
   obtain ⟨l, hl, hl_orth⟩ : ∃ l ∈ intGL (D.Y j) (Ô D.E),
       l.val.conjTranspose * (L.conjTranspose * J.map (algebraMap D.E (𝔸f D.E)) * L) * l.val = 1 :=
     exists_orthonormal_Ô
-      (isUnimodular_gradedLatticeBasis_gram _ D.isSplitSquarefree_piNIdele.algebraMap_eq_mul_star)
+      (isUnimodular_gradedLatticeBasis_gram _ D.star_uFin
+        D.isSplitSquarefree_piNIdele.algebraMap_eq_mul_star)
   have hL_unit : IsUnit L :=
     isUnit_of_mul_isUnit_right (isUnit_of_mul_isUnit_right (.of_mul_eq_one _ hl_orth))
   -- Correct `l` by an integral unitary `k` with the inverse reductions at the chosen places.
@@ -258,7 +318,7 @@ lemma exists_spaceY_xFin_eq (hj : j < D.m) :
     ∃ k : intGL (D.Y j) (Ô D.E),
       (∀ x : Σ i : Fin 2, D.ChosenPlace i, intGL.map (reduceAt (D.chosenPlace x)) k = 1) ∧
       (D.spaceY j).xFin.val =
-        gradedLatticeBasis (D.indexEquivY j hj) D.ideleA D.piNIdele (D.latticeScale j) *
+        gradedLatticeBasis (D.indexEquivY j hj) D.ideleA D.piNIdele (D.latticeScale j) D.uFin *
           (k : GL (D.Y j) (𝔸f D.E)).val :=
   ((D.exists_space_isStd_of_le_and_gram_eq_of_lt j).choose_spec.right hj).right
 
@@ -321,9 +381,9 @@ def descentPair : DescentPair D.E D.RowIndex (D.RowIndex ⊕ Fin D.t) where
   tame_eq_one := by simp_all [liftTamePart, levelPlaces, ϑ.tamePart_eq_one, range_chosenPlace]
   rank_lt := by simp [D.t_odd.pos]
 
-end New.Data
+end New.General.Data
 
-namespace New.Data
+namespace New.General.Data
 
 /-!
 ## Levels and Weil representation data along the chain of spaces
@@ -337,7 +397,7 @@ namespace New.Data
 
 section ChainData
 
-open stdLevel
+open _root_.New.stdLevel
 
 variable {P : Parameters} {D : Data P} (ϑ : D.TameChar) (j : ℕ)
 
@@ -386,26 +446,6 @@ residue fields. -/
 abbrev chainTamePart : (w : New.FinPlace D.E) → MulChar (ResField w) ℂ :=
   D.liftTamePart (TameChar.pow ϑ (j + 1)) (j + 1)
 
-/-- Let `k`, `k'` be integral finite points of `U(Y_j)`, `U(Y_{j+1})`. The pair character
-`New.pairChar` of the twisted characters at `(k, k')` is the product over the level places of
-`ψ (det k') / ψ (det k)` for the reductions of `k` and `k'`, where `ψ` is the tame character
-`New.Data.chainTamePart`: the tame part is trivial away from the level places. -/
-private lemma pairChar_stdLevel_eq_prod_chainTamePart (k : stdLevel D.E (D.Y j))
-    (k' : stdLevel D.E (D.Y (j + 1))) :
-    pairChar (rankTwist (D.chainChar ϑ (j + 1)) (D.Y j))
-        (rankTwist (D.chainChar ϑ (j + 1)) (D.Y (j + 1)))
-        (((1, k.val), 1, k'.val) : New.G D.E (D.signsY j) × New.G D.E (D.signsY (j + 1))) =
-      ∏ x : (D.levelPlaces ϑ).ChosenIndex ⊕ (D.levelPlaces ϑ).TwistIndex,
-        chainTamePart ϑ j ((D.levelPlaces ϑ).placeAt x)
-            (reduceFamily (D.levelPlaces ϑ).placeAt k' x).val.det /
-          chainTamePart ϑ j ((D.levelPlaces ϑ).placeAt x)
-            (reduceFamily (D.levelPlaces ϑ).placeAt k x).val.det := by
-  have h_tame : ∀ u ∉ Set.range (D.levelPlaces ϑ).placeAt, chainTamePart ϑ j u = 1 :=
-    (D.descentPair (TameChar.pow ϑ (j + 1)) (j + 1)).tame_eq_one
-  rw [Finset.prod_div_distrib]
-  simp [D.hasWeight_liftChar.hasWeight_rankTwist.apply_det_eq_prod
-    (D.levelPlaces ϑ).apart.injective h_tame, reduceFamily, chainTamePart, div_eq_mul_inv]
-
 /-- Let `k`, `k'` be integral finite points of `U(Y_j)`, `U(Y_{j+1})` with reductions `g`, `g'` at
 the level places. Assume `g' ι = ι g` at each of them, where `ι = inclMatrix _ (D.inclY j)` is the
 matrix of the inclusion `Y_j → Y_{j+1}`, so that `g' ι` is the submatrix of the columns of `g'`
@@ -448,9 +488,23 @@ lemma thetaKernelY_omega_pointDatumY_eq_smul {k : stdLevel D.E (D.Y j)}
         modDatum (D.spaceY j) (D.spaceY (j + 1)) 𝔪
           (Pi.single (inclMatrix 𝔪.ResidueRing (D.inclY j)) 1) Fock.vacVector :=
     (modDatum_vacVector (D.spaceY j) (D.spaceY (j + 1)) _).symm
-  -- On integral points the character of the determinant is the product of the tame parts at the
-  -- level places (`pairChar_stdLevel_eq_prod_chainTamePart`).
-  rw [← pairChar_stdLevel_eq_prod_chainTamePart ϑ j k k', h_datum]
+  -- The tame part of the character is trivial away from the level places, so on integral points
+  -- the character of the determinant is the product of the tame parts at the level places.
+  have h_tame : ∀ u ∉ Set.range (D.levelPlaces ϑ).placeAt, chainTamePart ϑ j u = 1 :=
+    (D.descentPair (TameChar.pow ϑ (j + 1)) (j + 1)).tame_eq_one
+  have h_char :
+      pairChar (rankTwist (D.chainChar ϑ (j + 1)) (D.Y j))
+          (rankTwist (D.chainChar ϑ (j + 1)) (D.Y (j + 1)))
+          (((1, k.val), 1, k'.val) : New.G D.E (D.signsY j) × New.G D.E (D.signsY (j + 1))) =
+        ∏ x : (D.levelPlaces ϑ).ChosenIndex ⊕ (D.levelPlaces ϑ).TwistIndex,
+          chainTamePart ϑ j ((D.levelPlaces ϑ).placeAt x)
+              (reduceFamily (D.levelPlaces ϑ).placeAt k' x).val.det /
+            chainTamePart ϑ j ((D.levelPlaces ϑ).placeAt x)
+              (reduceFamily (D.levelPlaces ϑ).placeAt k x).val.det := by
+    rw [Finset.prod_div_distrib]
+    simp [D.hasWeight_liftChar.hasWeight_rankTwist.apply_det_eq_prod
+      (D.levelPlaces ϑ).apart.injective h_tame, reduceFamily, chainTamePart, div_eq_mul_inv]
+  rw [← h_char, h_datum]
   exact Exchange.pairWeil_modDatum_single k k' h_fixes
 
 end ChainData
@@ -523,7 +577,7 @@ Parameters are doubled so as to be integers.
 
 section Parameters
 
-open Finset Nat Fintype Exchange
+open Finset Nat Fintype _root_.New.Exchange
 
 variable {P : Parameters} (D : Data P)
 
@@ -593,7 +647,8 @@ lemma paramW_lt_iff (τ : D.Φ) {a b : D.RowIndex} :
 `i` (`decreasingPosition` is the number of larger entries). -/
 lemma decreasingPosition_paramW (v : D.Φ) (i : D.RowIndex) :
     decreasingPosition (D.paramW v) i = D.basisNumber i :=
-  decreasingPosition_eq_of_bijective D.basisNumber.bijective (fun _ _ ↦ D.paramW_lt_iff v) i
+  D.card_filter_basisNumber (q := fun j : D.RowIndex ↦ D.paramW v i < D.paramW v j) 0
+    (D.basisNumber i) (by simp [paramW_lt_iff]) (by simp)
 
 /-- For 1 ≤ j ≤ m, the space W_j has exactly m − j minus signs. -/
 lemma negCount_signsW (j : D.LiftIndex) : negCount (D.signsW j) = D.m - j := by
@@ -603,30 +658,6 @@ lemma negCount_signsW (j : D.LiftIndex) : negCount (D.signsW j) = D.m - j := by
   have h_rank : D.r + 1 = D.k + D.m := D.r_add_one
   have h_j : 1 ≤ (j : ℕ) ∧ (j : ℕ) ≤ D.m := j.prop
   rw [negCount, Fintype.card_subtype, D.card_filter_basisNumber _ _ h_neg le_rfl, posRank]
-  omega
-
-/-- Above height `D.posRank j`, the entry `ς_τ(i - 1)` lies below `-w_j - halfGap`, so
-`colsPlus` vanishes. -/
-private lemma colsPlus_descentPair_eq_zero (ϑ : D.TameChar) (τ : D.Φ) (j : D.LiftIndex)
-    {i : ℕ} (hi : D.posRank j < i) : (D.descentPair ϑ j).colsPlus τ i = 0 := by
-  have h_far := D.targetParameter_add_liftWeight_gap j τ (i - 1)
-  have h_gap : D.k + D.t + 1 ≤ D.halfGap := D.k_add_t_add_one_le_halfGap
-  rw [ite_eq_right (by omega)] at h_far
-  dsimp only [descentPair]
-  rw [Int.toNat_eq_zero]
-  have h_le := le_max_right (D.targetParameter τ i) (D.t / 2 - D.liftWeight j τ : ℤ)
-  omega
-
-/-- When `D.r - i < D.posRank j`, the entry `ς_τ(r - i)` lies above `-w_j + halfGap`, so
-`colsMinus` vanishes. -/
-private lemma colsMinus_descentPair_eq_zero (ϑ : D.TameChar) (τ : D.Φ) (j : D.LiftIndex)
-    {i : ℕ} (hi : D.r - i < D.posRank j) : (D.descentPair ϑ j).colsMinus τ i = 0 := by
-  have h_far := D.targetParameter_add_liftWeight_gap j τ (D.r - i)
-  have h_gap : D.k + D.t + 1 ≤ D.halfGap := D.k_add_t_add_one_le_halfGap
-  rw [ite_eq_left hi] at h_far
-  dsimp only [descentPair]
-  rw [Int.toNat_eq_zero]
-  have h_le := min_le_right (D.targetParameter τ (D.r - i - 1)) (-D.liftWeight j τ - D.t / 2 : ℤ)
   omega
 
 /-- Let `ϑ` be a tame character, `τ` an infinite place and `1 ≤ j ≤ m`. The weight at `τ` of the
@@ -643,10 +674,9 @@ lemma sum_Ioo_posRank_columnCount_descentPair (ϑ : D.TameChar) (τ : D.Φ) (j :
           (D.descentPair ϑ j).colsMinus τ (D.r + D.t - i) := by
       refine sum_subset_zero_on_sdiff (by grind) (fun i hi ↦ ?_) fun i hi ↦ ?_
       · -- For `i ≤ D.posRank j` the count `colsMinus` vanishes at height `r + t - i`.
-        exact D.colsMinus_descentPair_eq_zero ϑ τ j (by grind [D.t_odd.pos])
+        grind [descentPair]
       · -- For `D.posRank j < i` the count `colsPlus` vanishes at height `i`.
-        rw [DescentPair.columnCount, mixedWeight, h_card,
-          D.colsPlus_descentPair_eq_zero ϑ τ j (mem_Ioo.1 hi).1, zero_add]
+        grind [descentPair]
     _ = ∑ i ∈ Ico 1 (card (D.RowIndex ⊕ Fin D.t)), (D.descentPair ϑ j).colsMinus τ i := by
       rw [sum_Ico_reflect ((D.descentPair ϑ j).colsMinus τ) 1 h_card.le.step, h_card]
       simp
@@ -692,12 +722,11 @@ lemma hcParameter_descentPair (ϑ : D.TameChar) (τ : D.Φ) (j : D.LiftIndex) {p
     · -- Only `colsPlus` counts: the step from `ς_p + w` to `ς_{p+1} + w` or to the string.
       have h_anti : D.targetParameter τ (p + 1) < D.targetParameter τ p :=
         D.targetParameter_strictAnti τ p.lt_add_one
-      have h_minus : (D.descentPair ϑ j).colsMinus τ (D.r + D.t - (p + 1)) = 0 :=
-        D.colsMinus_descentPair_eq_zero ϑ τ j (by have := D.t_odd.pos; omega)
+      have h_minus : (D.descentPair ϑ j).colsMinus τ (D.r + D.t - (p + 1)) = 0 := by
+        grind [descentPair]
       rw [h_minus]
       grind [descentPair]
-    have h_plus : (D.descentPair ϑ j).colsPlus τ (p + 1) = 0 :=
-      D.colsPlus_descentPair_eq_zero ϑ τ j (by omega)
+    have h_plus : (D.descentPair ϑ j).colsPlus τ (p + 1) = 0 := by grind [descentPair]
     rw [h_plus]
     -- Only `colsMinus` counts: inside the string there are no columns, and below it the step is to
     -- `ς_{p+1-t} + w` from the string or `ς_{p-t} + w`.
@@ -879,14 +908,17 @@ lemma fitsParams_descentPair (ϑ : D.TameChar) (j : D.LiftIndex) :
   · -- There are `a` vectors of sign 1; above that height `ς_(i-1)` is at most `(t - 1) / 2 - w_j`.
     have h_card : Fintype.card {c : D.RowIndex // D.signsW j c = 1} = a := by
       grind [D.card_filter_basisNumber 0 a, signsW, units_ne_neg_self, Fintype.card_subtype]
-    exact D.colsPlus_descentPair_eq_zero ϑ τ j (h_card.symm.trans_lt hi)
+    have h_above : a < i := h_card.symm.trans_lt hi
+    simp only [descentPair, Int.toNat_eq_zero]
+    grind
   · -- There are `m - j` vectors of sign -1; above that height `ς_(r-i)` is at least
     -- `-w_j - (t - 1) / 2`.
     have h_above : D.m - j < i := (D.negCount_signsW j).symm.trans_lt hi
-    exact D.colsMinus_descentPair_eq_zero ϑ τ j (by grind [j.prop, D.r_add_one, D.k_pos])
+    simp only [descentPair, Int.toNat_eq_zero]
+    grind
 
 end Parameters
 
-end New.Data
+end New.General.Data
 
 end

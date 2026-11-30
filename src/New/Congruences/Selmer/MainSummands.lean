@@ -5,7 +5,6 @@ import Mathlib.FieldTheory.Galois.Profinite
 import Mathlib.Topology.Algebra.Module.Compact
 import Mathlib.Topology.Connected.Separation
 import Mathlib.Topology.MetricSpace.Ultra.TotallySeparated
-import TauCeti.NumberTheory.Padics.Complex.Basic
 public import New.Congruences.Selmer.SelmerData
 public import New.Congruences.GaloisRepresentations.SelmerHypotheses
 import New.Congruences.GaloisRepresentations.AttachedRepresentations
@@ -36,16 +35,21 @@ See `New.Congruences.Selmer.TwistingTheorem` for related work.
 -/
 
 @[expose] public section
+open New New.Selmer New.Selmer.IsLatticeIn
 
-namespace New.Selmer
+namespace New.General.Selmer
 
-open NumberField Matrix Period Fintype IsDiscreteValuationRing LinearMap Finset DFunLike
+open NumberField Matrix _root_.New.Period Fintype IsDiscreteValuationRing LinearMap Finset DFunLike
 
 /-- A nonzero element `a` of a coefficient ring `O` divides some power of `ℓ`. -/
 lemma exists_dvd_ell_pow (ℓ : ℕ) [ThePrime ℓ] {O : CoeffRing ℓ} {a : ↑O} (ha : a ≠ 0) :
     ∃ M : ℕ, a ∣ ℓ ^ M := by
-  refine ⟨_, dvd_pow_addVal_of_not_isUnit ha ?_⟩
-  exact fun hu ↦ (PadicAlgCl.norm_p_lt_one ℓ).ne ((O.isUnit_iff_norm_eq_one _).1 hu)
+  have h_ell : ‖(ℓ : PadicAlgCl ℓ)‖ < 1 := by
+    rw [← map_natCast (algebraMap ℚ_[ℓ] (PadicAlgCl ℓ)), PadicAlgCl.norm_extends]
+    exact Padic.norm_p_lt_one
+  obtain ⟨M, hM⟩ : ∃ M : ℕ, ‖(ℓ : PadicAlgCl ℓ)‖ ^ M < ‖(a : PadicAlgCl ℓ)‖ :=
+    exists_pow_lt_of_lt_one (by simpa) h_ell
+  exact ⟨M, (O.dvd_iff_norm_le _ _).2 (by simpa using hM.le)⟩
 
 /-- A length `k` over `O` whose normalisation `O.normLength k` has a finite bound is finite. -/
 lemma ne_top_of_normLength_le {ℓ : ℕ} [ThePrime ℓ] {O : CoeffRing ℓ} {k : ℕ∞} {b : ENNReal}
@@ -170,7 +174,7 @@ lemma IsMainSummandLike.normLength_congruenceTerm_le (hrow : IsMainSummandLike D
 omit [PadicIso ℓ] in
 /-- For a lattice `u` in `R`, the valuation of `det (u g - 1)` in `O`, normalised by `v(ℓ) = 1`, is
 the valuation `ellVal` of `det (R g - 1)` in `ℚ̄_ℓ`. -/
-lemma IsLatticeIn.normLength_addVal_det_sub_one (hu : IsLatticeIn R u) (g : AbsGal D) :
+lemma _root_.New.Selmer.IsLatticeIn.normLength_addVal_det_sub_one (hu : IsLatticeIn R u) (g : AbsGal D) :
     O.normLength (addVal O (u g - 1).det) = ellVal ((R g).val - 1).det := by
   obtain ⟨Φ, -, hΦ_u, hΦ_det_trace⟩ := hu.exists_algHom
   rw [O.normLength_addVal, ← (hΦ_det_trace (u g - 1)).1, map_sub, map_one, hΦ_u]
@@ -265,7 +269,7 @@ lemma IsMainSummandLike.exists_mem_inertiaAbove_eq_smul_one_isUnit
     have h_conj : (u γ).map O.val.val = y • 1 := (hQ γ).symm.trans (by simp [hRγ])
     exact ⟨u γ i i, by simpa using congrFun₂ h_conj i i⟩
   exact ⟨γ, hγ, ζ, hΦ_inj (by simpa [hΦ_u]),
-    (O.isUnit_iff_norm_eq_one _).2 hy_unit⟩
+    (O.isUnit_iff_norm_eq_one _).2 (by simpa using hy_unit)⟩
 
 /-- Main summands are Selmer data. Let `D` be the data for the parameters `P`, with field `D.E`, and
 let `n` be a finite index type. Fix a prime `ℓ` and an isomorphism `ℂ ≃ ℚ̄_ℓ` (`PadicIso ℓ`). Let
@@ -342,4 +346,4 @@ theorem IsMainSummandLike.eventually_exists_selmerDatum (hrow : IsMainSummandLik
         (4 * D.f + 2) * card n * padicValNat ℓ D.chosenGroupOrder := add_le_add h_global h_local
     _ = (4 * D.f + 3) * card n * padicValNat ℓ D.chosenGroupOrder := by ring
 
-end New.Selmer
+end New.General.Selmer

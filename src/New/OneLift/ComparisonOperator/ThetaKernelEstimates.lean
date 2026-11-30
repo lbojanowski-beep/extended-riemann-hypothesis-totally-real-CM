@@ -67,6 +67,7 @@ See `New.OneLift.ComparisonOperator.ProductsSpan` for related work. See
 -/
 
 @[expose] public section
+open New New.Fock
 
 /-!
 ## Decay of Heisenberg matrix coefficients of homogeneous Fock vectors
@@ -85,7 +86,7 @@ open MeasureTheory Real Fintype MvPolynomial Matrix.Norms.L2Operator New.Heisenb
 
 /-- For `σ` in `U(ε)` and vectors `x`, `y`, the points `x` and `σ x + y` cannot both be
 small: `|y|² ≤ 2 ‖σ‖² (|x|² + |σ x + y|²)`, with Euclidean norms and the ℓ² operator norm. -/
-lemma New.Fock.norm_sq_le_norm_sq_add_norm_mulVec_add_sq {ι : Type} [Fintype ι] [DecidableEq ι]
+lemma New.General.Fock.norm_sq_le_norm_sq_add_norm_mulVec_add_sq {ι : Type} [Fintype ι] [DecidableEq ι]
     [Nonempty ι] {ε : ι → ℤˣ} (σ : USign (n := ι) ε) (x y : ι → ℂ) :
     ‖toLp 2 y‖ ^ 2 ≤ 2 * ‖(σ : Matrix ι ι ℂ)‖ ^ 2 *
       (‖toLp 2 x‖ ^ 2 + ‖toLp 2 ((σ : Matrix ι ι ℂ).mulVec x) + toLp 2 y‖ ^ 2) := by
@@ -102,7 +103,7 @@ vector (`polyVector`), σ in U(ε), and y ≠ 0 in ℂ^ι. For natural numbers A
 Here ϱ = `realHeisenbergOp` is the Heisenberg action on the Fock space and ω = `realWeil` the Weil
 representation of U(ε), |y| = `‖toLp 2 y‖` is the Euclidean norm, ‖σ‖ the ℓ² operator norm of the
 matrix of σ, and ⟨v, v⟩ is real. -/
-theorem New.Fock.norm_fockInner_realHeisenbergOp_le {ι : Type} [Fintype ι] [DecidableEq ι]
+theorem New.General.Fock.norm_fockInner_realHeisenbergOp_le {ι : Type} [Fintype ι] [DecidableEq ι]
     [Nonempty ι]
     {ε : ι → ℤˣ} {P : MvPolynomial ι ℂ} {v : fockSpace ε} {y : ι → ℂ} (σ : USign (n := ι) ε)
     (hv : v = polyVector ε P) {d A n : ℕ}
@@ -201,10 +202,11 @@ the theta kernel of `(S, T)` for the characters `a`, `b`, the function `Ψ` on m
 and the polynomial `Q`.
 -/
 
-namespace New.Rows
+namespace New.General.Rows
+open New.Rows
 
-open NumberField Matrix ComplexConjugate Fock WeilData Norms.L2Operator Fintype Space G
-  EuclideanSpace Complex BigOperators Modulus Finset Prod Set AddChar Circle
+open NumberField Matrix ComplexConjugate _root_.New.Fock _root_.New.General.Fock _root_.New.WeilData Norms.L2Operator Fintype _root_.New.Space _root_.New.General.Space _root_.New.G
+  EuclideanSpace Complex BigOperators _root_.New.Modulus Finset Prod Set AddChar Circle
 
 variable {E n n' : Type} [Field E] [CMType E] [Fintype n] [DecidableEq n] {s : n → ℤˣ}
   [Fintype n'] [DecidableEq n'] {s' : n' → ℤˣ}
@@ -478,6 +480,7 @@ lemma modKernel_expect_traceChar {a b : AutChar E} {γ γ' : InfinitePlace E →
           (modDatum S T 𝔪 (traceChar t) (realPairWeil γ γ' (u, u') v))) *
         conj ((S.hom T).θ ((S.hom T).ω (G.onHom (g, h)) (modDatum S T 𝔪 (traceChar t) v)))) /
         Fintype.card (Matrix n n' 𝔪.ResidueRing) := by
+  classical
   -- The unit scalar that `a`, `b` contribute at `(g, h)` cancels against its conjugate.
   have phase_cancel (f f' : 𝒮 (S.hom T)) :
       pairWeil S T a b (g, h) f 0 * conj (pairWeil S T a b (g, h) f' 0) =
@@ -608,7 +611,7 @@ theorem exists_norm_modKernel_sub_fockInner_le [Nonempty n] [Nonempty n']
       push_cast
       ring
 
-end New.Rows
+end New.General.Rows
 
 /-!
 ## Integrals of holomorphic discrete series coefficients and isolation
@@ -631,7 +634,8 @@ section Isolation
 
 open MeasureTheory Matrix Norms.L2Operator Finset Fintype AddCircle NumberField
 
-namespace New.Rows
+namespace New.General.Rows
+open New.Rows
 
 /-- A point of the archimedean unitary group has operator norm at least `1` at every place, so the
 largest of these norms is at least `1`. -/
@@ -640,11 +644,11 @@ largest of these norms is at least `1`. -/
   obtain ⟨w⟩ : Nonempty (InfinitePlace E) := inferInstance
   exact (U.one_le_norm (h w)).trans (norm_le_pi_norm (fun w ↦ (h w : Matrix n n ℂ)) w)
 
-end New.Rows
+end New.General.Rows
 
-namespace New.Data
+namespace New.General.Data
 
-open Rows DiscreteSeries
+open _root_.New.Rows _root_.New.General.Rows _root_.New.DiscreteSeries
 
 /-- Let `D` be admissible data, with weight `b = D.b` and rank step `t = D.t`; in such data `b` is
 very large against `t`. For natural numbers `n ≤ t` and `L ≤ 10 b + t`, the constant
@@ -1068,6 +1072,6 @@ theorem norm_apply_one_le_of_forall_isPeak (h_rank : card n ≤ D.t) (ho : IsPos
   have hK_diff : ‖K 0 1 - K₀ 1‖ ≤ δ := by simpa [maxOpNorm] using hK_close 0 1
   linarith [norm_le_insert (K 0 1) (K₀ 1)]
 
-end New.Data
+end New.General.Data
 
 end Isolation

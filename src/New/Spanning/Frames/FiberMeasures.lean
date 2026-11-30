@@ -1,8 +1,8 @@
 module
 
 public import New.Spanning.Frames.StandardLevel
-import TauCeti.Topology.Instances.ENNReal
 import Lib.Base
+import Lib.Shimura.ComplexTheta.AppellHumbertData
 import Lib.SiegelWeil.OneVector.StandardQuadrics
 
 /-!
@@ -39,7 +39,8 @@ See `New.Spanning.MainTerm.EnergyEstimate` for related work.
 @[expose] public section
 
 noncomputable section
-namespace New.Floors
+namespace New.Tower.Floors
+open New.Floors
 open Matrix MeasureTheory Measure ENNReal NNReal Sum Fintype FloorGroups Place SemilocalField
   Function Filter Topology
 
@@ -50,7 +51,7 @@ variable {A ι κ : Type} [CommRing A] [StarRing A] [TopologicalSpace A] [Measur
 /-- Let the measures `l b`, indexed by the skew elements `b` of the place `A`, disintegrate `μ`
 along the form `J`. For a continuous complex function `f` of compact support, the integral of `f`
 against `l b` depends continuously on `b`. -/
-lemma Place.IsDisintegration.continuous_integral {μ : Measure (ι → A)} {J : Matrix ι ι A}
+lemma _root_.New.Floors.Place.IsDisintegration.continuous_integral {μ : Measure (ι → A)} {J : Matrix ι ι A}
     {l : skewAdjoint A → Measure (ι → A)} (h : P.IsDisintegration μ J l) {f : (ι → A) → ℂ}
     (hf : Continuous f) (h_supp : HasCompactSupport f) :
     Continuous fun b : skewAdjoint A ↦ ∫ x : ι → A, f x ∂l b := by
@@ -65,7 +66,7 @@ lemma Place.IsDisintegration.continuous_integral {μ : Measure (ι → A)} {J : 
     obtain ⟨h_cont, h_fin⟩ : (Continuous fun b ↦ ∫⁻ x, (φ (f x)).toNNReal ∂l b) ∧
         ∀ b, ∫⁻ x, (φ (f x)).toNNReal ∂l b < ∞ :=
       h.continuous_and_lt_top (by fun_prop) h_supp_pos
-    exact h_cont.ennreal_toReal fun b ↦ (h_fin b).ne
+    exact continuousOn_toReal.comp_continuous h_cont fun b ↦ (h_fin b).ne
   have real_part (φ : ℂ →L[ℝ] ℝ) : Continuous fun b : skewAdjoint A ↦ ∫ x, φ (f x) ∂l b := by
     have neg_part : Continuous fun b ↦ (∫⁻ x, ENNReal.ofReal (-φ (f x)) ∂l b).toReal := by
       simpa using pos_part (-φ)
@@ -86,7 +87,7 @@ of the volume along `ω ↦ ω* ω`, if there is one (it is unique by `IsDisinte
 arbitrary family otherwise. At a finite place and in rank at least two the disintegration exists
 (`IntegralPlace.isDisintegration_normFiberMeasure`), and the measure at `b` lives on the quadric
 `ω* ω = δ⁻¹ b`, where `δ = P.skewUnit` (`IntegralPlace.ae_normFiberMeasure_dotProduct_eq`). -/
-def Place.normFiberMeasure [DecidableEq κ] : skewAdjoint A → Measure (κ → A) :=
+def _root_.New.Floors.Place.normFiberMeasure [DecidableEq κ] : skewAdjoint A → Measure (κ → A) :=
   Classical.epsilon fun l : skewAdjoint A → Measure (κ → A) ↦
     P.IsDisintegration volume (1 : Matrix κ κ A) l
 
@@ -177,26 +178,19 @@ its Gram matrix is `diag(1, …, 1, -1)`. -/
 lemma gram_middleBasisMatrix {N : A} (hN : π * star (π : A) = N) :
     (middleBasisMatrix 𝔰 π)ᴴ * latticeMiddleGram 𝔰 N * middleBasisMatrix 𝔰 π = fromBlocks 1 0 0
       (-1) := by
-  -- Change to the standard basis via `(besselLatticeBasis 𝔰 π)⁻¹`, then scale `z` by `π⁻¹`.
-  let ι₀ : Matrix 𝔰.BesselIndex 𝔰.MiddleIndex A := inclMatrix A (inr ∘ inl)
-  let D : Matrix 𝔰.MiddleIndex 𝔰.MiddleIndex A := fromBlocks 1 0 0 (scalar Unit (↑π⁻¹ : A))
-  have h_factor : ι₀ * middleBasisMatrix 𝔰 π = (besselLatticeBasis 𝔰 π)⁻¹.val * (ι₀ * D) := by
-    ext (a | (k | ⟨⟩) | a) (j | ⟨⟩) <;>
-      simp [ι₀, D, middleBasisMatrix, besselLatticeBasis, inclMatrix, Matrix.mul_apply,
-        Matrix.one_apply]
-  calc (middleBasisMatrix 𝔰 π)ᴴ * latticeMiddleGram 𝔰 N * middleBasisMatrix 𝔰 π
-      = (ι₀ * middleBasisMatrix 𝔰 π)ᴴ * (latticeMiddleGram 𝔰 N).splitGram *
-          (ι₀ * middleBasisMatrix 𝔰 π) := by
-        rw [gram_mul, conjTranspose_inclMatrix_mul_mul_inclMatrix]; rfl
-    _ = Dᴴ * 𝔰.middleGram N * D := by
-        rw [h_factor, ← gram_besselLatticeBasis π N hN, ← gram_mul,
-          ← Matrix.mul_assoc (besselLatticeBasis 𝔰 π).val, Units.mul_inv, Matrix.one_mul,
-          gram_mul, conjTranspose_inclMatrix_mul_mul_inclMatrix]; rfl
-    _ = fromBlocks 1 0 0 (-1) := by
-        have h_cancel : star (↑π⁻¹ : A) * N * ↑π⁻¹ = 1 := by
-          rw [← hN, mul_left_comm, ← star_mul, π.mul_inv, star_one, mul_one, Units.mul_inv]
-        simp [D, Shape.middleGram, fromBlocks_conjTranspose, fromBlocks_multiply,
-          ← Matrix.ext_iff, h_cancel]
+  have h_inv : star (↑π⁻¹ : A) * star (π : A) = 1 := by rw [← star_mul, π.mul_inv, star_one]
+  have h_cancel : star (↑π⁻¹ : A) * N = π := by rw [← hN, mul_left_comm, h_inv, mul_one]
+  ext (i | ⟨⟩) (j | ⟨⟩)
+  · simp [middleBasisMatrix, middleInclusionMatrix, latticeMiddleGram, Matrix.mul_apply,
+      diagonal, Matrix.one_apply, apply_ite star, h_cancel, eq_comm]
+    split_ifs <;> simp_all
+  · by_cases hi : i = 𝔰.k₀ <;>
+      simp [middleBasisMatrix, middleInclusionMatrix, latticeMiddleGram, Matrix.mul_apply,
+        diagonal, apply_ite star, h_cancel, hi, eq_comm]
+  · by_cases hj : j = 𝔰.k₀ <;>
+      simp [middleBasisMatrix, middleInclusionMatrix, latticeMiddleGram, Matrix.mul_apply,
+        diagonal, h_cancel, h_inv, hj, eq_comm]
+  · simp [middleBasisMatrix, latticeMiddleGram, Matrix.mul_apply, h_cancel]
 
 /-- In the basis `middleBasisMatrix`, the orthonormal basis of `X₀` followed by `π⁻¹ z`, the vector
 `vectorOfLastEntry π t x = x - (π π̄)⁻¹ t z` has the coordinates `x` on `X₀` and `-π̄⁻¹ t` at
@@ -216,34 +210,6 @@ lemma vectorOfLastEntry_eq_mulVec (x : 𝔰.κ → A) :
       mul_assoc, mul_left_comm]
   · simp [vectorOfLastEntry, besselLatticeBasis, inclMatrix, mulVec, dotProduct, Matrix.one_apply]
 
-variable (π) in
-/-- The basis `B` of `X₀` followed by `π⁻¹ z`, with the columns regrouped as a hyperbolic pair
-followed by `Fin (card 𝔰.κ - 2) ⊕ Unit`. -/
-private def middleChartBasis (B : Matrix 𝔰.κ (Fin 2 ⊕ Fin (card 𝔰.κ - 2)) A) :
-    Matrix 𝔰.MiddleIndex (Fin 2 ⊕ Fin (card 𝔰.κ - 2) ⊕ Unit) A :=
-  (middleBasisMatrix 𝔰 π * B.fromBlocks 0 0 1).submatrix id
-    (Equiv.sumAssoc (Fin 2) (Fin (card 𝔰.κ - 2)) Unit).symm
-
-/-- If `B` has Gram matrix `planeSumGram 1` on `X₀` and `π π̄ = N`, then `middleChartBasis π B` has
-Gram matrix `planeSumGram (fromBlocks 1 0 0 (-1))` for `latticeMiddleGram 𝔰 N`. -/
-private lemma gram_middleChartBasis {N : A} (hN : π * star (π : A) = N)
-    {B : Matrix 𝔰.κ (Fin 2 ⊕ Fin (card 𝔰.κ - 2)) A} (hB : Bᴴ * B = planeSumGram 1) :
-    (middleChartBasis π B)ᴴ * latticeMiddleGram 𝔰 N * middleChartBasis π B =
-      planeSumGram (fromBlocks 1 0 0 (-1)) := by
-  let fullBasis : Matrix 𝔰.MiddleIndex ((Fin 2 ⊕ Fin (card 𝔰.κ - 2)) ⊕ Unit) A :=
-    middleBasisMatrix 𝔰 π * B.fromBlocks 0 0 1
-  have gram_fullBasis : fullBasisᴴ * latticeMiddleGram 𝔰 N * fullBasis =
-      fromBlocks (planeSumGram 1) 0 0 (-1) := by
-    rw [gram_mul, gram_middleBasisMatrix hN]
-    simp [fromBlocks_conjTranspose, fromBlocks_multiply, hB]
-  let regroup : (Fin 2 ⊕ Fin (card 𝔰.κ - 2)) ⊕ Unit ≃ Fin 2 ⊕ Fin (card 𝔰.κ - 2) ⊕ Unit :=
-    Equiv.sumAssoc (Fin 2) (Fin (card 𝔰.κ - 2)) Unit
-  calc
-    (middleChartBasis π B)ᴴ * latticeMiddleGram 𝔰 N * middleChartBasis π B
-      = (fullBasisᴴ * latticeMiddleGram 𝔰 N * fullBasis).submatrix regroup.symm regroup.symm := rfl
-    _ = planeSumGram (fromBlocks 1 0 0 (-1)) := by
-      simp [gram_fullBasis, regroup, ← ext_iff, Matrix.one_apply]
-
 end TailBasis
 
 variable {A ι κ : Type} [SemilocalField A] [StarRing A] [P : IntegralPlace A] [Fintype ι]
@@ -251,7 +217,7 @@ variable {A ι κ : Type} [SemilocalField A] [StarRing A] [P : IntegralPlace A] 
 
 /-- At a finite place and in rank at least two, the fiber measures `P.normFiberMeasure κ`
 disintegrate the volume of `κ → A` along the standard form `x ↦ x* x`. -/
-lemma IntegralPlace.isDisintegration_normFiberMeasure (h_rank : 2 ≤ card κ) :
+lemma _root_.New.Floors.IntegralPlace.isDisintegration_normFiberMeasure (h_rank : 2 ≤ card κ) :
     P.IsDisintegration volume (1 : Matrix κ κ A) (P.normFiberMeasure κ) := by
   obtain ⟨B, hB⟩ : ∃ B : Matrix κ (Fin 2 ⊕ Fin (card κ - 2)) A, Bᴴ * B = planeSumGram 1 :=
     P.exists_hyperbolic_basis h_rank
@@ -264,7 +230,7 @@ lemma IntegralPlace.isDisintegration_normFiberMeasure (h_rank : 2 ≤ card κ) :
 /-- For a basis `B` of the standard form with Gram matrix `planeSumGram 1`, the fiber measure
 `P.normFiberMeasure κ b` of `x ↦ x* x` is the image under `B` of the measure `P.quadricMeasure 1 b`
 of the flat chart. -/
-lemma IntegralPlace.normFiberMeasure_eq_map (h_rank : 2 ≤ card κ)
+lemma _root_.New.Floors.IntegralPlace.normFiberMeasure_eq_map (h_rank : 2 ≤ card κ)
     {B : Matrix κ (Fin 2 ⊕ Fin (card κ - 2)) A} (hB : Bᴴ * B = planeSumGram 1) (b : skewAdjoint A) :
     P.normFiberMeasure κ b = (P.quadricMeasure 1 b).map (B *ᵥ ·) :=
   (P.isDisintegration_normFiberMeasure h_rank).unique
@@ -276,7 +242,7 @@ this basis `flatChart 1 b` sends coordinates `p = ((t, w), a)`, with `a` skew, t
 quadric of norm `δ⁻¹ b` whenever `t` is a unit. The fiber measure `P.normFiberMeasure κ b` of
 `x ↦ x* x` is the image under `p ↦ B (flatChart 1 b p)` of the volume in `(t, w)` times
 `P.skewMeasure`, the Haar measure of the place on the skew elements. -/
-lemma IntegralPlace.normFiberMeasure_eq_map_flatChart (h_rank : 2 ≤ card κ)
+lemma _root_.New.Floors.IntegralPlace.normFiberMeasure_eq_map_flatChart (h_rank : 2 ≤ card κ)
     {B : Matrix κ (Fin 2 ⊕ Fin (card κ - 2)) A} (hB : Bᴴ * B = planeSumGram 1) (b : skewAdjoint A) :
     P.normFiberMeasure κ b = (volume.prod P.skewMeasure).map
       fun p : (A × (Fin (card κ - 2) → A)) × skewAdjoint A ↦ B *ᵥ flatChart 1 b p := by
@@ -288,7 +254,7 @@ lemma IntegralPlace.normFiberMeasure_eq_map_flatChart (h_rank : 2 ≤ card κ)
 /-- At the finite place `P`, if `κ` has at least two elements, the fiber measure
 `P.normFiberMeasure κ b` of `x ↦ x* x` on `κ → A` lives on the quadric `x* x = δ⁻¹ b`, where
 `δ = P.skewUnit`: almost every `x` satisfies this equation. -/
-lemma IntegralPlace.ae_normFiberMeasure_dotProduct_eq (h_rank : 2 ≤ card κ) (b : skewAdjoint A) :
+lemma _root_.New.Floors.IntegralPlace.ae_normFiberMeasure_dotProduct_eq (h_rank : 2 ≤ card κ) (b : skewAdjoint A) :
     ∀ᵐ x : κ → A ∂P.normFiberMeasure κ b, star x ⬝ᵥ x = (↑P.skewUnit⁻¹ : A) * b := by
   obtain ⟨B, hB⟩ := P.exists_hyperbolic_basis h_rank
   rw [P.normFiberMeasure_eq_map_flatChart h_rank hB,
@@ -305,7 +271,7 @@ every `x` for the fiber measure `P.normFiberMeasure 𝔰.κ (lastEntrySphereInde
 which lives on the sphere `x* x = t t̄ / N - N`, the vector `vectorOfLastEntry π t x = x - N⁻¹ t z`
 lies on the top quadric `lastVectorQuadric (latticeMiddleGram 𝔰 N)`, that of the vectors of norm
 `-N` in `X₀ ⊕ A z`. -/
-lemma IntegralPlace.ae_vectorOfLastEntry_mem_lastVectorQuadric (hN : π * star (π : A) = N)
+lemma _root_.New.Floors.IntegralPlace.ae_vectorOfLastEntry_mem_lastVectorQuadric (hN : π * star (π : A) = N)
     (h_rank : 2 ≤ card 𝔰.κ) (t : A) :
     ∀ᵐ x : 𝔰.κ → A ∂P.normFiberMeasure 𝔰.κ (lastEntrySphereIndex π t),
       vectorOfLastEntry π t x ∈ lastVectorQuadric (latticeMiddleGram 𝔰 N) := by
@@ -316,7 +282,7 @@ lemma IntegralPlace.ae_vectorOfLastEntry_mem_lastVectorQuadric (hN : π * star (
     have h_ne (a : 𝔰.MiddleIndex) : i ≠ inr (inl a) := by
       rintro rfl
       cases a <;> simp [floorOf] at hi
-    simp [vectorOfLastEntry_eq_mulVec, inclMatrix, mulVec, h_ne]
+    simp [vectorOfLastEntry_eq_mulVec, inclMatrix, mulVec, dotProduct, h_ne]
   have h_sphere : star x ⬝ᵥ x = ↑(π * star π)⁻¹ * t * star t - N := by
     rw [hx, ← hN]
     simp [lastEntrySphereIndex]
@@ -337,7 +303,7 @@ whole space by the matrix `inclMatrix A (inr ∘ inl)`, carries the product of t
 `F.floorQuadricMeasure 𝔰.top b` of the quadric of norm `δ⁻¹ b` in `X₀ ⊕ A z`, `δ = P.skewUnit`.
 Here `F` is any basis of `X₀ ⊕ A z` made of `m + 1` hyperbolic pairs and orthonormal vectors
 indexed by `ι`, and `T.splitGram`, the form of the whole space, is hermitian and invertible. -/
-lemma HyperbolicBasis.measurePreserving_inclMatrix_flatChart {T : 𝔰.Form A}
+lemma _root_.New.Floors.HyperbolicBasis.measurePreserving_inclMatrix_flatChart {T : 𝔰.Form A}
     [IsHermitianUnit T.splitGram] (F : HyperbolicBasis ι T m) {S : Matrix κ κ A}
     {E : Matrix 𝔰.MiddleIndex (Fin 2 ⊕ κ) A} (hE : Eᴴ * T * E = planeSumGram S)
     (h_card : card 𝔰.MiddleIndex = card (Fin 2 ⊕ κ)) (hS : Sᴴ = S) (hS_sq : S * S = 1)
@@ -349,20 +315,26 @@ lemma HyperbolicBasis.measurePreserving_inclMatrix_flatChart {T : 𝔰.Form A}
   let ι₀ : Matrix 𝔰.BesselIndex 𝔰.MiddleIndex A := inclMatrix A (inr ∘ inl)
   have h_form : ι₀ᴴ * T.splitGram * ι₀ = T :=
     conjTranspose_inclMatrix_mul_mul_inclMatrix T.splitGram (inr ∘ inl) (inr ∘ inl)
-  have h_left : ι₀ᴴ * ι₀ = 1 :=
-    inclMatrix_gram_eq_one (Sum.inr_injective.comp Sum.inl_injective)
+  have h_left : ι₀ᴴ * ι₀ = 1 := by
+    simpa [ι₀, ← ext_iff, Matrix.one_apply] using
+      conjTranspose_inclMatrix_mul_mul_inclMatrix (1 : Matrix 𝔰.BesselIndex 𝔰.BesselIndex A)
+        (inr ∘ inl) (inr ∘ inl)
   have h_chart : P.IsDisintegration (volume.map (ι₀ *ᵥ ·)) T.splitGram
       fun b' : skewAdjoint A ↦ ((P.quadricMeasure S b').map (E *ᵥ ·)).map (ι₀ *ᵥ ·) :=
     (isDisintegration_map_quadricMeasure hE h_card F.modulus_det hS hS_sq).map h_form h_left
+  have h_vol : volume.map (ι₀ *ᵥ ·) = floorVolume 𝔰.top :=
+    map_inclMatrix_eq_floorVolume (inr ∘ inl)
   have h_floor : P.IsDisintegration (volume.map (ι₀ *ᵥ ·)) T.splitGram
       fun b' : skewAdjoint A ↦ F.floorQuadricMeasure 𝔰.top b' :=
-    F.isDisintegration_floorVolume 𝔰.top map_inclMatrix_middle_eq_floorVolume
+    F.isDisintegration_floorVolume 𝔰.top h_vol
+  have h_chart_meas : Measurable (flatChart S b) := by fun_prop
+  have h_pres : MeasurePreserving (flatChart S b) (volume.prod P.skewMeasure)
+      (P.quadricMeasure S b) :=
+    h_chart_meas.measurePreserving _
+  have hE_meas : Measurable (E *ᵥ ·) := by fun_prop
+  have hι_meas : Measurable (ι₀ *ᵥ ·) := by fun_prop
   rw [h_floor.unique h_chart]
-  -- The chart is followed by the basis map `E` and the inclusion `ι₀`.
-  refine ⟨by fun_prop, ?_⟩
-  rw [quadricMeasure, Measure.map_map (by fun_prop) (by fun_prop),
-    Measure.map_map (by fun_prop) (by fun_prop)]
-  rfl
+  exact (hι_meas.measurePreserving _).comp ((hE_meas.measurePreserving _).comp h_pres)
 
 /-- Let `π π̄ = N` and `b = -δ N`, where `δ = P.skewUnit`. The form `fromBlocks 1 0 0 (-1)` is an
 orthonormal part on `κ` plus a vector of norm `-1`, and its `flatChart` parametrises the quadric of
@@ -391,43 +363,13 @@ lemma flatChart_comp_sumAssoc (hN : π * star (π : A) = N) {b : skewAdjoint A}
     ring
   simp [flatChart, v, S, h_norm, funext_iff]
 
-variable (π) in
-/-- The modulus of `-(star π)⁻¹` equals `(P.modulus π)⁻¹`. -/
-private lemma modulus_neg_star_inv :
-    P.modulus (-(star π)⁻¹ : Aˣ) = (P.modulus π)⁻¹ :=
-  calc
-    P.modulus (-(star π)⁻¹ : Aˣ) = P.modulus ((star π)⁻¹ : Aˣ) := by
-      rw [Units.val_neg, (P.modulus_star_and_neg _).2]
-    _ = (P.modulus (star (π : A)))⁻¹ := by rw [modulus_inv, Units.coe_star]
-    _ = (P.modulus π)⁻¹ := by rw [(P.modulus_star_and_neg _).1]
-
-/-- Evaluating the flat chart of `middleChartBasis π B` with last coordinate `-(star π)⁻¹ * t`
-recovers `vectorOfLastEntry π t` of the corresponding flat chart point in `X₀`. -/
-private lemma middleChartBasis_mulVec_flatChart (hN : π * star (π : A) = N) {b : skewAdjoint A}
-    (hb : (b : A) = P.skewUnit * -N) (B : Matrix 𝔰.κ (Fin 2 ⊕ Fin (card 𝔰.κ - 2)) A) (t s : A)
-    (w : Fin (card 𝔰.κ - 2) → A) (a : skewAdjoint A) :
-    inclMatrix A (inr ∘ inl) *ᵥ middleChartBasis π B *ᵥ
-        flatChart (fromBlocks 1 0 0 (-1)) b
-          ((s, w ⊕ᵥ fun _ : Unit ↦ (-(star π)⁻¹ : Aˣ) * t), a) =
-      vectorOfLastEntry π t (B *ᵥ flatChart 1 (lastEntrySphereIndex π t) ((s, w), a)) := by
-  have h_coord : middleChartBasis π B *ᵥ
-      flatChart (fromBlocks 1 0 0 (-1)) b
-        ((s, w ⊕ᵥ fun _ : Unit ↦ (-(star π)⁻¹ : Aˣ) * t), a) =
-      (middleBasisMatrix 𝔰 π * B.fromBlocks 0 0 1) *ᵥ
-        (flatChart 1 (lastEntrySphereIndex π t) ((s, w), a) ⊕ᵥ fun _ : Unit ↦
-          (-(star π)⁻¹ : Aˣ) * t) := by
-    rw [middleChartBasis, submatrix_mulVec_equiv, Equiv.symm_symm,
-      flatChart_comp_sumAssoc hN hb, comp_id]
-  rw [h_coord, vectorOfLastEntry_eq_mulVec, ← mulVec_mulVec]
-  simp [fromBlocks_mulVec]
-
 /-- Let `π π̄ = N`, let `X₀` have rank at least two and let `B` be a basis of `X₀` with Gram matrix
 `planeSumGram 1`. Send a pair `(t, p)` to the vector `vectorOfLastEntry π t x = x - N⁻¹ t z`, where
 `x` is the point with coordinates `p` in the flat chart of the sphere `x* x = t t̄ / N - N`. This
 map carries `(modulus π)⁻¹ dt` times the measure of the chart to `F.floorQuadricMeasure 𝔰.top`, the
 measure, defined by a hyperbolic basis `F` of `X₀ ⊕ A z`, of the quadric of vectors of norm
 `⟨z, z⟩ = -N`. -/
-lemma HyperbolicBasis.measurePreserving_vectorOfLastEntry_flatChart
+lemma _root_.New.Floors.HyperbolicBasis.measurePreserving_vectorOfLastEntry_flatChart
     [IsHermitianUnit (latticeMiddleGram 𝔰 N).splitGram]
     (F : HyperbolicBasis ι (latticeMiddleGram 𝔰 N) m)
     (hN : π * star (π : A) = N) (h_rank : 2 ≤ card 𝔰.κ)
@@ -437,8 +379,29 @@ lemma HyperbolicBasis.measurePreserving_vectorOfLastEntry_flatChart
         vectorOfLastEntry π p.1 (B *ᵥ flatChart 1 (lastEntrySphereIndex π p.1) p.2))
       (((P.modulus π)⁻¹ • volume).prod (volume.prod P.skewMeasure))
         (F.floorQuadricMeasure 𝔰.top) := by
+  -- The basis `B` of `X₀` and the vector `π⁻¹ z` of norm `-1` form a basis of `X₀ ⊕ A z` that
+  -- begins with a hyperbolic pair, so its flat chart gives the quadric measure.
+  let extendB : Matrix (𝔰.κ ⊕ Unit) ((Fin 2 ⊕ Fin (card 𝔰.κ - 2)) ⊕ Unit) A := B.fromBlocks 0 0 1
+  let fullBasis : Matrix 𝔰.MiddleIndex ((Fin 2 ⊕ Fin (card 𝔰.κ - 2)) ⊕ Unit) A :=
+    middleBasisMatrix 𝔰 π * extendB
+  have gram_fullBasis : fullBasisᴴ * latticeMiddleGram 𝔰 N * fullBasis =
+      fromBlocks (planeSumGram 1) 0 0 (-1) := by
+    rw [gram_mul, gram_middleBasisMatrix hN]
+    simp [extendB, fromBlocks_conjTranspose, fromBlocks_multiply, hB]
+  -- Regroup the indices as the hyperbolic pair and the rest, whose Gram matrix is `restGram`.
+  let regroup : (Fin 2 ⊕ Fin (card 𝔰.κ - 2)) ⊕ Unit ≃ Fin 2 ⊕ Fin (card 𝔰.κ - 2) ⊕ Unit :=
+    Equiv.sumAssoc (Fin 2) (Fin (card 𝔰.κ - 2)) Unit
+  let chartBasis : Matrix 𝔰.MiddleIndex (Fin 2 ⊕ Fin (card 𝔰.κ - 2) ⊕ Unit) A :=
+    fullBasis.submatrix id regroup.symm
   let restGram : Matrix (Fin (card 𝔰.κ - 2) ⊕ Unit) (Fin (card 𝔰.κ - 2) ⊕ Unit) A :=
     fromBlocks 1 0 0 (-1)
+  have gram_chartBasis :
+      chartBasisᴴ * latticeMiddleGram 𝔰 N * chartBasis = planeSumGram restGram :=
+    calc
+      _ = (fullBasisᴴ * latticeMiddleGram 𝔰 N * fullBasis).submatrix regroup.symm regroup.symm :=
+        rfl
+      _ = planeSumGram restGram := by
+        simp [gram_fullBasis, restGram, regroup, ← ext_iff, Matrix.one_apply]
   have restGram_herm : restGramᴴ = restGram := by simp [restGram, fromBlocks_conjTranspose]
   have restGram_sq : restGram * restGram = 1 := by simp [restGram, fromBlocks_multiply]
   have h_card : card 𝔰.MiddleIndex = card (Fin 2 ⊕ Fin (card 𝔰.κ - 2) ⊕ Unit) := by
@@ -454,15 +417,32 @@ lemma HyperbolicBasis.measurePreserving_vectorOfLastEntry_flatChart
     simp only [level, norm_z]
   have h_chart : MeasurePreserving
       (fun p : (A × (Fin (card 𝔰.κ - 2) ⊕ Unit → A)) × skewAdjoint A ↦
-        inclMatrix A (inr ∘ inl) *ᵥ middleChartBasis π B *ᵥ flatChart restGram level p)
+        inclMatrix A (inr ∘ inl) *ᵥ chartBasis *ᵥ flatChart restGram level p)
       (volume.prod P.skewMeasure) (F.floorQuadricMeasure 𝔰.top) := by
     rw [h_level]
-    exact F.measurePreserving_inclMatrix_flatChart (gram_middleChartBasis hN hB) h_card
-      restGram_herm restGram_sq level
-  rw [← modulus_neg_star_inv π]
-  exact (h_chart.comp (measurePreserving_append_last P.skewMeasure (-(star π)⁻¹))).congr
-    (by fun_prop)
-    (.of_forall fun ⟨t, ⟨s, w⟩, a⟩ ↦ middleChartBasis_mulVec_flatChart hN rfl B t s w a)
+    exact F.measurePreserving_inclMatrix_flatChart gram_chartBasis h_card restGram_herm
+      restGram_sq level
+  -- The last coordinate of this chart is `-π̄⁻¹ t`; the others are those of the sphere's chart.
+  let scale : Aˣ := -(star π)⁻¹
+  have modulus_scale : P.modulus scale = (P.modulus π)⁻¹ :=
+    calc
+      P.modulus scale = P.modulus ((star π)⁻¹ : Aˣ) := by
+        rw [Units.val_neg, (P.modulus_star_and_neg _).2]
+      _ = (P.modulus (star (π : A)))⁻¹ := by rw [modulus_inv, Units.coe_star]
+      _ = (P.modulus π)⁻¹ := by rw [(P.modulus_star_and_neg _).1]
+  have chart_eq_tailVector (t s : A) (w : Fin (card 𝔰.κ - 2) → A) (a : skewAdjoint A) :
+      inclMatrix A (inr ∘ inl) *ᵥ chartBasis *ᵥ
+          flatChart restGram level ((s, w ⊕ᵥ fun _ : Unit ↦ scale * t), a) =
+        vectorOfLastEntry π t (B *ᵥ flatChart 1 (lastEntrySphereIndex π t) ((s, w), a)) := by
+    have h_coord : chartBasis *ᵥ flatChart restGram level ((s, w ⊕ᵥ fun _ : Unit ↦ scale * t), a) =
+        fullBasis *ᵥ (flatChart 1 (lastEntrySphereIndex π t) ((s, w), a) ⊕ᵥ fun _ : Unit ↦
+          scale * t) := by
+      rw [submatrix_mulVec_equiv, Equiv.symm_symm, flatChart_comp_sumAssoc hN rfl, comp_id]
+    rw [h_coord, vectorOfLastEntry_eq_mulVec, ← mulVec_mulVec]
+    simp [extendB, scale, fromBlocks_mulVec]
+  rw [← modulus_scale]
+  exact (h_chart.comp (measurePreserving_append_last P.skewMeasure scale)).congr (by fun_prop)
+    (.of_forall fun ⟨t, ⟨s, w⟩, a⟩ ↦ chart_eq_tailVector t s w a)
 
 /-- Let `A` be a semilocal field with involution, `P` a finite place on it and `π` a unit of `A`
 with `π π̄ = N`; multiplication by `π` scales the volume of `A` by `P.modulus π`. The matrix
@@ -477,7 +457,7 @@ This function of `t` is integrable, and its integral is that of `f` against
 `F.floorQuadricMeasure 𝔰.top`. The latter has its default index `δ ⟨z, z⟩`, where `δ = P.skewUnit`:
 it is the measure on the quadric of vectors of norm `-N` in `X₀ ⊕ A z` defined by a basis `F` made
 of `m + 1` hyperbolic pairs and orthonormal vectors indexed by `ι`. -/
-theorem HyperbolicBasis.integral_floorQuadricMeasure_top
+theorem _root_.New.Floors.HyperbolicBasis.integral_floorQuadricMeasure_top
     [IsHermitianUnit (latticeMiddleGram 𝔰 N).splitGram]
     (F : HyperbolicBasis ι (latticeMiddleGram 𝔰 N) m) (hN : π * star (π : A) = N)
     (h_rank : 2 ≤ card 𝔰.κ) {f : (𝔰.BesselIndex → A) → ℂ} (hf : Continuous f)
@@ -497,8 +477,10 @@ theorem HyperbolicBasis.integral_floorQuadricMeasure_top
       (F.floorQuadricMeasure 𝔰.top) := F.measurePreserving_vectorOfLastEntry_flatChart hN h_rank hB
   have : IsFiniteMeasureOnCompacts (F.floorQuadricMeasure 𝔰.top) :=
     (F.isDisintegration_floorVolume 𝔰.top rfl).isFiniteMeasureOnCompacts _
+  have h_int : Integrable (fun p ↦ f (K p))
+      (((P.modulus π)⁻¹ • volume).prod (volume.prod P.skewMeasure)) :=
+    h_pres.integrable_comp_of_integrable (hf.integrable_of_hasCompactSupport h_supp)
   -- Fubini in the coordinates `(t, p)`; the inner integral is the one over the sphere.
-  obtain ⟨h_int, h_fubini⟩ := h_pres.fubini (hf.integrable_of_hasCompactSupport h_supp)
   let G (t : A) : ℂ := ∫ p, f (K (t, p)) ∂volume.prod P.skewMeasure
   have h_sphere (t : A) : ∫ x, f (vectorOfLastEntry π t x) ∂P.normFiberMeasure 𝔰.κ
     (lastEntrySphereIndex π t) = G t := by
@@ -513,9 +495,14 @@ theorem HyperbolicBasis.integral_floorQuadricMeasure_top
     exact (integrable_smul_measure h_ne_zero h_ne_top).1 h_smul
   simp only [h_sphere]
   refine ⟨G_int.const_mul _, ?_⟩
-  rw [integral_const_mul, ← Complex.real_smul, ← integral_smul_measure]
-  exact h_fubini
+  calc
+    ∫ t, (P.modulus π)⁻¹.toReal * G t = ∫ t, G t ∂(P.modulus π)⁻¹ • volume := by
+      rw [integral_const_mul, integral_smul_measure, Complex.real_smul]
+    _ = ∫ p, f (K p) ∂((P.modulus π)⁻¹ • volume).prod (volume.prod P.skewMeasure) :=
+      (integral_prod _ h_int).symm
+    _ = ∫ e, f e ∂F.floorQuadricMeasure 𝔰.top := by
+      rw [← h_pres.map_eq, integral_map h_pres.aemeasurable hf.aestronglyMeasurable]
 
-end New.Floors
+end New.Tower.Floors
 
 end

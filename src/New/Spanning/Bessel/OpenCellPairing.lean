@@ -5,12 +5,13 @@ import Mathlib.MeasureTheory.SpecificCodomains.WithLp
 import Mathlib.Topology.UniformSpace.Uniformizable
 import TauCeti.Topology.Algebra.Group.Units
 import TauCeti.Topology.Instances.Matrix
-public import New.Spanning.Bessel.Basic
+public import New.Spanning.Bessel.TowerBasic
 import Lib.Adelic.Adeles.AdditiveCharacter
 import Lib.Cohomology.Etale.Basic
 import Lib.DiscreteSeries.Bessel.UnipotentHaarMeasure
 import Lib.DiscreteSeries.Bruhat.ComplexPlace
 import Lib.DiscreteSeries.Haar.TotalMass
+import Lib.Shimura.ComplexTheta.AppellHumbertData
 import New.Spanning.Bessel.OpenCellBound
 
 /-!
@@ -52,9 +53,9 @@ See `New.Spanning.Bessel.FillingData` for related work.
 
 @[expose] public section
 
-open Finset Fintype New.RealPlace MeasureTheory ENNReal Measure ComplexConjugate
+open Finset Fintype New.RealPlace New.Tower.RealPlace MeasureTheory ENNReal Measure ComplexConjugate
 
-namespace New.BesselSystem
+namespace New.Tower.BesselSystem
 
 variable {ι : Type} [Fintype ι] {𝔰 : Shape} {b : ℝ} {f : ℕ}
 
@@ -222,20 +223,25 @@ lemma hasCompactSupport_and_enorm_integral_piKernel_le (X : ι → BesselSystem 
         rw [h_translate, integral_sub (h_int .full) (h_int .cut), _root_.sub_sub_cancel]
       _ ≤ _ := eNorm_sub_le.trans (add_le_add h_full h_diff)
 
-/-- The pairing kernel evaluates `piKernel` at `γ⁻¹ * y`, giving the matrix of
-`W (y) ⊗ W (γ⁻¹ y)^*` with its Hilbert–Schmidt norm. Here `W` is the tensor product of the Bessel
-functions of the systems `X` for `σ = .full`, or of their cuts for `σ = .cut`. Equivalently,
-this matrix is the adjoint of `piKernel X σ γ⁻¹ y`. -/
+/-- The matrix of the operator `W (y) ⊗ W (γ⁻¹ y)^*`, as a vector with the Hilbert–Schmidt norm.
+Here `W` is the tensor product, over a finite family `X` of Bessel systems, of the Bessel functions
+(`σ = .full`) or of their cuts (`σ = .cut`). It is the adjoint of `piKernel X σ γ⁻¹ y`, the matrix
+of `W (γ⁻¹ y) ⊗ W (y)^*`. -/
 noncomputable def pairKernel (X : ι → BesselSystem 𝔰 b f) (σ : FullOrCut) (γ y : ι → 𝔰.G₁) :
     EuclideanSpace ℂ (((v : ι) → (X v).Index) × ((v : ι) → (X v).Index)) :=
-  piKernel X σ γ (γ⁻¹ * y)
+  WithLp.toLp 2 fun i ↦ ∏ v : ι, (X v).besselFn σ (y v) (i.1 v) * conj
+    ((X v).besselFn σ ((γ v)⁻¹ * y v) (i.2 v))
 
 /-- The passage to the adjoint (conjugate transpose) of a complex matrix indexed by `I × I`, a real
 linear isometry for the Hilbert–Schmidt norm. -/
 noncomputable def adjointIsometry (I : Type) [Fintype I] :
-    EuclideanSpace ℂ (I × I) →ₗᵢ[ℝ] EuclideanSpace ℂ (I × I) :=
-  ((LinearIsometryEquiv.piLpCongrLeft 2 ℝ ℂ (Equiv.prodComm I I)).trans
-    (LinearIsometryEquiv.piLpCongrRight 2 fun _ => Complex.conjLIE)).toLinearIsometry
+    EuclideanSpace ℂ (I × I) →ₗᵢ[ℝ] EuclideanSpace ℂ (I × I) where
+  toFun x := WithLp.toLp 2 fun i ↦ conj (x i.swap)
+  map_add' x x' := by ext; simp
+  map_smul' r x := by ext; simp
+  norm_map' x := by
+    simpa [EuclideanSpace.norm_eq] using
+      congrArg (√·) ((Equiv.prodComm I I).sum_comp fun i ↦ ‖x i‖ ^ 2)
 
 /-- **One pairing.** Let `X v` be Bessel systems with size parameter `b`, one for each place `v`,
 and `W`, `W♭` the tensor products of their Bessel functions and of their cuts. Let the frame Gram
@@ -261,9 +267,7 @@ theorem enorm_integral_pairKernel_cut_le (X : ι → BesselSystem 𝔰 b f)
   -- The kernel is the adjoint of `W (γ⁻¹ y) ⊗ W (y)^*`, and `γ⁻¹` has the same `gramDiscReal`.
   let T := adjointIsometry ((v : ι) → (X v).Index)
   have h_kernel (σ : FullOrCut) (y : ι → 𝔰.G₁) : pairKernel X σ γ y = T (piKernel X σ γ⁻¹ y) := by
-    ext
-    simp [T, adjointIsometry, pairKernel, piKernel]
-    exact Finset.prod_congr rfl fun _ _ ↦ mul_comm _ _
+    ext; simp [T, adjointIsometry, pairKernel, piKernel, mul_comm]
   have h_adjoint (y : ι → 𝔰.G₁) :
       φ y • pairKernel X .cut γ y = T (conj (φ y) • piKernel X .cut γ⁻¹ y) := by
     ext; simp [h_kernel, T, adjointIsometry]
@@ -276,11 +280,11 @@ theorem enorm_integral_pairKernel_cut_le (X : ι → BesselSystem 𝔰 b f)
     (φ := fun y ↦ conj (φ y)) (fun v ↦ by simpa only [h_disc_inv] using h_disc v) hγy_box
     (fun v ↦ by simpa using hy_box v) h_radius (Complex.continuous_conj.measurable.comp hφ_meas)
     (by simpa using hφ_le) (fun s y hs ↦ by rw [hφ_inv s y hs])
-    fun y hy ↦ hφ_box y (by rwa [h_adjoint, _root_.map_ne_zero_iff T T.injective])
+    fun y hy ↦ hφ_box y (by rwa [h_adjoint, map_ne_zero_iff T T.injective])
   simp only [h_adjoint]
   refine ⟨h_support.comp_left (map_zero T), ?_⟩
   rw [T.integral_comp_comm, T.eNorm_map]
   simpa only [h_kernel, ← map_sub, T.eNorm_map, pairingBoundSq, h_disc_inv,
     RCLike.eNorm_conj] using h_bound
 
-end New.BesselSystem
+end New.Tower.BesselSystem

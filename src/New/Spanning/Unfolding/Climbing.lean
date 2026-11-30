@@ -70,7 +70,8 @@ noncomputable section
 
 /-! ## Residues, meeting places, fixed vectors and open elements -/
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 
 open Function Matrix Finset
 variable {E : Type} [Field E] [CMType E] {𝔰 : Shape} {S : Filling E 𝔰}
@@ -189,6 +190,13 @@ lemma mem_vectorFixer_true {i : Fin 2} {w : S.chosenPlaces i}
   change (J⁻¹ * invTransposeGL (s i w) * J⁻¹⁻¹) • x = x ↔ invTransposeGL (s i w) • J • x = J • x
   rw [inv_inv, mul_smul, mul_smul, inv_smul_eq_iff]
 
+/-- The matrix `g` applied to the combination of the frame vectors with coordinates `x` is the
+combination of their images with the same coordinates. -/
+lemma mulVec_frameImage_one_mulVec {R : Type*} [CommRing R]
+    (g : Matrix 𝔰.BesselIndex 𝔰.BesselIndex R) (x : Fin (𝔰.ϱ + 1) → R) :
+    g *ᵥ frameImage 1 *ᵥ x = frameImage g *ᵥ x := by
+  rw [mulVec_mulVec]
+  exact congrArg (fun N ↦ N *ᵥ x) (mul_inclMatrix g 𝔰.besselFrame)
 
 /-- The element `s` meets at the place `p` of `E` above `M`: modulo `p`, the span of the frame and
 its image under `s` share a nonzero vector. -/
@@ -205,7 +213,7 @@ def meetNorm (s : S.ResidueGL) : ℕ :=
 /-- An element that fixes a nonzero vector of the span of the frame modulo a place meets there. -/
 lemma meetsAt_of_mem_vectorFixer {i : Fin 2} {w : S.chosenPlaces i} {d : S.FrameVector w}
     {s : S.ResidueGL} (hs : s ∈ S.vectorFixer w d) : S.MeetsAt s (⟨i, w⟩, d.1) := by
-  rw [mem_vectorFixer, ← frameImage_mulVec] at hs
+  rw [mem_vectorFixer, mulVec_frameImage_one_mulVec] at hs
   exact ⟨d.2.val, d.2.val, d.2.property, hs.symm⟩
 
 open scoped Classical in
@@ -260,7 +268,7 @@ def InScalarCoset (ζ : Ô E) (s : S.ResidueGL) : Prop :=
   ∃ t ∈ S.reducedImage besselS, ∀ (i : Fin 2) (w : S.chosenPlaces i),
     (s i w).val = New.reduceAt (w : FinPlace E) ζ • (t i w).val
 
-end New.Filling
+end New.Tower.Filling
 
 /-!
 ## The group U(X₀) in the lattice basis: integrality, reduction, class sums
@@ -275,7 +283,8 @@ matrix with `p` at `k₀` and `1` elsewhere; `congruenceGL M e` is the group of 
 matrices whose rows `e i` are congruent to those of `1` modulo `M`.
 -/
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 
 open NumberField Matrix Valued
 variable {E : Type} [Field E] [CMType E] {𝔰 : Shape} (S : Filling E 𝔰)
@@ -330,15 +339,35 @@ lemma inclHFin_sub_one_eq {k : U (1 : Matrix 𝔰.κ 𝔰.κ (𝔸f E))} :
       (middleInclusionMatrix 𝔰 S.piN * ((k.val.val - 1) * scaleAt (star S.piN⁻¹.val) 𝔰.k₀)) 0)
       0 0 0) := by
   -- `S.inclHFin k` is the conjugate, by the lattice basis `B`, of `k` acting on the block `𝔰.κ`.
-  let B : GL 𝔰.BesselIndex (𝔸f E) := besselLatticeBasis 𝔰 S.piN
+  let B : GL 𝔰.BesselIndex (𝔸f E) := S.latticeBasis
   have h_block : (toBesselH 𝔰 (S.N : 𝔸f E) k).val.val - 1 =
       fromBlocks 0 0 0 (fromBlocks (fromBlocks (k.val.val - 1) 0 0 0) 0 0 0) := by
     simp [toBesselH, ← Matrix.ext_iff, Matrix.one_apply]
   have h_conj : (S.inclHFin k).val.val - 1 =
       B⁻¹.val * ((toBesselH 𝔰 (S.N : 𝔸f E) k).val.val - 1) * B.val := by
     simp [inclHFin, toLatticeBasis, B, mul_sub, sub_mul]
-  rw [h_conj, h_block]
-  simp [B, besselLatticeBasis, fromBlocks_multiply, fromCols_mul_fromBlocks, Matrix.mul_assoc]
+  rw [h_conj]
+  have h_diag_mid (M : Matrix (𝔰.κ ⊕ Unit) (𝔰.κ ⊕ Unit) (𝔸f E)) :
+      S.diagU⁻¹.val * fromBlocks 0 0 0 (fromBlocks M 0 0 0) * S.diagU.val =
+        fromBlocks 0 0 0 (fromBlocks M 0 0 0) := by
+    have hD_inv : S.diagU⁻¹.val = Matrix.diagonal fun i ↦ (S.diagEntries i)⁻¹.val := rfl
+    have hD : S.diagU.val = Matrix.diagonal fun i ↦ (S.diagEntries i).val := rfl
+    rw [hD_inv, hD]
+    ext i j
+    rw [Matrix.mul_diagonal, Matrix.diagonal_mul]
+    rcases i with _ | (_ | _) | _ <;> rcases j with _ | (_ | _) | _ <;> simp [diagEntries]
+  calc B⁻¹.val * ((toBesselH 𝔰 (S.N : 𝔸f E) k).val.val - 1) * B.val
+      = S.diagU⁻¹.val * ((besselLatticeBasis 𝔰 S.piN)⁻¹.val *
+          ((toBesselH 𝔰 (S.N : 𝔸f E) k).val.val - 1) * (besselLatticeBasis 𝔰 S.piN).val) *
+          S.diagU.val := by
+        simp only [B, latticeBasis, Units.val_mul, _root_.mul_inv_rev, Matrix.mul_assoc]
+    _ = S.diagU⁻¹.val * fromBlocks 0 0 0 (fromBlocks (fromCols
+          (middleInclusionMatrix 𝔰 S.piN * ((k.val.val - 1) * scaleAt (star S.piN⁻¹.val) 𝔰.k₀)) 0)
+          0 0 0) * S.diagU.val := by
+        rw [h_block]
+        congr 2
+        simp [besselLatticeBasis, fromBlocks_multiply, fromCols_mul_fromBlocks, Matrix.mul_assoc]
+    _ = _ := h_diag_mid _
 
 /-- A property that holds for `0` holds for all entries of `S.inclHFin k - 1` iff it holds for all
 entries of `middleInclusionMatrix * ((k - 1) * D)`, with `D` the diagonal matrix
@@ -449,12 +478,14 @@ lemma card_resField_eq_levelPrime (i : Fin 2) (w : S.chosenPlaces i) :
     Nat.card (ResField w.val) = S.levelPrime i := by
   rw [card_ResField, S.chosenPlaces_q i w w.property]
 
-end New.Filling
+end New.Tower.Filling
 
 /-! ## Terms that do not agree contribute `0` -/
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 open MulAction Matrix Fin Set MeasureTheory
+open scoped Classical
 open NumberField (InfinitePlace)
 
 /-- Let `a x • x` be a chosen representative of the orbit of `x` under the group `H`. A sum over
@@ -464,7 +495,6 @@ lemma tsum_indicator_smul_eq_tsum_stabilizer {H X : Type*} [Group H] [MulAction 
     (ha : ∀ x : X, a x • x = (Quotient.mk (orbitRel H X) x).out) (f : X → H → ENNReal) (x : X) :
     ∑' u : H, {z : X | z = a z • z}.indicator 1 (u • x) * f (u • x) u =
       ∑' u : stabilizer H (a x • x), f (a x • x) (u * a x) := by
-  classical
   have h_mem (u : H) : u • a x • x = a (u • a x • x) • u • a x • x ↔ u • a x • x = a x • x := by
     rw [ha (u • a x • x), ← mul_smul, Quotient.sound (s := orbitRel H X) (mem_orbit x _), ← ha]
   calc _ = ∑' u : H, {z : X | z = a z • z}.indicator 1 ((u * a x) • x) *
@@ -566,7 +596,7 @@ lemma amplitudeSum_eq_zero_of_not_charsAgree [HasPrimitiveRoot5040 E]
     integral_besselKernel_eq_zero_of_not_charsAgree side (h_not_agree γ hγ) rfl (hφ_cutoff γ)
   simp [wt, mul_smul, integral_smul, h_zero]
 
-end New.Filling
+end New.Tower.Filling
 
 /-!
 ## Common vectors of two flags
@@ -575,7 +605,7 @@ Two matrices `P`, `P'` with columns indexed by `Fin (n + 1)` give two flags, spa
 columns. A common vector is a relation `P *ᵥ x = P' *ᵥ y`. Indices start at `0`.
 -/
 
-namespace New
+namespace New.Tower
 open Matrix Fin
 
 variable {F ι : Type*} [Field F] {n : ℕ} {P P' : Matrix ι (Fin (n + 1)) F}
@@ -645,20 +675,7 @@ lemma dotProduct_cons_zero_init {R : Type*} [CommRing R] {w x : Fin (n + 1) → 
   · simp [hw b.succ (succ_lt_succ_iff.2 h_lt)]
   · simp [init, hx b.castSucc (castSucc_lt_castSucc_iff.2 h_gt)]
 
-/-- Let `x` and `y` vanish above `i`, and shift both up one place. If every linear form killing
-columns `0, …, i` of both matrices takes equal values on the images of the shifts under `P` and
-`P'`, then `x i` and `y i` occur as the two coefficients at the next column. -/
-lemma pairOccursInColumnsAt_succ_of_shifted_pairings_eq [Fintype ι] {i : Fin n}
-    (hx : ∀ b ≥ i.succ, x b = 0) (hy : ∀ b ≥ i.succ, y b = 0)
-    (h_shift : ∀ {m : ι → F}, (∀ b < i.succ, (m ᵥ* P) b = 0) →
-      (∀ b < i.succ, (m ᵥ* P') b = 0) →
-      m ᵥ* P ⬝ᵥ cons 0 (init x) = m ᵥ* P' ⬝ᵥ cons 0 (init y)) :
-    PairOccursInColumnsAt P P' (x i.castSucc) (y i.castSucc) i.succ := by
-  refine pairOccursInColumnsAt_of_forall_mul_vecMul_eq fun m hm hm' ↦ ?_
-  simpa only [dotProduct_cons_zero_init hm hx, dotProduct_cons_zero_init hm' hy] using
-    h_shift hm hm'
-
-end New
+end New.Tower
 
 /-!
 ## Moving common vectors up the flags over `E`
@@ -668,8 +685,10 @@ rational element `γ`. The predicate `PairOccursAt γ` is `PairOccursInColumnsAt
 matrices.
 -/
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 open Matrix Fin Set
+open scoped Classical
 
 variable {E : Type} [Field E] [CMType E] {𝔰 : Shape} {S : Filling E 𝔰} {γ : S.G E}
 
@@ -681,9 +700,13 @@ variable {E : Type} [Field E] [CMType E] {𝔰 : Shape} {S : Filling E 𝔰} {γ
 `μ'` at `j + 1`. -/
 lemma pairOccursAt_succ (h_agree : S.CharsAgree γ) {μ μ' : E} (j : Fin 𝔰.ϱ)
     (h_occurs : PairOccursAt γ μ μ' j.castSucc) : PairOccursAt γ μ μ' j.succ := by
-  simp only [PairOccursAt, forall_and] at h_occurs
-  obtain ⟨x, y, hxy, rfl, rfl, hx, hy⟩ := h_occurs
-  refine pairOccursInColumnsAt_succ_of_shifted_pairings_eq hx hy fun {m} hm hm' ↦ ?_
+  obtain ⟨x, y, hxy, rfl, rfl, h_above⟩ := h_occurs
+  have hx : ∀ b ≥ j.succ, x b = 0 := fun b hb ↦ (h_above b (castSucc_lt_iff_succ_le.2 hb)).1
+  have hy : ∀ b ≥ j.succ, y b = 0 := fun b hb ↦ (h_above b (castSucc_lt_iff_succ_le.2 hb)).2
+  -- It suffices that every form `m` that kills `f b` and `γ f b` for `b ≤ j` takes the same value
+  -- on `μ f (j + 1)` and `μ' γ f (j + 1)`. These values are sums over the shifted coordinates.
+  refine pairOccursInColumnsAt_of_forall_mul_vecMul_eq fun m hm hm' ↦ ?_
+  rw [← dotProduct_cons_zero_init hm hx, ← dotProduct_cons_zero_init hm' hy]
   -- Two elements of `E` are equal once `ψf` agrees on all their multiples by `t : E`.
   refine (algebraMap E (𝔸f E)).injective (eq_of_forall_ψf_mul_eq
     (denseRange_algebraMap_finAdele.eq fun t ↦ ?_))
@@ -705,8 +728,30 @@ lemma pairOccursAt_succ (h_agree : S.CharsAgree γ) {μ μ' : E} (j : Fin 𝔰.�
   have coeHom_apply (c : Circle) : Circle.coeHom c = c := rfl
   have h_char (z : S.G E) (d : E) (hz : simpleRootSum z = r * d) :
       S.unipotentChar (S.ratToFin z) = ψf E (algebraMap E (𝔸f E) t * algebraMap E (𝔸f E) d) := by
-    simp [hz, r, unipotentChar, ideleM, selfDualChar, ratToFin, simpleRootSum_adelicToFin,
-      ← map_mul, mul_assoc, Nat.Prime.ne_zero, coeHom_apply]
+    simp only [unipotentChar, selfDualChar, ratToFin, MonoidHom.comp_apply,
+      simpleRootSum_adelicToFin, AddChar.mulShift_apply, MonoidHom.compAddChar_apply,
+      Function.comp_apply, coeHom_apply]
+    refine congrArg (fun a : 𝔸f E ↦ (ψf E a : ℂ)) ?_
+    have hM : S.ideleM⁻¹.val * algebraMap E (𝔸f E) S.M = 1 := by
+      have h_eq : algebraMap E (𝔸f E) S.M = S.ideleM.val := by
+        simp [ideleM, M]
+      rw [h_eq, S.ideleM.inv_mul]
+    calc
+      -S.deltaFin⁻¹.val * (S.ideleM⁻¹.val * (S.uFin⁻¹.val * (simpleRootSum (S.ratToAdelic z)).2))
+        = -(S.deltaFin⁻¹.val * S.uFin⁻¹.val *
+            (S.ideleM⁻¹.val * algebraMap E (𝔸f E) S.M) *
+            algebraMap E (𝔸f E) S.deltaE.val *
+            algebraMap E (𝔸f E) (-t) * algebraMap E (𝔸f E) d) := by
+          simp [hz, r, simpleRootSum_ratToAdelic, map_mul]
+          ring
+      _ = S.deltaFin⁻¹.val * S.uFin⁻¹.val * (S.uFin.val * S.deltaFin.val) *
+            (algebraMap E (𝔸f E) t * algebraMap E (𝔸f E) d) := by
+          rw [hM, mul_one, ← S.uFin_mul_deltaFin, map_neg]
+          ring
+      _ = (S.deltaFin⁻¹.val * (S.uFin⁻¹.val * S.uFin.val) * S.deltaFin.val) *
+            (algebraMap E (𝔸f E) t * algebraMap E (𝔸f E) d) := by ring
+      _ = algebraMap E (𝔸f E) t * algebraMap E (𝔸f E) d := by
+          rw [S.uFin.inv_mul, mul_one, S.deltaFin.inv_mul, one_mul]
   exact Circle.ext ((h_char u _ hu_sum).symm.trans
     ((h_agree u hu w hw h_comm).trans (h_char w _ hw_sum)))
 
@@ -745,7 +790,7 @@ lemma CharsAgree.mul_star_ne_zero_of_isTopIndex (h_agree : S.CharsAgree γ) {x y
   · exact mul_ne_zero hxj (star_ne_zero.2 hxj)
   · simp [h_agree.mul_star_eq_of_isTopIndex hxy h_top, hyj]
 
-end New.Filling
+end New.Tower.Filling
 
 /-!
 ## Common vectors of two frames modulo a place above `M`
@@ -757,7 +802,8 @@ the product of the two level primes, and a place above `M` is a pair of a chosen
 that is true for its conjugate.
 -/
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 
 open Matrix Fin Nat Function intGL Units IsAdelic
 
@@ -897,7 +943,7 @@ lemma vecMul_frameImage_dotProduct_cons_init_eq_of_agrees {k : S.latticeStabiliz
     obtain rfl | hq := eq_or_ne q p
     · -- Both sides are `γ + r (f x) (m γ)`.
       have h_vec : γ *ᵥ frameImage 1 *ᵥ y = frameImage 1 *ᵥ x := by
-        rw [hxy, ← frameImage_mulVec]
+        rw [hxy, mulVec_frameImage_one_mulVec]
       simp [actionAt_mul, hu_at, hu'_at, ← hγ, add_mul, mul_add, vecMulVec_mul, mul_vecMulVec,
         h_vec]
     · simp [actionAt_mul, hu_ne q hq, hu'_ne q hq]
@@ -922,10 +968,12 @@ lemma pairOccursInColumnsAt_succ_of_agree {k : S.latticeStabilizer} (hk : S.Agre
       μ μ' j.castSucc) :
     PairOccursInColumnsAt (frameImage 1) (frameImage (S.actionAt (S.reduction k) w)) μ μ'
       j.succ := by
-  simp only [PairOccursInColumnsAt, forall_and] at h_occurs
-  obtain ⟨x, y, hxy, rfl, rfl, hx, hy⟩ := h_occurs
-  exact pairOccursInColumnsAt_succ_of_shifted_pairings_eq hx hy
-    (vecMul_frameImage_dotProduct_cons_init_eq_of_agrees hk w hxy hx hy)
+  obtain ⟨x, y, hxy, rfl, rfl, h_above⟩ := h_occurs
+  have hx : ∀ b ≥ j.succ, x b = 0 := fun b hb ↦ (h_above b (castSucc_lt_iff_succ_le.2 hb)).1
+  have hy : ∀ b ≥ j.succ, y b = 0 := fun b hb ↦ (h_above b (castSucc_lt_iff_succ_le.2 hb)).2
+  refine pairOccursInColumnsAt_of_forall_mul_vecMul_eq fun m hm hm' ↦ ?_
+  rw [← dotProduct_cons_zero_init hm hx, ← dotProduct_cons_zero_init hm' hy]
+  exact vecMul_frameImage_dotProduct_cons_init_eq_of_agrees hk w hxy hx hy hm hm'
 
 /-- Let `s` be the reduction `S.reduction k` of an element `k` of the lattice stabilizer, and let
 `s` agree: the unipotent character takes equal values on integral unipotent `u`, `u'` with
@@ -1081,12 +1129,14 @@ lemma le_genIndex_det_of_le_meetNorm {k : S.latticeStabilizer} {x : ℕ}
     (x : ℝ) ≤ genIndex (((framePair k.val)ᴴ * t).submatrix (lastIndices 𝔰 ρ) id).det :=
   (Nat.cast_le.2 h_le).trans (meetNorm_le_genIndex_det hk ht h_zero ρ h_unit)
 
-end New.Filling
+end New.Tower.Filling
 
 /-! ## The cell rank of a term whose characters agree -/
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 open Matrix Fin Set
+open scoped Classical
 
 variable {E : Type} [Field E] [CMType E] {𝔰 : Shape} {S : Filling E 𝔰} {γ : S.G E}
 
@@ -1159,7 +1209,6 @@ index from `j` on; the leading minor of order `j` of the matrix `S.frameProducts
 products `h(f_a, γ f_b)` is nonzero; and `j ≤ ϱ`. -/
 lemma CharsAgree.exists_hasCellRank (h_agree : S.CharsAgree γ) (h_disc : S.termDisc γ = 0) :
     ∃ j : Fin (𝔰.ϱ + 2), S.HasCellRank j γ := by
-  classical
   -- Take the least index `j` from which a norm-one pair occurs; the condition from `ϱ + 1` on is
   -- empty, as no index reaches it.
   have h_empty : NormOnePairOccursFrom (𝔰.ϱ + 1) γ :=
@@ -1173,6 +1222,6 @@ lemma CharsAgree.exists_hasCellRank (h_agree : S.CharsAgree γ) (h_disc : S.term
   have hj : j ≤ 𝔰.ϱ := hl.trans l.is_le
   exact ⟨⟨j, by lia⟩, h_least.1, h_agree.leadingMinor_ne_zero h_least hj, by simp [hj, h_disc]⟩
 
-end New.Filling
+end New.Tower.Filling
 
 end

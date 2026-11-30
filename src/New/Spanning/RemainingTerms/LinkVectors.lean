@@ -33,7 +33,8 @@ noncomputable section
 
 open Matrix Sum NumberField
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 
 variable {E : Type} [Field E] [CMType E] {𝔰 : Shape} {S : Filling E 𝔰} {γ : S.G E}
   {j : Fin (𝔰.ϱ + 2)}
@@ -170,7 +171,7 @@ lemma gram_linkVectors (γ : S.G E) :
   have h_first : ((linkVectors γ)ᴴ * S.positiveGram) *ᵥ Pi.single (inr ()) 1 =
       ![(S.N : E), S.N * star (w (inr ()))] := by
     ext i
-    fin_cases i <;> simp [linkVectors, positiveGram, hw, mul_comm]
+    fin_cases i <;> simp [linkVectors, positiveGram, Matrix.mul_apply, hw, mul_comm]
   have h_second : ((linkVectors γ)ᴴ * S.positiveGram) *ᵥ w = ![S.N * w (inr ()), S.N] := by
     simp [linkVectors_mulVec, hw]
   ext i k
@@ -274,4 +275,4 @@ lemma gram_linkVectorPairs (γ : S.G E) :
     linkSource_col_linkVectorPairs,
     mulVec_neg, Pi.neg_apply, neg_neg]
 
-end New.Filling
+end New.Tower.Filling

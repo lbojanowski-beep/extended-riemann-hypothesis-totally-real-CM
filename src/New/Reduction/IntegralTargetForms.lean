@@ -30,9 +30,10 @@ Notions from other files:
 
 noncomputable section
 
-namespace New.Data
+namespace New.General.Data
+open New
 
-open LevelPlaces.LevelForm
+open _root_.New.LevelPlaces.LevelForm
 
 variable {P : Parameters} {D : Data P}
 
@@ -116,6 +117,6 @@ lemma injective_lift_targetLattice (ϑ : D.MFoldTwist) :
   change Function.Injective (D.lowerChainAtLevel ϑ ∘ D.targetForms.subtype)
   exact (D.lowerChainAtLevel_injective ϑ).comp D.targetForms.injective_subtype
 
-end New.Data
+end New.General.Data
 
 end

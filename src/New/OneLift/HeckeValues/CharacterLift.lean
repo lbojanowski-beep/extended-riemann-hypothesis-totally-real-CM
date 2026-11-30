@@ -3,7 +3,7 @@ module
 public import New.Determinant.Norms.VectorKernel
 public import Lib.Weil.CompactLift.ThetaKernelDefs
 public import Lib.Weil.DualPair.GaloisLaw
-public import New.Derivatives.Vacuum.TightFrames
+public import New.Derivatives.Vacuum.GeneralTightFrames
 import Lib.Adelic.AutomorphicForms.AutomorphicAsAlgebraic
 import Lib.ClassField.HeckeCharacter.SplitTameCharacters
 import Lib.Weil.CompactLift.DefiniteThetaLift
@@ -60,10 +60,11 @@ fields as squared norms of theta lifts from U(1).
 -/
 
 @[expose] public section
+open New New.LevelPlaces New.LevelPlaces.LevelForm New.DescentPair
 
 noncomputable section
 
-namespace New
+namespace New.General
 
 open NumberField (InfinitePlace)
 
@@ -76,7 +77,7 @@ The lemmas `New.LevelPlaces.LevelForm.inner_eq_petersson` and
 
 section CharacterLift
 
-open «GL» MvPolynomial Matrix Fintype Space Exchange Rows DescentPair
+open _root_.New.«GL» MvPolynomial Matrix Fintype _root_.New.Space _root_.New.General.Space _root_.New.Exchange _root_.New.Rows _root_.New.DescentPair
 
 variable {E n : Type} [Field E] [CMType E] [Fintype n] [DecidableEq n]
 
@@ -91,7 +92,7 @@ and the level, of the Gram pairings of their values. It equals the index of the 
 `stdLevel E n`, times the dimension `card (WeylIndex n κ)` of the weight, times the Petersson
 product of `ofAlgForm l s φ` and `ofAlgForm l s φ'`, the functions on the adelic unitary group that
 belong to the forms. -/
-lemma LevelPlaces.LevelForm.inner_eq_petersson {s : n → ℤˣ} (V : Space E n s)
+lemma _root_.New.LevelPlaces.LevelForm.inner_eq_petersson {s : n → ℤˣ} (V : Space E n s)
     {κ : NumberField.InfinitePlace E → ℕ → ℕ} {e : NumberField.InfinitePlace E → ℤ}
     {l : NumberField.InfinitePlace E → n → ℤ} [V.IsStd] (h_param : IsHCParam κ e l)
     {S : LevelPlaces E}
@@ -167,13 +168,6 @@ lemma descentPair_colsPlus_apply (τ : NumberField.InfinitePlace E) (k : ℕ) :
     X.descentPair.colsPlus τ k = if k = 1 then X.rowLength τ else 0 :=
       Pi.single_apply 1 (X.rowLength τ) k
 
-omit [DecidableEq n] in
-/-- The weight of `X.descentPair` has no `colsMinus`, so the exponent `detExp` of the determinant
-vanishes at every place. -/
-@[simp]
-lemma detExp_descentPair (τ : NumberField.InfinitePlace E) : X.descentPair.detExp τ = 0 :=
-  congrFun (mixedDetExp_zero n) τ
-
 /-- The vector of derivatives, for the one-row weight of `X` and with variables scaled by `c`, of
 the theta function of the datum `ω(g, h) f`, for a finite point `(g, h)` of `U(1) × U(n)`. -/
 def kernelValue (c : ℂ) (f : 𝒮 (X.descentPair.W.hom (stdSpace E n))) (g : Gf E Unit) (h : Gf E n) :
@@ -191,6 +185,13 @@ lemma isLiftWeight : IsLiftWeight Unit n X.descentPair.columnCount (-X.rowLength
   refine ⟨?_, by simpa using h_one_lt, ?_⟩
   · simp_all [FitsRanks, le_of_lt, ne_of_gt]
   · simp [funext_iff, DescentPair.columnCount, mixedWeight]
+
+omit [DecidableEq n] in
+/-- The weight of `X.descentPair` has no `colsMinus`, so the exponent `detExp` of the determinant
+vanishes at every place. -/
+@[simp]
+lemma detExp_descentPair (τ : NumberField.InfinitePlace E) : X.descentPair.detExp τ = 0 :=
+  congrFun (mixedDetExp_zero n) τ
 
 /-- The character `X.descentPair.charW`, the power of the splitting character of the Weil
 representation whose exponent is the number of negative signs of the source, has trivial tame part
@@ -378,6 +379,8 @@ lemma fockPoly_eq_schurCoeffPoly (X : LValueData E n)
   rw [h_one, dotProduct_comm, h_gram]
   simp [detPow, h_minor]
 
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.univ in
 /-- Let `X` be data for a lift from `U(1)`. The space `X.descentPair.W.hom (stdSpace E n)` is
 `Hom(W, V)`, for the standard definite spaces `W` of rank `1` and `V` of rank `card n`; `Space.θ` is
 its theta functional and `ω` the Weil action of `U(W) × U(V)` on its Schwartz space. The vector
@@ -399,13 +402,19 @@ lemma theta_pairThetaKernel_omega_fockDatum (X : LValueData E n) (x : GInf E X.d
   -- the real points act on the Fock vector alone (`pairWeil_integrated_all`); on the right the
   -- pairing is the jet along a polynomial `schurCoeffPoly` (`dotProduct_schurJet_mulVec`).
   dsimp only [DescentPair.fockDatum, kernelForm, kernelValue]
-  rw [pairWeil_integrated_all, gramForm_apply, conjWeylRep_apply, mulVec_mulVec, dotProduct_mulVec,
-    dotProduct_schurJet_mulVec, jet_jetSeries_eq_theta]
+  rw [pairWeil_integrated_all, gramForm_apply]
+  rw [show conjWeylRep (mixedWeight n X.descentPair.colsPlus X.descentPair.colsMinus)
+      X.descentPair.detExp y⁻¹ _ =
+    conjWeylMatrix (mixedWeight n X.descentPair.colsPlus X.descentPair.colsMinus)
+      X.descentPair.detExp y⁻¹ *ᵥ _ from rfl]
+  rw [mulVec_mulVec, dotProduct_mulVec, dotProduct_schurJet_mulVec, jet_jetSeries_eq_theta]
   -- Compare the Fock polynomials: `y⁻¹` moves the covector, and `x` acts trivially.
   simp only [fockPoly_eq_schurCoeffPoly, realPairWeil_schurCoeffPoly X.isLiftWeight,
     MvPolynomial.aeval_X_left_apply, star_star, one_smul, conjWeylRep_eq_one, one_apply_eq_self,
     vecMul_vecMul]
 
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.sum in
 /-- Let `X` be data for a lift from `U(1)` with all row lengths `0`, so that the weight is trivial
 and no derivative is taken. Then every coordinate of the vector valued theta kernel
 `X.kernelForm g h` is the value of the scalar theta kernel `modKernel W V a b 𝔪 Ψ P`, the function
@@ -432,9 +441,7 @@ lemma kernelForm_of_rowLength_eq_zero (X : LValueData E n) (g : Gf E Unit) (h : 
     schurJet, LinearMap.flip_apply, LinearMap.comp_apply, LinearMap.mapMatrixLinear_apply,
     LinearMap.mapMatrix_apply, Matrix.map_apply]
   rw [← LinearMap.sum_apply, ← map_sum, jet_jetSeries_eq_theta, ← pairWeil_integrated_fin, h_charW]
-  -- This is `modKernel` at the sum of the row, so it remains to show that the sum is `1`.
-  -- Writing out `X.levelModulus 2` keeps the unifier from finding the modulus by unfolding.
-  refine congrArg (modKernel _ _ 1 _ (X.levelModulus 2) _ · (1, g) (1, h)) ?_
+  congr
   -- In degree zero all basis polynomials are `1`, so `sum_schur_smul_nablaBasis` says that the
   -- row sums to `1`.
   apply C_injective ((Σ _ : InfinitePlace E, Unit) × ℕ)
@@ -536,6 +543,7 @@ under the block rule to `paramV`, twice the Harish-Chandra parameter of the weig
 parameter. The partitions `colsPlus` and `colsMinus` have no column higher than the number of basis
 vectors of `W` with sign `1` and `-1`. -/
 lemma LValueData.fitsParams_descentPair (X : LValueData E n) : X.descentPair.FitsParams 0 := by
+  classical
   -- Both spaces are definite, and the weight `0` on the line goes up to the weight on `V`.
   have h_correspond :
       ParamsCorrespond X.descentPair.detExp (-X.rowLength ·) 0 X.descentPair.paramV 1 1 :=
@@ -559,7 +567,7 @@ polynomial is `∏_{l < t} (1 - q ^ l ν T)` times a rescaled Hecke polynomial o
 eigenvalues `z w`, where `t = card n - card r` and `ν = O.charW.frobValue r w`. Then the operator
 `O.heckePolyOnForms hw hw_level T = ∑_i (-T) ^ i q ^ (i (i - 1) / 2) T_{w,i}` annihilates `y` at
 `T = O.liftHeckeRoot w = (ν q ^ (t - 1))⁻¹`, the zero of the factor with `l = t - 1`. -/
-lemma DescentPair.heckePolyOnForms_liftHeckeRoot_eq_zero {O : DescentPair E r n} {w : FinPlace E}
+lemma _root_.New.DescentPair.heckePolyOnForms_liftHeckeRoot_eq_zero {O : DescentPair E r n} {w : FinPlace E}
     (hw : star w ≠ w) (hw_level : w ∉ O.places.conjClosure) [DecidableEq n] {y : O.FormV}
     {z : FinPlace E → ℕ → ℂ} (h_lifts : O.HasLiftHeckePolynomial y z) :
     O.heckePolyOnForms hw hw_level (O.liftHeckeRoot w) y = 0 := by
@@ -596,7 +604,7 @@ only permutes the classes of `U(1)`.
 
 section CharacterLiftGalois
 
-open Matrix Finset Fintype Space Prod G Rows Parameters
+open Matrix Finset Fintype _root_.New.Space _root_.New.General.Space Prod _root_.New.G _root_.New.Rows _root_.New.Parameters _root_.New.General.Parameters
 
 /-- Let `κ τ j` be the number of columns of height `j` of a partition at the index `τ : Φ`, and let
 this weight `κ` fit the ranks `1` and `card n`. For a power series `F` in the entries of columns
@@ -819,8 +827,11 @@ lemma LValueData.map_trivialLift {P : Parameters} {s : ℕ} (n : Type) [Fintype 
   -- term by term. The kernels are jets of data, and the semilinear map `L` of
   -- `exists_isJetConjugation` carries one datum to a multiple of the other.
   obtain ⟨t, b, L, hL⟩ := exists_isJetConjugation (stdLineHom (P.E s) n) σ
-  obtain ⟨l, hl : l ≠ 0, z, -, hL_schrodinger⟩ :=
-    hL.exists_map_schrodingerOp S.isConjDisjoint_places
+  have hS_disjoint : S.places.IsConjDisjoint := by
+    refine Set.disjoint_left.2 ?_
+    rintro _ ⟨i, rfl⟩ ⟨j, hj⟩
+    exact S.apart.star_ne i j hj.symm
+  obtain ⟨l, hl : l ≠ 0, z, -, hL_schrodinger⟩ := hL.exists_map_schrodingerOp hS_disjoint
   obtain ⟨ht_sq : ‖t‖ ^ 2 = (P.bigOmega s)⁻¹, hL_scale, hL_jet⟩ := hL
   refine ⟨t, l, detFin 1 (scalarFin Unit z⁻¹), ?_, hl, ?_⟩
   · rw [← Real.sqrt_sq (norm_nonneg t), ht_sq, Real.sqrt_inv]
@@ -832,14 +843,23 @@ lemma LValueData.map_trivialLift {P : Parameters} {s : ℕ} (n : Type) [Fintype 
   set i' : WeylIndex n Y.descentPair.columnCount := fun τ : InfinitePlace (P.E s) ↦ i (e.symm τ)
   suffices h_term : ∀ g : Gf (P.E s) Unit, σ (P.jetScale s) ^ D * σ (X.kernelForm g h i) =
       c * Y.kernelForm (g * scalarFin Unit z⁻¹) h i' by
-    -- Evaluation at a Weyl coordinate commutes with the class sum.
-    have eval_sum (Z : LValueData (P.E s) n) (j : WeylIndex n Z.descentPair.columnCount)
-        (F : Gf (P.E s) Unit → Z.descentPair.FormV) : (stdClassSum Z.chosenLevel F) h j =
-        stdClassSum Z.chosenLevel fun g ↦ F g h j :=
-      map_classSum (Γ := stdRatPoints) (K := Z.chosenLevel) (LinearMap.proj j ∘ₗ evalForm h) F
-    change σ (P.jetScale s ^ D * (stdClassSum X.chosenLevel X.kernelForm) h i) = _
-    rw [Y.trivialLift_eq_stdClassSum_translate (scalarFin Unit z⁻¹), eval_sum X i, eval_sum Y i',
-      map_mul, map_pow, map_classSum, mul_classSum, mul_classSum]
+    have hX_sum : (P.jetScale s ^ D • X.trivialLift) h i =
+        P.jetScale s ^ D * stdClassSum X.chosenLevel fun g ↦ X.kernelForm g h i := by
+      have h_map := map_classSum (Γ := stdRatPoints) (K := X.chosenLevel)
+        (LinearMap.proj i ∘ₗ evalForm h) X.kernelForm
+      simp only [LinearMap.comp_apply, LinearMap.proj_apply, ← apply_eq_evalForm] at h_map
+      exact congrArg (P.jetScale s ^ D * ·) h_map
+    have hY_sum : Y.trivialLift h i' =
+        stdClassSum X.chosenLevel fun g ↦ Y.kernelForm (g * scalarFin Unit z⁻¹) h i' := by
+      have h_lvl : Y.chosenLevel = X.chosenLevel := rfl
+      have h_map := map_classSum (Γ := stdRatPoints) (K := Y.chosenLevel)
+        (LinearMap.proj i' ∘ₗ evalForm h)
+        (fun g : Gf (P.E s) Unit ↦ Y.kernelForm (g * scalarFin Unit z⁻¹))
+      simp only [LinearMap.comp_apply, LinearMap.proj_apply, ← apply_eq_evalForm] at h_map
+      rw [Y.trivialLift_eq_stdClassSum_translate (scalarFin Unit z⁻¹)]
+      rw [h_lvl] at h_map ⊢
+      exact h_map
+    rw [hX_sum, hY_sum, map_mul, map_pow, map_classSum, mul_classSum, mul_classSum]
     exact congrArg (stdClassSum X.chosenLevel) (funext h_term)
   intro g
   -- The jets of `f = ω(g, h) blockDatum` are the kernel of `X`; its image under `L` is a multiple
@@ -865,6 +885,6 @@ lemma LValueData.map_trivialLift {P : Parameters} {s : ℕ} (n : Type) [Fintype 
 
 end CharacterLiftGalois
 
-end New
+end New.General
 
 end
