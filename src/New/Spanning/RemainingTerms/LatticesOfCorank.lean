@@ -213,6 +213,7 @@ lemma map_le_and_rowVanishesModPiN_of_out_eq {c : S.Classes} {η : U (stdSpace E
   · rintro _ ⟨v, hv, rfl⟩
     exact (h_vector v hv).right
 
+omit [HasPrimitiveRoot5040 E] in
 /-- Let `E` contain a primitive 5040th root of unity, let `S` be filling data over `E`, and let the
 chosen representative of the class `c` be `η u y` with `η` rational and `y` integral. The sum of
 `(disc L) ^ (-k)`, `k = #κ`, over the lattices `L` of rank `r` and discriminant at most

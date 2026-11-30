@@ -12,7 +12,7 @@ public import TauCeti.Analysis.LaplaceTransform.Meromorphic
 public import TauCeti.Analysis.Meromorphic.ZeroFree
 public import TauCeti.NumberTheory.LFunctions.DedekindZeta.Riesz.Poles
 public import TauCeti.NumberTheory.LFunctions.DedekindZeta.RieszMellin
-public import TauCeti.NumberTheory.NumberField.ComplexConjugation.MaximalRealOrCMSubfield
+import Lib.ClassField.GaloisCMClosure
 
 /-!
 # Analytic Endgame: One-Sided Mellin Criterion, Galois-CM Closure, and Descent
@@ -46,13 +46,9 @@ Connects a one-sided bound on the untwisted Dedekind zeta Riesz remainder `R_{ζ
    * `New.General.Analytic.dedekindZetaZerosOnLine_of_isGalois`: descends `DedekindZetaZerosOnLine`
      along any finite Galois extension `L / K`.
 
-4. **Galois-closure and cyclotomic CM enlargements**:
-   * `New.General.Analytic.exists_galois_totallyReal_closure`: every totally real field embeds in a
-     Galois totally real number field.
-   * `New.General.Analytic.exists_galois_cm_closure`: every CM field embeds in a Galois CM number field.
-   * `New.General.Analytic.isGalois_cyclotomic_of_isGalois`,
-     `New.General.Analytic.isCMField_cyclotomic_of_isTotallyReal_or_isCMField`: adjoining `ζ_{q₀}`
-     (`3 ≤ q₀`) to a Galois totally real or CM field yields a Galois CM field.
+4. **Galois CM closure**:
+   * `exists_galois_cm_extension`: wraps `Lib.GaloisCMClosure.galoisCM` to embed any totally real or
+     CM number field into a finite Galois CM number field.
 
 5. **Top-level endgame theorems for totally real and CM fields**:
    * `New.General.Analytic.totallyRealDedekindZetaZerosOnLine_of_galoisCM_natOSB`,
@@ -466,279 +462,19 @@ theorem dedekindZetaZerosOnLine_of_isGalois (hAB : AramataBrauerHyp)
     rw [hEq (Set.mem_compl_singleton_iff.mpr hs1), hmul s hs1, hzero, zero_mul]
   exact hfL_line s hs0 hs1 hL_zero
 
-/-! ## Section 4: Galois-closure and cyclotomic CM enlargements -/
+/-! ## Section 4: Galois CM closure via `Lib.GaloisCMClosure` -/
 
-section GaloisClosures
-
-open IntermediateField TauCeti.NumberField
-
-/-- Helper: transport `IsTotallyReal` along a `ℚ`-algebra isomorphism. -/
-private lemma isTotallyReal_of_algEquiv {A B : Type*} [Field A] [Field B] [Algebra ℚ A]
-    [Algebra ℚ B] [IsTotallyReal A] (e : A ≃ₐ[ℚ] B) : IsTotallyReal B :=
-  IsTotallyReal.ofRingEquiv e.toRingEquiv
-
-/-- Helper: transport `IsCMField` along a `ℚ`-algebra isomorphism. -/
-private lemma isCMField_of_algEquiv {A B : Type*} [Field A] [NumberField A] [Field B]
-    [NumberField B] [IsCMField A] (e : A ≃ₐ[ℚ] B) : IsCMField B := by
-  let σ : Gal(B/ℚ) := e.symm.trans ((New.General.cmComplexConjRat A).trans e)
-  have hσ1 : σ ≠ 1 := by
-    intro h1
-    apply IsCMField.complexConj_ne_one A
-    ext x
-    have hval := congrArg (fun f : Gal(B/ℚ) ↦ e.symm (f (e x))) h1
-    simpa [σ] using hval
-  refine TauCeti.NumberField.isCMField_of_forall_isConj hσ1 fun φ ↦ ?_
-  ext x
-  change star (φ x) = φ (e (IsCMField.complexConj A (e.symm x)))
-  have h := IsCMField.complexEmbedding_complexConj A (φ.comp e.toRingHom) (e.symm x)
-  change φ (e (IsCMField.complexConj A (e.symm x))) = star (φ (e (e.symm x))) at h
-  rw [e.apply_symm_apply] at h
-  exact h.symm
-
-/-- **Galois closure of a totally real field**: every totally real number field `F`
-embeds in a Galois totally real number field `K` (`[IsGalois ℚ K]` and `[IsGalois F K]`). -/
-theorem exists_galois_totallyReal_closure (F : Type) [Field F] [NumberField F] [IsTotallyReal F] :
-    ∃ (K : Type) (_ : Field K) (_ : NumberField K) (_ : IsTotallyReal K)
-      (_ : Algebra F K) (_ : IsGalois ℚ K), IsGalois F K := by
-  let Ω := AlgebraicClosure ℚ
-  let ι : F →ₐ[ℚ] Ω := IsAlgClosed.lift
-  let E : IntermediateField ℚ Ω := ι.fieldRange
-  have : FiniteDimensional ℚ E :=
-    (AlgEquiv.ofInjectiveField ι).toLinearEquiv.finiteDimensional
-  let M : IntermediateField ℚ Ω := IntermediateField.normalClosure ℚ E Ω
-  have : NumberField M := NumberField.of_module_finite ℚ M
-  have : IsGalois ℚ M := ⟨⟩
-  let f₀ : F →ₐ[ℚ] M := ι.codRestrict M.toSubalgebra fun x ↦
-    (IntermediateField.le_normalClosure E) ⟨x, rfl⟩
-  let _ : Algebra F M := f₀.toRingHom.toAlgebra
-  have : IsScalarTower ℚ F M :=
-    IsScalarTower.of_algebraMap_eq fun x ↦ (f₀.commutes x).symm
-  have : IsGalois F M := IsGalois.tower_top_of_isGalois ℚ F M
-  -- Every conjugate `σ(E)` is totally real, so `M = normalClosure ℚ E Ω` is totally real.
-  have : IsTotallyReal M := by
-    have hconj : ∀ c ∈ complexConjugations Ω, ∀ x : M, c (x : Ω) = (x : Ω) := by
-      intro c hc x
-      have hM_le : M ≤ IntermediateField.fixedField (Subgroup.zpowers c) := by
-        rw [normalClosure_le_iff]
-        intro σ
-        rintro _ ⟨⟨y, ⟨z, rfl⟩⟩, rfl⟩
-        rw [IntermediateField.mem_fixedField_iff]
-        intro g hg
-        rw [Subgroup.mem_zpowers_iff] at hg
-        obtain ⟨k, rfl⟩ := hg
-        have hfix : c (σ ⟨ι z, ⟨z, rfl⟩⟩) = σ ⟨ι z, ⟨z, rfl⟩⟩ :=
-          apply_eq_of_isTotallyReal hc (σ.toRingHom.comp ι.rangeRestrict.toRingHom) z
-        have hfix_zpow : ∀ n : ℤ, (c ^ n) (σ ⟨ι z, ⟨z, rfl⟩⟩) = σ ⟨ι z, ⟨z, rfl⟩⟩ := by
-          intro n
-          have hsq : c * c = 1 := mul_self_eq_one_of_mem_complexConjugations hc
-          obtain ⟨m, rfl | rfl⟩ := Int.eq_nat_or_neg n
-          · induction m with
-            | zero => simp
-            | succ m ih =>
-              rw [Int.natCast_succ, zpow_add, zpow_one, AlgEquiv.mul_apply, hfix, ih]
-          · have hinv : c⁻¹ = c := inv_eq_of_mul_eq_one_right hsq
-            rw [zpow_neg, ← inv_zpow, hinv]
-            induction m with
-            | zero => simp
-            | succ m ih =>
-              rw [Int.natCast_succ, zpow_add, zpow_one, AlgEquiv.mul_apply, hfix, ih]
-        exact hfix_zpow k
-      exact (IntermediateField.mem_fixedField_iff _ _).mp (hM_le x.2) c (Subgroup.mem_zpowers c)
-    refine ⟨fun w ↦ ?_⟩
-    obtain ⟨ιΩ, hιΩ⟩ : ∃ ιΩ : Ω →+* ℂ, ιΩ.comp M.val.toRingHom = w.embedding := by
-      have : Algebra.IsAlgebraic M Ω := Algebra.IsAlgebraic.tower_top (K := ℚ) M
-      exact ⟨ComplexEmbedding.lift Ω w.embedding, ComplexEmbedding.lift_comp_algebraMap Ω w.embedding⟩
-    obtain ⟨c, hc⟩ := exists_isConj ιΩ
-    rw [InfinitePlace.isReal_iff]
-    ext x
-    rw [← hιΩ, RingHom.comp_apply, ComplexEmbedding.conjugate_coe_eq]
-    have h1 : ιΩ (c (x : Ω)) = star (ιΩ (x : Ω)) := hc.eq (x : Ω)
-    rw [hconj c (mem_complexConjugations_iff.mpr ⟨ιΩ, hc⟩) x] at h1
-    simpa [Complex.star_def] using h1.symm
-  exact ⟨M, inferInstance, inferInstance, inferInstance, inferInstance, inferInstance, inferInstance⟩
-
-/-- **Galois closure of a CM field**: every CM field `E` embeds in a Galois CM number
-field `K` (`[IsGalois ℚ K]` and `[IsGalois E K]`). -/
-theorem exists_galois_cm_closure (E : Type) [Field E] [NumberField E] [IsCMField E] :
-    ∃ (K : Type) (_ : Field K) (_ : NumberField K) (_ : IsCMField K)
-      (_ : Algebra E K) (_ : IsGalois ℚ K), IsGalois E K := by
-  let Ω := AlgebraicClosure ℚ
-  let ι : E →ₐ[ℚ] Ω := IsAlgClosed.lift
-  let E' : IntermediateField ℚ Ω := ι.fieldRange
-  have : FiniteDimensional ℚ E' :=
-    (AlgEquiv.ofInjectiveField ι).toLinearEquiv.finiteDimensional
-  let M : IntermediateField ℚ Ω := IntermediateField.normalClosure ℚ E' Ω
-  have : NumberField M := NumberField.of_module_finite ℚ M
-  have : IsGalois ℚ M := ⟨⟩
-  let f₀ : E →ₐ[ℚ] M := ι.codRestrict M.toSubalgebra fun x ↦
-    (IntermediateField.le_normalClosure E') ⟨x, rfl⟩
-  let _ : Algebra E M := f₀.toRingHom.toAlgebra
-  have : IsScalarTower ℚ E M :=
-    IsScalarTower.of_algebraMap_eq fun x ↦ (f₀.commutes x).symm
-  have : IsGalois E M := IsGalois.tower_top_of_isGalois ℚ E M
-  have hM_le : M ≤ IntermediateField.fixedField (cmSubgroup Ω) := by
-    rw [normalClosure_le_iff]
-    intro σ
-    rintro _ ⟨⟨y, ⟨z, rfl⟩⟩, rfl⟩
-    rw [mem_fixedField_cmSubgroup_iff]
-    intro c₁ hc₁ c₂ hc₂
-    exact (isTotallyReal_or_isCMField_iff (σ.toRingHom.comp ι.rangeRestrict.toRingHom)).mp
-      (.inr inferInstance) c₁ hc₁ c₂ hc₂ z
-  have hM_or : IsTotallyReal M ∨ IsCMField M :=
-    (isTotallyReal_or_isCMField_iff M.val.toRingHom).mpr fun c₁ hc₁ c₂ hc₂ x ↦
-      mem_fixedField_cmSubgroup_iff.mp (hM_le x.2) c₁ hc₁ c₂ hc₂
-  have : IsTotallyComplex M := isTotallyComplex_of_algebra E M
-  have : IsCMField M := hM_or.resolve_left IsTotallyComplex.not_isTotallyReal
-  exact ⟨M, inferInstance, inferInstance, inferInstance, inferInstance, inferInstance, inferInstance⟩
-
-/-- Every cyclotomic field over `ℚ` of level `q₀ ≥ 3` is a CM field. -/
-theorem isCMField_of_isCyclotomicExtension_rat (K : Type*) [Field K] [NumberField K]
-    (q₀ : ℕ) (hq₀ : 3 ≤ q₀) [IsCyclotomicExtension {q₀} ℚ K] : IsCMField K := by
-  have : NeZero q₀ := ⟨by omega⟩
-  have : IsGalois ℚ K := IsCyclotomicExtension.isGalois {q₀} ℚ K
-  have hζ_ex := IsCyclotomicExtension.zeta_spec q₀ ℚ K
-  set ζ : K := IsCyclotomicExtension.zeta q₀ ℚ K
-  -- First show `K` is totally complex (since `ζ` is a primitive `q₀`-th root of unity, `q₀ ≥ 3`).
-  have : IsTotallyComplex K := by
-    refine ⟨fun w ↦ ?_⟩
-    rw [InfinitePlace.isComplex_iff]
-    intro hreal
-    have hconj : star (w.embedding ζ) = w.embedding ζ := by
-      have h1 := congrArg (fun f : K →+* ℂ ↦ f ζ) hreal
-      simpa [ComplexEmbedding.conjugate_coe_eq] using h1
-    have hprim : IsPrimitiveRoot (w.embedding ζ) q₀ := hζ_ex.map_of_injective w.embedding.injective
-    have hnorm1 : ‖w.embedding ζ‖ = 1 :=
-      Complex.norm_eq_one_of_pow_eq_one hprim.pow_eq_one (by omega)
-    have hsq1 : (w.embedding ζ) ^ 2 = 1 := by
-      have hmul : w.embedding ζ * star (w.embedding ζ) = 1 := by
-        simp [Complex.star_def, Complex.mul_conj', hnorm1]
-      rw [hconj, ← sq] at hmul
-      exact hmul
-    have hdvd : q₀ ∣ 2 := hprim.dvd_of_pow_eq_one 2 hsq1
-    have hle : q₀ ≤ 2 := Nat.le_of_dvd (by norm_num) hdvd
-    omega
-  -- Next show `cmSubgroup Ω` fixes `ι(K)` using `c (ι ζ) = (ι ζ)⁻¹` for every `c ∈ complexConjugations Ω`.
-  let Ω := AlgebraicClosure ℚ
-  let ι : K →ₐ[ℚ] Ω := IsAlgClosed.lift
-  have h_or : IsTotallyReal K ∨ IsCMField K := by
-    rw [isTotallyReal_or_isCMField_iff ι.toRingHom]
-    intro c₁ hc₁ c₂ hc₂ x
-    have h_root : ∀ r : K, r ^ q₀ = 1 → c₁ (c₂ (ι r)) = ι r := by
-      intro r hr
-      have hact : ∀ c ∈ complexConjugations Ω, c (ι r) = (ι r)⁻¹ := by
-        intro c hc
-        rw [mem_complexConjugations_iff] at hc
-        rcases hc with ⟨φ, hφ⟩
-        apply φ.injective
-        rw [hφ.eq, Complex.star_def, map_inv₀]
-        have hpow : (φ (ι r)) ^ q₀ = 1 := by rw [← map_pow, ← map_pow, hr, map_one, map_one]
-        exact (Complex.inv_eq_conj (Complex.norm_eq_one_of_pow_eq_one hpow (by omega))).symm
-      rw [hact c₂ hc₂, map_inv₀, hact c₁ hc₁, inv_inv]
-    let S : Set K := {r : K | ∃ n ∈ ({q₀} : Set ℕ), n ≠ 0 ∧ r ^ n = 1}
-    have hx : x ∈ Algebra.adjoin ℚ S :=
-      ((IsCyclotomicExtension.iff_adjoin_eq_top {q₀} ℚ K).mp inferInstance).2 ▸ trivial
-    refine Algebra.adjoin_induction
-      (p := fun y _ ↦ c₁ (c₂ (ι y)) = ι y)
-      (fun r hr ↦ ?_)
-      (fun q ↦ by simp)
-      (fun a b _ _ ha hb ↦ by simp [ha, hb])
-      (fun a b _ _ ha hb ↦ by simp [ha, hb]) hx
-    rcases hr with ⟨n, hn, _, hpow⟩
-    rw [Set.mem_singleton_iff.mp hn] at hpow
-    exact h_root r hpow
-  exact h_or.resolve_left IsTotallyComplex.not_isTotallyReal
-
-/-- If `K / ℚ` is finite Galois and `q₀ ≠ 0`, then `CyclotomicField q₀ K / ℚ` is Galois. -/
-theorem isGalois_cyclotomic_of_isGalois (K : Type) [Field K] [NumberField K] [IsGalois ℚ K]
-    (q₀ : ℕ) [NeZero q₀] :
-    IsGalois ℚ (CyclotomicField q₀ K) := by
-  let L := CyclotomicField q₀ K
-  have : NumberField L := New.Tower.numberField_cyclotomic K q₀
-  let K₁ : IntermediateField ℚ L := (IsScalarTower.toAlgHom ℚ K L).fieldRange
-  let eK : K ≃ₐ[ℚ] K₁ := AlgEquiv.ofBijective (IsScalarTower.toAlgHom ℚ K L).rangeRestrict
-    ⟨RingHom.injective _, AlgHom.rangeRestrict_surjective _⟩
-  have : IsGalois ℚ K₁ := (eK.transfer_galois).1 inferInstance
-  let S : Set L := {x : L | ∃ n ∈ ({q₀} : Set ℕ), n ≠ 0 ∧ x ^ n = 1}
-  let K₂ : IntermediateField ℚ L := IntermediateField.adjoin ℚ S
-  have hprim : ∀ n ∈ ({q₀} : Set ℕ), n ≠ 0 → ∃ r : L, IsPrimitiveRoot r n := by
-    rintro n hn _
-    rw [Set.mem_singleton_iff.mp hn]
-    exact ⟨IsCyclotomicExtension.zeta q₀ K L, IsCyclotomicExtension.zeta_spec q₀ K L⟩
-  have : IsCyclotomicExtension {q₀} ℚ K₂ :=
-    IntermediateField.isCyclotomicExtension_adjoin_of_exists_isPrimitiveRoot {q₀} ℚ L hprim
-  have : IsGalois ℚ K₂ := IsCyclotomicExtension.isGalois {q₀} ℚ K₂
-  have hsup_top : K₁ ⊔ K₂ = ⊤ := by
-    rw [eq_top_iff]
-    intro x _
-    have hx : x ∈ Algebra.adjoin K S :=
-      ((IsCyclotomicExtension.iff_adjoin_eq_top {q₀} K L).1 inferInstance).2 ▸ trivial
-    refine Algebra.adjoin_induction
-      (p := fun y _ ↦ y ∈ (K₁ ⊔ K₂ : IntermediateField ℚ L))
-      (fun y hy ↦ (le_sup_right : K₂ ≤ K₁ ⊔ K₂) (IntermediateField.subset_adjoin ℚ S hy))
-      (fun c ↦ (le_sup_left : K₁ ≤ K₁ ⊔ K₂) ⟨c, rfl⟩)
-      (fun _ _ _ _ ha hb ↦ add_mem ha hb)
-      (fun _ _ _ _ ha hb ↦ mul_mem ha hb) hx
-  have : IsGalois ℚ ↥(K₁ ⊔ K₂) := ⟨⟩
-  let eTop : ↥(K₁ ⊔ K₂) ≃ₐ[ℚ] L :=
-    (IntermediateField.equivOfEq hsup_top).trans IntermediateField.topEquiv
-  exact (eTop.transfer_galois).1 inferInstance
-
-/-- Adjoining `ζ_{q₀}` (`3 ≤ q₀`) to a totally real or CM number field `K` yields a CM field. -/
-theorem isCMField_cyclotomic_of_isTotallyReal_or_isCMField (K : Type) [Field K] [NumberField K]
-    (hK : IsTotallyReal K ∨ IsCMField K) (q₀ : ℕ) (hq₀ : 3 ≤ q₀) :
-    haveI : NeZero q₀ := ⟨by omega⟩
-    haveI : NumberField (CyclotomicField q₀ K) := New.Tower.numberField_cyclotomic K q₀
-    IsCMField (CyclotomicField q₀ K) := by
-  have : NeZero q₀ := ⟨by omega⟩
-  let L := CyclotomicField q₀ K
-  have : NumberField L := New.Tower.numberField_cyclotomic K q₀
-  let K₁ : IntermediateField ℚ L := (IsScalarTower.toAlgHom ℚ K L).fieldRange
-  let eK : K ≃ₐ[ℚ] K₁ := AlgEquiv.ofBijective (IsScalarTower.toAlgHom ℚ K L).rangeRestrict
-    ⟨RingHom.injective _, AlgHom.rangeRestrict_surjective _⟩
-  have : NumberField K₁ := NumberField.of_module_finite ℚ K₁
-  have hK₁ : IsTotallyReal K₁ ∨ IsCMField K₁ :=
-    hK.imp (fun h ↦ @isTotallyReal_of_algEquiv K K₁ _ _ _ _ h eK)
-      (fun h ↦ @isCMField_of_algEquiv K K₁ _ _ _ _ h eK)
-  let S : Set L := {x : L | ∃ n ∈ ({q₀} : Set ℕ), n ≠ 0 ∧ x ^ n = 1}
-  let K₂ : IntermediateField ℚ L := IntermediateField.adjoin ℚ S
-  have : NumberField K₂ := NumberField.of_module_finite ℚ K₂
-  have hprim : ∀ n ∈ ({q₀} : Set ℕ), n ≠ 0 → ∃ r : L, IsPrimitiveRoot r n := by
-    rintro n hn _
-    rw [Set.mem_singleton_iff.mp hn]
-    exact ⟨IsCyclotomicExtension.zeta q₀ K L, IsCyclotomicExtension.zeta_spec q₀ K L⟩
-  have : IsCyclotomicExtension {q₀} ℚ K₂ :=
-    IntermediateField.isCyclotomicExtension_adjoin_of_exists_isPrimitiveRoot {q₀} ℚ L hprim
-  have : IsCMField K₂ := isCMField_of_isCyclotomicExtension_rat K₂ q₀ hq₀
-  have hsup_top : K₁ ⊔ K₂ = ⊤ := by
-    rw [eq_top_iff]
-    intro x _
-    have hx : x ∈ Algebra.adjoin K S :=
-      ((IsCyclotomicExtension.iff_adjoin_eq_top {q₀} K L).1 inferInstance).2 ▸ trivial
-    refine Algebra.adjoin_induction
-      (p := fun y _ ↦ y ∈ (K₁ ⊔ K₂ : IntermediateField ℚ L))
-      (fun y hy ↦ (le_sup_right : K₂ ≤ K₁ ⊔ K₂) (IntermediateField.subset_adjoin ℚ S hy))
-      (fun c ↦ (le_sup_left : K₁ ≤ K₁ ⊔ K₂) ⟨c, rfl⟩)
-      (fun _ _ _ _ ha hb ↦ add_mem ha hb)
-      (fun _ _ _ _ ha hb ↦ mul_mem ha hb) hx
-  exact New.General.isCMField_of_sup_eq_top K₁ K₂ hK₁ hsup_top
-
-/-- **Galois CM extension of a totally real field**: every totally real field `F` embeds into a
-Galois CM number field `L` (`[IsGalois ℚ L]` and `[IsGalois F L]`), obtained by taking the Galois
-closure of `F` and adjoining `ζ_{q₀}` (`3 ≤ q₀`, e.g. `q₀ = 4` i.e. `i`). -/
-theorem exists_galois_cm_extension_of_totallyReal (F : Type) [Field F] [NumberField F]
-    [IsTotallyReal F] (q₀ : ℕ) (hq₀ : 3 ≤ q₀) :
+private theorem exists_galois_cm_extension (F : Type) [Field F] [NumberField F]
+    (h : IsTotallyReal F ∨ IsCMField F) :
     ∃ (L : Type) (_ : Field L) (_ : NumberField L) (_ : IsCMField L)
       (_ : Algebra F L) (_ : IsGalois ℚ L), IsGalois F L := by
-  have : NeZero q₀ := ⟨by omega⟩
-  obtain ⟨K, _, _, _, _, _, _⟩ := exists_galois_totallyReal_closure F
-  let L := CyclotomicField q₀ K
-  have : NumberField L := New.Tower.numberField_cyclotomic K q₀
-  have : IsGalois ℚ L := isGalois_cyclotomic_of_isGalois K q₀
-  have : IsCMField L := isCMField_cyclotomic_of_isTotallyReal_or_isCMField K (.inl inferInstance) q₀ hq₀
+  let L := Lib.GaloisCMClosure.galoisCM F
+  have : IsCMField L := Lib.GaloisCMClosure.isCMField_galoisCM F h
+  let _ : Algebra F L := (Lib.GaloisCMClosure.embGaloisCM F).toRingHom.toAlgebra
+  have : IsScalarTower ℚ F L :=
+    IsScalarTower.of_algebraMap_eq fun x ↦ ((Lib.GaloisCMClosure.embGaloisCM F).commutes x).symm
   have : IsGalois F L := IsGalois.tower_top_of_isGalois ℚ F L
   exact ⟨L, inferInstance, inferInstance, inferInstance, inferInstance, inferInstance, inferInstance⟩
-
-end GaloisClosures
 
 /-! ## Section 5: Endgame Assembly for `Statements.lean` -/
 
@@ -749,7 +485,7 @@ theorem totallyRealDedekindZetaZerosOnLine_of_galoisCM (hAB : AramataBrauerHyp)
       DedekindZetaZerosOnLine K) :
     TotallyRealDedekindZetaZerosOnLine := by
   intro F _ _ _
-  obtain ⟨L, _, _, _, _, _, _⟩ := exists_galois_cm_extension_of_totallyReal F 4 (by norm_num)
+  obtain ⟨L, _, _, _, _, _, _⟩ := exists_galois_cm_extension F (.inl inferInstance)
   exact dedekindZetaZerosOnLine_of_isGalois hAB F L (hCM L)
 
 /-- Under `AramataBrauerHyp`, RH for all Galois CM number fields implies
@@ -759,7 +495,7 @@ theorem cmDedekindZetaZerosOnLine_of_galoisCM (hAB : AramataBrauerHyp)
       DedekindZetaZerosOnLine K) :
     CMDedekindZetaZerosOnLine := by
   intro E _ _ _
-  obtain ⟨K, _, _, _, _, _, _⟩ := exists_galois_cm_closure E
+  obtain ⟨K, _, _, _, _, _, _⟩ := exists_galois_cm_extension E (.inr inferInstance)
   exact dedekindZetaZerosOnLine_of_isGalois hAB E K (hCM K)
 
 /-- **Dedekind zeta RH (Totally Real)**: under `AramataBrauerHyp` and the `ℕ`-only one-sided
