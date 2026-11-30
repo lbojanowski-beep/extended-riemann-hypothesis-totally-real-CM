@@ -45,10 +45,15 @@ printf 'Fetching Tau Ceti cache...\n'
 python3 scripts/tauceti-cache-get.py
 
 # ci-cache-get.py registers the map, downloads and checks the artifacts (500 parallel transfers),
-# unpacks them with one leantar process, then checks with `lake build --no-build`.
+# unpacks them with one leantar process, then checks with `lake build --no-build`. With
+# --baseline HEAD, inputs that upstream never built (src changed here) restore the nearest
+# first-parent ancestor with a record, else scripts/cache-baseline.json (exit 4); `lake build`
+# then compiles only what changed.
 RH_CI_CACHE_STATUS=0
-python3 scripts/ci-cache-get.py || RH_CI_CACHE_STATUS=$?
-if [[ "$RH_CI_CACHE_STATUS" == 3 ]]; then
-  echo 'No validated cache matches these build inputs; use lake build.' >&2
-fi
+python3 scripts/ci-cache-get.py --baseline HEAD || RH_CI_CACHE_STATUS=$?
+case "$RH_CI_CACHE_STATUS" in
+  4) echo 'Restored a baseline cache; lake build compiles the modules changed since.'
+     RH_CI_CACHE_STATUS=0 ;;
+  3) echo 'No validated cache matches these build inputs or any baseline; use lake build.' >&2 ;;
+esac
 exit "$RH_CI_CACHE_STATUS"
