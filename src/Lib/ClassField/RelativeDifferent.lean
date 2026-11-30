@@ -140,47 +140,7 @@ theorem mul_mem_differentIdeal_int {n : 𝓞 E} (hn : n ∈ differentIdeal (𝓞
   rw [differentIdeal_eq_differentIdeal_mul_differentIdeal ℤ (𝓞 E₀) (𝓞 E)]
   exact Ideal.mul_mem_mul hn (Ideal.mem_map_of_mem _ hδ)
 
-/-- **Different exponent bound.** If `n ∈ 𝔇_{E/E₀}` and `m ∈ 𝔇_{E₀/ℤ}` are rational integers,
-then `𝔇_{E/ℤ} ∣ (n m)`. At a prime `w ∣ p` of `E` this reads `v_w(𝔇_{E/ℤ}) ≤ e_w (v_p(n) + v_p(m))`,
-i.e. `D_w / e_w ≤ v_p(n₀) + v_p(m)` with `m` the cyclotomic part. -/
-theorem differentIdeal_int_dvd_span_natCast_mul {n m : ℕ}
-    (hn : (n : 𝓞 E) ∈ differentIdeal (𝓞 E₀) (𝓞 E)) (hm : (m : 𝓞 E₀) ∈ differentIdeal ℤ (𝓞 E₀)) :
-    differentIdeal ℤ (𝓞 E) ∣ Ideal.span {((n * m : ℕ) : 𝓞 E)} := by
-  rw [Ideal.dvd_span_singleton]
-  have h := mul_mem_differentIdeal_int hn hm
-  simpa [Nat.cast_mul, map_natCast] using h
-
 end Tower
-
-section Splitting
-
-variable {R : Type*} [CommRing R] [StarRing R]
-
-/-- **Splitting criterion for `E / E⁺`.** If `β + β̄ = 1` and `β β̄ ∈ 𝔓` for a prime `𝔓`, then
-exactly one of `β, β̄` lies in `𝔓`; in particular some `z ∈ 𝔓` has `z̄ ∉ 𝔓`, so `𝔓` is not stable
-under complex conjugation. With `β = (1 + √-d)/2` (`β β̄ = (d + 1)/4`) this is the splitting of
-`E / E⁺` above every `p ∣ (d + 1)/4`, in particular above every `p ∣ q₀`. -/
-theorem exists_mem_star_notMem {P : Ideal R} [hP : P.IsPrime] {β : R}
-    (hsum : β + star β = 1) (hprod : β * star β ∈ P) :
-    ∃ z ∈ P, star z ∉ P := by
-  rcases hP.mem_or_mem hprod with h | h
-  · refine ⟨β, h, fun h' ↦ hP.ne_top ?_⟩
-    rw [Ideal.eq_top_iff_one, ← hsum]
-    exact P.add_mem h h'
-  · refine ⟨star β, h, fun h' ↦ hP.ne_top ?_⟩
-    rw [Ideal.eq_top_iff_one, ← hsum]
-    rw [star_star] at h'
-    exact P.add_mem h' h
-
-/-- A prime `𝔓` containing an element `z` with `z̄ ∉ 𝔓` is not fixed by conjugation. -/
-theorem map_star_ne_of_mem_star_notMem {P : Ideal R} {z : R} (hz : z ∈ P) (hz' : star z ∉ P) :
-    P.comap (starRingEnd R) ≠ P := by
-  intro h
-  apply hz'
-  have hz2 : z ∈ P.comap (starRingEnd R) := by rw [h]; exact hz
-  exact Ideal.mem_comap.mp hz2
-
-end Splitting
 
 end Lib.RelativeDifferent
 

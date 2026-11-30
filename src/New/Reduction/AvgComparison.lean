@@ -12,7 +12,7 @@ This file formalizes the abstract comparison layer of `H1 §§4–5` on top of
 * `New.GainDivisor`: a finite-level rational gain divisor `𝔤 = (𝔤_l)` supported on a finite set
   `S₀` of primes, with degree `𝔤.degree = ∑_{l ∈ S₀} avgOver k (𝔤_l) * log l` and local scaling
   `𝔤.scale ι = l ^ (𝔤_l(ι))` (`H1 §4.2`). No global generator `c_B` is needed.
-* `New.avgIndexLe_of_gainDivisor`, `New.avgIndexLe_of_colengthDvd_gainDivisor`: passing from
+* `New.avgIndexLe_of_colengthDvd_gainDivisor`: passing from
   carrying `l ^ (-𝔤_l(ι)) • y` to an averaged index bound `δ₀ - n · deg 𝔤` (`H1 Proposition 4.3`).
 * `New.avg_long_forms_with_completion_cost`, `New.avg_long_forms`: abstract `(C)^av` from
   `TwistedLattice.covolume_add_index_nonneg_avg` plus auxiliary-form completion inputs
@@ -81,9 +81,6 @@ lemma sum_avgOver_eq_degree (𝔤 : GainDivisor) {T : Finset Nat.Primes} (hT : �
 def scale (𝔤 : GainDivisor) (ι : PrimePadicIso) : ℂ :=
   (((ι.prime : ℕ) : ℝ) ^ (𝔤.val ι.toPrimes (restrictTo 𝔤.level ι.iso) : ℝ) : ℝ)
 
-@[simp]
-lemma scale_zero (ι : PrimePadicIso) : zero.scale ι = 1 := by simp [zero, scale]
-
 lemma scale_ne_zero (𝔤 : GainDivisor) (ι : PrimePadicIso) : 𝔤.scale ι ≠ 0 := by
   have hpos : (0 : ℝ) < (ι.prime : ℕ) := mod_cast (Fact.out : ι.prime.Prime).pos
   exact Complex.ofReal_ne_zero.2 (rpow_pos_of_pos hpos _).ne'
@@ -121,43 +118,6 @@ end GainDivisor
 section Prop43
 
 variable {V T S : Type} [AddCommGroup V] [Module ℂ V] [One T] [Fintype S] [DecidableEq S]
-
-/-- **H1 Proposition 4.3 (normalisation by a gain divisor).** If at every `ι ∣ l` some complex
-matrix `m` carries `(𝔤.scale ι)⁻¹ • y` into `L.integralVectors ι` with finite-level loss `e l`,
-and `∑_{l ∈ T} avgOver k (e l) * log l ≤ δ₀` for `T ⊇ T₀`, then
-`L.AvgIndexLe y (δ₀ - #S · 𝔤.degree)`. -/
-theorem avgIndexLe_of_gainDivisor {L : TwistedLattice V T} {y : S → V}
-    {k : IntermediateField ℚ ℂ} [FiniteDimensional ℚ k]
-    {e : ∀ l : Nat.Primes, (k →ₐ[ℚ] PadicAlgCl l) → ℝ} {T₀ : Finset Nat.Primes} {δ₀ : ℝ}
-    (𝔤 : GainDivisor)
-    (he_sum : ∀ T : Finset Nat.Primes, T₀ ⊆ T →
-      ∑ l ∈ T, avgOver k (e l) * log (l : ℕ) ≤ δ₀)
-    (h_carries : ∀ ι : PrimePadicIso, ∃ m : Matrix S S ℂ,
-      TwistedLattice.CarriesC ι m (fun i ↦ (𝔤.scale ι)⁻¹ • y i)
-        (L.integralVectors ι) (e ι.toPrimes (restrictTo k ι.iso))) :
-    L.AvgIndexLe y (δ₀ - Fintype.card S * 𝔤.degree) := by
-  let K : IntermediateField ℚ ℂ := k ⊔ 𝔤.level
-  let i₁ : k →ₐ[ℚ] K := inclusion le_sup_left
-  let i₂ : 𝔤.level →ₐ[ℚ] K := inclusion le_sup_right
-  refine ⟨K, inferInstance,
-    fun l j ↦ e l (j.comp i₁) + Fintype.card S * -(𝔤.val l (j.comp i₂) : ℝ),
-    T₀ ∪ 𝔤.support, fun ι ↦ ?_, fun T hT ↦ ?_⟩
-  · obtain ⟨m, hm⟩ := h_carries ι
-    have hnorm := (𝔤.norm_iso_scale ι).le
-    rw [restrictTo_eq_comp_inclusion le_sup_left] at hm
-    rw [restrictTo_eq_comp_inclusion le_sup_right] at hnorm
-    exact ⟨(𝔤.scale ι)⁻¹ • m, hm.of_inv_smul (𝔤.scale_ne_zero ι) hnorm⟩
-  · have h_fin : ∑ l ∈ T, avgOver K
-          (fun j ↦ e l (j.comp i₁) + Fintype.card S * -(𝔤.val l (j.comp i₂) : ℝ)) * log (l : ℕ) =
-        ∑ l ∈ T, avgOver k (e l) * log (l : ℕ) -
-          Fintype.card S * ∑ l ∈ T, avgOver 𝔤.level (fun j ↦ (𝔤.val l j : ℝ)) * log (l : ℕ) := by
-      rw [mul_sum, ← sum_sub_distrib]
-      refine sum_congr rfl fun l _ ↦ ?_
-      rw [avgOver_add, avgOver_smul, avgOver_neg, avgOver_comp_restrict le_sup_left,
-        avgOver_comp_restrict (k := 𝔤.level) (k' := K) le_sup_right (fun j ↦ (𝔤.val l j : ℝ))]
-      ring
-    rw [h_fin, 𝔤.sum_avgOver_eq_degree (subset_union_right.trans hT)]
-    linarith [he_sum T (subset_union_left.trans hT)]
 
 /-- Colength form of H1 Proposition 4.3 (used directly for `(A-b)^av` in M6): if at every `ι ∣ l`
 the scaled family `(𝔤.scale ι)⁻¹ • y` lies in an `𝒪_ι`-submodule `M` of colength dividing `l ^ j`

@@ -50,9 +50,7 @@ noncomputable section
 
 /-- The bijection from κ plus a string of length 2ϱ + 1 to the basis indices
 `New.Shape.BesselIndex`: κ goes to the x_i, and the string index a goes to e_a if a < ϱ, to z if
-a = ϱ and to e*_{2ϱ−a} if a > ϱ (e and e* numbered from 0). It is definitionally
-`New.Shape.towerBesselIndexEquiv`; it is restated here so that this file does not import
-`New.UpperBound.Objects.TowerRows`, which would bring `New.Parameters` into scope. -/
+a = ϱ and to e*_{2ϱ−a} if a > ϱ (e and e* numbered from 0). -/
 def _root_.New.Shape.generalBesselIndexEquiv (𝔰 : New.Shape) : 𝔰.κ ⊕ Fin (2 * 𝔰.ϱ + 1) ≃ 𝔰.BesselIndex :=
   -- The inverse sends `e_i` to `i`, keeps `κ`, sends `z` to `ϱ` and `e*_i` to `2 ϱ - i`.
   Equiv.symm <|

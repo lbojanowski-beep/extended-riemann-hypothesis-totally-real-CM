@@ -36,11 +36,6 @@ def NoRealZeroIn (K : Type*) [Field K] [NumberField K] (c : ℝ) : Prop :=
   ∀ β : ℝ, 1 - c / Real.log (3 * |(discr K : ℝ)|) ≤ β → β < 1 →
     dedekindZetaC K (β : ℂ) ≠ 0
 
-/-- Hypothesis that `dedekindZetaC K` has no real zero in the Landau–Page interval
-`[1 - zfrConstant n / log (3 * |discr K|), 1)`. -/
-def NoExceptionalZero (K : Type*) [Field K] [NumberField K] (n : ℕ) : Prop :=
-  NoRealZeroIn K (zfrConstant n)
-
 /-- Every fixed number field `K` satisfies `NoRealZeroIn K c` for some `0 < c ≤ zfrConstant n`,
 because `entireDedekindZeta K` is continuous and nonzero at `s = 1`. -/
 theorem exists_noRealZeroIn (K : Type*) [Field K] [NumberField K] (n : ℕ) :
@@ -69,16 +64,9 @@ zero-free region of width `c`, depending only on `(n, c)`. -/
 def logDerivConstantOf (n : ℕ) (c : ℝ) : ℝ :=
   (32 / c) * (9 * (n : ℝ) + 5 + ((n : ℝ) + 1) * (2 / c + 2))
 
-/-- Explicit degree-only constant at the Landau–Page width `c = zfrConstant n`. -/
-def logDerivConstant (n : ℕ) : ℝ :=
-  logDerivConstantOf n (zfrConstant n)
-
 theorem logDerivConstantOf_pos (n : ℕ) {c : ℝ} (hc : 0 < c) : 0 < logDerivConstantOf n c := by
   unfold logDerivConstantOf
   positivity
-
-theorem logDerivConstant_pos (n : ℕ) : 0 < logDerivConstant n :=
-  logDerivConstantOf_pos n (zfrConstant_pos n)
 
 theorem logScale_add_two_le (K : Type*) [Field K] [NumberField K] (t : ℝ) :
     logScale K (|t| + 2) ≤ 2 * logScale K t := by
@@ -130,13 +118,6 @@ theorem entireDedekindZeta_ne_zero_of_noRealZeroIn {n : ℕ} {c : ℝ} (hc_le : 
     · have hdiv : c / logScale K s.im ≤ zfrConstant n / logScale K s.im :=
         div_le_div_of_nonneg_right hc_le (logScale_pos K s.im).le
       exact entireDedekindZeta_ne_zero_of_im_ne_zero hn him (by linarith)
-
-/-- Under `NoExceptionalZero K n`, `entireDedekindZeta K` has no zeros in the entire
-Landau–Page zero-free region `1 - zfrConstant n / logScale K s.im ≤ s.re`. -/
-theorem entireDedekindZeta_ne_zero_of_noExceptionalZero {n : ℕ} (hn : Module.finrank ℚ K ≤ n)
-    (hno : NoExceptionalZero K n) {s : ℂ} (hs : 1 - zfrConstant n / logScale K s.im ≤ s.re) :
-    entireDedekindZeta K s ≠ 0 :=
-  entireDedekindZeta_ne_zero_of_noRealZeroIn le_rfl hn hno hs
 
 /-- **Uniform logarithmic-derivative bound inside a zero-free region of width `c ≤ zfrConstant n`**:
 If `[K : ℚ] ≤ n`, `0 < c ≤ zfrConstant n`, and `NoRealZeroIn K c` holds, then for every `z : ℂ`
@@ -365,37 +346,6 @@ theorem norm_logDeriv_entireDedekindZeta_le_of_noRealZeroIn {n : ℕ} {c : ℝ}
     _ = logDerivConstantOf n c * L ^ 2 := by
         unfold logDerivConstantOf
         ring
-
-/-- **Uniform logarithmic-derivative bound inside the Landau–Page zero-free region**:
-If `[K : ℚ] ≤ n` and `NoExceptionalZero K n` holds, then for every `z : ℂ` with
-`1 - zfrConstant n / (8 * logScale K z.im) ≤ z.re ≤ 2`,
-`‖logDeriv (entireDedekindZeta K) z‖ ≤ logDerivConstant n * (logScale K z.im) ^ 2`. -/
-theorem norm_logDeriv_entireDedekindZeta_le {n : ℕ} (hn : Module.finrank ℚ K ≤ n)
-    (hno : NoExceptionalZero K n) {z : ℂ}
-    (hre_lo : 1 - zfrConstant n / (8 * logScale K z.im) ≤ z.re) (hre_hi : z.re ≤ 2) :
-    ‖logDeriv (entireDedekindZeta K) z‖ ≤ logDerivConstant n * (logScale K z.im) ^ 2 :=
-  norm_logDeriv_entireDedekindZeta_le_of_noRealZeroIn (zfrConstant_pos n) le_rfl hn hno hre_lo hre_hi
-
-/-- **Corollary at `z = 1` for arbitrary width `0 < c ≤ zfrConstant n`**. -/
-theorem norm_logDeriv_entireDedekindZeta_one_le_of_noRealZeroIn {n : ℕ} {c : ℝ}
-    (hc_pos : 0 < c) (hc_le : c ≤ zfrConstant n)
-    (hn : Module.finrank ℚ K ≤ n) (hno : NoRealZeroIn K c) :
-    ‖logDeriv (entireDedekindZeta K) 1‖ ≤
-      logDerivConstantOf n c * (Real.log (3 * |(discr K : ℝ)|)) ^ 2 := by
-  have hpos : 0 ≤ c / (8 * logScale K 0) :=
-    div_nonneg hc_pos.le (mul_nonneg (by norm_num) (logScale_pos K 0).le)
-  have h := norm_logDeriv_entireDedekindZeta_le_of_noRealZeroIn (K := K) hc_pos hc_le hn hno
-    (z := 1) (by simp; linarith) (by norm_num)
-  simpa [logScale_zero] using h
-
-/-- **Corollary at `z = 1`**:
-If `[K : ℚ] ≤ n` and `NoExceptionalZero K n` holds, then
-`‖logDeriv (entireDedekindZeta K) 1‖ ≤ logDerivConstant n * (Real.log (3 * |discr K|)) ^ 2`. -/
-theorem norm_logDeriv_entireDedekindZeta_one_le {n : ℕ} (hn : Module.finrank ℚ K ≤ n)
-    (hno : NoExceptionalZero K n) :
-    ‖logDeriv (entireDedekindZeta K) 1‖ ≤
-      logDerivConstant n * (Real.log (3 * |(discr K : ℝ)|)) ^ 2 :=
-  norm_logDeriv_entireDedekindZeta_one_le_of_noRealZeroIn (zfrConstant_pos n) le_rfl hn hno
 
 end Bounds
 

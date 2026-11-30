@@ -11,7 +11,7 @@ public import Mathlib.Analysis.CStarAlgebra.Classes
 public import Mathlib.Analysis.Calculus.FDeriv.Defs
 public import Mathlib.Analysis.SpecialFunctions.Pow.Complex
 public import Lib.DeligneRibet.GlobalProofs.PartialZetaMeromorphicFromTwists
-public import Lib.DeligneRibet.GlobalProofs.PartialZetaPrimeTwistSummableStatement
+public import Lib.DeligneRibet.GlobalProofs.PartialZetaPrimeTwistSummable
 public import Lib.DeligneRibet.GlobalProofs.PartialZetaRayClassSummable
 public import Lib.DeligneRibet.GlobalProofs.PartialZetaTwistedEntireDifference
 public import Lib.DeligneRibet.GlobalProofs.RayClassConeParametrization
@@ -147,42 +147,5 @@ theorem exists_classZeta (𝔣 : Ideal (𝓞 F)) (h𝔣 : 𝔣 ≠ ⊥) (S : Fin
 end GlobalTheory.CompanionTheory.Hypotheses₂.Shintani
 
 namespace GlobalTheory.CompanionTheory.Hypotheses₂
-
-
-open GlobalTheory.CompanionTheory.Hypotheses₂.Shintani in
-theorem siegelKlingen : GlobalTheory.Published.SiegelKlingen := by
-  classical
-  intro F _ _ _ 𝔣 h𝔣 ε hε
-  obtain ⟨S, hS, hd, hc⟩ := _root_.GlobalTheory.CompanionTheory.Hypotheses₂.Shintani.finRay F 𝔣 h𝔣
-  obtain ⟨Z, hZ⟩ := exists_classZeta F 𝔣 h𝔣 S hS hd hc
-  have hZ' : ∀ c : S, IsRayL 𝔣 (rayIndicator 𝔣 c.1) (Z c) := fun c => isRayZeta_iff.1 (hZ c).1
-  have hind : ∀ I : {I : Ideal (𝓞 F) // CoprimeTo F 𝔣 I}, ∑ c : S, (ε c.1 : ℂ) * ((rayIndicator 𝔣 c.1 I.1 : ℚ) : ℂ) = (ε I.1 : ℂ) := by
-    intro I
-    obtain ⟨a, ha, hIa⟩ := hc I.1 I.2
-    rw [Finset.sum_eq_single (⟨a, ha⟩ : S)]
-    · have : ε a = ε I.1 := hε _ _ (hS a ha) I.2 (rayRel_symm hIa)
-      simp [rayIndicator, hIa, this]
-    · intro b _ hb
-      have : ¬ RayRel F 𝔣 I.1 b.1 := fun h =>
-        hb (Subtype.ext (hd _ b.2 _ ha (rayRel_trans (rayRel_symm h) hIa)))
-      simp [rayIndicator, this]
-    · simp
-  refine ⟨fun s => ∑ c : S, (ε c.1 : ℂ) * Z c s, ⟨?_, fun s hs => ?_⟩, fun k hk => ?_⟩
-  · intro s hs
-    refine DifferentiableWithinAt.fun_sum fun c _ => ?_
-    exact (differentiableWithinAt_const _).mul ((hZ' c).1 s hs)
-  · have h1 := hasSum_sum (s := Finset.univ) fun c (_ : c ∈ (Finset.univ : Finset S)) => ((hZ' c).2 s hs).mul_left (ε c.1 : ℂ)
-    have he : (fun I : {I : Ideal (𝓞 F) // CoprimeTo F 𝔣 I} => (ε I.1 : ℂ) * ((Ideal.absNorm I.1 : ℕ) : ℂ) ^ (-s)) =
-        fun I => ∑ c : S, (ε c.1 : ℂ) * (((rayIndicator 𝔣 c.1 I.1 : ℚ) : ℂ) * ((Ideal.absNorm I.1 : ℕ) : ℂ) ^ (-s)) := by
-      funext I
-      rw [← hind I, Finset.sum_mul]
-      exact Finset.sum_congr rfl fun c _ => by ring
-    rw [he]
-    exact h1
-  · choose q hq using fun c : S => (hZ c).2 k hk
-    refine ⟨∑ c : S, ε c.1 * q c, ?_⟩
-    simp only [hq]
-    push_cast
-    rfl
 
 end GlobalTheory.CompanionTheory.Hypotheses₂

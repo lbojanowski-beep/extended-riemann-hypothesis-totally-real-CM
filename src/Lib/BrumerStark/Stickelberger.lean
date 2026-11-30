@@ -340,11 +340,6 @@ instance instFiniteTauCetiRayDualModule (F H : Type) [Field F] [NumberField F] [
   inferInstanceAs
     (Finite (Additive (RayClassGroup (smoothingModulus F H q)) →+ AddCircle (1 : ℚ)))
 
-instance instModuleFiniteTauCetiRayDualModule (F H : Type) [Field F] [NumberField F] [Field H]
-    [NumberField H] [Algebra F H] (q : HeightOneSpectrum (𝓞 F)) :
-    Module.Finite (MonoidAlgebra ℤ (H ≃ₐ[F] H)) (tauCetiRayDualModule F H q) :=
-  Module.Finite.of_finite
-
 theorem rayIdeal_ne_top (F H : Type) [Field F] [NumberField F] [Field H] [NumberField H]
     [Algebra F H] (q : HeightOneSpectrum (𝓞 F)) : rayIdeal F H q ≠ ⊤ := by
   obtain ⟨⟨Q, hQp, hQlo⟩⟩ := (inferInstance : Nonempty (q.asIdeal.primesOver (𝓞 H)))

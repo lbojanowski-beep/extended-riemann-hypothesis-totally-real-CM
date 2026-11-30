@@ -560,47 +560,6 @@ theorem ordZeta_le_of_isGalois (s₀ : ℂ) :
   have hdiffZ : (0 : ℤ) ≤ ordZeta L s₀ - ordZeta K s₀ := by exact_mod_cast hdiff_nonneg
   linarith
 
-/-- **Meromorphic order inequality (for all `s₀ : ℂ`, including `s₀ = 1`):**
-for any finite Galois extension `L / K` of number fields,
-`meromorphicOrderAt (dedekindZetaC K) s₀ ≤ meromorphicOrderAt (dedekindZetaC L) s₀`. -/
-theorem meromorphicOrderAt_dedekindZetaC_le (s₀ : ℂ) :
-    meromorphicOrderAt (TauCeti.LFunctions.dedekindZetaC K) s₀ ≤
-      meromorphicOrderAt (TauCeti.LFunctions.dedekindZetaC L) s₀ := by
-  rw [← coe_ordZeta K s₀, ← coe_ordZeta L s₀]
-  exact WithTop.coe_le_coe.mpr (ordZeta_le_of_isGalois K L s₀)
-
-/-- Away from `s₀ = 1`, `analyticOrderNatAt (dedekindZetaC K) s₀ ≤ analyticOrderNatAt (dedekindZetaC L) s₀`. -/
-theorem analyticOrderNatAt_dedekindZetaC_le {s₀ : ℂ} (hs₀ : s₀ ≠ 1) :
-    analyticOrderNatAt (TauCeti.LFunctions.dedekindZetaC K) s₀ ≤
-      analyticOrderNatAt (TauCeti.LFunctions.dedekindZetaC L) s₀ := by
-  have hle := meromorphicOrderAt_dedekindZetaC_le K L s₀
-  have hK_an : AnalyticAt ℂ (TauCeti.LFunctions.dedekindZetaC K) s₀ :=
-    TauCeti.LFunctions.analyticAt_dedekindZetaC K hs₀
-  have hL_an : AnalyticAt ℂ (TauCeti.LFunctions.dedekindZetaC L) s₀ :=
-    TauCeti.LFunctions.analyticAt_dedekindZetaC L hs₀
-  have hK_eq : meromorphicOrderAt (TauCeti.LFunctions.dedekindZetaC K) s₀ =
-      ((analyticOrderNatAt (TauCeti.LFunctions.dedekindZetaC K) s₀ : ℤ) : WithTop ℤ) := by
-    rw [hK_an.meromorphicOrderAt_eq]
-    have hne : analyticOrderAt (TauCeti.LFunctions.dedekindZetaC K) s₀ ≠ ⊤ := by
-      intro h
-      have htop := TauCeti.LFunctions.meromorphicOrderAt_dedekindZetaC_ne_top K s₀
-      rw [hK_an.meromorphicOrderAt_eq, h] at htop
-      exact htop rfl
-    rw [← ENat.natCast_toNat hne]
-    rfl
-  have hL_eq : meromorphicOrderAt (TauCeti.LFunctions.dedekindZetaC L) s₀ =
-      ((analyticOrderNatAt (TauCeti.LFunctions.dedekindZetaC L) s₀ : ℤ) : WithTop ℤ) := by
-    rw [hL_an.meromorphicOrderAt_eq]
-    have hne : analyticOrderAt (TauCeti.LFunctions.dedekindZetaC L) s₀ ≠ ⊤ := by
-      intro h
-      have htop := TauCeti.LFunctions.meromorphicOrderAt_dedekindZetaC_ne_top L s₀
-      rw [hL_an.meromorphicOrderAt_eq, h] at htop
-      exact htop rfl
-    rw [← ENat.natCast_toNat hne]
-    rfl
-  rw [hK_eq, hL_eq] at hle
-  exact_mod_cast WithTop.coe_le_coe.mp hle
-
 end Positivity
 
 end Lib.AramataBrauer

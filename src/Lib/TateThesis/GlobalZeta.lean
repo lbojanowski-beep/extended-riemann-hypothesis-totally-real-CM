@@ -169,37 +169,6 @@ theorem integrable_globalZetaIntegrand {F : 𝔸[K] → ℂ} (hF : F ∈ schwart
     (Eventually.of_forall fun x ↦ ?_)
   rw [norm_zetaIntegrand]
 
-theorem rpow_mul_abs_log_le {t σ₀ δ σ : ℝ} (ht : 0 < t) (hδ : 0 < δ) (hσ : |σ - σ₀| < δ) :
-    t ^ σ * |Real.log t| ≤ (t ^ (σ₀ - 2 * δ) + t ^ (σ₀ + 2 * δ)) / δ := by
-  have hσ' := abs_lt.1 hσ
-  rcases le_or_gt 1 t with h1 | h1
-  · have hlog : |Real.log t| ≤ t ^ δ / δ := by
-      rw [abs_of_nonneg (Real.log_nonneg h1)]
-      exact Real.log_le_rpow_div ht.le hδ
-    have hpow : t ^ σ ≤ t ^ (σ₀ + δ) := Real.rpow_le_rpow_of_exponent_le h1 (by linarith)
-    calc t ^ σ * |Real.log t| ≤ t ^ (σ₀ + δ) * (t ^ δ / δ) :=
-          mul_le_mul hpow hlog (abs_nonneg _) (by positivity)
-      _ = t ^ (σ₀ + 2 * δ) / δ := by
-          rw [mul_div_assoc', ← Real.rpow_add ht]
-          congr 2
-          ring
-      _ ≤ (t ^ (σ₀ - 2 * δ) + t ^ (σ₀ + 2 * δ)) / δ :=
-          div_le_div_of_nonneg_right (le_add_of_nonneg_left (by positivity)) hδ.le
-  · have hlog : |Real.log t| ≤ t ^ (-δ) / δ := by
-      rw [abs_of_nonpos (Real.log_nonpos ht.le h1.le)]
-      have := Real.log_le_rpow_div (inv_nonneg.2 ht.le) hδ
-      rwa [Real.log_inv, Real.inv_rpow ht.le, ← Real.rpow_neg ht.le] at this
-    have hpow : t ^ σ ≤ t ^ (σ₀ - δ) :=
-      Real.rpow_le_rpow_of_exponent_ge ht h1.le (by linarith)
-    calc t ^ σ * |Real.log t| ≤ t ^ (σ₀ - δ) * (t ^ (-δ) / δ) :=
-          mul_le_mul hpow hlog (abs_nonneg _) (by positivity)
-      _ = t ^ (σ₀ - 2 * δ) / δ := by
-          rw [mul_div_assoc', ← Real.rpow_add ht]
-          congr 2
-          ring
-      _ ≤ (t ^ (σ₀ - 2 * δ) + t ^ (σ₀ + 2 * δ)) / δ :=
-          div_le_div_of_nonneg_right (le_add_of_nonneg_right (by positivity)) hδ.le
-
 end
 
 end GroundTheory.Global

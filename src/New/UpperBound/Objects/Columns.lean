@@ -8,7 +8,7 @@ import TauCeti.Analysis.Matrix.IndefiniteUnitaryGroup
 public import Lib.GLn.Branching.IntegralMap
 public import New.UpperBound.Objects.LiftChains
 public import New.UpperBound.Objects.Weights
-public import New.UpperBound.Seesaw.TowerAdmissibleCombinations
+public import New.UpperBound.Seesaw.GeneralAdmissibleCombinations
 public import New.UpperBound.Objects.LiftLawsModuloN
 public import Lib.General.LinearAlgebra.BlockEmbeddings
 public import Lib.SiegelWeil.SingularForms.CentreCoefficients
@@ -75,9 +75,6 @@ end Seesaw
 end New.General
 
 namespace New.Parameters
-/-- Namespace anchor preserving `open New.Parameters` in untouched `New.General` modules
-without importing `New.UpperBound.Seesaw.AdmissibleCombinations`. -/
-abbrev norm_finMultiplier_eq_one_general := @_root_.New.Tower.Parameters.norm_finMultiplier_eq_one
 end New.Parameters
 
 noncomputable section

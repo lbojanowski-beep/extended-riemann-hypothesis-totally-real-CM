@@ -136,17 +136,12 @@ theorem exists_idealFiniteAdeles_subset {W : Set 𝔸ᶠ[K]} (hW : W ∈ 𝓝 (0
   rw [Ne, ← valuation_of_algebraMap (K := K), map_eq_zero]
   exact hdK
 
-
 variable (K) in
 def finiteSchwartzBruhat : Submodule ℂ (𝔸ᶠ[K] → ℂ) where
   carrier := {f | IsLocallyConstant f ∧ HasCompactSupport f}
   zero_mem' := ⟨IsLocallyConstant.const 0, HasCompactSupport.zero⟩
   add_mem' hf hg := ⟨hf.1.add hg.1, hf.2.add hg.2⟩
   smul_mem' c _ hf := ⟨hf.1.comp (c • ·), hf.2.comp_left (smul_zero c)⟩
-
-theorem mem_finiteSchwartzBruhat {f : 𝔸ᶠ[K] → ℂ} :
-    f ∈ finiteSchwartzBruhat K ↔ IsLocallyConstant f ∧ HasCompactSupport f :=
-  Iff.rfl
 
 def cosetIndicator (I : (FractionalIdeal (𝓞 K)⁰ K)ˣ) (a : 𝔸ᶠ[K]) : 𝔸ᶠ[K] → ℂ :=
   (a +ᵥ (idealFiniteAdeles I : Set 𝔸ᶠ[K])).indicator 1
@@ -209,7 +204,6 @@ theorem finiteSchwartzBruhat_eq_span :
 theorem integrable_of_mem_finiteSchwartzBruhat {f : 𝔸ᶠ[K] → ℂ} (hf : f ∈ finiteSchwartzBruhat K) :
     Integrable f (finiteAdeleMeasure K) :=
   hf.1.continuous.integrable_of_hasCompactSupport hf.2
-
 
 variable (K) in
 def finiteFourier (f : 𝔸ᶠ[K] → ℂ) (y : 𝔸ᶠ[K]) : ℂ :=

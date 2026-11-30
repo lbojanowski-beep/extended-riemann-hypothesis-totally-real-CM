@@ -23,7 +23,7 @@ import Lib.DiscreteSeries.FlenstedJensen.RightDerivatives
 public import Lib.DiscreteSeries.Haar.TotalMass -- shake: keep (needed public by an exposed definition)
 public import Lib.General.Analysis.GaussianIntegral -- shake: keep (needed public by an exposed definition)
 import Lib.Shimura.ComplexTheta.AppellHumbertData
-import New.Spanning.Bessel.TowerBasic
+import New.Spanning.Bessel.Basic
 
 /-!
 # Floor measures at the complex place: Haar measure, place datum and gauge

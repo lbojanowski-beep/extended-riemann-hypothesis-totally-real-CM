@@ -333,7 +333,6 @@ theorem map_mul_left_volume_complex {z : ℂ} (hz : z ≠ 0) :
   rw [hdet, abs_of_nonneg (by positivity)] at h
   exact h
 
-
 omit [NumberField K] in
 theorem map_mul_left_infinitePlaceMeasure (w : InfinitePlace K) {a : w.Completion} (ha : a ≠ 0) :
     Measure.map (a * ·) (infinitePlaceMeasure w) =
@@ -410,13 +409,6 @@ instance isHaarMeasure_infiniteIdeleMeasure : (infiniteIdeleMeasure K).IsHaarMea
 def finiteIntegralUnits : Subgroup (FiniteAdeleRing (𝓞 K) K)ˣ :=
   (IdeleGroup.standardOpenSubgroup K).comap
     ((IdeleGroup.prodEquiv K).symm.toMulEquiv.toMonoidHom.comp (MonoidHom.inr _ _))
-
-theorem mem_finiteIntegralUnits {x : (FiniteAdeleRing (𝓞 K) K)ˣ} :
-    x ∈ finiteIntegralUnits K ↔ ∀ v : HeightOneSpectrum (𝓞 K),
-      (x : FiniteAdeleRing (𝓞 K) K) v ∈ v.adicCompletionIntegers K ∧
-        ((x⁻¹ : (FiniteAdeleRing (𝓞 K) K)ˣ) : FiniteAdeleRing (𝓞 K) K) v ∈
-          v.adicCompletionIntegers K :=
-  IdeleGroup.mem_standardOpenSubgroup K (x := (IdeleGroup.prodEquiv K).symm (1, x))
 
 theorem isOpen_finiteIntegralUnits :
     IsOpen (finiteIntegralUnits K : Set (FiniteAdeleRing (𝓞 K) K)ˣ) :=

@@ -38,15 +38,6 @@ lemma lambdaKResidueClass_eq_ite (n : ℕ) :
   simp [lambdaKResidueClass, ArithmeticFunction.vonMangoldt.residueClass, Set.indicator,
     Subsingleton.elim (n : ZMod 1) 1]
 
-/-- For `0 < z ≤ A` with `A` an integer, the sum of `Λ_K(n) (A / n - A / z)₊` over the `n ≤ A` with
-`n ≡ 1` modulo `q` equals `A (R_q(z) + log z / φ(q) + c_q)`. -/
-lemma sum_lambdaKResidueClass_mul_posPart [NeZero q] (A : ℕ) {z : ℝ} (hz : 0 < z) (hzA : z ≤ A) :
-    ∑ n ∈ Icc 1 A, lambdaKResidueClass d q n * (A / n - A / z : ℝ)⁺ =
-      A * (primeRemainder d q z + log z / q.totient + (logDerivMean d q 1).re) := by
-  have hA : (A : ℝ) ≠ 0 := (hz.trans_le hzA).ne'
-  rw [primeRemainder_eq_sum A hz hzA, ← sum_div]
-  field
-
 /-! ### Rational (`F = ℚ`) identification between tower and rational weights/remainders -/
 
 private lemma ideal_rat_eq_span_absNorm (J : Ideal (𝓞 ℚ)) :
@@ -369,13 +360,6 @@ lemma crossConst_rat_eq_re_logDerivMean {d : ℕ} [hd : Fact d.Prime] (hd7 : d %
     exact (crossSum_rat_sub_log_eq hd7 hz).symm
   exact h_tend.limUnder_eq
 
-/-- For `d` prime with `d ≡ 7 (mod 8)` and `0 < z`,
-`New.Tower.Roff ℚ (d : 𝓞 ℚ) z = primeRemainder d 1 z`. -/
-lemma Roff_rat_eq_primeRemainder {d : ℕ} [Fact d.Prime] (hd7 : d % 8 = 7) {z : ℝ} (hz : 0 < z) :
-    New.Tower.Roff ℚ (d : 𝓞 ℚ) z = primeRemainder d 1 z := by
-  rw [New.Tower.Roff, crossSum_rat_sub_log_eq hd7 hz, crossConst_rat_eq_re_logDerivMean hd7,
-    add_sub_cancel_right]
-
 /-- `hitWeight` vanishes at non-prime-powers `n`. -/
 lemma hitWeight_eq_zero_of_not_isPrimePow (F M : Type) [Field F] [NumberField F]
     [Field M] [NumberField M] [Algebra F M] (δ : 𝓞 F) {n : ℕ} (hn : ¬IsPrimePow n) :
@@ -467,11 +451,6 @@ lemma placeFibres_ν₀ : D.placeFibres.ν₀ = P.ν₀'' := rfl
 /-- The set `D.aPlaces` of places restricting to `P.ν₀''` has `towerDeg towerExp = q₁ / q₀` elements. -/
 lemma card_aPlaces : #D.aPlaces = towerDeg D.towerExp :=
   P.card_aPlaces D.towerExp
-
-/-- The number `f` of all places is the number of `a`-places times `[M'' : ℚ]`. -/
-lemma f_eq_card_aPlaces_mul : D.f = #D.aPlaces * P.degM'' := by
-  rw [card_aPlaces]
-  exact P.numInfPlaces_E D.towerExp
 
 /-- `D.mainPrimeSum` coincides with `New.Tower.towerMainPrimeSum` for `F = ℚ`, `δ = P.d`. -/
 lemma mainPrimeSum_eq_towerMainPrimeSum :

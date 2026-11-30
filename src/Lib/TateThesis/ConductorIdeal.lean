@@ -15,7 +15,6 @@ section Ideals
 
 variable {R : Type*} [CommRing R] [IsDedekindDomain R]
 
-
 omit [IsDedekindDomain R] in
 theorem asIdeal_pow_eq_one_iff (v : HeightOneSpectrum R) {k : ℕ} : v.asIdeal ^ k = 1 ↔ k = 0 := by
   constructor
@@ -142,13 +141,6 @@ theorem toFinite_ofFinite (x : (FiniteAdeleRing (𝓞 K) K)ˣ) : toFinite K (ofF
 theorem toInfinite_ofFinite (x : (FiniteAdeleRing (𝓞 K) K)ˣ) : toInfinite K (ofFinite x) = 1 := by
   change ((prodEquiv K) ((ContinuousMulEquiv.symm (prodEquiv K)) (1, x))).1 = 1
   rw [ContinuousMulEquiv.apply_symm_apply]
-
-theorem mem_standardOpenSubgroup_iff_toFinite_mem (x : IdeleGroup K) :
-    x ∈ standardOpenSubgroup K ↔ toFinite K x ∈ finiteLevel 0 := by
-  rw [mem_standardOpenSubgroup, mem_finiteLevel]
-  refine forall_congr' fun v ↦ ?_
-  rw [Pi.zero_apply, unitsLevel_zero, Submonoid.mem_units_iff]
-  rfl
 
 theorem map_idealLevel_le_ker_iff (hH : NoSmallSubgroups H) (χ : IdeleGroup K →* H)
     (hχ : Continuous χ) {𝔪 : Ideal (𝓞 K)} (h𝔪 : 𝔪 ≠ ⊥) :

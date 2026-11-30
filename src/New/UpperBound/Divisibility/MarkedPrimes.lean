@@ -218,9 +218,6 @@ private lemma markedPlaceContext_aPlaces (h_inert : chiK P.d p = -1) :
   ext σ
   simp [markedPlaceContext, aPlaces, P.mem_aPlaces]
 
-private lemma markedPlaceContext_o₀' (h_inert : chiK P.d p = -1) :
-    (D.markedPlaceContext h_inert).o₀' = D.o₀ p := rfl
-
 private lemma IsExceptional.toMarkedPlaceContext {D : Data P} (h : D.IsExceptional p) :
     (D.markedPlaceContext h.1).IsExceptionalIota (D.ceilLogLifts p) := by
   refine ⟨?_, h.2.2.1, h.2.2.2⟩
@@ -256,12 +253,6 @@ lemma IsExceptional.m_dvd_orderOf {D : Data P} (h : D.IsExceptional p) :
   have : Nonempty D.Φ := ⟨P.tautPlace D.towerExp⟩
   have h1 := h.toMarkedPlaceContext.m_dvd_orderOf
   rwa [D.markedPlaceContext_m h.1] at h1
-
-/-- For an exceptional prime `p`, no induced prime equals its complex conjugate. -/
-lemma IsExceptional.star_ne_inducedPlace {D : Data P} (h : D.IsExceptional p) (σ : D.Φ) :
-    star (D.inducedPlace σ) ≠ D.inducedPlace σ := by
-  classical
-  exact h.toMarkedPlaceContext.star_ne σ
 
 /-- For `p` inert in `K` and `e` odd, the prime induced by `P.partner D.towerExp p e σ` is the
 conjugate of the prime induced by `σ`. -/

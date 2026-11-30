@@ -17,11 +17,7 @@ non-Galois totally real or CM base fields `M' ⊇ F`).
 * `New.Tower.PlaceFibres`: `CommGroup`-free fibre structure `res : Φ → BaseM` with conjugation
   `conjM`, distinguished embedding `ν₀`, uniform fibre cardinality (`f = #Φ_a · #BaseM`), and
   `bPlaces ⊆ cPlaces`.
-* `New.Tower.PlaceFibres.card_filter_partner_mem_bPlaces`,
-  `New.Tower.PlaceFibres.card_filter_crossing_partner_mem_bPlaces`: per-`ι` partner hit count.
-* `New.Tower.PlaceFibres.partner_maps_aPlaces_to_aPlaces`,
-  `New.Tower.PlaceFibres.partner_maps_cPlaces_to_cPlaces`: Case (ii) invariance when
-  `F_ι(ν₀) = conjM ν₀` (collisions and near pairs).
+* `New.Tower.PlaceFibres.card_filter_partner_mem_bPlaces`: per-`ι` partner hit count.
 * `New.Tower.PlaceFibres.sum_aPlaces_posPart_eq`: pointwise fixed-`ι` weight-shift
   decomposition.
 * `New.Tower.card_algHom_placeOfEmb_eq`: for ANY number field `K` (not necessarily Galois),
@@ -31,13 +27,12 @@ non-Galois totally real or CM base fields `M' ⊇ F`).
   `New.Tower.avgOver_placeOfEmb_unramified`: exact evaluation of `New.avgOver` for functions
   factoring through `New.placeOfEmb`.
 * `New.Tower.hitWeight`, `New.Tower.hitWeight_prime_pow`,
-  `New.Tower.crossWeight_prime_pow`, `New.Tower.avgOver_hit_eq_hitWeight`,
-  `New.Tower.avgOver_hitIndicator_eq_hitWeight`, `New.Tower.avgOver_cross_eq_crossWeight`:
+  `New.Tower.crossWeight_prime_pow`, `New.Tower.avgOver_hit_eq_hitWeight`:
   prime-power evaluations and unramified `p`-adic means matching `New.Analytic.Defs`.
 * `New.Tower.sum_hitWeight_mul_posPart`, `New.Tower.sum_crossWeight_mul_posPart`:
   truncated Riesz sums expressed through `New.Tower.Rhit` and `New.Tower.Roff`.
-* `New.Tower.key_identity_tower`, `New.Tower.key_identity_tower_of_sum`,
-  `New.Tower.key_identity_g1`: the general key identity for the tower and its `F = ℚ` specialization.
+* `New.Tower.key_identity_tower`, `New.Tower.key_identity_tower_of_sum`: the general key identity
+  for the tower.
 
 ## Relation to the literature
 
@@ -103,11 +98,6 @@ lemma mem_cPlaces {ν : Φ} : ν ∈ S.cPlaces ↔ S.res ν = S.conjM S.ν₀ :=
 lemma bPlaces_subset_cPlaces : S.bPlaces ⊆ S.cPlaces := fun ν hν ↦
   S.mem_cPlaces.2 (S.res_of_mem_bPlaces ν hν)
 
-lemma aPlaces_disjoint_bPlaces : Disjoint S.aPlaces S.bPlaces := by
-  rw [Finset.disjoint_left]
-  intro ν hνa hνb
-  exact S.conjM_ν₀_ne ((S.res_of_mem_bPlaces ν hνb).symm.trans (S.mem_aPlaces.1 hνa))
-
 /-- **Total place count**: `f = #Φ_a · #BaseM` (replaces `f = #aPlaces · φ(q₀)` by
 `f = #Φ_a · [M'' : ℚ]`). -/
 lemma card_eq_card_aPlaces_mul :
@@ -146,58 +136,6 @@ lemma card_filter_partner_mem_bPlaces (partner : Equiv.Perm Φ) (F : Equiv.Perm 
         _ = S.res (partner ν) := (h_compat ν).symm
         _ = S.conjM S.ν₀ := S.res_of_mem_bPlaces (partner ν) hmem
     exact hF (S.conjM_involutive.injective h1)
-
-/-- **Per-`ι` partner hit count with shared crossing predicate**. -/
-lemma card_filter_crossing_partner_mem_bPlaces (partner : Equiv.Perm Φ) (F : Equiv.Perm BaseM)
-    (h_compat : ∀ ν : Φ, S.res (partner ν) = S.conjM (F (S.res ν)))
-    (crossing : Prop) [Decidable crossing] :
-    (S.aPlaces.filter fun ν ↦ crossing ∧ partner ν ∈ S.bPlaces).card =
-      if F S.ν₀ = S.ν₀ ∧ crossing then S.bPlaces.card else 0 := by
-  by_cases hc : crossing
-  · simp only [hc, true_and, and_true]
-    exact S.card_filter_partner_mem_bPlaces partner F h_compat
-  · simp [hc]
-
-/-- When `F ν₀ = ν₀`, `partner` maps `aPlaces` bijectively onto `cPlaces`. -/
-lemma partner_maps_aPlaces_to_cPlaces (partner : Equiv.Perm Φ) (F : Equiv.Perm BaseM)
-    (h_compat : ∀ ν : Φ, S.res (partner ν) = S.conjM (F (S.res ν)))
-    (hF : F S.ν₀ = S.ν₀) (ν : Φ) :
-    ν ∈ S.aPlaces ↔ partner ν ∈ S.cPlaces := by
-  rw [S.mem_aPlaces, S.mem_cPlaces, h_compat]
-  constructor
-  · intro h
-    rw [h, hF]
-  · intro h
-    exact F.injective ((S.conjM_involutive.injective h).trans hF.symm)
-
-/-- **Case (ii) invariance on `aPlaces`**: when `F ν₀ = conjM ν₀`,
-`partner` preserves `aPlaces`. -/
-lemma partner_maps_aPlaces_to_aPlaces (partner : Equiv.Perm Φ) (F : Equiv.Perm BaseM)
-    (h_compat : ∀ ν : Φ, S.res (partner ν) = S.conjM (F (S.res ν)))
-    (hF : F S.ν₀ = S.conjM S.ν₀) (ν : Φ) :
-    ν ∈ S.aPlaces ↔ partner ν ∈ S.aPlaces := by
-  simp only [S.mem_aPlaces, h_compat]
-  constructor
-  · intro h
-    rw [h, hF, S.conjM_involutive]
-  · intro h
-    have h1 : F (S.res ν) = S.conjM S.ν₀ := by
-      have := congrArg S.conjM h
-      rwa [S.conjM_involutive] at this
-    exact F.injective (h1.trans hF.symm)
-
-/-- **Case (ii) invariance on `cPlaces`**: when `F (conjM ν₀) = ν₀` (equivalently `F ν₀ = conjM ν₀`
-when `conjM` commutes with `F`), `partner` preserves `cPlaces`. -/
-lemma partner_maps_cPlaces_to_cPlaces (partner : Equiv.Perm Φ) (F : Equiv.Perm BaseM)
-    (h_compat : ∀ ν : Φ, S.res (partner ν) = S.conjM (F (S.res ν)))
-    (hF : F (S.conjM S.ν₀) = S.ν₀) (ν : Φ) :
-    ν ∈ S.cPlaces ↔ partner ν ∈ S.cPlaces := by
-  simp only [S.mem_cPlaces, h_compat]
-  constructor
-  · intro h
-    rw [h, hF]
-  · intro h
-    exact F.injective ((S.conjM_involutive.injective h).trans hF.symm)
 
 /-- **Pointwise fixed-`ι` weight-shift decomposition**:
 at a fixed `(n, ι)` with partner permutation `partner` covering `conjM ∘ F` and shared crossing
@@ -849,75 +787,6 @@ lemma avgOver_hit_eq_hitWeight (F : Type) [Field F] [NumberField F]
   dsimp only [g]
   split_ifs <;> ring
 
-/-- **Indicator form for the hit weight**: when `η_δ` is nonzero (`±1`) on all
-relative norms of primes above `p` (i.e. `p ∤ N(δ)`), the `p`-adic mean of
-`2 * log p * 1[f_P ∣ e ∧ η_δ(N_{kM/F}(P^{e/f_P})) = -1]` equals `hitWeight F kM δ (p ^ e)`. -/
-lemma avgOver_hitIndicator_eq_hitWeight (F : Type) [Field F] [NumberField F]
-    (kM : IntermediateField ℚ ℂ) [NumberField kM] [Algebra F kM]
-    (δ : 𝓞 F) (p : ℕ) [hp : Fact p.Prime] {e : ℕ} (he : 0 < e)
-    (hunr : ∀ P ∈ (Ideal.span {(p : ℤ)}).primesOver (𝓞 kM), P.ramificationIdx ℤ = 1)
-    (hη_ne : ∀ P ∈ (Ideal.span {(p : ℤ)}).primesOver (𝓞 kM),
-      P.inertiaDeg ℤ ∣ e → quadChar δ (Ideal.relNorm (𝓞 F) (P ^ (e / P.inertiaDeg ℤ))) ≠ 0) :
-    New.avgOver kM (fun j : kM →ₐ[ℚ] PadicAlgCl p ↦
-      let P := (New.placeOfEmb j.toRingHom).asIdeal
-      if P.inertiaDeg ℤ ∣ e ∧
-          quadChar δ (Ideal.relNorm (𝓞 F) (P ^ (e / P.inertiaDeg ℤ))) = -1 then
-        2 * Real.log p
-      else 0) =
-      hitWeight F kM δ (p ^ e) := by
-  classical
-  rw [← avgOver_hit_eq_hitWeight F kM δ p he hunr]
-  congr 1
-  funext j
-  set P := (New.placeOfEmb j.toRingHom).asIdeal
-  have hP : P ∈ (Ideal.span {(p : ℤ)}).primesOver (𝓞 kM) := placeOfEmb_mem_primesOver p j
-  by_cases hdvd : P.inertiaDeg ℤ ∣ e
-  · have hne := hη_ne P hP hdvd
-    rcases quadChar_mem δ (Ideal.relNorm (𝓞 F) (P ^ (e / P.inertiaDeg ℤ))) with h0 | h1 | hm1
-    · exact absurd h0 hne
-    · simp only [hdvd, h1, true_and, Int.cast_one, sub_self, mul_zero]
-      norm_num
-    · simp only [hdvd, hm1, and_self, ↓reduceIte, Int.cast_neg, Int.cast_one]
-      ring
-  · simp [hdvd]
-
-/-- **`avgOver` evaluation of the crossing weight**: for a subfield
-`kF ⊆ ℂ` and a prime `p` unramified in `kF`, the `p`-adic mean `avgOver kF` of the conditional
-crossing weight equals `New.Tower.crossWeight kF δ (p ^ e)`. -/
-lemma avgOver_cross_eq_crossWeight
-    (kF : IntermediateField ℚ ℂ) [NumberField kF]
-    (δ : 𝓞 kF) (p : ℕ) [hp : Fact p.Prime] {e : ℕ} (he : 0 < e)
-    (hunr : ∀ P ∈ (Ideal.span {(p : ℤ)}).primesOver (𝓞 kF), P.ramificationIdx ℤ = 1) :
-    New.avgOver kF (fun j : kF →ₐ[ℚ] PadicAlgCl p ↦
-      let P := (New.placeOfEmb j.toRingHom).asIdeal
-      Real.log p * (1 - if P.inertiaDeg ℤ ∣ e then
-        (quadChar δ (P ^ (e / P.inertiaDeg ℤ)) : ℝ) else 0)) =
-      crossWeight kF δ (p ^ e) := by
-  classical
-  let _ : Fintype ↑((Ideal.span {(p : ℤ)}).primesOver (𝓞 kF)) :=
-    (finite_primesOver_span_prime kF hp.out).fintype
-  let g : Ideal (𝓞 kF) → ℝ := fun P ↦
-    -(if P.inertiaDeg ℤ ∣ e then
-      Real.log p * (quadChar δ (P ^ (e / P.inertiaDeg ℤ)) : ℝ) else 0)
-  have hsplit : (fun j : kF →ₐ[ℚ] PadicAlgCl p ↦
-      let P := (New.placeOfEmb j.toRingHom).asIdeal
-      Real.log p * (1 - if P.inertiaDeg ℤ ∣ e then
-        (quadChar δ (P ^ (e / P.inertiaDeg ℤ)) : ℝ) else 0)) =
-      (fun j : kF →ₐ[ℚ] PadicAlgCl p ↦
-        Real.log p + g (New.placeOfEmb j.toRingHom).asIdeal) := by
-    funext j
-    dsimp only [g]
-    split_ifs <;> ring
-  rw [hsplit, New.avgOver_add, New.avgOver_const (k := kF),
-    avgOver_placeOfEmb_unramified kF p hunr g, crossWeight_prime_pow kF δ hp.out he]
-  rw [sub_eq_add_neg]
-  congr 1
-  rw [← mul_neg, ← Finset.sum_neg_distrib]
-  congr 1
-  refine Finset.sum_congr rfl fun P _ ↦ ?_
-  dsimp only [g]
-  split_ifs <;> ring
-
 /-- Grouping `hitSum F M δ z` by absolute norm recovers the truncated `hitWeight` sum. -/
 lemma sum_hitWeight_eq_inv_finrank_mul_hitSum
     (F M : Type) [Field F] [NumberField F] [Field M] [NumberField M] [Algebra F M]
@@ -1091,20 +960,6 @@ theorem key_identity_tower_of_sum (S : PlaceFibres Φ BaseM)
         (S.aPlaces.card : ℝ) * Roff F δ x₁) := by
   rw [Finset.sum_sub_distrib, Finset.sum_const, nsmul_eq_mul, hs]
   exact key_identity_tower S F M δ hA hx hx₁ hNx hNx₁ ha hdeg
-
-/-- **Rational base specialization (`F = ℚ`)**: specializes
-`key_identity_tower` to the rational base field `F = ℚ` and an arbitrary (possibly non-Galois)
-CM field `M`. -/
-theorem key_identity_g1 (S : PlaceFibres Φ BaseM)
-    (M : Type) [Field M] [NumberField M]
-    (δ : 𝓞 ℚ) {A x x₁ : ℝ} (hA : 0 < A) (hx : 0 < x) (hx₁ : 0 < x₁)
-    {N : ℕ} (hNx : ⌊x⌋₊ ≤ N) (hNx₁ : ⌊x₁⌋₊ ≤ N)
-    (ha : 0 < S.aPlaces.card) (hdeg : Fintype.card BaseM = Module.finrank ℚ M) :
-    (∑ n ∈ Finset.Icc 1 N, averagedPrimeSumTerm S ℚ M δ A x x₁ n) -
-        (S.aPlaces.card : ℝ) * towerMainPrimeSum S ℚ δ A x x₁ =
-      A * ((S.bPlaces.card : ℝ) * ((Rhit ℚ M δ x - Rhit ℚ M δ x₁) / (Module.finrank ℚ M : ℝ)) +
-        (S.aPlaces.card : ℝ) * Roff ℚ δ x₁) :=
-  key_identity_tower S ℚ M δ hA hx hx₁ hNx hNx₁ ha hdeg
 
 end KeyIdentity
 

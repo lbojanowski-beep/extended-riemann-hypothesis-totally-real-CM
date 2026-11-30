@@ -1,8 +1,8 @@
 module
 
-public import New.UpperBound.Objects.TowerLiftLawsModuloN
-public import New.UpperBound.Seesaw.TowerAdmissibleCombinations
-public import New.UpperBound.Seesaw.TowerEdgePairEvaluation -- shake: keep (needed public by an exposed definition)
+public import New.UpperBound.Objects.LiftLawsModuloN
+public import New.UpperBound.Seesaw.GeneralAdmissibleCombinations
+public import New.UpperBound.Seesaw.EdgePairEvaluation -- shake: keep (needed public by an exposed definition)
 
 /-!
 # The neighbour lattice of a pair of edges

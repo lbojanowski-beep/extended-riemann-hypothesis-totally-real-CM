@@ -29,8 +29,7 @@ uniform means over the `ℚ`-embeddings of `k`.
 * `New.AvgHeightLe.mono`, `New.AvgHeightLe.rpow_mul`, `New.AvgHeightLe.of_mul_le`,
   `New.AvgHeightLe.of_le`, `New.AvgHeightLe.inv_const`, `New.AvgHeightLe.mul`,
   `New.AvgHeightLe.prod`, `New.AvgHeightLe.pow`: calculus of averaged heights.
-* `New.AvgHeightLe.nonneg_of_one`, `New.AvgHeightLe.neg_le_of_norm_map_le`: the product formula
-  for averaged heights.
+* `New.AvgHeightLe.nonneg_of_one`: the product formula for averaged heights.
 
 ## Relation to the literature
 
@@ -161,22 +160,6 @@ lemma avgOver_smul (k : IntermediateField ℚ ℂ) (r : ℝ) (u : (k →ₐ[ℚ]
 lemma avgOver_neg (k : IntermediateField ℚ ℂ) (u : (k →ₐ[ℚ] Ω) → ℝ) :
     avgOver k (fun j ↦ -u j) = -avgOver k u := by
   simpa using avgOver_smul k (-1) u
-
-/-- Subtraction commutes with `avgOver`. -/
-lemma avgOver_sub {k : IntermediateField ℚ ℂ} [FiniteDimensional ℚ k]
-    (u v : (k →ₐ[ℚ] Ω) → ℝ) :
-    avgOver k (fun j ↦ u j - v j) = avgOver k u - avgOver k v := by
-  simpa [sub_eq_add_neg, avgOver_neg] using avgOver_add u (fun j ↦ -v j)
-
-/-- Finite sums commute with `avgOver`. -/
-lemma avgOver_sum {ι : Type*} {s : Finset ι} {k : IntermediateField ℚ ℂ} [FiniteDimensional ℚ k]
-    (u : ι → (k →ₐ[ℚ] Ω) → ℝ) :
-    avgOver k (fun j ↦ ∑ i ∈ s, u i j) = ∑ i ∈ s, avgOver k (u i) := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | insert i s hi ih =>
-    simp only [sum_insert hi, avgOver_add, ih]
 
 /-- The uniform mean of a constant function is that constant (H1 Lemma 1.2(c)). -/
 lemma avgOver_const (k : IntermediateField ℚ ℂ) [FiniteDimensional ℚ k] [IsAlgClosed Ω] (c : ℝ) :
@@ -533,17 +516,6 @@ lemma nonneg_of_one (h_one : AvgHeightLe c 1) : 0 ≤ c := by
         add_le_add h_inf (sum_le_sum fun l _ ↦ h_fin l)
     _ = n * (avgOver k α + ∑ l ∈ T, avgOver k (h l) * log (l : ℕ)) := by rw [mul_add, mul_sum]
     _ ≤ n * c := mul_le_mul_of_nonneg_left (h_sum T hT₀) n.cast_nonneg
-
-/-- Consequence of the product formula (H1 Theorem 1.4(b)): if `z ≠ 0`, the constant family `z`
-has averaged height at most `c`, and `|σ z| ≤ exp (c' (restrictTo k σ))` for all `σ : ℂ ≃+* ℂ`,
-then `-c ≤ avgOver k c'`. -/
-lemma neg_le_of_norm_map_le {k : IntermediateField ℚ ℂ} [FiniteDimensional ℚ k]
-    {z : ℂ} {c' : (k →ₐ[ℚ] ℂ) → ℝ} (h_height : AvgHeightLe c fun _ : PrimePadicIso ↦ z)
-    (hz : z ≠ 0) (h_conj : ∀ σ : ℂ ≃+* ℂ, ‖σ z‖ ≤ exp (c' (restrictTo k σ))) :
-    -c ≤ avgOver k c' := by
-  have h_one : AvgHeightLe (avgOver k c' + c) 1 := by
-    simpa [Pi.mul_def, Pi.one_def, hz] using (inv_const hz h_conj).mul h_height
-  linarith only [h_one.nonneg_of_one]
 
 end AvgHeightLe
 

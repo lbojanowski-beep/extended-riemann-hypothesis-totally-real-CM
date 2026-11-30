@@ -11,6 +11,7 @@ import Mathlib.FieldTheory.Finite.Basic
 import Mathlib.NumberTheory.Padics.RingHoms
 import Mathlib.RingTheory.DedekindDomain.Factorization
 import Mathlib.RingTheory.ZMod.UnitsCyclic
+import TauCeti.NumberTheory.Padics.PadicIntegers
 import TauCeti.GroupTheory.Abelianization.Basic
 import TauCeti.NumberTheory.ArithmeticDirichletSeries.Estimates
 import TauCeti.NumberTheory.ArithmeticDirichletSeries.EulerProduct.Restrict

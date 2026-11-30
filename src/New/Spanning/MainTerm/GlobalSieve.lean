@@ -11,7 +11,7 @@ public import New.Spanning.Unfolding.BesselLevelStructure
 public import Lib.Adelic.Adeles.SemilocalProducts
 import Lib.Cohomology.Etale.Basic
 import Lib.Shimura.ComplexTheta.AppellHumbertData
-import New.Spanning.RemainingTerms.TowerBox
+import New.Spanning.RemainingTerms.Box
 
 /-!
 # One-sided Poisson summation, sums over frequencies, and the sieve over all places
@@ -184,11 +184,6 @@ lemma continuous_globalChar : Continuous (S.globalChar T) :=
 places of `E`. -/
 noncomputable def frequencyDecay (ξ : LocProd T) : ℝ :=
   √(genIndex ξ) ^ (𝔰.k - 𝔰.n ^ 7) / denomIndex O ξ ^ 3 * S.b ^ (𝔰.n ^ 9 * numInfPlaces E)
-
-/-- The number `t`, read at the infinite places with the scales `l v` and at `T`: the point with
-components `l v * Φ v t` and the image of `t` in the product of the completions at `T`. -/
-noncomputable def ratPoint (l : InfinitePlace E → ℂ) (t : E) : (InfinitePlace E → ℂ) × LocProd T :=
-  (fun v : InfinitePlace E ↦ l v * Φ v t, ratToPlaces T t)
 
 /-- For `y` integral off `T`, the norm of the denominator ideal `{a ∈ 𝓞 E | a y ∈ 𝓞 E}` is at most
 the index `[O : O ∩ y⁻¹ O]`, where `O` is the ring of integers of the completions at `T`. -/
@@ -1053,15 +1048,6 @@ section
 
 omit [WeilData E]
 
-/-- Under the standing hypotheses `IsAdmissible`, each scale
-`frameScaleSq v a = κ_v ^ (2 (ϱ - a)) / N`, where κ_v is the real number `realM v`, is at most
-`|realM v| ^ (2 ϱ) / N`. -/
-lemma frameScaleSq_le_realM_pow [S.IsAdmissible] (v : InfinitePlace E) (a : ℕ) :
-    S.frameScaleSq v a ≤ |S.realM v| ^ (2 * 𝔰.ϱ) / S.N := by
-  rw [frameScaleSq, ← pow_abs_two_mul]
-  gcongr
-  exacts [S.one_le_abs_realM v, Nat.sub_le _ _]
-
 /-- The product of the absolute values of the numbers `κ_v = M Φ v ϖ / (2πi)` over the infinite
 places is `(M rd / (2π)) ^ f`, because `ϖ` generates the different. Here `rd` is the root
 discriminant of `E`, and `f` is the number of infinite places. -/
@@ -1210,22 +1196,6 @@ lemma headProduct_injective {A : Finset Eˣ} {i : ℕ} :
       headProduct q (j + 1) / headProduct q j := by rw [h_all (j + 1) j.isLt, h_all j j.isLt.le]
   simpa [headProduct, prod_range_succ, padTuple, prod_eq_zero_iff, Units.val_inj] using h_quot
 
-omit [WeilData E] [T.StarStable] in
-/-- The product formula for the weights. Let `δ ≠ 0` be integral off `T`, and let `r` bound
-`‖Φ v δ‖` and `‖c v‖⁻¹` at all infinite places. Then the product of the numbers
-`max 1 ‖c v * Φ v δ‖⁻¹` and of the square root of the index `[O : δ O]` at `T` is at most `r ^ f`,
-with `f` the number of infinite places. -/
-lemma prod_max_inv_norm_mul_sqrt_genIndex_le {δ : E} (hδ₀ : δ ≠ 0) (hδT : δ ∈ ratIntegralOff T)
-    {c : InfinitePlace E → ℂ} {r : ℝ} (hc : ∀ v : InfinitePlace E, ‖c v‖⁻¹ ≤ r)
-    (hδ : ∀ v : InfinitePlace E, ‖Φ v δ‖ ≤ r) :
-    (∏ v : InfinitePlace E, max 1 ‖c v * Φ v δ‖⁻¹) * √(genIndex (ratToPlaces T δ)) ≤
-      r ^ numInfPlaces E := by
-  have h_place (v : InfinitePlace E) : max 1 ‖c v * Φ v δ‖⁻¹ * ‖Φ v δ‖ ≤ r := by
-    rw [max_mul_of_nonneg _ _ (norm_nonneg _), one_mul, norm_mul, mul_inv,
-      inv_mul_cancel_right₀ (by simpa using hδ₀)]
-    exact max_le (hδ v) (hc v)
-  grw [sqrt_genIndex_le_prod_norm T hδ₀ hδT, ← prod_mul_distrib, h_place, prod_const, card_univ]
-
 section
 
 omit [WeilData E]
@@ -1257,11 +1227,6 @@ lemma cW_pow_mul_inv_norm_prod_frameScaleSq_le [S.IsAdmissible] (v : InfinitePla
       rw [one_mul]
       grw [N_le, pow_le_pow_right₀ (one_le_pow₀ S.one_le_b) (hj.trans 𝔰.ϱ.le_succ)]
     _ = _ := by ring
-
-lemma inv_norm_prod_frameScaleSq_le [S.IsAdmissible] (v : InfinitePlace E) {j : ℕ} (hj : j ≤ 𝔰.ϱ) :
-    ‖(∏ a ∈ range j, S.frameScaleSq v a : ℂ)‖⁻¹ ≤ S.b ^ (60 * 𝔰.n ^ 2) :=
-  (le_mul_of_one_le_left (inv_nonneg.2 (norm_nonneg _))
-    (one_le_pow₀ (Nat.one_le_cast.2 S.cW_pos))).trans (S.cW_pow_mul_inv_norm_prod_frameScaleSq_le v hj)
 
 /-- The weight of a head `p` of length `i`, read at the infinite places and at `T`: a product over
 the partial products `δ = p 0 * ⋯ * p l`, `l < i`. At an infinite place the factor (`headWeight`) is

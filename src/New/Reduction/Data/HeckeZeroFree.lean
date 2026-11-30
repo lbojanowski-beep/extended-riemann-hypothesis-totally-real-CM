@@ -2,7 +2,6 @@ module
 
 public import Lib.LFunctions.Hecke
 public import New.Analytic.Defs
-import New.Analytic.Chain
 import Mathlib.Analysis.Complex.Hadamard
 import Mathlib.Analysis.Complex.PhragmenLindelof
 import Mathlib.Analysis.Complex.RemovableSingularity
@@ -32,7 +31,7 @@ For any number field `K` and any finite-order unitary Hecke character
 * `New.General.entireLHecke_one_ne_zero_of_sq_eq_one`: `entireLHecke χ 1 ≠ 0` for `χ = 1` (residue)
   and for nontrivial quadratic `χ` (`χ ^ 2 = 1`) via `LSeries.positive_of_differentiable_of_eqOn`
   and the trivial zero `ζ_K(-2) = 0`.
-* `New.General.exists_norm_logDeriv_entireLHecke_le` and `New.General.eventually_norm_logDeriv_entireLHecke_le`:
+* `New.General.exists_norm_logDeriv_entireLHecke_le`:
   uniform polynomial zero-free region and `logDeriv` bound `‖(L'/L)(s, χ)‖ ≤ 2 l^25` on
   `Re s ≥ 1 - l⁻²⁵`, `‖s‖ ≤ exp l`.
 * `New.General.LSeriesHasSum_hecke_mul_idealVonMangoldt`: the Dirichlet series identity
@@ -1471,11 +1470,6 @@ private lemma normCoeff_heckeWeight_vonMangoldt (χ : HeckeCharacter K) :
   rw [hfun]
   exact funext fun n ↦ normCoeff_eq_tsum_absNorm _ (by simp [HeckeCharacter.coeff_bot]) n
 
-lemma LSeriesSummable_heckeVonMangoldtCoeff (χ : HeckeCharacter K) {s : ℂ} (hs : 1 < s.re) :
-    LSeriesSummable (heckeVonMangoldtCoeff χ) s := by
-  rw [← normCoeff_heckeWeight_vonMangoldt]
-  exact (heckeWeight χ).LSeriesSummable_normCoeff_vonMangoldtTransform hs
-
 theorem LSeriesHasSum_hecke_mul_idealVonMangoldt {χ : HeckeCharacter K}
     (hχ : IsFiniteOrderHecke χ) {s : ℂ} (hs : 1 < s.re) :
     LSeriesHasSum (heckeVonMangoldtCoeff χ) s
@@ -1649,21 +1643,6 @@ theorem norm_LFunction_product_ge_one (χ : HeckeCharacter K) {σ : ℝ} (hσ : 
       Real.exp_log hpos3] at hexp
     exact hexp
 
-lemma eventually_le_norm_regularLHecke {χ : HeckeCharacter K}
-    (hχ : IsFiniteOrderHecke χ) (hne : entireLHecke χ 1 ≠ 0) :
-    ∀ᶠ r : ℝ in 𝓝 0, ∀ s : ℂ, ‖s - 1‖ ≤ r → r ≤ ‖regularLHecke χ s‖ := by
-  have h_pos : 0 < ‖regularLHecke χ 1‖ := by
-    unfold regularLHecke
-    split_ifs
-    · rw [norm_div]
-      exact div_pos (norm_pos_iff.mpr hne) (by norm_num)
-    · simpa using norm_pos_iff.mpr hne
-  have h_near : ∀ᶠ s : ℂ in 𝓝 (1 : ℂ), ‖regularLHecke χ 1‖ / 2 ≤ ‖regularLHecke χ s‖ :=
-    (differentiableAt_regularLHecke hχ (by norm_num)).continuousAt.norm.eventually_const_le
-      (half_lt_self h_pos)
-  filter_upwards [eventually_le_nhds (half_pos h_pos), eventually_closedBall_subset h_near]
-    with r hr h_ball s hs using hr.trans (h_ball (mem_closedBall_iff_norm.mpr hs))
-
 /-- **Uniform zero-free region and `logDeriv` bound for all finite-order Hecke characters on `K`.** -/
 theorem exists_norm_logDeriv_entireLHecke_le (K : Type) [Field K] [NumberField K] :
     ∃ L₁ : ℝ, 10 ^ 10 ≤ L₁ ∧ ∀ (χ : HeckeCharacter K), IsFiniteOrderHecke χ →
@@ -1815,23 +1794,5 @@ theorem exists_norm_logDeriv_entireLHecke_le (K : Type) [Field K] [NumberField K
   refine ⟨h_entire, ?_⟩
   rw [h_split]
   linarith [norm_add_le (logDeriv (regularLHecke χ) s) (logDeriv u s)]
-
-/-- **Fixed-character zero-free region** for any finite-order Hecke character `χ` on `K`. -/
-theorem eventually_norm_logDeriv_entireLHecke_le {χ : HeckeCharacter K}
-    (hχ : IsFiniteOrderHecke χ) :
-    ∀ᶠ l : ℝ in atTop, ∀ s : ℂ, 1 - 1 / l ^ 25 ≤ s.re → ‖s‖ ≤ Real.exp l →
-      entireLHecke χ s ≠ 0 ∧ ‖logDeriv (entireLHecke χ) s‖ ≤ 2 * l ^ 25 := by
-  obtain ⟨L₁, -, hL₁⟩ := exists_norm_logDeriv_entireLHecke_le K
-  have hinv : Tendsto (fun l : ℝ ↦ 1 / l) atTop (𝓝 0) :=
-    tendsto_const_nhds.div_atTop tendsto_id
-  by_cases hsq : χ ^ 2 = 1
-  · filter_upwards [eventually_ge_atTop L₁,
-      eventually_ge_atTop (Ideal.absNorm χ.conductor : ℝ),
-      hinv.eventually (eventually_le_norm_regularLHecke hχ
-        (entireLHecke_one_ne_zero_of_sq_eq_one hsq))] with l hl hcond hnear s hre hnorm
-    exact hL₁ χ hχ hl (by linarith [Real.add_one_le_exp l]) (fun _ ↦ hnear) hre hnorm
-  · filter_upwards [eventually_ge_atTop L₁,
-      eventually_ge_atTop (Ideal.absNorm χ.conductor : ℝ)] with l hl hcond s hre hnorm
-    exact hL₁ χ hχ hl (by linarith [Real.add_one_le_exp l]) (fun h ↦ absurd h hsq) hre hnorm
 
 end New.General

@@ -89,12 +89,6 @@ theorem completedLFunction_eq_rootNumber_mul {s : ℂ}
     · linear_combination -h
     · linear_combination -h
 
-theorem completedLFunction_eq_rootNumber_mul_of_not
-    (hχ : ¬ ∃ τ : ℝ, ∀ x : IdeleGroup K,
-      (χ.toIdele x : ℂ) = ((ideleModule K x : ℝ) : ℂ) ^ ((τ : ℂ) * I)) (s : ℂ) :
-    χ.completedLFunction s = χ.rootNumber * χ⁻¹.completedLFunction (1 - s) :=
-  χ.completedLFunction_eq_rootNumber_mul fun τ hτ ↦ absurd ⟨τ, hτ⟩ hχ
-
 theorem two_ne_pole (τ : ℝ) : (2 : ℂ) ≠ -((τ : ℂ) * I) ∧ (2 : ℂ) ≠ 1 - (τ : ℂ) * I := by
   constructor <;> intro h <;> have := congrArg re h <;> simp at this
 

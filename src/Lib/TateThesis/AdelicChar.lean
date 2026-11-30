@@ -59,11 +59,6 @@ theorem continuous_infiniteTrace : Continuous (infiniteTrace K) := by
   exact continuous_finsetSum _ fun w _ => continuous_const.mul (Complex.continuous_re.comp
     ((isometry_extensionEmbedding w).continuous.comp (continuous_apply w)))
 
-omit [NumberField K] in
-theorem extensionEmbedding_algebraMap_apply (k : K) (w : InfinitePlace K) :
-    extensionEmbedding w (algebraMap K (InfiniteAdeleRing K) k w) = w.embedding k := by
-  simp [InfiniteAdeleRing.algebraMap_apply]
-
 theorem infiniteTrace_algebraMap (k : K) :
     infiniteTrace K (algebraMap K (InfiniteAdeleRing K) k) = (Algebra.trace ℚ K k : ℝ) :=
   by apply _root_.UpperTheory.Reformulated.B.Qh34.infiniteTrace_algebraMap
@@ -135,12 +130,6 @@ theorem mul_mem_localInvDifferent {v : HeightOneSpectrum (𝓞 K)} {a x : v.adic
     rw [mul_assoc]
     exact mul_mem ha (hx y hy)
 
-theorem isOpen_localInvDifferent (v : HeightOneSpectrum (𝓞 K)) :
-    IsOpen (localInvDifferent v : Set (v.adicCompletion K)) :=
-  AddSubgroup.isOpen_of_mem_nhds _ (g := 0) (Filter.mem_of_superset
-    ((Valued.isOpen_valuationSubring (v.adicCompletion K)).mem_nhds (zero_mem _))
-    fun _ hx => mem_localInvDifferent_of_mem hx)
-
 theorem coe_mem_localInvDifferent_iff (v : HeightOneSpectrum (𝓞 K)) (k : K) :
     (k : v.adicCompletion K) ∈ localInvDifferent v ↔
       ∀ y ∈ differentIdeal ℤ (𝓞 K), v.valuation K (k * algebraMap (𝓞 K) K y) ≤ 1 := by
@@ -165,7 +154,6 @@ theorem forall_coe_mem_localInvDifferent_iff (k : K) :
 @[simp] theorem adeleRing_algebraMap_snd (k : K) :
     (algebraMap K 𝔸[K] k).2 = algebraMap K (FiniteAdeleRing (𝓞 K) K) k := rfl
 
-
 variable (K) in
 def finiteInvDifferent : AddSubgroup (FiniteAdeleRing (𝓞 K) K) where
   carrier := {a | ∀ v : HeightOneSpectrum (𝓞 K), a v ∈ localInvDifferent v}
@@ -173,14 +161,9 @@ def finiteInvDifferent : AddSubgroup (FiniteAdeleRing (𝓞 K) K) where
   add_mem' ha hb v := add_mem (ha v) (hb v)
   neg_mem' ha v := neg_mem (ha v)
 
-theorem mem_finiteInvDifferent {a : FiniteAdeleRing (𝓞 K) K} :
-    a ∈ finiteInvDifferent K ↔ ∀ v : HeightOneSpectrum (𝓞 K), a v ∈ localInvDifferent v :=
-  Iff.rfl
-
 theorem mem_finiteInvDifferent_of_mem_integralFiniteAdeles {a : FiniteAdeleRing (𝓞 K) K}
     (ha : a ∈ integralFiniteAdeles (𝓞 K) K) : a ∈ finiteInvDifferent K :=
   fun v => mem_localInvDifferent_of_mem (ha v)
-
 
 variable (K) in
 theorem isOpen_finiteInvDifferent :
@@ -208,7 +191,6 @@ theorem exists_trace_eq_intCast {k : K}
   rw [← hn]
   simp
 
-
 variable (K) in
 def invDifferentAdeles : AddSubgroup 𝔸[K] :=
   (⊤ : AddSubgroup (InfiniteAdeleRing K)).prod (finiteInvDifferent K)
@@ -216,7 +198,6 @@ def invDifferentAdeles : AddSubgroup 𝔸[K] :=
 theorem mem_invDifferentAdeles {x : 𝔸[K]} :
     x ∈ invDifferentAdeles K ↔ x.2 ∈ finiteInvDifferent K := by
   exact ⟨fun h => h.2, fun h => ⟨AddSubgroup.mem_top _, h⟩⟩
-
 
 theorem fourierChar_infiniteTrace_eq (x : InfiniteAdeleRing K) (a : FiniteAdeleRing (𝓞 K) K)
     {k k' : K} (hk : a - algebraMap K _ k ∈ finiteInvDifferent K)
@@ -233,7 +214,6 @@ theorem fourierChar_infiniteTrace_eq (x : InfiniteAdeleRing K) (a : FiniteAdeleR
     ring
   rw [this, AddChar.map_sub_eq_div, fourierChar_intCast, div_one]
 
-
 variable (K) in
 def adelicCharFun (x : 𝔸[K]) : Circle :=
   𝐞 (-infiniteTrace K (x.1 - algebraMap K _ (exists_sub_mem_finiteInvDifferent x.2).choose))
@@ -242,7 +222,6 @@ theorem adelicCharFun_eq (x : 𝔸[K]) {k : K}
     (hk : x.2 - algebraMap K _ k ∈ finiteInvDifferent K) :
     adelicCharFun K x = 𝐞 (-infiniteTrace K (x.1 - algebraMap K _ k)) :=
   fourierChar_infiniteTrace_eq _ _ (exists_sub_mem_finiteInvDifferent x.2).choose_spec hk
-
 
 variable (K) in
 def adelicChar : AddChar 𝔸[K] Circle where
@@ -304,28 +283,6 @@ theorem continuous_adelicChar : Continuous (adelicChar K) := by
   refine ContinuousAt.congr ?_ heq
   exact (Real.continuous_fourierChar.comp ((continuous_infiniteTrace K).comp
     (continuous_fst.sub continuous_const)).neg).continuousAt
-
-theorem adelicChar_ne_one : adelicChar K ≠ 1 := by
-  intro h
-  set n := Module.finrank ℚ K with hn
-  have hn0 : (n : ℚ) ≠ 0 := by
-    have := Module.finrank_pos (R := ℚ) (M := K)
-    exact_mod_cast this.ne'
-  have htr : Algebra.trace ℚ K (algebraMap ℚ K (1 / (2 * n))) = 1 / 2 := by
-    rw [Algebra.trace_algebraMap, ← hn, nsmul_eq_mul]
-    field_simp
-  have h1 : adelicChar K
-      ((algebraMap K (InfiniteAdeleRing K) (algebraMap ℚ K (1 / (2 * n))), 0) :
-        InfiniteAdeleRing K × FiniteAdeleRing (𝓞 K) K) = 1 := by
-    rw [h]
-    rfl
-  rw [adelicChar_infinite, infiniteTrace_algebraMap, htr, fourierChar_eq_one_iff] at h1
-  obtain ⟨m, hm⟩ := h1
-  have : (2 * m : ℝ) = -1 := by
-    push_cast at hm
-    linarith
-  have : (2 * m : ℤ) = -1 := by exact_mod_cast this
-  omega
 
 end
 

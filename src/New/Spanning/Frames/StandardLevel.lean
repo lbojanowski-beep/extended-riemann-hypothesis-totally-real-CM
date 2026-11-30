@@ -7,7 +7,7 @@ import TauCeti.Topology.Algebra.Group.Units
 import TauCeti.Topology.Instances.Matrix
 public import Lib.DiscreteSeries.Bruhat.QuadricBlocks
 public import Lib.SiegelWeil.OneVector.FinitePlaceDensity
-public import New.Spanning.Bessel.TowerBasic
+public import New.Spanning.Bessel.Basic
 public import New.Spanning.Frames.Correlations
 import Lib.Base
 import Lib.General.LinearAlgebra.HermiteForm

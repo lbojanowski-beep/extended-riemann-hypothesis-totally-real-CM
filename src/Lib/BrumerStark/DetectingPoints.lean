@@ -4,6 +4,7 @@ public import Lib.BrumerStark.LayerFields
 public import Lib.ClassField.Global.ExistenceTheorem
 public import Lib.Cyclotomic.OddSha
 public import Lib.GaloisRep.Main.SelmerModules
+import Lib.ClassField.GaloisCohomology.TameSelmerCocycles
 import Mathlib.Data.Nat.Log
 
 /-!

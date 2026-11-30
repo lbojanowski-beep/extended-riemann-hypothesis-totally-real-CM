@@ -143,6 +143,4 @@ theorem exists_prime_gt_dvd_eval_of_natDegree_pos (f : Polynomial ℤ) (hf : 0 <
     · rw [hw]
       exact Dvd.dvd.mul_left hpv _
 
-alias GlobalTheory.CompanionTheory.Hypotheses₂.Shintani.exists_large_prime_dvd_eval := _root_.UpperTheory.Reformulated.B.P6.LargePrimeDivisors.exists_prime_gt_dvd_eval_of_natDegree_pos
-
 end UpperTheory.Reformulated.B.P6.LargePrimeDivisors

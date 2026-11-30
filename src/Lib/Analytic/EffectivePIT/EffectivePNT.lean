@@ -186,10 +186,6 @@ def pntExpOf (c : ℝ) : ℝ :=
 def pntThresholdOf (c : ℝ) : ℝ :=
   256 / c
 
-def pntKappa (n : ℕ) : ℝ := pntKappaOf (zfrConstant n)
-def pntExp (n : ℕ) : ℝ := pntExpOf (zfrConstant n)
-def pntThreshold (n : ℕ) : ℝ := pntThresholdOf (zfrConstant n)
-
 theorem pntKappaOf_pos {c : ℝ} (hc : 0 < c) : 0 < pntKappaOf c :=
   Real.sqrt_pos.mpr (div_pos hc (by norm_num))
 
@@ -207,9 +203,6 @@ theorem pntExpOf_pos {c : ℝ} (hc : 0 < c) : 0 < pntExpOf c :=
 
 theorem pntThresholdOf_pos {c : ℝ} (hc : 0 < c) : 0 < pntThresholdOf c :=
   div_pos (by norm_num) hc
-
-theorem pntExp_pos (n : ℕ) : 0 < pntExp n := pntExpOf_pos (zfrConstant_pos n)
-theorem pntThreshold_pos (n : ℕ) : 0 < pntThreshold n := pntThresholdOf_pos (zfrConstant_pos n)
 
 /-! ### Smoothed contour estimate at an explicit height `T` with `T ≤ x ^ η` -/
 
@@ -393,9 +386,6 @@ def pntCOf (n : ℕ) (c : ℝ) : ℝ :=
   (16 * Real.exp 1 * (n : ℝ) * C + 4 * W * C + 3 * Real.exp 1 * W * C + 9 * (n : ℝ) + 2) *
     ((Nat.factorial 8 : ℝ) / (pntExpOf c) ^ 8)
 
-/-- Explicit degree-only prefactor `C(n) > 0` at `c = zfrConstant n`. -/
-def pntC (n : ℕ) : ℝ := pntCOf n (zfrConstant n)
-
 theorem pntCOf_pos (n : ℕ) {c : ℝ} (hc : 0 < c) : 0 < pntCOf n c := by
   unfold pntCOf
   have hC0 : 0 ≤ bumpMellinConst := exists_universal_bump_data.choose_spec.choose_spec.2.2.2.2.1
@@ -413,8 +403,6 @@ theorem pntCOf_pos (n : ℕ) {c : ℝ} (hc : 0 < c) : 0 < pntCOf n c := by
       positivity
     linarith [show (0 : ℝ) ≤ (n : ℝ) by positivity]
   exact mul_pos hD hfac
-
-theorem pntC_pos (n : ℕ) : 0 < pntC n := pntCOf_pos n (zfrConstant_pos n)
 
 /-- **Uniform Effective Prime Ideal Theorem at arbitrary zero-free width `0 < c ≤ zfrConstant n`**. -/
 theorem abs_primePsi_sub_le_of_noRealZeroIn {K : Type*} [Field K] [NumberField K] {n : ℕ}
@@ -627,28 +615,6 @@ theorem abs_primePsi_sub_le_of_noRealZeroIn {K : Type*} [Field K] [NumberField K
       3 * Real.exp 1 * W * bumpMellinConst + 9 * (n : ℝ) + 2 * 1 = D := by dsimp only [D]; ring
   rw [hD_eq] at hheight
   exact hheight.trans hbound
-
-/-- **Lagarias–Odlyzko (1977) Theorem 9.2 (bounded-degree Effective Prime Ideal Theorem without
-exceptional zero, uniform in `|discr K|`)**:
-For every number field `K` with `[K : ℚ] ≤ n` and `NoExceptionalZero K n`, and every `x ≥ 3`
-with `pntThreshold n * (log (3 * |discr K|)) ^ 2 ≤ log x`:
-`|primePsi K Set.univ x - x| ≤ pntC n * x * exp (-pntExp n * √(log x))`. -/
-theorem abs_primePsi_sub_le {K : Type*} [Field K] [NumberField K] {n : ℕ}
-    (hn : Module.finrank ℚ K ≤ n) (hno : NoExceptionalZero K n) {x : ℝ} (hx : 3 ≤ x)
-    (hlog : pntThreshold n * (Real.log (3 * |(discr K : ℝ)|)) ^ 2 ≤ Real.log x) :
-    |primePsi K Set.univ x - x| ≤ pntC n * x * Real.exp (-pntExp n * Real.sqrt (Real.log x)) :=
-  abs_primePsi_sub_le_of_noRealZeroIn (zfrConstant_pos n) le_rfl hn hno hx hlog
-
-/-- Existential packaging of Lagarias–Odlyzko Theorem 9.2 (bounded degree, uniform in `|discr K|`,
-no exceptional zero). -/
-theorem effective_PNT_without_exceptional_zero (n : ℕ) :
-    ∃ C > 0, ∃ c' > 0, ∃ C₀ > 0,
-      ∀ (K : Type*) [Field K] [NumberField K], Module.finrank ℚ K ≤ n →
-        NoExceptionalZero K n →
-        ∀ x : ℝ, 3 ≤ x → C₀ * (Real.log (3 * |(discr K : ℝ)|)) ^ 2 ≤ Real.log x →
-          |primePsi K Set.univ x - x| ≤ C * x * Real.exp (-c' * Real.sqrt (Real.log x)) :=
-  ⟨pntC n, pntC_pos n, pntExp n, pntExp_pos n, pntThreshold n, pntThreshold_pos n,
-    fun _ _ _ hn hno _ hx hlog ↦ abs_primePsi_sub_le hn hno hx hlog⟩
 
 /-- **Unconditional Effective Prime Ideal Theorem for any fixed number field `H`** (works even if
 `ζ_H` has a real zero close to `1`, by choosing a smaller `H`-dependent zero-free width `c_H`). -/

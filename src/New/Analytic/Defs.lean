@@ -1,6 +1,5 @@
 module
 
-public import Lib.LFunctions.Continuation
 public import Mathlib
 
 /-!
@@ -8,8 +7,8 @@ public import Mathlib
 
 Core analytic objects over a totally real base field `F`: ideal von Mangoldt
 weights `idealVonMangoldt`, quadratic characters `quadCharPrime` / `quadChar`, the hit and cross
-remainders `Rhit` and `Roff`, the twist families `FamilyDmax` and `FamilyD`, thickness `IsThick`,
-admissible modulus condition `WACond`, and the `twistProduct` hook for zero-density estimates.
+remainders `Rhit` and `Roff`, total positivity `IsTotallyPositive`, `degM''`, `ScaleDatum`, and
+one-sided bounds `OSB`.
 
 ## Main definitions
 
@@ -19,11 +18,10 @@ admissible modulus condition `WACond`, and the `twistProduct` hook for zero-dens
   remainder `R_{M,δ}(z)`.
 * `New.Tower.crossWeight`, `New.Tower.crossSum`, `New.Tower.crossConst`, `New.Tower.Roff`: off-`a`-place
   crossing weight and remainder `R_off(z)`.
-* `New.Tower.IsTotallyPositive`, `New.Tower.IsThick`: total positivity and ideal-set thickness.
-* `New.Tower.FamilyDmax`, `New.Tower.FamilyD`, `New.Tower.familyIdeals`, `New.Tower.WACond`, `New.Tower.degM''`:
-  maximal analytic family `𝒟_F^max(M'')`, geometric family `𝒟_F(q₀)`, and modulus condition.
-* `New.Tower.twistLFunction`, `New.Tower.continuedLSeries`, `New.Tower.twistProduct`: twisted Hecke
-  L-series and canonical holomorphic continuation hook.
+* `New.Tower.IsTotallyPositive`, `New.Tower.degM''`: total positivity and absolute degree
+  `[M'(ζ_{q₀}) : ℚ]`.
+* `New.Tower.ScaleDatum`: numeric shadow of admissible data at integer scale `x`.
+* `New.Tower.OSB`: one-sided bound `R(x) ≤ A x ^ (β₀ - 1 + ε)` for every `ε > 0`.
 
 ## Relation to the literature
 
@@ -36,15 +34,6 @@ base field `F` and finite extension `M'' / F`.
 open NumberField Filter Complex
 
 namespace New.Tower
-
-/-! ### Cyclotomic field number-field helper -/
-
-/-- `CyclotomicField q₀ M'` is a number field whenever `M'` is a number field and `q₀ ≠ 0`. -/
-lemma numberField_cyclotomic (M' : Type) [Field M'] [NumberField M'] (q₀ : ℕ) [NeZero q₀] :
-    NumberField (CyclotomicField q₀ M') := by
-  have : Module.Finite M' (CyclotomicField q₀ M') :=
-    IsCyclotomicExtension.finite {q₀} M' (CyclotomicField q₀ M')
-  exact NumberField.of_module_finite M' (CyclotomicField q₀ M')
 
 /-! ### Ideal von Mangoldt function and quadratic character -/
 
@@ -77,21 +66,6 @@ lemma idealVonMangoldt_nonneg (I : Ideal (𝓞 K)) : 0 ≤ idealVonMangoldt K I 
     exact Real.log_nonneg (by exact_mod_cast Nat.one_le_iff_ne_zero.2 hne)
   · exact le_rfl
 
-lemma idealVonMangoldt_bot : idealVonMangoldt K ⊥ = 0 := by
-  classical
-  unfold idealVonMangoldt
-  refine dite_eq_right fun ⟨P, k, hP, _, hbot⟩ ↦ ?_
-  exact pow_ne_zero k (isMaximal_ne_bot K hP) hbot.symm
-
-lemma idealVonMangoldt_top : idealVonMangoldt K ⊤ = 0 := by
-  classical
-  unfold idealVonMangoldt
-  refine dite_eq_right fun ⟨P, k, hP, hk, htop⟩ ↦ ?_
-  have hle : (⊤ : Ideal (𝓞 K)) ≤ P := by
-    rw [htop]
-    exact Ideal.pow_le_self hk.ne'
-  exact hP.ne_top (top_unique hle)
-
 lemma idealVonMangoldt_prime_pow {P : Ideal (𝓞 K)} (hP : P.IsMaximal) {k : ℕ} (hk : 0 < k) :
     idealVonMangoldt K (P ^ k) = Real.log (Ideal.absNorm P : ℝ) := by
   classical
@@ -121,19 +95,6 @@ noncomputable def quadCharPrime (δ : 𝓞 K) (P : Ideal (𝓞 K)) : ℤ :=
       quadraticChar (𝓞 K ⧸ P) (Ideal.Quotient.mk P (-δ))
   else 0
 
-lemma quadCharPrime_mem (δ : 𝓞 K) (P : Ideal (𝓞 K)) :
-    quadCharPrime δ P = 0 ∨ quadCharPrime δ P = 1 ∨ quadCharPrime δ P = -1 := by
-  classical
-  unfold quadCharPrime
-  split_ifs with hP hδ h2
-  · exact Or.inl rfl
-  · exact Or.inr (Or.inl rfl)
-  · have : P.IsMaximal := hP
-    let _ : Field (𝓞 K ⧸ P) := Ideal.Quotient.field P
-    let _ : Fintype (𝓞 K ⧸ P) := Fintype.ofFinite _
-    exact quadraticChar_isQuadratic (𝓞 K ⧸ P) (Ideal.Quotient.mk P (-δ))
-  · exact Or.inl rfl
-
 /-- Completely multiplicative extension of `quadCharPrime` to all ideals (value `0` at `⊥`). -/
 noncomputable def quadChar (δ : 𝓞 K) (I : Ideal (𝓞 K)) : ℤ :=
   open Classical in
@@ -150,29 +111,6 @@ lemma quadChar_top (δ : 𝓞 K) : quadChar δ ⊤ = 1 := by
   rw [h1, UniqueFactorizationMonoid.normalizedFactors_one]
   simp
 
-lemma quadChar_mem (δ : 𝓞 K) (I : Ideal (𝓞 K)) :
-    quadChar δ I = 0 ∨ quadChar δ I = 1 ∨ quadChar δ I = -1 := by
-  classical
-  unfold quadChar
-  split_ifs with hI
-  · exact Or.inl rfl
-  · have hmul : ∀ s : Multiset (Ideal (𝓞 K)),
-        (s.map (quadCharPrime δ)).prod = 0 ∨
-        (s.map (quadCharPrime δ)).prod = 1 ∨
-        (s.map (quadCharPrime δ)).prod = -1 := by
-      intro s
-      induction s using Multiset.induction_on with
-      | empty => exact Or.inr (Or.inl rfl)
-      | cons a s ih =>
-        rw [Multiset.map_cons, Multiset.prod_cons]
-        rcases quadCharPrime_mem δ a with ha | ha | ha <;>
-        rcases ih with hs | hs | hs <;> simp [ha, hs]
-    exact hmul _
-
-lemma one_sub_quadChar_mem_Icc (δ : 𝓞 K) (I : Ideal (𝓞 K)) :
-    1 - (quadChar δ I : ℝ) ∈ Set.Icc (0 : ℝ) 2 := by
-  rcases quadChar_mem δ I with h | h | h <;> norm_num [h]
-
 /-! ### Bounded-norm ideals, hit sum, and cross sum -/
 
 /-- The set of nonzero ideals of `𝓞 M` of absolute norm at most `z`. -/
@@ -184,13 +122,6 @@ lemma finite_idealsNormLe (M : Type) [Field M] [NumberField M] (z : ℝ) :
   refine (Ring.HasFiniteQuotients.finite_absNorm_le (S := 𝓞 M) ⌊max z 0⌋₊).subset ?_
   rintro I ⟨_, hI⟩
   exact Nat.le_floor (hI.trans (le_max_left z 0))
-
-lemma idealsNormLe_eq_floor (M : Type) [Field M] [NumberField M] {z : ℝ} (hz : 0 ≤ z) :
-    idealsNormLe M z = idealsNormLe M (⌊z⌋₊ : ℝ) := by
-  ext I
-  simp only [idealsNormLe, Set.mem_ofPred_eq, Nat.cast_le, and_congr_right_iff]
-  intro _
-  exact (Nat.le_floor_iff hz).symm
 
 variable (F M : Type) [Field F] [NumberField F] [Field M] [NumberField M] [Algebra F M]
 
@@ -226,56 +157,11 @@ noncomputable def crossConst (F : Type) [Field F] [NumberField F] (δ : 𝓞 F) 
 noncomputable def Roff (F : Type) [Field F] [NumberField F] (δ : 𝓞 F) (z : ℝ) : ℝ :=
   crossSum F δ z - Real.log z - crossConst F δ
 
-/-! ### Positivity, thickness, twist families, and modulus condition -/
+/-! ### Positivity, degree, scale data, and one-sided bounds -/
 
 /-- Totally positive elements of `𝓞 F`. -/
 def IsTotallyPositive {F : Type} [Field F] [NumberField F] (δ : 𝓞 F) : Prop :=
   ∀ φ : F →+* ℝ, 0 < φ (δ : F)
-
-/-- Thickness of a set of ideals: `#{I ∈ S : N I ≤ X} / X^(1-η)` is unbounded for every `η > 0`. -/
-def IsThick {F : Type} [Field F] [NumberField F] (S : Set (Ideal (𝓞 F))) : Prop :=
-  ∀ η : ℝ, 0 < η → ∀ C : ℝ, ∃ X : ℝ, 1 ≤ X ∧
-    C * X ^ (1 - η) < ({I ∈ S | (Ideal.absNorm I : ℝ) ≤ X} : Set _).ncard
-
-/-- Maximal analytic twist family `𝒟_F^max(M'')`: totally positive `δ ∈ 𝓞 F`
-with `δ ≡ -1 (mod 8 𝓞 F)` such that `(δ)` is a prime ideal of `𝓞 F` unramified in `M'' / F`. -/
-def FamilyDmax (F M'' : Type) [Field F] [NumberField F] [Field M''] [NumberField M'']
-    [Algebra F M''] : Set (𝓞 F) :=
-  {δ : 𝓞 F | IsTotallyPositive δ ∧ (8 : 𝓞 F) ∣ δ + 1 ∧ (Ideal.span {δ}).IsMaximal ∧
-    ∀ Q ∈ Ideal.primesOver (Ideal.span {δ}) (𝓞 M''), Ideal.ramificationIdx Q (𝓞 F) = 1}
-
-/-- Congruence shift `u_g` for the geometric family `𝒟_F(q₀)`: `u_g = 1` when
-`g = [F : ℚ]` is even and `u_g = 1 + q₀ / 4` when `g` is odd. -/
-noncomputable def familyUnitShift (F : Type) [Field F] [NumberField F] (q₀ : ℕ) : ℕ :=
-  if Even (Module.finrank ℚ F) then 1 else 1 + q₀ / 4
-
-/-- Geometric twist family `𝒟_F(q₀)`: totally positive
-`δ ∈ 𝓞 F` such that `(δ)` is a degree-1 prime ideal above a rational prime `ℓ = N(δ)` with
-`ℓ ∤ q₀ · disc M'`, `ℓ` splitting completely in `F` (equivalently in `F^gal`), and
-`δ ≡ -u_g^2 (mod 4 q₀ 𝓞 F)`. -/
-def FamilyD (F M' : Type) [Field F] [NumberField F] [Field M'] [NumberField M'] [Algebra F M']
-    (q₀ : ℕ) : Set (𝓞 F) :=
-  {δ : 𝓞 F | IsTotallyPositive δ ∧
-    (Ideal.span {δ}).IsMaximal ∧
-    Nat.Prime (Ideal.absNorm (Ideal.span {δ})) ∧
-    ¬ (Ideal.absNorm (Ideal.span {δ}) ∣ q₀) ∧
-    ¬ ((Ideal.absNorm (Ideal.span {δ}) : ℤ) ∣ NumberField.discr M') ∧
-    (∀ P ∈ Ideal.primesOver (Ideal.span {(Ideal.absNorm (Ideal.span {δ}) : ℤ)}) (𝓞 F),
-      Ideal.ramificationIdx P ℤ = 1 ∧ Ideal.inertiaDeg P ℤ = 1) ∧
-    ((4 * q₀ : ℕ) : 𝓞 F) ∣ δ + ((familyUnitShift F q₀ ^ 2 : ℕ) : 𝓞 F)}
-
-/-- Principal ideals `(δ)` generated by elements `δ` of a twist subset `D ⊆ 𝓞 F`. -/
-def familyIdeals {F : Type} [Field F] [NumberField F] (D : Set (𝓞 F)) : Set (Ideal (𝓞 F)) :=
-  (fun δ : 𝓞 F ↦ Ideal.span {δ}) '' D
-
-/-- Admissible modulus condition: `q₀ > 0`,
-`16 ∣ q₀`, `rad(disc F) ∣ q₀`, and every abelian subfield of `F^gal` embeds in `ℚ(ζ_{q₀/2})`. -/
-def WACond (F : Type) [Field F] [NumberField F] (q₀ : ℕ) : Prop :=
-  0 < q₀ ∧
-  16 ∣ q₀ ∧
-  (∀ p : ℕ, p.Prime → (p : ℤ) ∣ NumberField.discr F → p ∣ q₀) ∧
-  (∀ (K : IntermediateField ℚ (IntermediateField.normalClosure ℚ F (AlgebraicClosure ℚ))),
-    IsAbelianGalois ℚ K → Nonempty (K →ₐ[ℚ] CyclotomicField (q₀ / 2) ℚ))
 
 /-- Absolute degree `[M'(ζ_{q₀}) : ℚ]` (replacing `φ(q₀)` in the reduction over a totally real
 field). -/
@@ -283,33 +169,27 @@ noncomputable def degM'' (F M' : Type) [Field F] [NumberField F] [Field M'] [Num
     [Algebra F M'] (q₀ : ℕ) : ℕ :=
   Module.finrank ℚ (CyclotomicField q₀ M')
 
-/-! ### Twisted L-series and `twistProduct` -/
+/-- An admissible scale datum at `x` (the numeric shadow of tower admissible data):
+scales `x, x₁, b`, rank `m`, fibre sizes `nA = #Φ_a`, `nB = #Φ_b`, CM half-degree `f`. -/
+structure ScaleDatum (degM'' : ℕ) (constantBound : ℝ) where
+  x : ℕ
+  x₁ : ℕ
+  b : ℕ
+  m : ℕ
+  nA : ℕ
+  nB : ℕ
+  f : ℕ
+  loglog_b : 10 ^ 12 * constantBound ≤ Real.log (Real.log b)
+  logb_pow_le : Real.log b ^ 100 ≤ x
+  x_pow_le : (x : ℝ) ^ (10 ^ 6 : ℕ) ≤ x₁
+  x₁_pow_le : (x₁ : ℝ) ^ (10 ^ 6 : ℕ) ≤ b
+  m_mem : (m : ℝ) ∈ Set.Icc (Real.sqrt x) (2 * Real.sqrt x)
+  nB_pos : 0 < nB
+  nA_le : (nA : ℝ) ≤ nB * Real.log b
+  f_eq : f = degM'' * nA
 
-/-- Norm-pushed coefficients of the twisted L-function `L_{M'',δ}(s) = Σ_{𝔞} η_δ(N_{M''/F} 𝔞) (N𝔞)^{-s}`
-over `M''`. -/
-noncomputable def hitTwistCoeff (F M'' : Type) [Field F] [NumberField F] [Field M'']
-    [NumberField M''] [Algebra F M''] (δ : 𝓞 F) (n : ℕ) : ℂ :=
-  ∑ᶠ (I : Ideal (𝓞 M'')) (_ : I ≠ ⊥ ∧ Ideal.absNorm I = n),
-    (quadChar δ (Ideal.relNorm (𝓞 F) I) : ℂ)
-
-/-- The Euler-product arithmetic function of a Hecke character `χ` twisted by `quadChar δ`
-(`L(s, χ · η_δ)` for `(δ)` coprime to the conductor of `χ`). -/
-noncomputable def twistLFunction {F : Type} [Field F] [NumberField F]
-    (χ : NumberField.HeckeCharacter (𝓞 F) F) (δ : 𝓞 F) : ArithmeticFunction ℂ :=
-  open Classical Polynomial in
-  ArithmeticFunction.eulerProduct fun v : IsDedekindDomain.HeightOneSpectrum (𝓞 F) ↦
-    let localPoly : ℂ[X] :=
-      if χ.IsUnramifiedAt v then
-        1 - C (χ.localValue v * (quadCharPrime δ v.asIdeal : ℂ)) * X
-      else 1
-    ArithmeticFunction.ofPowerSeries
-      (Nat.card (IsLocalRing.ResidueField (v.adicCompletionIntegers F)))
-      (PowerSeries.invOfUnit localPoly 1)
-
-/-- Product of the continued twisted Hecke L-functions `∏ i, L(s, θ i · η_δ)` for a tuple of
-Hecke characters `θ` and twist parameter `δ : 𝓞 F`. -/
-noncomputable def twistProduct {F : Type} [Field F] [NumberField F] {n : ℕ}
-    (θ : Fin n → NumberField.HeckeCharacter (𝓞 F) F) (δ : 𝓞 F) (s : ℂ) : ℂ :=
-  ∏ i : Fin n, continuedLSeries (twistLFunction (θ i) δ) s
+/-- One-sided bound `OSB(R, β₀)`: for every `ε > 0`, eventually `R(x) ≤ A x ^ (β₀ - 1 + ε)`. -/
+def OSB (R : ℝ → ℝ) (β₀ : ℝ) : Prop :=
+  ∀ ε : ℝ, 0 < ε → ∃ A : ℝ, ∀ᶠ x : ℝ in Filter.atTop, R x ≤ A * x ^ (β₀ - 1 + ε)
 
 end New.Tower

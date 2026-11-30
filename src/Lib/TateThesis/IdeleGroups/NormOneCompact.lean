@@ -79,26 +79,6 @@ end IdeleGroup
 
 namespace IdeleClassGroup
 
-theorem isCompact_normOneSubgroup :
-    IsCompact (normOneSubgroup K : Set (IdeleClassGroup K)) := by
-  obtain ⟨D, hD, hDJ, hxD⟩ := IdeleGroup.exists_isCompact_normOneSubgroup K
-  have h : (normOneSubgroup K : Set (IdeleClassGroup K)) = mk K '' D := by
-    rw [normOneSubgroup_eq_map, Subgroup.coe_map]
-    ext c
-    constructor
-    · rintro ⟨x, hx, rfl⟩
-      obtain ⟨k, hk⟩ := hxD x hx
-      refine ⟨IdeleGroup.diagonal K k * x, hk, ?_⟩
-      rw [map_mul, mk_diagonal]
-      exact one_mul (mk K x)
-    · rintro ⟨x, hx, rfl⟩
-      exact ⟨x, hDJ hx, rfl⟩
-  rw [h]
-  exact hD.image (continuous_mk K)
-
-instance compactSpace_normOneSubgroup : CompactSpace (normOneSubgroup K) :=
-  isCompact_iff_compactSpace.1 (isCompact_normOneSubgroup K)
-
 end IdeleClassGroup
 
 end

@@ -1,7 +1,7 @@
 module
 
 public import Lib.Weil.Periods.PointLattice
-public import New.UpperBound.Seesaw.TowerEdgePairEvaluation
+public import New.UpperBound.Seesaw.EdgePairEvaluation
 public import Lib.Weil.Periods.ConstantTerm
 
 /-!

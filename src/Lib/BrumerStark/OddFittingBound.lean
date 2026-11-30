@@ -234,11 +234,6 @@ private def locAwayTwoLift {S : Type*} [CommRing S] (h2 : IsUnit (2 : S)) :
     Localization.Away (2 : ℤ) →+* S :=
   IsLocalization.Away.lift (2 : ℤ) (g := Int.castRingHom S) (by simpa using h2)
 
-@[simp]
-private lemma locAwayTwoLift_algebraMap {S : Type*} [CommRing S] (h2 : IsUnit (2 : S)) (z : ℤ) :
-    locAwayTwoLift h2 (algebraMap ℤ (Localization.Away (2 : ℤ)) z) = (z : S) :=
-  IsLocalization.Away.lift_eq (2 : ℤ) (g := Int.castRingHom S) _ z
-
 /-- Multiplication by `x : O_G⁻` as an `O`-linear endomorphism of `O_G⁻ ⊗[ℤ[G]] V`. -/
 private def mulLeftOnTensor (c : G)
     {V : Type*} [AddCommGroup V] [Module (MonoidAlgebra ℤ G) V]

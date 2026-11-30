@@ -60,19 +60,6 @@ variable {P : Parameters} (D : Data P)
 that do not split in `K = ℚ(√-d)`. -/
 abbrev smallNonsplitPrimes : Finset ℕ := {p ∈ range ⌈D.x₁⌉₊ | Nat.Prime p ∧ chiK P.d p ≠ 1}
 
-/-- The local term `s_p(y, σ) = D.localPrimeSum p y σ` equals
-`∑_{e ≥ 1} (1 - χ_K(p ^ e)) / 2 · (y / p ^ e - κ(partner_e σ))₊`. -/
-lemma localPrimeSum_eq_tsum {p : ℕ} [Fact p.Prime] [PadicPlace p] (y : ℝ) (σ : D.Φ) :
-    D.localPrimeSum p y σ = ∑' e : ℕ, (1 - chiK P.d (p ^ (e + 1))) / 2 *
-      (y / p ^ (e + 1) - D.weight (P.partner D.towerExp p (e + 1) σ))⁺ := by
-  -- The term `e = 0` vanishes, so the sum can be shifted by one.
-  have h_shift (g : ℕ → ℝ) (hg : g 0 = 0) : ∑' e, g e = ∑' e, g (e + 1) :=
-    (succ_injective.tsum_eq fun e he ↦ by cases e <;> simp_all).symm
-  rw [localPrimeSum, ← tsum_mul_left, h_shift _ (by simp [mem_positivePartnerExponents])]
-  refine tsum_congr fun e ↦ ?_
-  rw [map_pow, Int.cast_pow, one_sub_chiK_pow_div_two]
-  split_ifs <;> simp
-
 /-- Explicit-embedding variant of `localPrimeSum_eq_tsum`. -/
 lemma localPrimeSumOfEmb_eq_tsum {p : ℕ} [Fact p.Prime]
     (j : P.N_gal D.towerExp →ₐ[ℚ] PadicAlgCl p) (y : ℝ) (σ : D.Φ) :
@@ -270,12 +257,6 @@ lemma primeSum_eq_sum_avgOver_localPrimeSumOfEmb {U : ℕ} (hU : ⌈D.x₁⌉₊
             Real.log (p : ℕ) :=
       sum_congr rfl fun p _ ↦ (h_prime p).symm
 
-/-- The number `D.localPrimeSumTotal p` is nonnegative. -/
-lemma localPrimeSumTotal_nonneg (p : ℕ) [Fact p.Prime] [PadicPlace p] :
-    0 ≤ D.localPrimeSumTotal p := by
-  refine sum_nonneg fun σ _ ↦ mul_nonneg (piPrimeValuation_pos P.d p).le (tsum_nonneg fun e ↦ ?_)
-  positivity
-
 /-- Explicit-embedding variant of `localPrimeSumTotal_nonneg`. -/
 lemma localPrimeSumTotalOfEmb_nonneg (p : ℕ) [Fact p.Prime]
     (j : P.N_gal D.towerExp →ₐ[ℚ] PadicAlgCl p) :
@@ -461,14 +442,6 @@ lemma allowedLoss_of_mem {p : ℕ} (h : p ∈ D.smallNonsplitPrimes) :
 lemma allowedLoss_of_notMem {p : ℕ} (h : p ∉ D.smallNonsplitPrimes) :
     D.allowedLoss p = if p = D.N then (2 * D.m * D.f * D.b : ℝ) else 0 := by
   simp [allowedLoss, baseAllowedLoss, h]
-
-lemma allowedLoss_nonneg (p : ℕ) : 0 ≤ D.allowedLoss p := by
-  have h1 : 0 ≤ D.baseAllowedLoss p := by
-    unfold baseAllowedLoss loss
-    positivity
-  have h2 := D.lossAtD_nonneg p
-  unfold allowedLoss
-  split_ifs <;> linarith
 
 /-- If `p ≥ 2` satisfies `D.IsPlusMinusOneModLifts p`, that is `p ≡ ±1` modulo the number `m = D.m`
 of lifts, then `p = m c ± 1` for some `c` with `1 ≤ c ≤ p` and `m ≤ 2 p / c`. -/

@@ -20,7 +20,7 @@ combined with class-group pigeonhole in `K = ℚ(√-d)` (`h_K ≤ 16 d²`).
 
 * `New.General.FieldData.M''`, `New.General.FieldData.M''_inf_cycloField_le`: the fixed base Galois CM
   field `M'' = M' ⊔ ℚ(ζ_{q₀})` and its cyclotomic intersection bound `M'' ∩ ℚ(ζ_m) ≤ ℚ(ζ_{q₀})`.
-* `New.General.FieldData.LevelPrimeZeroFree` and `New.General.FieldData.levelPrimeZeroFree_of_noRealZero`:
+* `New.General.FieldData.LevelPrimeZeroFree`:
   the non-exceptionality predicate for `χ_d` and `ψ₂ * χ_d` on `P₀.M''`, discharged from
   `Lib.EffectivePIT` via `New.Reduction.SplitPrimeCount.LFunctionBridge`.
 * `New.General.Parameters.isSplitCompletely_E_of_isSplitCompletely_M''_modEq_one`: complete splitting in
@@ -101,80 +101,6 @@ lemma mem_dyadicSplitPrimes {P₀ : FieldData} {Q : ℕ} {Y : ℝ} {p : ℕ} :
       p ∈ Finset.Ioc ⌊Y⌋₊ ⌊2 * Y⌋₊ ∧ p.Prime ∧ IsSplitCompletely (↥P₀.M'') p ∧ p ≡ 1 [MOD Q] := by
   classical
   simp [dyadicSplitPrimes]
-
-/-- Combined zero-free constant `min c₁ c₂ > 0` for the two quadratic twists `1` and `fixedRootO`
-over the fixed field `P₀.M''`. -/
-def levelZeroFreeConst : ℝ :=
-  min
-    (Lib.EffectivePIT.twistExclusionConst (↥P₀.M'') (1 : 𝓞 (↥P₀.M'')))
-    (Lib.EffectivePIT.twistExclusionConst (↥P₀.M'')
-      (New.General.SplitPrimeCount.fixedRootO P₀.M'' P₀.two_dvd_q₀ P₀.F₀_le_M''))
-
-lemma levelZeroFreeConst_pos : 0 < P₀.levelZeroFreeConst :=
-  lt_min
-    (Lib.EffectivePIT.twistExclusionConst_pos (↥P₀.M'')
-      (one_ne_zero : (1 : 𝓞 (↥P₀.M'')) ≠ 0))
-    (Lib.EffectivePIT.twistExclusionConst_pos (↥P₀.M'')
-      (New.General.SplitPrimeCount.fixedRootO_ne_zero P₀.M'' P₀.two_dvd_q₀ P₀.F₀_le_M''))
-
-/-- Bridge from `Lib.EffectivePIT` real-zero exclusion (for `1` and `fixedRootO`) at scale `Q`
-to `P₀.LevelPrimeZeroFree d P₀.levelZeroFreeConst`, using `Q ≤ d² ≤ Q_lev` for `d ≥ Q / 2` and
-`Q ≥ 4`. -/
-lemma levelPrimeZeroFree_of_noRealZero {Q : ℝ} (hQ4 : 4 ≤ Q) {d : ℕ} [hd : Fact d.Prime]
-    (hd3 : d % 4 = 3) (hd_ge : Q / 2 ≤ (d : ℝ)) (hd_le : (d : ℝ) ≤ Q)
-    (hd_ndvd : ¬ d ∣ P₀.q₀) (hunram : ¬ (d : ℤ) ∣ NumberField.discr (↥P₀.M''))
-    (hno₁ : ∀ r : ℝ,
-      1 - Lib.EffectivePIT.twistExclusionConst (↥P₀.M'') (1 : 𝓞 (↥P₀.M'')) / Real.log Q ≤ r →
-      r < 1 →
-      Lib.EffectivePIT.quadLOf (↥P₀.M'')
-        (Lib.EffectivePIT.not_isSquare_neg_prime_one (↥P₀.M'') hd.out hunram) (r : ℂ) ≠ 0)
-    (hno₂ : ∀ r : ℝ,
-      1 - Lib.EffectivePIT.twistExclusionConst (↥P₀.M'')
-          (New.General.SplitPrimeCount.fixedRootO P₀.M'' P₀.two_dvd_q₀ P₀.F₀_le_M'') / Real.log Q ≤ r →
-      r < 1 →
-      Lib.EffectivePIT.quadLOf (↥P₀.M'')
-        (Lib.EffectivePIT.not_isSquare_neg_prime_mul
-          (β := New.General.SplitPrimeCount.fixedRootO P₀.M'' P₀.two_dvd_q₀ P₀.F₀_le_M'')
-          hd.out hunram
-          (by
-            rw [New.General.SplitPrimeCount.natAbs_norm_fixedRootO P₀.M'' P₀.two_dvd_q₀ P₀.F₀_le_M'']
-            exact hd.out.not_dvd_one)) (r : ℂ) ≠ 0) :
-    P₀.LevelPrimeZeroFree d P₀.levelZeroFreeConst := by
-  have hQ3 : (3 : ℝ) ≤ Q := by linarith
-  have hdisj : P₀.M'' ⊓ cycloField_ℂ (2 * P₀.q₀ * d) ≤ cycloField_ℂ P₀.q₀ :=
-    P₀.M''_inf_cycloField_le
-      (mul_ne_zero (mul_ne_zero two_ne_zero P₀.q₀_ne_zero) hd.out.ne_zero)
-      (dvd_mul_of_dvd_left (dvd_mul_left P₀.q₀ 2) d)
-  have hne₁ := New.General.SplitPrimeCount.regularLHecke_chiKHecke_ne_zero_of_noRealZero
-    P₀.M'' P₀.two_dvd_q₀ P₀.F₀_le_M'' hQ3 hd3 hd_le hd_ndvd hunram hdisj hno₁
-  have hne₂ :=
-    New.General.SplitPrimeCount.regularLHecke_fixedQuadratic_mul_chiKHecke_ne_zero_of_noRealZero
-      P₀.M'' P₀.two_dvd_q₀ P₀.F₀_le_M'' hQ3 hd3 hd_le hd_ndvd hunram hdisj hno₂
-  intro s Q_lev z hz
-  have hQ_le_Qlev : Q ≤ (Q_lev : ℝ) := by
-    have hq_ge1 : (1 : ℝ) ≤ (P₀.q₀ : ℝ) ^ (s + 6) :=
-      one_le_pow₀ (by exact_mod_cast NeZero.one_le (n := P₀.q₀))
-    have hd_le_prod : (d : ℝ) ≤ (d : ℝ) * (P₀.q₀ : ℝ) ^ (s + 6) :=
-      le_mul_of_one_le_right (Nat.cast_nonneg d) hq_ge1
-    have hQ_le_dsq : Q ≤ (d : ℝ) ^ 2 := by nlinarith
-    calc Q ≤ (d : ℝ) ^ 2 := hQ_le_dsq
-      _ ≤ ((d : ℝ) * (P₀.q₀ : ℝ) ^ (s + 6)) ^ 2 :=
-          pow_le_pow_left₀ (Nat.cast_nonneg d) hd_le_prod 2
-      _ = (Q_lev : ℝ) := by dsimp only [Q_lev]; push_cast; rfl
-  have hlogQ_pos : 0 < Real.log Q := Real.log_pos (by linarith)
-  have hlog_le : Real.log Q ≤ Real.log (Q_lev : ℝ) :=
-    Real.log_le_log (by linarith) hQ_le_Qlev
-  have hrad_le : P₀.levelZeroFreeConst / Real.log (Q_lev : ℝ) ≤
-      P₀.levelZeroFreeConst / Real.log Q :=
-    div_le_div_of_nonneg_left P₀.levelZeroFreeConst_pos.le hlogQ_pos hlog_le
-  have hz₁ : ‖z - 1‖ ≤
-      Lib.EffectivePIT.twistExclusionConst (↥P₀.M'') (1 : 𝓞 (↥P₀.M'')) / Real.log Q :=
-    (hz.trans hrad_le).trans (div_le_div_of_nonneg_right (min_le_left _ _) hlogQ_pos.le)
-  have hz₂ : ‖z - 1‖ ≤
-      Lib.EffectivePIT.twistExclusionConst (↥P₀.M'')
-        (New.General.SplitPrimeCount.fixedRootO P₀.M'' P₀.two_dvd_q₀ P₀.F₀_le_M'') / Real.log Q :=
-    (hz.trans hrad_le).trans (div_le_div_of_nonneg_right (min_le_right _ _) hlogQ_pos.le)
-  exact ⟨hne₁ z hz₁, hne₂ z hz₂⟩
 
 /-- Uniform dyadic split-prime lower bound over the fixed field `P₀.M''` (`New.General.SplitPrimeCount`):
 there exists a threshold `Y₀` depending only on `(P₀, A₀, c_zf)` such that for every `Y ≥ Y₀`,
@@ -258,15 +184,6 @@ lemma exists_ne_isPrincipal_mul {K : Type*} [Field K] [NumberField K]
 /-! ### Complete splitting in `P.E s` from splitting in fixed `P.M''` and `p ≡ 1 [MOD P.q₂ s ^ 2]` -/
 
 section CompleteSplitting
-
-/-- Galois compositum `K ⊔ M_gal` inside `ℂ`. -/
-noncomputable abbrev Parameters.KM_gal (P : Parameters) : IntermediateField ℚ ℂ := P.K ⊔ P.M_gal
-
-instance (P : Parameters) : FiniteDimensional ℚ P.KM_gal := finiteDimensional_sup P.K P.M_gal
-instance (P : Parameters) : Normal ℚ P.KM_gal :=
-  IntermediateField.normal_sup (F := ℚ) (K := ℂ) P.K P.M_gal
-instance (P : Parameters) : IsGalois ℚ P.KM_gal := {}
-instance (P : Parameters) : NumberField P.KM_gal := ⟨⟩
 
 /-- In a field of prime characteristic `p`, every solution to `y ^ p = y` lies in the prime
 subfield `ZMod p`. -/
@@ -644,78 +561,6 @@ lemma isSplitCompletely_sup (A B : IntermediateField ℚ ℂ)
       eq_one_of_mem_stabilizer_of_isSplitCompletely B hp hB WB hpB _ hσB
     exact IntermediateField.restrictNormalHomSupProd_injective A B
       (Prod.ext (hA1.trans (map_one _).symm) (hB1.trans (map_one _).symm))
-  have hcard1 : Nat.card (MulAction.stabilizer (L ≃ₐ[ℚ] L) W.asIdeal) = 1 := by
-    rw [Nat.card_eq_one_iff_unique]
-    refine ⟨⟨fun ⟨a, ha⟩ ⟨b, hb⟩ ↦ Subtype.ext ((hstab_triv a ha).trans (hstab_triv b hb).symm)⟩,
-      ⟨1⟩⟩
-  have hef : W.asIdeal.ramificationIdx ℤ * W.asIdeal.inertiaDeg ℤ = 1 := by
-    rw [← card_stabilizer_eq_mul_of_isGalois L hp W hW, hcard1]
-  obtain ⟨he1, hf1⟩ := mul_eq_one.mp hef
-  refine ⟨by rw [W.q_eq_pow_inertiaDeg hW, hf1, pow_one], ?_⟩
-  intro hp2
-  have hp_int : Prime (p : ℤ) := Nat.prime_iff_prime_int.mp hp
-  have : W.asIdeal.LiesOver (Ideal.span {(p : ℤ)}) :=
-    (Ideal.liesOver_span_iff W.isPrime.ne_top hp_int).mpr (by simpa using hW)
-  have hsp_ne : (Ideal.span {(p : ℤ)}) ≠ ⊥ := by
-    rw [Ne, Ideal.span_singleton_eq_bot]; exact_mod_cast hp.ne_zero
-  have hmap_ne : Ideal.map (algebraMap ℤ (𝓞 L)) (Ideal.span {(p : ℤ)}) ≠ ⊥ := by
-    rw [Ideal.map_span, Set.image_singleton, map_natCast, Ne, Ideal.span_singleton_eq_bot]
-    exact_mod_cast hp.ne_zero
-  have hdvd2 : W.asIdeal ^ 2 ∣ Ideal.map (algebraMap ℤ (𝓞 L)) (Ideal.span {(p : ℤ)}) := by
-    rw [Ideal.map_span, Set.image_singleton, map_natCast, Ideal.dvd_span_singleton]
-    exact hp2
-  have hle : 2 ≤ W.asIdeal.ramificationIdx ℤ := by
-    rw [← Ideal.ramificationIdx'_eq_ramificationIdx (Ideal.span {(p : ℤ)}) W.asIdeal hsp_ne,
-      Ideal.IsDedekindDomain.ramificationIdx'_eq_multiplicity hmap_ne W.isPrime]
-    have hfin :
-        FiniteMultiplicity W.asIdeal (Ideal.map (algebraMap ℤ (𝓞 L)) (Ideal.span {(p : ℤ)})) :=
-      FiniteMultiplicity.of_not_isUnit (fun h ↦ W.isPrime.ne_top (Ideal.isUnit_iff.mp h)) hmap_ne
-    exact hfin.le_multiplicity_of_pow_dvd hdvd2
-  omega
-
-/-- If `p` splits completely in `P.KM_gal = P.K ⊔ P.M_gal` and `p ≡ 1 [MOD P.q₂ s ^ 2]`, then `p`
-splits completely in `P.E s`. -/
-lemma Parameters.isSplitCompletely_E_of_modEq_one (P : Parameters) (s : ℕ) {p : ℕ}
-    (hp : p.Prime) (hmod : p ≡ 1 [MOD P.q₂ s ^ 2])
-    (hsplit : IsSplitCompletely P.KM_gal p) :
-    IsSplitCompletely (P.E s) p := by
-  set A : IntermediateField ℚ ℂ := P.KM_gal
-  set F₁ : IntermediateField ℚ ℂ := P.F₁ s
-  set L : IntermediateField ℚ ℂ := A ⊔ F₁
-  have : FiniteDimensional ℚ L := finiteDimensional_sup A F₁
-  have : Normal ℚ L := IntermediateField.normal_sup (F := ℚ) (K := ℂ) A F₁
-  have : IsGalois ℚ L := {}
-  have : NumberField L := ⟨⟩
-  have hE_le_L : P.E_field s ≤ L := by
-    refine sup_le (le_sup_left.trans le_sup_left) (sup_le ?_ le_sup_right)
-    exact (IntermediateField.le_normalClosure P.M').trans (le_sup_right.trans le_sup_left)
-  suffices hL : IsSplitCompletely L p from isSplitCompletely_of_le hE_le_L hp hL
-  let _ : Algebra A L := (IntermediateField.inclusion le_sup_left).toAlgebra
-  have : IsScalarTower ℚ A L := IsScalarTower.of_algebraMap_eq' rfl
-  let _ : Algebra F₁ L := (IntermediateField.inclusion le_sup_right).toAlgebra
-  have : IsScalarTower ℚ F₁ L := IsScalarTower.of_algebraMap_eq' rfl
-  have : Fact p.Prime := ⟨hp⟩
-  intro W hW
-  have hstab_triv : ∀ σ ∈ MulAction.stabilizer (L ≃ₐ[ℚ] L) W.asIdeal, σ = 1 := by
-    intro σ hσ
-    obtain ⟨WA, -, hpA, hσA⟩ :=
-      exists_comap_mem_stabilizer (B := A) (L := L) le_sup_left (fun _ ↦ rfl) hp W hW σ hσ
-    obtain ⟨WF, -, hpF, hσF⟩ :=
-      exists_comap_mem_stabilizer (B := F₁) (L := L) le_sup_right (fun _ ↦ rfl) hp W hW σ hσ
-    have hA1 : AlgEquiv.restrictNormalHom A σ = 1 :=
-      eq_one_of_mem_stabilizer_of_isSplitCompletely A hp hsplit WA hpA _ hσA
-    have hq₁_ge2 : 2 ≤ P.q₁ s := by
-      have h16 : 16 ≤ P.q₀ :=
-        Nat.le_of_dvd (NeZero.pos _) ((by norm_num : 16 ∣ 18480).trans P.dvd_q₀)
-      have hq₀_le : P.q₀ ≤ P.q₁ s := Nat.le_mul_of_pos_right P.q₀ (NeZero.pos _)
-      omega
-    have hpq₁ : p ≡ 1 [MOD P.q₁ s] :=
-      hmod.of_dvd (((dvd_mul_right (P.q₁ s) P.d).trans P.q₁_mul_d_dvd_q₂).trans
-        (dvd_pow_self _ two_ne_zero))
-    have hF1 : AlgEquiv.restrictNormalHom F₁ σ = 1 :=
-      eq_one_of_mem_stabilizer_cycloField_ℂ hq₁_ge2 hp hpq₁ WF hpF _ hσF
-    exact IntermediateField.restrictNormalHomSupProd_injective A F₁
-      (Prod.ext (hA1.trans (map_one _).symm) (hF1.trans (map_one _).symm))
   have hcard1 : Nat.card (MulAction.stabilizer (L ≃ₐ[ℚ] L) W.asIdeal) = 1 := by
     rw [Nat.card_eq_one_iff_unique]
     refine ⟨⟨fun ⟨a, ha⟩ ⟨b, hb⟩ ↦ Subtype.ext ((hstab_triv a ha).trans (hstab_triv b hb).symm)⟩,

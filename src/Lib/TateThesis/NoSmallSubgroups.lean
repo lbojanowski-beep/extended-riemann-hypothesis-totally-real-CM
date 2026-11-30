@@ -81,43 +81,12 @@ end Circle
 
 namespace Complex
 
-theorem units_subgroup_eq_bot_of_norm_sub_one_lt (H : Subgroup ℂˣ)
-    (hH : ∀ z ∈ H, ‖(z : ℂ) - 1‖ < 1 / 2) : H = ⊥ := by
-  rw [eq_bot_iff]
-  intro z hz
-  rw [Subgroup.mem_bot, ← Units.val_eq_one]
-  refine eq_one_of_sq_mem (s := (↑) '' (H : Set ℂˣ)) ?_ ?_ ⟨z, hz, rfl⟩
-  · rintro _ ⟨w, hw, rfl⟩
-    exact ⟨w ^ 2, H.pow_mem hw 2, by simp⟩
-  · rintro _ ⟨w, hw, rfl⟩
-    exact hH w hw
-
-theorem units_noSmallSubgroups : NoSmallSubgroups ℂˣ := by
-  refine ⟨{z : ℂˣ | ‖(z : ℂ) - 1‖ < 1 / 2}, ?_, fun H hH ↦
-    units_subgroup_eq_bot_of_norm_sub_one_lt H fun z hz ↦ hH hz⟩
-  have hc : Continuous fun z : ℂˣ ↦ ‖(z : ℂ) - 1‖ :=
-    (Units.continuous_val.sub continuous_const).norm
-  exact (isOpen_lt hc continuous_const).mem_nhds (by simp)
-
 end Complex
 
 section Kernel
 
 variable {G H : Type*} [Group G] [TopologicalSpace G] [IsTopologicalGroup G]
   [Group H] [TopologicalSpace H]
-
-theorem isOpen_ker_of_noSmallSubgroups
-    (hG : ∀ W ∈ 𝓝 (1 : G), ∃ V : OpenSubgroup G, (V : Set G) ⊆ W) (hH : NoSmallSubgroups H)
-    (f : G →* H) (hf : Continuous f) : IsOpen (f.ker : Set G) := by
-  obtain ⟨U, hU, hsmall⟩ := hH
-  have hW : f ⁻¹' U ∈ 𝓝 (1 : G) := hf.continuousAt.preimage_mem_nhds (by rwa [map_one])
-  obtain ⟨V, hV⟩ := hG _ hW
-  have hmap : V.toSubgroup.map f = ⊥ := by
-    refine hsmall _ ?_
-    rintro _ ⟨x, hx, rfl⟩
-    exact hV hx
-  refine Subgroup.isOpen_mono (H₁ := V.toSubgroup) ?_ V.isOpen
-  rwa [← Subgroup.map_eq_bot_iff]
 
 variable [CompactSpace G] [T2Space G] [TotallyDisconnectedSpace G]
 

@@ -43,7 +43,6 @@ theorem abs_det_mulLeft_mixedSpace (c : mixedSpace K) :
     rw [mult_isComplex, normAtPlace_apply_of_isComplex w.2, abs_of_nonneg (Complex.normSq_nonneg _),
       Complex.normSq_eq_norm_sq]
 
-
 omit [NumberField K] in
 theorem normAtPlace_homeomorphMixedSpace (x : InfiniteAdeleRing K) (w : InfinitePlace K) :
     normAtPlace w (homeomorphMixedSpace K x) = ‖x w‖ := by
@@ -64,7 +63,6 @@ omit [NumberField K] in
 theorem homeomorphMixedSpace_mul (x y : InfiniteAdeleRing K) :
     homeomorphMixedSpace K (x * y) = homeomorphMixedSpace K x * homeomorphMixedSpace K y := by
   simp only [homeomorphMixedSpace_apply, map_mul]
-
 
 variable (K) in
 theorem infiniteAdeleMeasure_apply (E : Set (InfiniteAdeleRing K)) :
@@ -153,19 +151,6 @@ theorem map_smul_adeleMeasure (a : IdeleGroup K) :
     rfl
   rw [hsplit, ← hc]
   exact map_prodMap_mul_left_prod _ _
-
-theorem adeleMeasure_smul (a : IdeleGroup K) (E : Set 𝔸[K]) :
-    adeleMeasure K (a • E) = ENNReal.ofReal (IdeleGroup.ideleModule K a : ℝ) * adeleMeasure K E := by
-  have hE : ((adeleMeasure K).map (fun x ↦ a⁻¹ • x)) E =
-      (ENNReal.ofReal ((IdeleGroup.ideleModule K a⁻¹ : ℝ))⁻¹ • adeleMeasure K) E := by
-    rw [map_smul_adeleMeasure]
-  have hm := (Homeomorph.smul a⁻¹).toMeasurableEquiv.map_apply (μ := adeleMeasure K) E
-  rw [show ⇑(Homeomorph.smul a⁻¹).toMeasurableEquiv = fun x : 𝔸[K] ↦ a⁻¹ • x from rfl] at hm
-  rw [hm, Measure.smul_apply, smul_eq_mul] at hE
-  have h := hE
-  rw [← Set.preimage_smul_inv]
-  convert h using 2
-  rw [map_inv, Positive.coe_inv, inv_inv]
 
 end
 

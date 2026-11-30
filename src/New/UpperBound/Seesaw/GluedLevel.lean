@@ -1,6 +1,6 @@
 module
 
-public import New.UpperBound.Seesaw.TowerAdmissibleCombinations
+public import New.UpperBound.Seesaw.GeneralAdmissibleCombinations
 
 /-!
 # Congruence levels inside the stabilizer of a glued lattice

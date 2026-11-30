@@ -19,10 +19,7 @@ This file generalizes the index, covolume, and Gram-determinant inequality of
   and tail threshold `T₀ : Finset Nat.Primes`.
 * `New.TwistedLattice.CovFn`: finite-level covolume function `c : (k →ₐ[ℚ] ℂ) → ℝ` bounding
   `‖det formGram(G, conjCoord σ ∘ y)‖ ≤ exp (c (restrictTo k σ))`.
-* `New.TwistedLattice.IndexLe.toAvgIndexLe`, `New.TwistedLattice.CovolumeLe.toCovFn`: uniform
-  bounds imply averaged bounds.
 * `New.TwistedLattice.AvgIndexLe.{mono, of_comp_equiv, sumElim, smul}`,
-  `New.TwistedLattice.avgIndexLe_card_mul`, `New.TwistedLattice.avgIndexLe_of_colengthDvd`,
   `New.TwistedLattice.CovFn.sumElim`, `New.TwistedLattice.covFn_of_normSqAt_le`: calculus
   (H1 Lemma 2.3).
 * `New.TwistedLattice.CovFn.norm_map_det_gram_le`: conjugates of Gram determinants (H1 Lemma 2.4).
@@ -166,22 +163,6 @@ def AvgIndexLe (y : S → V) (δ : ℝ) : Prop :=
 
 variable {L}
 
-/-- Every uniform index bound (`IndexLe`) yields an averaged index bound (`AvgIndexLe`) of level
-`ℚ` (`⊥`) with empty tail threshold `T₀ = ∅`. -/
-lemma IndexLe.toAvgIndexLe {y : S → V} {δ : ℝ} (hy : L.IndexLe y δ) : L.AvgIndexLe y δ := by
-  obtain ⟨e, -, he_sum, h_carries⟩ := hy
-  refine ⟨⊥, inferInstance, fun l _ ↦ e l, ∅, fun ι ↦ ?_, fun T _ ↦ ?_⟩
-  · obtain ⟨u, hu⟩ := h_carries ι
-    exact ⟨u.map (↑), .of_carries hu⟩
-  · simp only [avgOver_const]
-    let T' : Finset ℕ := T.map ⟨fun l : Nat.Primes ↦ (l : ℕ), fun _ _ h ↦ Subtype.ext h⟩
-    have hT' : ∀ l ∈ T', l.Prime := by
-      intro l hl
-      obtain ⟨p, -, rfl⟩ := mem_map.1 hl
-      exact p.prop
-    have h_le := he_sum T' hT'
-    rwa [sum_map] at h_le
-
 /-- Monotonicity of `AvgIndexLe` in the bound `δ`. -/
 lemma AvgIndexLe.mono {y : S → V} {δ δ' : ℝ} (hy : L.AvgIndexLe y δ) (hδ : δ ≤ δ') :
     L.AvgIndexLe y δ' := by
@@ -257,30 +238,6 @@ lemma AvgIndexLe.smul {y : S → V} {δ δ' : ℝ} (hy : L.AvgIndexLe y δ)
     exact add_le_add (ha_sum T (subset_union_left.trans hT))
       (mul_le_mul_of_nonneg_left (hb_sum T (subset_union_right.trans hT)) (Nat.cast_nonneg _))
 
-/-- If every finite family in each set `A s` (`s ∈ t`) has averaged index at most `δ`, then any
-finite family supported in `⋃ s ∈ t, A s` has averaged index at most `#t · δ` (H1 Lemma 2.3). -/
-lemma avgIndexLe_card_mul {y : S → V} {δ : ℝ} {κ : Type} {A : κ → Set V} (t : Finset κ)
-    (hA : ∀ s ∈ t, ∀ (n : ℕ) (z : Fin n → V), (∀ i : Fin n, z i ∈ A s) → L.AvgIndexLe z δ)
-    (hy : ∀ i : S, ∃ s ∈ t, y i ∈ A s) :
-    L.AvgIndexLe y (#t * δ) := by
-  induction t using Finset.cons_induction generalizing S with
-  | empty =>
-    have : IsEmpty S := ⟨fun i ↦ by simpa using hy i⟩
-    refine ⟨⊥, inferInstance, fun _ _ ↦ 0, ∅, fun ι ↦ ⟨1, by simp, isEmptyElim⟩, by simp⟩
-  | cons s t hs ih =>
-    classical
-    let p (i : S) : Prop := y i ∈ A s
-    let f : Fin (Fintype.card {i : S // p i}) ≃ {i : S // p i} := (Fintype.equivFin _).symm
-    have h_mem : L.AvgIndexLe (fun i : {i : S // p i} ↦ y i) δ :=
-      .of_comp_equiv f (hA s (mem_cons_self s t) _ _ fun i ↦ (f i).prop)
-    have h_rest : L.AvgIndexLe (fun i : {i : S // ¬p i} ↦ y i) (#t * δ) := by
-      refine ih (fun s' hs' ↦ hA s' (mem_cons_of_mem hs')) fun i ↦ ?_
-      simpa [i.prop, p] using hy i
-    refine .of_comp_equiv (Equiv.sumCompl p) ?_
-    rw [card_cons, Nat.cast_succ, add_one_mul, add_comm,
-      ← Sum.elim_comp_inl_inr (y ∘ Equiv.sumCompl p)]
-    exact h_mem.sumElim h_rest
-
 /-- Local colength-with-scaling step (H1 Lemma 2.3): if `c ≠ 0`, `‖ι c‖ ≤ l ^ b`, `c⁻¹ • y` lies in
 an `𝒪_ι`-module `M` of colength dividing `l ^ j` in `L.integralVectors ι`, and `j ≤ e`, then some
 complex matrix carries `y` into `L.integralVectors ι` with loss `e + n · b`. -/
@@ -345,21 +302,6 @@ lemma avgIndexLe_of_colengthDvd_smul {n : ℕ} {y : Fin n → V} {δ δ' : ℝ}
     exact add_le_add (he_sum T (subset_union_left.trans hT))
       (mul_le_mul_of_nonneg_left (hb_sum T (subset_union_right.trans hT)) (Nat.cast_nonneg _))
 
-/-- Averaged index from local colength bounds without scaling (H1 Lemma 2.3; averaged analogue of
-`TwistedLattice.indexLe_of_colengthDvd`). -/
-lemma avgIndexLe_of_colengthDvd {n : ℕ} {y : Fin n → V} {δ : ℝ}
-    {k : IntermediateField ℚ ℂ} [FiniteDimensional ℚ k]
-    {e : ∀ l : Nat.Primes, (k →ₐ[ℚ] PadicAlgCl l) → ℝ} {T₀ : Finset Nat.Primes}
-    (he_sum : ∀ T : Finset Nat.Primes, T₀ ⊆ T →
-      ∑ l ∈ T, avgOver k (e l) * log (l : ℕ) ≤ δ)
-    (h_local : ∀ ι : PrimePadicIso, ∃ (j : ℕ) (M : Submodule ι.integers V),
-      (j : ℝ) ≤ e ι.toPrimes (restrictTo k ι.iso) ∧ (∀ i : Fin n, y i ∈ M) ∧
-      ColengthDvd M (L.integralVectors ι) ((ι.prime : ℕ) ^ j)) :
-    L.AvgIndexLe y δ := by
-  have h := avgIndexLe_of_colengthDvd_smul (k' := ⊥) (b := fun _ _ ↦ 0) (T₀' := ∅) (δ' := 0)
-    (c := fun _ ↦ 1) he_sum (by simp) (fun _ ↦ one_ne_zero) (by simp) (by simpa using h_local)
-  simpa using h
-
 end AvgIndex
 
 /-! ### Finite-level covolume functions (H1 Definition 2.2, Lemmas 2.3–2.4) -/
@@ -377,11 +319,6 @@ def CovFn (y : S → V) (k : IntermediateField ℚ ℂ) (c : (k →ₐ[ℚ] ℂ)
     Real.exp (c (restrictTo k σ))
 
 variable {L}
-
-/-- Every uniform covolume bound (`CovolumeLe`) is a constant covolume function of level `ℚ` (`⊥`). -/
-lemma CovolumeLe.toCovFn {y : S → V} {c : ℝ} (hy : L.CovolumeLe y c) :
-    L.CovFn y ⊥ (fun _ ↦ c) :=
-  hy
 
 /-- Monotonicity of `CovFn` in the exponent function. -/
 lemma CovFn.mono {y : S → V} {k : IntermediateField ℚ ℂ} {c c' : (k →ₐ[ℚ] ℂ) → ℝ}

@@ -1,7 +1,7 @@
 module
 
+import Mathlib.Analysis.Matrix.Order
 import Mathlib.MeasureTheory.Integral.Pi
-import TauCeti.LinearAlgebra.Matrix.PosSemidef
 public import Lib.General.Groups.BesselGroups
 public import Lib.General.Measure.IntegralOperators
 
@@ -36,7 +36,7 @@ noncomputable section
 
 open MeasureTheory Finset Function Matrix ComplexOrder
 
-namespace New
+namespace New.Tower
 
 /-- The gain at the ratio `r`: the function `r ^ k * min 1 r ^ 6`. -/
 def dampedPower (k : ℕ) (r : ℝ) : ℝ := r ^ k * min 1 r ^ 6
@@ -103,8 +103,13 @@ lemma norm_prod_mul_le_prod_mul {f : τ → ℂ} {g : τ → ℝ} {a : ℂ} {b :
 semidefinite kernels `A v` over `v ∈ s` and `B` is positive semidefinite. -/
 lemma posSemidef_prod_mul {σ κ : Type} {A : σ → κ → κ → ℂ} {B : κ → κ → ℂ}
     (hA : ∀ v : σ, (Matrix.of (A v)).PosSemidef) (hB : (Matrix.of B).PosSemidef) (s : Finset σ) :
-    (Matrix.of fun i j : κ ↦ (∏ v ∈ s, A v i j) * B i j).PosSemidef :=
-  (TauCeti.posSemidef_schur_finset_prod (s := s) fun v _ ↦ hA v).hadamard hB
+    (Matrix.of fun i j : κ ↦ (∏ v ∈ s, A v i j) * B i j).PosSemidef := by
+  classical
+  induction s using Finset.induction with
+  | empty => simpa only [prod_empty, one_mul] using hB
+  | insert v s hv ih =>
+    simp only [prod_insert hv, mul_assoc]
+    exact (hA v).hadamard ih
 
 /-- The component at the complex factor `v` of a head `p` with entries in `(τ → ℂˣ) × U`: the
 sequence `k ↦ (p k).1 v`. -/
@@ -295,6 +300,6 @@ lemma SieveSystem.lowerSemicontinuousAt_sum (K : SieveSystem u ι n J ψ B₀ Λ
       _ ≤ Filter.liminf (fun y ↦ ∫⁻ z, ENNReal.ofReal (RCLike.re (G y z))) (nhds x) :=
           lintegral_liminf_le' fun y ↦ (h_int y).re.aemeasurable.ennreal_ofReal
 
-end New
+end New.Tower
 
 end

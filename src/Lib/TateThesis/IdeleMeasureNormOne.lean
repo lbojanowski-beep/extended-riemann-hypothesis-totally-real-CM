@@ -383,11 +383,6 @@ theorem map_normOneSplitting_eq_prod (w : InfinitePlace K) :
     (ideleMeasure K).map (normOneSplitting w) = (normOneMeasure K).prod posRealMeasure := by
   rw [← normOneMeasureAt_eq_normOneMeasure w, map_normOneSplitting_eq_prod_at]
 
-theorem measurePreserving_normOneSplitting (w : InfinitePlace K) :
-    MeasurePreserving (normOneSplitting w) (ideleMeasure K)
-      ((normOneMeasure K).prod posRealMeasure) :=
-  ⟨(map_continuous _).measurable, map_normOneSplitting_eq_prod w⟩
-
 theorem integral_ideleMeasure_eq_integral_normOne {E : Type*} [NormedAddCommGroup E]
     [NormedSpace ℝ E] [CompleteSpace E] (w : InfinitePlace K) {f : IdeleGroup K → E}
     (hf : Integrable f (ideleMeasure K)) :

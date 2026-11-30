@@ -51,8 +51,6 @@ instance instIsCyclotomicExtensionCyc (n : ℕ) [NeZero n] : IsCyclotomicExtensi
 instance instFiniteDimensionalCyc (n : ℕ) [NeZero n] : FiniteDimensional ℚ (cyc n) :=
   IsCyclotomicExtension.finite {n} ℚ (cyc n)
 
-instance instNumberFieldCyc (n : ℕ) [NeZero n] : NumberField (cyc n) where
-
 instance instIsCMFieldCycFour : IsCMField (cyc 4) :=
   IsCyclotomicExtension.Rat.isCMField (K := cyc 4) (S := {4}) ⟨4, Set.mem_singleton 4, by norm_num⟩
 

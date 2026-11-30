@@ -218,14 +218,6 @@ private lemma skewJ_skew (P : Parameters) (s : ℕ) (u v : TraceSpace (P.Φ s)) 
       -(Complex.I * (Real.sqrt P.d : ℂ) * v τ * conj (u τ)) := by ring
   rw [heq, Complex.neg_re]
 
-private lemma skewJ_traceEmb (P : Parameters) (s : ℕ) (x : P.E s) :
-    P.skewJ s (P.traceEmb s x) =
-      P.traceEmb s (algebraMap P.K (P.E s) (QuadField.sqrtNegD P.d) * x) := by
-  ext τ
-  simp only [skewJ, traceEmb, LinearMap.coe_mk, AddHom.coe_mk, WithLp.ofLp_toLp, map_mul,
-    P.phi_algebraMap s τ, QuadField.sqrtNegD_coe]
-  ring
-
 private lemma coeff_skewJ_expand (P : Parameters) (s : ℕ) (τ σ : P.Φ s)
     (v w : TraceSpace (P.Φ s)) :
     ((((1 / 2 : ℝ) * ⟪WithLp.toLp 2 (Pi.single τ (1 : ℂ)), v⟫) • w +

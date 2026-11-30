@@ -28,10 +28,6 @@ theorem coe_finiteComponent (v : HeightOneSpectrum (𝓞 K)) (x : (FiniteAdeleRi
       (x : FiniteAdeleRing (𝓞 K) K) v :=
   rfl
 
-theorem continuous_finiteComponent (v : HeightOneSpectrum (𝓞 K)) :
-    Continuous (finiteComponent (K := K) v) :=
-  Units.continuous_map (_root_.RestrictedProduct.continuous_eval v)
-
 def finiteUnitsSingle (v : HeightOneSpectrum (𝓞 K)) :
     (v.adicCompletion K)ˣ →* (FiniteAdeleRing (𝓞 K) K)ˣ :=
   Units.map (finiteAdeleSingle v)
@@ -62,10 +58,6 @@ theorem finiteLevel_antitone {m n : HeightOneSpectrum (𝓞 K) → ℕ} (h : m �
     finiteLevel n ≤ finiteLevel m := fun _ hx ↦
   mem_finiteLevel.2 fun v ↦ unitsLevel_antitone v (h v) (mem_finiteLevel.1 hx v)
 
-theorem finiteLevel_le_finiteLevel_zero (n : HeightOneSpectrum (𝓞 K) → ℕ) :
-    finiteLevel n ≤ finiteLevel 0 :=
-  finiteLevel_antitone fun v ↦ Nat.zero_le (n v)
-
 theorem finiteUnitsSingle_mem_finiteLevel {n : HeightOneSpectrum (𝓞 K) → ℕ}
     {v : HeightOneSpectrum (𝓞 K)} {x : (v.adicCompletion K)ˣ} (hx : x ∈ unitsLevel v (n v)) :
     finiteUnitsSingle v x ∈ finiteLevel n := by
@@ -79,37 +71,6 @@ theorem finiteUnitsSingle_mem_finiteLevel {n : HeightOneSpectrum (𝓞 K) → �
 theorem finiteUnitsEquiv_apply_eq (x : (FiniteAdeleRing (𝓞 K) K)ˣ) (v : HeightOneSpectrum (𝓞 K)) :
     finiteUnitsEquiv K x v = finiteComponent v x :=
   Units.ext rfl
-
-theorem isOpen_finiteLevel_zero :
-    IsOpen (finiteLevel (K := K) 0 : Set (FiniteAdeleRing (𝓞 K) K)ˣ) := by
-  have h := (_root_.RestrictedProduct.isOpen_forall_mem
-    (R := fun v : HeightOneSpectrum (𝓞 K) ↦ (v.adicCompletion K)ˣ)
-    (A := fun v ↦ ((Submonoid.ofClass (v.adicCompletionIntegers K)).units :
-      Set (v.adicCompletion K)ˣ))
-    (fun v ↦ isOpen_units_adicCompletionIntegers K v)).preimage (finiteUnitsEquiv K).continuous
-  convert h using 1
-  ext x
-  simp only [SetLike.mem_coe, mem_finiteLevel, Pi.zero_apply, unitsLevel_zero, Set.mem_preimage,
-    Set.mem_ofPred_eq]
-  exact forall_congr' fun v ↦ by rw [← finiteUnitsEquiv_apply_eq]; rfl
-
-theorem isOpen_finiteLevel {n : HeightOneSpectrum (𝓞 K) → ℕ} (hn : (support n).Finite) :
-    IsOpen (finiteLevel n : Set (FiniteAdeleRing (𝓞 K) K)ˣ) := by
-  have : (finiteLevel n : Set (FiniteAdeleRing (𝓞 K) K)ˣ) =
-      (finiteLevel (K := K) 0 : Set (FiniteAdeleRing (𝓞 K) K)ˣ) ∩
-      ⋂ v ∈ hn.toFinset, finiteComponent v ⁻¹'
-        (unitsLevel (K := K) v (n v) : Set (v.adicCompletion K)ˣ) := by
-    ext x
-    simp only [Set.mem_inter_iff, Set.mem_iInter, Set.mem_preimage, SetLike.mem_coe]
-    refine ⟨fun hx ↦ ⟨finiteLevel_le_finiteLevel_zero n hx, fun v _ ↦ mem_finiteLevel.1 hx v⟩,
-      fun ⟨h0, h⟩ ↦ mem_finiteLevel.2 fun v ↦ ?_⟩
-    by_cases hv : n v = 0
-    · rw [hv]
-      exact mem_finiteLevel.1 h0 v
-    · exact h v (by simpa using hv)
-  rw [this]
-  exact isOpen_finiteLevel_zero.inter (isOpen_biInter_finset fun v _ ↦
-    (isOpen_unitsLevel v (n v)).preimage (continuous_finiteComponent v))
 
 theorem exists_finiteLevel_subset {W : Set (FiniteAdeleRing (𝓞 K) K)ˣ} (hW : W ∈ 𝓝 1) :
     ∃ S : Finset (HeightOneSpectrum (𝓞 K)), ∃ n : HeightOneSpectrum (𝓞 K) → ℕ,
@@ -165,12 +126,6 @@ theorem exists_finiteLevel_le_ker (hH : NoSmallSubgroups H)
       obtain ⟨S, n, h1, h0, h⟩ := exists_finiteLevel_subset hW
       exact ⟨_, ⟨S, n, h1, h0, rfl⟩, h⟩) hH χ hχ
   exact ⟨S, n, h1, h0, hL⟩
-
-theorem exists_finiteLevel_le_ker_circle (χ : (FiniteAdeleRing (𝓞 K) K)ˣ →* Circle)
-    (hχ : Continuous χ) :
-    ∃ S : Finset (HeightOneSpectrum (𝓞 K)), ∃ n : HeightOneSpectrum (𝓞 K) → ℕ,
-      (∀ v ∈ S, 1 ≤ n v) ∧ (∀ v ∉ S, n v = 0) ∧ finiteLevel n ≤ χ.ker :=
-  exists_finiteLevel_le_ker Circle.noSmallSubgroups χ hχ
 
 def conductorExponentAt (χ : (FiniteAdeleRing (𝓞 K) K)ˣ →* H) (v : HeightOneSpectrum (𝓞 K)) : ℕ :=
   conductorExponent v (χ.comp (finiteUnitsSingle v))

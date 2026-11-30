@@ -167,11 +167,6 @@ lemma mem_cPlaces {σ : Φ} : σ ∈ C.cPlaces ↔ C.resM σ = C.conjM C.ν₀ :
 lemma bPlaces_subset_cPlaces : C.bPlaces ⊆ C.cPlaces := fun σ hσ ↦
   C.mem_cPlaces.2 (C.resM_of_mem_bPlaces σ hσ)
 
-lemma aPlaces_disjoint_bPlaces : Disjoint C.aPlaces C.bPlaces := by
-  rw [Finset.disjoint_left]
-  intro σ hσa hσb
-  exact C.conjM_ν₀_ne ((C.resM_of_mem_bPlaces σ hσb).symm.trans (C.mem_aPlaces.1 hσa))
-
 lemma cF_pow_apply (i : ℕ) (σ : Φ) : (C.cF ^ i) σ = C.cF^[i] σ := by
   rw [Equiv.Perm.coe_pow]
 
@@ -203,27 +198,14 @@ lemma resTwoPow_cF_pow (i : ℕ) (σ : Φ) :
 /-- The `ι`-dependent base orbit length `o₀'(ι) = minimalPeriod (c ∘ F_ι) ν₀` in `M = Hom(M'', ℂ)`. -/
 def o₀' : ℕ := Function.minimalPeriod C.cFM C.ν₀
 
-lemma isPeriodicPt_cFM_orderOf (ν : M) :
-    Function.IsPeriodicPt C.cFM (orderOf C.cFM) ν := by
-  change C.cFM^[orderOf C.cFM] ν = ν
-  rw [← C.cFM_pow_apply, pow_orderOf_eq_one, Equiv.Perm.coe_one, id_eq]
-
 lemma isPeriodicPt_cF_orderOf (σ : Φ) :
     Function.IsPeriodicPt C.cF (orderOf C.cF) σ := by
   change C.cF^[orderOf C.cF] σ = σ
   rw [← C.cF_pow_apply, pow_orderOf_eq_one, Equiv.Perm.coe_one, id_eq]
 
-lemma o₀'_pos : 0 < C.o₀' :=
-  Function.minimalPeriod_pos_of_mem_periodicPts
-    ⟨orderOf C.cFM, orderOf_pos C.cFM, C.isPeriodicPt_cFM_orderOf C.ν₀⟩
-
 lemma minimalPeriod_cF_pos (σ : Φ) : 0 < Function.minimalPeriod C.cF σ :=
   Function.minimalPeriod_pos_of_mem_periodicPts
     ⟨orderOf C.cF, orderOf_pos C.cF, C.isPeriodicPt_cF_orderOf σ⟩
-
-lemma cFM_pow_o₀'_ν₀ : (C.cFM ^ C.o₀') C.ν₀ = C.ν₀ := by
-  rw [C.cFM_pow_apply]
-  exact Function.iterate_minimalPeriod
 
 lemma cFM_pow_ν₀_eq_iff (i : ℕ) : (C.cFM ^ i) C.ν₀ = C.ν₀ ↔ C.o₀' ∣ i := by
   rw [C.cFM_pow_apply]
@@ -334,10 +316,6 @@ lemma inducedPlace_eq_or_star_iff (σ τ : Φ) :
     · exact Or.inl ⟨i, hi, hev⟩
     · exact Or.inr ⟨i, hi, hodd⟩
 
-lemma inducedPlace_cF_pow_of_even {i : ℕ} (hi : Even i) (σ : Φ) :
-    C.inducedPlace ((C.cF ^ i) σ) = C.inducedPlace σ :=
-  (C.inducedPlace_eq_iff ((C.cF ^ i) σ) σ).2 ⟨i, rfl, hi⟩
-
 lemma inducedPlace_cF_pow_of_odd {i : ℕ} (hi : Odd i) (σ : Φ) :
     C.inducedPlace ((C.cF ^ i) σ) = star (C.inducedPlace σ) :=
   (C.inducedPlace_eq_star_iff ((C.cF ^ i) σ) σ).2 ⟨i, rfl, hi⟩
@@ -446,30 +424,9 @@ lemma IsMarked.notMem_bPlaces (h : C.IsMarked r Λ) (σ : Φ)
   have hdvd : C.o₀' ∣ i := hcop.dvd_of_dvd_mul_left hdvd_two
   exact C.conjM_ν₀_ne (h_step.symm.trans ((C.cFM_pow_ν₀_eq_iff i).2 hdvd))
 
-/-- Every prime in a marked set differs from its complex conjugate (it is split over the maximal
-real subfield). -/
-lemma IsMarked.star_ne_of_mem (h : C.IsMarked r Λ) {l : FinP} (hl : l ∈ Λ) : star l ≠ l :=
-  fun h_eq ↦ h.star_notMem l hl (by rwa [h_eq])
-
-/-- A marked set has cardinality at most `#aPlaces`. -/
-lemma IsMarked.card_le_card_aPlaces (h : C.IsMarked r Λ) : Λ.card ≤ C.aPlaces.card :=
-  card_le_card_of_surjOn C.inducedPlace fun l hl ↦
-    let ⟨τ, hτ, hτ_eq⟩ := h.induced_by_aPlace l hl
-    ⟨τ, hτ, hτ_eq⟩
-
-/-- A marked set has cardinality at most `Fintype.card Φ`. -/
-lemma IsMarked.card_le (h : C.IsMarked r Λ) : Λ.card ≤ Fintype.card Φ :=
-  h.card_le_card_aPlaces.trans (card_le_univ C.aPlaces)
-
 /-- For odd `e`, `cF ^ e` carries `placesInducingConj Λ` onto `placesInducing Λ`. -/
 lemma IsMarked.cF_pow_mem_placesInducing_iff (_h : C.IsMarked r Λ) {e : ℕ} (he : Odd e) (σ : Φ) :
     (C.cF ^ e) σ ∈ C.placesInducing Λ ↔ σ ∈ C.placesInducingConj Λ := by
-  simp [placesInducing, placesInducingConj, C.inducedPlace_cF_pow_of_odd he]
-
-/-- For odd `e`, `cF ^ e` carries `placesInducing Λ` onto `placesInducingConj Λ`. -/
-lemma IsMarked.cF_pow_mem_placesInducingConj_iff (_h : C.IsMarked r Λ) {e : ℕ} (he : Odd e)
-    (σ : Φ) :
-    (C.cF ^ e) σ ∈ C.placesInducingConj Λ ↔ σ ∈ C.placesInducing Λ := by
   simp [placesInducing, placesInducingConj, C.inducedPlace_cF_pow_of_odd he]
 
 open scoped Classical in

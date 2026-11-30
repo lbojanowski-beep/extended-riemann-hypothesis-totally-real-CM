@@ -1,7 +1,7 @@
 module
 
 public import Lib.Weil.Periods.StringPowers
-public import New.UpperBound.Seesaw.TowerAdmissibleCombinations
+public import New.UpperBound.Seesaw.GeneralAdmissibleCombinations
 
 /-!
 # The standard lattice of a graded space, line by line

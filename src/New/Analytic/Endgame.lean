@@ -3,11 +3,9 @@ module
 public import Mathlib
 public import Lib.LFunctions.Basic
 public import Statements
-public import New.Reduction.NonAbelianFrobenius
 public import Lib.LFunctions.Dedekind
 public import New.Analytic.Defs
 public import New.Analytic.FarCutoff
-public import New.Analytic.Interfaces
 public import TauCeti.Analysis.LaplaceTransform.Meromorphic
 public import TauCeti.Analysis.Meromorphic.ZeroFree
 public import TauCeti.NumberTheory.LFunctions.DedekindZeta.Riesz.Poles
@@ -29,7 +27,6 @@ Connects a one-sided bound on the untwisted Dedekind zeta Riesz remainder `R_{ζ
      `|R_{ζ_K}(z) - R_{ζ_K}(y)| ≤ (6 [K : ℚ] + 1) (z - y) / y` for `1 ≤ y ≤ z`.
    * `New.General.Analytic.osb_dedekindZetaRieszRemainder_of_natOSB`: extends an `ℕ`-only one-sided
      bound `NatOSB` to real `New.Tower.OSB`.
-   * `New.General.Analytic.lemma_25_1_subtraction`: subtraction inequality (`n m R^χ ≤ D (4 L + 2 I₀)`).
 
 2. **One-sided Mellin criterion**:
    * `New.General.Analytic.zeroFreeRightOf_dedekindZetaC_of_eventually_le`: combines
@@ -51,9 +48,8 @@ Connects a one-sided bound on the untwisted Dedekind zeta Riesz remainder `R_{ζ
      CM number field into a finite Galois CM number field.
 
 5. **Top-level endgame theorems for totally real and CM fields**:
-   * `New.General.Analytic.totallyRealDedekindZetaZerosOnLine_of_galoisCM_natOSB`,
-     `New.General.Analytic.cmDedekindZetaZerosOnLine_of_galoisCM_natOSB`,
-     and enlargement-tolerant variants `*_of_enlargement_natOSB`.
+   * `New.General.Analytic.totallyRealDedekindZetaZerosOnLine_of_enlargement_natOSB`,
+     `New.General.Analytic.cmDedekindZetaZerosOnLine_of_enlargement_natOSB`.
 -/
 
 @[expose] public section
@@ -104,70 +100,6 @@ lemma abs_dedekindVonMangoldtCoeff_le (K : Type) [Field K] [NumberField K] (n : 
       TauCeti.IdealArithmeticFunction.norm_normCoeff_vonMangoldtTransform_le
         (K := K) 1 (fun _ _ ↦ by simp) n
   exact (Complex.abs_re_le_norm _).trans h1
-
-/-- Relation to `New.Tower.hitSum ℚ K 0`:
-`dedekindZetaRieszRemainder K x = hitSum ℚ K 0 x - log x + 1 + γ_K`. -/
-lemma dedekindZetaRieszRemainder_eq_hitSum_sub (K : Type) [Field K] [NumberField K] (x : ℝ) :
-    dedekindZetaRieszRemainder K x =
-      New.Tower.hitSum ℚ K (0 : 𝓞 ℚ) x - Real.log x + 1 + NumberField.eulerKroneckerConstant K := by
-  have hcoeff : New.Tower.idealHitCoeff K (fun I ↦ (New.Tower.quadChar (0 : 𝓞 ℚ)
-      (Ideal.relNorm (𝓞 ℚ) I) : ℝ)) = dedekindVonMangoldtCoeff K := by
-    ext n
-    unfold New.Tower.idealHitCoeff dedekindVonMangoldtCoeff
-    have hzero : TauCeti.normCoeff K (TauCeti.IdealArithmeticFunction.vonMangoldtTransform fun A ↦
-        ((New.Tower.quadChar (0 : 𝓞 ℚ) (Ideal.relNorm (𝓞 ℚ) (A : Ideal (𝓞 K))) : ℝ) : ℂ)) n = 0 := by
-      rw [TauCeti.normCoeff_eq_sum_normFiber]
-      refine Finset.sum_eq_zero fun A _ ↦ ?_
-      rw [TauCeti.IdealArithmeticFunction.vonMangoldtTransform_apply]
-      by_cases htop : (A : Ideal (𝓞 K)) = ⊤
-      · have hvm : TauCeti.IdealArithmeticFunction.vonMangoldt A = 0 := by
-          apply TauCeti.IdealArithmeticFunction.vonMangoldt_eq_zero_of_not_isPrimePow
-          rw [htop]
-          rintro ⟨P, k, hP, hk, hpow⟩
-          have hle : P ≤ ⊤ := le_top
-          have htop_le : (⊤ : Ideal (𝓞 K)) ≤ P := by
-            calc (⊤ : Ideal (𝓞 K)) = P ^ k := hpow.symm
-              _ ≤ P := Ideal.pow_le_self hk.ne'
-          exact hP.not_isUnit (Ideal.isUnit_iff.mpr (le_antisymm hle htop_le))
-        simp [hvm]
-      · have hrel_ne : Ideal.relNorm (𝓞 ℚ) (A : Ideal (𝓞 K)) ≠ ⊤ := by
-          intro hrel_top
-          have h1 : Ideal.absNorm (A : Ideal (𝓞 K)) = 1 := by
-            rw [← Ideal.absNorm_relNorm (𝓞 ℚ), hrel_top, Ideal.absNorm_top]
-          exact htop (Ideal.absNorm_eq_one_iff.mp h1)
-        have hq0 : New.Tower.quadChar (0 : 𝓞 ℚ) (Ideal.relNorm (𝓞 ℚ) (A : Ideal (𝓞 K))) = 0 := by
-          classical
-          set J : Ideal (𝓞 ℚ) := Ideal.relNorm (𝓞 ℚ) (A : Ideal (𝓞 K))
-          have hne_bot : J ≠ ⊥ :=
-            Ideal.relNorm_eq_bot_iff.not.mpr (mem_nonZeroDivisors_iff_ne_zero.mp A.2)
-          unfold New.Tower.quadChar
-          rw [ite_eq_right (fun h ↦ hne_bot h)]
-          have hnf_ne : UniqueFactorizationMonoid.normalizedFactors J ≠ 0 := by
-            intro h0
-            have hassoc : Associated (1 : Ideal (𝓞 ℚ)) J := by
-              have hp := UniqueFactorizationMonoid.prod_normalizedFactors hne_bot
-              rwa [h0, Multiset.prod_zero] at hp
-            exact hrel_ne (Ideal.isUnit_iff.mp (hassoc.isUnit_iff.mp isUnit_one))
-          obtain ⟨Q, hQ_mem⟩ := Multiset.exists_mem_of_ne_zero hnf_ne
-          have hQ_prime : Prime Q :=
-            UniqueFactorizationMonoid.prime_of_normalized_factor Q hQ_mem
-          have hQ_max : Q.IsMaximal := (Ideal.isPrime_of_prime hQ_prime).isMaximal hQ_prime.ne_zero
-          have hQ0 : New.Tower.quadCharPrime (0 : 𝓞 ℚ) Q = 0 := by
-            unfold New.Tower.quadCharPrime
-            rw [dite_eq_left hQ_max, ite_eq_left Q.zero_mem]
-          exact Multiset.prod_eq_zero (Multiset.mem_map.mpr ⟨Q, hQ_mem, hQ0⟩)
-        simp [hq0]
-    rw [hzero, Complex.zero_re, sub_zero]
-  rw [dedekindZetaRieszRemainder, New.Tower.rieszRemainder, New.Tower.hitSum_eq_idealHitSum,
-    New.Tower.idealHitSum_eq_rieszWeightedSum, hcoeff]
-  ring
-
-/-- Relation to `New.Tower.Rhit ℚ K 0` when `hitConst ℚ K 0 = -(1 + γ_K)`. -/
-lemma dedekindZetaRieszRemainder_eq_Rhit_zero_of_hitConst_eq (K : Type) [Field K] [NumberField K]
-    (hc : New.Tower.hitConst ℚ K (0 : 𝓞 ℚ) = -(1 + NumberField.eulerKroneckerConstant K)) (x : ℝ) :
-    dedekindZetaRieszRemainder K x = New.Tower.Rhit ℚ K (0 : 𝓞 ℚ) x := by
-  rw [dedekindZetaRieszRemainder_eq_hitSum_sub, New.Tower.Rhit, hc]
-  ring
 
 /-- Exact identification of `y * R_{ζ_K}(y)` with the integrand of
 `TauCeti.LFunctions.integrableOn_and_integral_rieszSum_normCoeff_vonMangoldt_add_mul_cpow`. -/
@@ -277,20 +209,6 @@ theorem osb_dedekindZetaRieszRemainder_of_natOSB (K : Type) [Field K] [NumberFie
           mul_le_mul_of_nonneg_left hrpow_cmp (le_max_right C 0)
       _ = C' * K_scale * x ^ (β₀ - 1 + ε) := by ring
   linarith
-
-/-- **Subtraction on one tuple**:
-if `A, L ≥ 0`, `n ≤ D`, `D (A - 3 L) ≤ Cov + 2 Ind`, `Cov ≤ n (A - m R + L)`, and
-`Ind ≤ D I₀`, then `n m R ≤ D (4 L + 2 I₀)`. -/
-theorem lemma_25_1_subtraction {A L I₀ m R Cov Ind n D : ℝ}
-    (hA : 0 ≤ A) (hL : 0 ≤ L) (hnD : n ≤ D)
-    (hlower : D * (A - 3 * L) ≤ Cov + 2 * Ind)
-    (hCov : Cov ≤ n * (A - m * R + L))
-    (hInd : Ind ≤ D * I₀) :
-    n * m * R ≤ D * (4 * L + 2 * I₀) := by
-  have h1 : D * (A - 3 * L) ≤ n * (A - m * R + L) + 2 * (D * I₀) := by linarith
-  have h2 : (n - D) * A ≤ 0 := mul_nonpos_of_nonpos_of_nonneg (sub_nonpos.mpr hnD) hA
-  have h3 : (n + 3 * D) * L ≤ 4 * D * L := mul_le_mul_of_nonneg_right (by linarith) hL
-  nlinarith
 
 /-! ## Section 2: One-sided Mellin criterion -/
 
@@ -427,25 +345,6 @@ def AramataBrauerHyp : Prop :=
       (∀ s : ℂ, 1 < s.re →
         NumberField.dedekindZeta L s = NumberField.dedekindZeta K s * g s)
 
-/-- **Half-plane descent**: under `AramataBrauerHyp`,
-`DedekindZetaNonvanishingRightOfHalf L → DedekindZetaNonvanishingRightOfHalf K` for finite
-Galois `L / K`. -/
-theorem dedekindZetaNonvanishingRightOfHalf_of_isGalois (hAB : AramataBrauerHyp)
-    (K L : Type) [Field K] [NumberField K] [Field L] [NumberField L]
-    [Algebra K L] [IsGalois K L]
-    (hL : DedekindZetaNonvanishingRightOfHalf L) :
-    DedekindZetaNonvanishingRightOfHalf K := by
-  rcases hL with ⟨fL, hfL_diff, hfL_eq, hfL_ne⟩
-  have hEq := New.Tower.dedekindZeta_continuation_eq_dedekindZetaC L hfL_diff hfL_eq
-  obtain ⟨g, _, hmul, _⟩ := hAB K L
-  refine ⟨TauCeti.LFunctions.dedekindZetaC K, (New.Tower.dedekindZeta_hasContinuation K).1,
-    (New.Tower.dedekindZeta_hasContinuation K).2, fun s hs hs1 ↦ ?_⟩
-  have hL_ne : TauCeti.LFunctions.dedekindZetaC L s ≠ 0 := by
-    rw [← hEq (Set.mem_compl_singleton_iff.mpr hs1)]
-    exact hfL_ne s hs hs1
-  rw [hmul s hs1] at hL_ne
-  exact left_ne_zero_of_mul hL_ne
-
 /-- **Critical-line descent**: under `AramataBrauerHyp`,
 `DedekindZetaZerosOnLine L → DedekindZetaZerosOnLine K` for finite Galois `L / K`. -/
 theorem dedekindZetaZerosOnLine_of_isGalois (hAB : AramataBrauerHyp)
@@ -497,26 +396,6 @@ theorem cmDedekindZetaZerosOnLine_of_galoisCM (hAB : AramataBrauerHyp)
   intro E _ _ _
   obtain ⟨K, _, _, _, _, _, _⟩ := exists_galois_cm_extension E (.inr inferInstance)
   exact dedekindZetaZerosOnLine_of_isGalois hAB E K (hCM K)
-
-/-- **Dedekind zeta RH (Totally Real)**: under `AramataBrauerHyp` and the `ℕ`-only one-sided
-bound `NatOSB (dedekindZetaRieszRemainder K) (1 / 2)` for every Galois CM field `K`,
-`TotallyRealDedekindZetaZerosOnLine` holds verbatim. -/
-theorem totallyRealDedekindZetaZerosOnLine_of_galoisCM_natOSB (hAB : AramataBrauerHyp)
-    (hOSB : ∀ (K : Type) [Field K] [NumberField K] [IsGalois ℚ K] [IsCMField K],
-      NatOSB (dedekindZetaRieszRemainder K) (1 / 2)) :
-    TotallyRealDedekindZetaZerosOnLine :=
-  totallyRealDedekindZetaZerosOnLine_of_galoisCM hAB fun K _ _ _ _ ↦
-    dedekindZetaZerosOnLine_of_natOSB K (hOSB K)
-
-/-- **Dedekind zeta RH (CM)**: under `AramataBrauerHyp` and the `ℕ`-only one-sided bound
-`NatOSB (dedekindZetaRieszRemainder K) (1 / 2)` for every Galois CM field `K`,
-`CMDedekindZetaZerosOnLine` holds verbatim. -/
-theorem cmDedekindZetaZerosOnLine_of_galoisCM_natOSB (hAB : AramataBrauerHyp)
-    (hOSB : ∀ (K : Type) [Field K] [NumberField K] [IsGalois ℚ K] [IsCMField K],
-      NatOSB (dedekindZetaRieszRemainder K) (1 / 2)) :
-    CMDedekindZetaZerosOnLine :=
-  cmDedekindZetaZerosOnLine_of_galoisCM hAB fun K _ _ _ _ ↦
-    dedekindZetaZerosOnLine_of_natOSB K (hOSB K)
 
 /-- **Enlargement-tolerant Dedekind zeta RH (Totally Real)**: if for every Galois CM field `K`
 there exists a finite Galois CM enlargement `L / K` (e.g. `K(ζ_{q₀})`)

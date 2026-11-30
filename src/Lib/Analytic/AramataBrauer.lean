@@ -12,7 +12,7 @@ public import Statements
 noncomputable section
 
 /-!
-# Aramata–Brauer Theorem (1947) and Galois Descent for Dedekind Zeta Zeros
+# Aramata–Brauer Theorem (1947)
 
 For any finite Galois extension `L / K` of number fields:
 
@@ -22,11 +22,6 @@ For any finite Galois extension `L / K` of number fields:
   an entire function `g : ℂ → ℂ` (`Differentiable ℂ g`) satisfying
   `dedekindZetaC L s = dedekindZetaC K s * g s` for all `s ≠ 1` and
   `NumberField.dedekindZeta L s = NumberField.dedekindZeta K s * g s` for all `Re s > 1`.
-* `Lib.AramataBrauer.dedekindZetaZerosOnLine_of_isGalois` and
-  `Lib.AramataBrauer.dedekindZetaNonvanishingRightOfHalf_of_isGalois`: Galois descent of
-  Dedekind-zeta RH and half-plane nonvanishing (`Re s > 1/2`) from `L` to `K`.
-* `Lib.AramataBrauer.dedekindZetaZerosOnLine_of_isGalois_base`: descent from any finite
-  Galois extension `L / F` (e.g. `F = ℚ`) to any intermediate number field `K`.
 
 ## References
 * H. Aramata, *Über die Teilbarkeit der Dedekindschen Zetafunktionen*, Proc. Imp. Acad. Tokyo 9
@@ -129,13 +124,6 @@ theorem dedekindZeta_eq_mul_dedekindZetaQuotient {s : ℂ} (hs : 1 < s.re) :
     ← (New.Tower.dedekindZeta_hasContinuation K).2 s hs]
   exact dedekindZetaC_eq_mul_dedekindZetaQuotient K L hs1
 
-/-- On `{s ≠ 1 | ζ_K(s) ≠ 0}`, `dedekindZetaQuotient K L s = ζ_L(s) / ζ_K(s)`. -/
-theorem dedekindZetaQuotient_eq_div {s : ℂ} (hs : s ≠ 1)
-    (hK : TauCeti.LFunctions.dedekindZetaC K s ≠ 0) :
-    dedekindZetaQuotient K L s =
-      TauCeti.LFunctions.dedekindZetaC L s / TauCeti.LFunctions.dedekindZetaC K s := by
-  rw [dedekindZetaC_eq_mul_dedekindZetaQuotient K L hs, mul_div_cancel_left₀ _ hK]
-
 /-- **Aramata–Brauer Theorem (1947):** for any finite Galois extension `L / K` of number fields,
 `ζ_L(s) / ζ_K(s)` extends to an entire function `g : ℂ → ℂ` on all of `ℂ`. -/
 theorem aramataBrauer_entire :
@@ -148,73 +136,6 @@ theorem aramataBrauer_entire :
     fun _ hs ↦ dedekindZetaC_eq_mul_dedekindZetaQuotient K L hs,
     fun _ hs ↦ dedekindZeta_eq_mul_dedekindZetaQuotient K L hs⟩
 
-/-! ### Galois descent of zeros, nonvanishing, and RH -/
-
-/-- Every zero of `dedekindZetaC K` away from `s = 1` is also a zero of `dedekindZetaC L`. -/
-theorem dedekindZetaC_eq_zero_of_eq_zero {s : ℂ} (hs : s ≠ 1)
-    (hK : TauCeti.LFunctions.dedekindZetaC K s = 0) :
-    TauCeti.LFunctions.dedekindZetaC L s = 0 := by
-  rw [dedekindZetaC_eq_mul_dedekindZetaQuotient K L hs, hK, zero_mul]
-
-/-- Nonvanishing of `dedekindZetaC L` at `s ≠ 1` descends to `dedekindZetaC K`. -/
-theorem dedekindZetaC_ne_zero_of_ne_zero {s : ℂ} (hs : s ≠ 1)
-    (hL : TauCeti.LFunctions.dedekindZetaC L s ≠ 0) :
-    TauCeti.LFunctions.dedekindZetaC K s ≠ 0 :=
-  fun hK ↦ hL (dedekindZetaC_eq_zero_of_eq_zero K L hs hK)
-
-/-- **Half-plane nonvanishing descent:** if `ζ_L` has no zeros in
-`Re s > 1/2` (`s ≠ 1`), then neither does `ζ_K`. -/
-theorem dedekindZetaNonvanishingRightOfHalf_of_isGalois
-    (hL : DedekindZetaNonvanishingRightOfHalf L) :
-    DedekindZetaNonvanishingRightOfHalf K := by
-  rcases hL with ⟨fL, hfL, heqL, hneL⟩
-  have hfg := New.Tower.dedekindZeta_continuation_eq_dedekindZetaC L hfL heqL
-  have hcontK := New.Tower.dedekindZeta_hasContinuation K
-  refine ⟨TauCeti.LFunctions.dedekindZetaC K, hcontK.1, hcontK.2, fun s hre hs1 ↦ ?_⟩
-  apply dedekindZetaC_ne_zero_of_ne_zero K L hs1
-  rw [← hfg (mem_compl_singleton_iff.mpr hs1)]
-  exact hneL s hre hs1
-
-/-- **RH descent:** for any finite Galois extension `L / K` of number
-fields, `DedekindZetaZerosOnLine L` implies `DedekindZetaZerosOnLine K`. -/
-theorem dedekindZetaZerosOnLine_of_isGalois
-    (hL : DedekindZetaZerosOnLine L) :
-    DedekindZetaZerosOnLine K := by
-  rcases hL with ⟨fL, hfL, heqL, hlineL⟩
-  have hfg := New.Tower.dedekindZeta_continuation_eq_dedekindZetaC L hfL heqL
-  have hcontK := New.Tower.dedekindZeta_hasContinuation K
-  refine ⟨TauCeti.LFunctions.dedekindZetaC K, hcontK.1, hcontK.2, fun s h0 hs1 hK0 ↦ ?_⟩
-  have hL0 : fL s = 0 := by
-    rw [hfg (mem_compl_singleton_iff.mpr hs1)]
-    exact dedekindZetaC_eq_zero_of_eq_zero K L hs1 hK0
-  exact hlineL s h0 hs1 hL0
-
 end MainTheorem
-
-section TowerDescent
-
-/-- **Tower Galois descent:** if `L / F` is a finite Galois extension of number fields and
-`K` is any intermediate number field (`F ⊆ K ⊆ L`), then `DedekindZetaZerosOnLine L` implies
-`DedekindZetaZerosOnLine K`. -/
-theorem dedekindZetaZerosOnLine_of_isGalois_base (F K L : Type)
-    [Field F] [Field K] [NumberField K] [Field L] [NumberField L]
-    [Algebra F K] [Algebra K L] [Algebra F L] [IsScalarTower F K L] [IsGalois F L]
-    (hL : DedekindZetaZerosOnLine L) :
-    DedekindZetaZerosOnLine K := by
-  have : IsGalois K L := IsGalois.tower_top_of_isGalois F K L
-  exact dedekindZetaZerosOnLine_of_isGalois K L hL
-
-/-- **Tower half-plane nonvanishing descent:** if `L / F` is a finite Galois extension of number
-fields and `K` is any intermediate number field (`F ⊆ K ⊆ L`), then
-`DedekindZetaNonvanishingRightOfHalf L` implies `DedekindZetaNonvanishingRightOfHalf K`. -/
-theorem dedekindZetaNonvanishingRightOfHalf_of_isGalois_base (F K L : Type)
-    [Field F] [Field K] [NumberField K] [Field L] [NumberField L]
-    [Algebra F K] [Algebra K L] [Algebra F L] [IsScalarTower F K L] [IsGalois F L]
-    (hL : DedekindZetaNonvanishingRightOfHalf L) :
-    DedekindZetaNonvanishingRightOfHalf K := by
-  have : IsGalois K L := IsGalois.tower_top_of_isGalois F K L
-  exact dedekindZetaNonvanishingRightOfHalf_of_isGalois K L hL
-
-end TowerDescent
 
 end Lib.AramataBrauer

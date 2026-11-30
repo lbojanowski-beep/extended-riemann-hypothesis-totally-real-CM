@@ -150,7 +150,6 @@ theorem perTorus_toTorus (f : 𝓢(E, ℂ)) (x : ι → ℝ) :
 
 variable [MeasurableSpace E] [BorelSpace E]
 
-
 omit [DecidableEq ι] in
 theorem integral_fundamentalDomain (f : 𝓢(E, ℂ)) {μ : E} (hμ : μ ∈ dualLattice L) :
     ∫ y in ZSpan.fundamentalDomain (b.ofZLatticeBasis ℝ L),
@@ -191,7 +190,6 @@ theorem integral_fundamentalDomain (f : 𝓢(E, ℂ)) {μ : E} (hμ : μ ∈ dua
   simp only
   rw [← tsum_mul_left]
   exact tsum_congr fun ℓ => by rw [add_comm y]
-
 
 omit [DecidableEq ι] in
 theorem setIntegral_cube (φ : E → ℂ) :
@@ -299,15 +297,6 @@ section Main
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
   [MeasurableSpace E] [BorelSpace E]
 variable (L : Submodule ℤ E) [DiscreteTopology L] [IsZLattice ℝ L]
-
-
-omit [MeasurableSpace E] [BorelSpace E] [IsZLattice ℝ L] in
-theorem lattice_summable_norm (f : 𝓢(E, ℂ)) (a : E) : Summable fun ℓ : L => ‖f (ℓ + a)‖ := by
-  simpa [add_comm] using summable_norm_comp_add L f a
-
-theorem dualLattice_summable_norm (f : 𝓢(E, ℂ)) (a : E) :
-    Summable fun μ : dualLattice L => ‖𝓕 (f : E → ℂ) μ * 𝐞 ⟪(μ : E), a⟫‖ := by
-  simpa [norm_mul, Circle.norm_coe] using LatticePoisson.summable_norm_fourier (L := L) f
 
 theorem lattice_poisson_summation (f : 𝓢(E, ℂ)) (a : E) :
     ∑' ℓ : L, f (ℓ + a) =

@@ -85,7 +85,6 @@ theorem mem_localInvDifferent_iff_valued (v : HeightOneSpectrum (𝓞 K)) (z : v
           mul_le_mul' h (intValuation_le_of_mem_ideal v (differentIdeal_ne_bot (A := ℤ)) hy)
       _ = 1 := by rw [← exp_add, add_neg_cancel, exp_zero]
 
-
 variable (K) in
 def finiteAdelicChar : AddChar 𝔸ᶠ[K] Circle :=
   (adelicChar K).compAddMonoidHom finiteAdeleInr
@@ -172,11 +171,6 @@ theorem finiteAdeleMeasure_idealFiniteAdeles_toReal (I : (FractionalIdeal (𝓞 
   rw [finiteAdeleMeasure_idealFiniteAdeles, ENNReal.toReal_mul, ENNReal.toReal_ofReal
     (inv_nonneg.mpr (by exact_mod_cast (FractionalIdeal.absNorm_nonneg _))),
     ENNReal.coe_toReal, NNReal.coe_inv]
-
-theorem finiteAdeleMeasure_idealFiniteAdeles_ne_top (I : (FractionalIdeal (𝓞 K)⁰ K)ˣ) :
-    finiteAdeleMeasure K (idealFiniteAdeles I) ≠ ∞ := by
-  rw [finiteAdeleMeasure_idealFiniteAdeles]
-  exact ENNReal.mul_ne_top ENNReal.ofReal_ne_top ENNReal.coe_ne_top
 
 theorem finiteAdeleMeasure_idealFiniteAdeles_mul_traceDual (I : (FractionalIdeal (𝓞 K)⁰ K)ˣ) :
     (finiteAdeleMeasure K (idealFiniteAdeles I)).toReal *

@@ -53,13 +53,6 @@ where `vacuumBoundConst d := 3 + Nat.sqrt d`, and deduce the same bound for all 
   `≤ 5 * exp (π * √d / 8)`.
 * `New.CMLattice.vacuumBoundConst`, `New.CMLattice.vacuumBoundConst_le`: explicit `ℕ` log-space
   constant `3 + Nat.sqrt d ≤ 2 * (1 + √d)`.
-* `New.CMLattice.norm_twistedTranslate_theta_zero_le`,
-  `New.CMLattice.norm_gal_twistedTranslate_theta_zero_le`,
-  `New.CMLattice.norm_ringEquiv_twistedTranslate_theta_zero_le`: explicit bound for all
-  translates and all embeddings `σ`.
-* `New.CMLattice.norm_sum_smul_monomialSection_le`,
-  `New.CMLattice.norm_le_of_pow_eq_sum_smul_monomialSection`: explicit `d`-independent `p`-adic
-  bounds for linear combinations of monomial sections.
 -/
 
 @[expose] public section
@@ -877,20 +870,6 @@ theorem norm_twistedTranslate_theta_zero_le_exp_vacuumBoundConst (C : CMLattice 
         simp only [vacuumBoundConst, Nat.cast_add, Nat.cast_ofNat]
         linarith
 
-/-- **Explicit replacement for `Lib.CM.FiniteLattices.exists_norm_twistedTranslate_theta_le`:**
-for any prime `d ≡ 7 (mod 8)`, any CM lattice `C : CMLattice d`, and any
-`u : ℂ`, `‖C.twistedTranslate 1 u C.θ 0‖ ≤ exp (2 * (1 + √d))`. -/
-theorem norm_twistedTranslate_theta_zero_le (C : CMLattice d) (u : ℂ) :
-    ‖C.twistedTranslate 1 u C.θ 0‖ ≤ Real.exp (2 * (1 + √d)) :=
-  (C.norm_twistedTranslate_theta_zero_le_exp_vacuumBoundConst u).trans
-    (Real.exp_le_exp.mpr (vacuumBoundConst_le d))
-
-/-- Equivalent `torsionValue` form of `norm_twistedTranslate_theta_zero_le`:
-`‖C.torsionValue 1 C.θ u‖ ≤ exp (2 * (1 + √d))`. -/
-theorem norm_torsionValue_theta_le (C : CMLattice d) (u : ℂ) :
-    ‖C.torsionValue 1 C.θ u‖ ≤ Real.exp (2 * (1 + √d)) :=
-  C.norm_twistedTranslate_theta_zero_le u
-
 /-- **Torsion bound (`Gal(ℂ / ℚ(√-d))` conjugates, `ℕ`-exponent form):**
 if `C.latticeModule = Ω₀ 𝓞_K`, then for every `σ ∈ Gal(ℂ / ℚ(√-d))` and every `x ∈ ℚ(√-d)`,
 `‖σ (C.twistedTranslate 1 (x * Ω₀) C.θ 0)‖ ≤ exp (vacuumBoundConst d)`. -/
@@ -906,64 +885,6 @@ theorem norm_gal_twistedTranslate_theta_zero_le_exp_vacuumBoundConst (C : CMLatt
     simpa using congrArg PowerSeries.constantCoeff (h_translate x' hx')
   rw [h_value]
   exact (C.galConjugate σ).norm_twistedTranslate_theta_zero_le_exp_vacuumBoundConst _
-
-/-- **Torsion bound (`Gal(ℂ / ℚ(√-d))` conjugates):**
-`‖σ (C.twistedTranslate 1 (x * Ω₀) C.θ 0)‖ ≤ exp (2 * (1 + √d))`. -/
-theorem norm_gal_twistedTranslate_theta_zero_le (C : CMLattice d) {Ω₀ : ℂˣ}
-    (h₀ : C.latticeModule = QuadField.scaledIdeal d (Ω₀, 1))
-    (σ : Gal(ℂ/QuadField d)) (x : QuadField d) :
-    ‖σ (C.twistedTranslate 1 (x * Ω₀) C.θ 0)‖ ≤ Real.exp (2 * (1 + √d)) :=
-  (C.norm_gal_twistedTranslate_theta_zero_le_exp_vacuumBoundConst h₀ σ x).trans
-    (Real.exp_le_exp.mpr (vacuumBoundConst_le d))
-
-/-- Every ring automorphism of `ℂ` has the same absolute values as an automorphism fixing
-`QuadField d = ℚ(√-d)`. -/
-private lemma exists_gal_norm_eq (σ : ℂ ≃+* ℂ) :
-    ∃ σ' : Gal(ℂ/QuadField d), ∀ z : ℂ, ‖σ z‖ = ‖σ' z‖ := by
-  let φ : QuadField d →+* ℂ := RingHom.domRestrict (σ : ℂ →+* ℂ) (QuadField d)
-  obtain h_fix | h_conj :
-      φ = (QuadField d).subtype ∨ NumberField.ComplexEmbedding.conjugate φ = (QuadField d).subtype :=
-    NumberField.InfinitePlace.mk_eq_iff.1 (Subsingleton.elim _ _)
-  · exact ⟨AlgEquiv.ofRingEquiv (f := σ) (RingHom.congr_fun h_fix), fun _ ↦ rfl⟩
-  · exact ⟨AlgEquiv.ofRingEquiv (f := σ.trans starRingAut) (RingHom.congr_fun h_conj),
-      fun z ↦ (norm_star (σ z)).symm⟩
-
-/-- **Torsion bound (arbitrary complex embeddings `σ : ℂ ≃+* ℂ`, `ℕ`-exponent form):**
-`‖σ (C.twistedTranslate 1 (x * Ω₀) C.θ 0)‖ ≤ exp (vacuumBoundConst d)`. -/
-theorem norm_ringEquiv_twistedTranslate_theta_zero_le_exp_vacuumBoundConst (C : CMLattice d)
-    {Ω₀ : ℂˣ} (h₀ : C.latticeModule = QuadField.scaledIdeal d (Ω₀, 1))
-    (σ : ℂ ≃+* ℂ) (x : QuadField d) :
-    ‖σ (C.twistedTranslate 1 (x * Ω₀) C.θ 0)‖ ≤ Real.exp (vacuumBoundConst d) := by
-  obtain ⟨σ', hσ'⟩ := exists_gal_norm_eq (d := d) σ
-  rw [hσ']
-  exact C.norm_gal_twistedTranslate_theta_zero_le_exp_vacuumBoundConst h₀ σ' x
-
-/-- **Torsion bound (arbitrary complex embeddings `σ : ℂ ≃+* ℂ`):**
-`‖σ (C.twistedTranslate 1 (x * Ω₀) C.θ 0)‖ ≤ exp (2 * (1 + √d))`. -/
-theorem norm_ringEquiv_twistedTranslate_theta_zero_le (C : CMLattice d) {Ω₀ : ℂˣ}
-    (h₀ : C.latticeModule = QuadField.scaledIdeal d (Ω₀, 1))
-    (σ : ℂ ≃+* ℂ) (x : QuadField d) :
-    ‖σ (C.twistedTranslate 1 (x * Ω₀) C.θ 0)‖ ≤ Real.exp (2 * (1 + √d)) :=
-  (C.norm_ringEquiv_twistedTranslate_theta_zero_le_exp_vacuumBoundConst h₀ σ x).trans
-    (Real.exp_le_exp.mpr (vacuumBoundConst_le d))
-
-/-- Ready-made product bound for `IntegralVacuum.lean`: a weighted product of conjugate normalized
-elliptic torsion values has modulus at most `exp (vacuumBoundConst d * ∑ i, e i)`. -/
-theorem norm_prod_gal_twistedTranslate_theta_zero_le {ι : Type*} (s : Finset ι)
-    (C : CMLattice d) {Ω₀ : ℂˣ} (h₀ : C.latticeModule = QuadField.scaledIdeal d (Ω₀, 1))
-    (σ : Gal(ℂ/QuadField d)) (x : ι → QuadField d) (e : ι → ℕ) :
-    ‖∏ i ∈ s, σ (C.twistedTranslate 1 (x i * Ω₀) C.θ 0) ^ e i‖ ≤
-      Real.exp ((vacuumBoundConst d : ℝ) * (∑ i ∈ s, e i : ℕ)) := by
-  rw [norm_prod]
-  calc ∏ i ∈ s, ‖σ (C.twistedTranslate 1 (x i * Ω₀) C.θ 0) ^ e i‖
-      = ∏ i ∈ s, ‖σ (C.twistedTranslate 1 (x i * Ω₀) C.θ 0)‖ ^ e i := by
-        refine Finset.prod_congr rfl fun i _ ↦ norm_pow _ _
-    _ ≤ ∏ i ∈ s, Real.exp (vacuumBoundConst d) ^ e i := by
-        gcongr with i
-        exact C.norm_gal_twistedTranslate_theta_zero_le_exp_vacuumBoundConst h₀ σ (x i)
-    _ = Real.exp (vacuumBoundConst d) ^ (∑ i ∈ s, e i) := Finset.prod_pow_eq_pow_sum s _ _
-    _ = Real.exp ((vacuumBoundConst d : ℝ) * (∑ i ∈ s, e i : ℕ)) := by
-        rw [← Real.exp_natCast_mul, mul_comm]
 
 /-- Explicit `ℕ` vacuum bound constant for a tight-frame rank-one vacuum of parameters
 `(baseFrameBound, degM'', sumFrameMult)` over `ℚ(√-d)`, directly replacing the `.choose` in
@@ -983,77 +904,6 @@ theorem frameVacuumBoundConst_le (d : ℕ) [PrimeSevenModEight d]
   nlinarith
 
 end PublicBounds
-
-/-! ## Section 5: Explicit `d`-independent `p`-adic bounds for `TorsionValues` -/
-
-section PadicExplicitBounds
-
-variable {d : ℕ} [PrimeSevenModEight d] {p : ℕ} [Fact p.Prime] [PadicPlace p]
-
-/-- Explicit `d`-independent version of `Lib.CM.Integrality.TorsionValues`'s
-`exists_norm_le_mul_naiveHeight_pow`: any finite linear combination of degree-`m` monomial sections
-`∑ x ∈ s, c x • C.monomialSection x` is bounded `p`-adically by `(sup_{x ∈ s} ‖ιₚ (c x)‖) * h ^ m`,
-independent of `d`. -/
-theorem norm_sum_smul_monomialSection_le (C : CMLattice d) {m : ℕ} {s : Finset (ℕ × ℕ × ℕ)}
-    (hs : ∀ x ∈ s, monomialDeg x = m) (c : ℕ × ℕ × ℕ → ℂ) (w : ℂ) :
-    ‖ιₚ ((∑ x ∈ s, c x • C.monomialSection x) w)‖ ≤
-      ((s.sup fun x ↦ ‖ιₚ (c x)‖₊ : NNReal) : ℝ) * C.naiveHeight w ^ m := by
-  classical
-  have h_eval : (∑ x ∈ s, c x • C.monomialSection x) w =
-      ∑ x ∈ s, c x * C.monomialSection x w := by
-    simp [Finset.sum_apply]
-  rw [h_eval, map_sum]
-  set B : ℝ := ((s.sup fun x ↦ ‖ιₚ (c x)‖₊ : NNReal) : ℝ) * C.naiveHeight w ^ m
-  have hB_nonneg : 0 ≤ B := mul_nonneg (NNReal.coe_nonneg _) (pow_pos (C.naiveHeight_pos w) m).le
-  have h_term (x : ℕ × ℕ × ℕ) (hx : x ∈ s) : ‖ιₚ (c x * C.monomialSection x w)‖ ≤ B := by
-    rw [map_mul, norm_mul]
-    have hc : ‖ιₚ (c x)‖ ≤ ((s.sup fun y ↦ ‖ιₚ (c y)‖₊ : NNReal) : ℝ) := by
-      exact_mod_cast Finset.le_sup (f := fun y ↦ ‖ιₚ (c y)‖₊) hx
-    have hm : ‖ιₚ (C.monomialSection x w)‖ ≤ C.naiveHeight w ^ m := by
-      simpa only [hs x hx] using C.norm_monomialSection_le x w
-    exact mul_le_mul hc hm (norm_nonneg _) (NNReal.coe_nonneg _)
-  -- Ultrametric triangle inequality over the finite sum `s`.
-  suffices ∀ t : Finset (ℕ × ℕ × ℕ), (∀ x ∈ t, ‖ιₚ (c x * C.monomialSection x w)‖ ≤ B) →
-      ‖∑ x ∈ t, ιₚ (c x * C.monomialSection x w)‖ ≤ B from this s h_term
-  intro t
-  induction t using Finset.induction_on with
-  | empty => intro _; simp [hB_nonneg]
-  | insert a t hat ih =>
-    intro ht
-    rw [Finset.sum_insert hat]
-    exact (IsUltrametricDist.norm_add_le_max _ _).trans
-      (max_le (ht a (Finset.mem_insert_self a t))
-        (ih fun x hx ↦ ht x (Finset.mem_insert_of_mem hx)))
-
-/-- Explicit `d`-independent version of `Lib.CM.Integrality.TorsionValues`'s
-`exists_norm_le_of_pow_mem_sections`: if `g ^ e` (`e ≠ 0`) equals a finite linear combination of
-degree-`e * m` monomial sections, then `‖ιₚ (g w)‖ ≤ max 1 (sup ‖ιₚ (c x)‖) * h ^ m`, independent
-of `d`. -/
-theorem norm_le_of_pow_eq_sum_smul_monomialSection (C : CMLattice d) {e m : ℕ} (he : e ≠ 0)
-    {g : ℂ → ℂ} {s : Finset (ℕ × ℕ × ℕ)} (hs : ∀ x ∈ s, monomialDeg x = e * m)
-    (c : ℕ × ℕ × ℕ → ℂ) (hg : g ^ e = ∑ x ∈ s, c x • C.monomialSection x) (w : ℂ) :
-    ‖ιₚ (g w)‖ ≤ max 1 ((s.sup fun x ↦ ‖ιₚ (c x)‖₊ : NNReal) : ℝ) * C.naiveHeight w ^ m := by
-  set K : ℝ := ((s.sup fun x ↦ ‖ιₚ (c x)‖₊ : NNReal) : ℝ)
-  have h_pos : 0 < C.naiveHeight (p := p) w := C.naiveHeight_pos w
-  have h_pow : ‖ιₚ (g w)‖ ^ e ≤ (max 1 K * C.naiveHeight w ^ m) ^ e := calc
-    ‖ιₚ (g w)‖ ^ e = ‖ιₚ ((g ^ e) w)‖ := by rw [Pi.pow_apply, map_pow, norm_pow]
-    _ ≤ K * C.naiveHeight w ^ (e * m) := by
-        rw [hg]
-        exact C.norm_sum_smul_monomialSection_le hs c w
-    _ ≤ max 1 K ^ e * C.naiveHeight w ^ (e * m) := by
-        gcongr
-        exact (le_max_right 1 K).trans (le_self_pow₀ (le_max_left 1 K) he)
-    _ = (max 1 K * C.naiveHeight w ^ m) ^ e := by rw [mul_pow, ← pow_mul, mul_comm e m]
-  exact (pow_le_pow_iff_left₀ (norm_nonneg _) (by positivity) he).1 h_pow
-
-/-- Explicit `d`-independent `p`-adic integrality of `C.θ` at every torsion point:
-`‖ιₚ (C.torsionValue 1 C.θ u)‖ ≤ 1`. -/
-theorem norm_torsionValue_theta_padic_le_one (C : CMLattice d) {u : ℂ} (hu : C.IsTorsion u) :
-    ‖ιₚ (C.torsionValue 1 C.θ u)‖ ≤ 1 := by
-  have h := C.hasIntegralValues_monomialSection (p := p) (1, 0, 0) u hu
-  simpa [monomialSection, monomialDeg] using h
-
-end PadicExplicitBounds
 
 end CMLattice
 

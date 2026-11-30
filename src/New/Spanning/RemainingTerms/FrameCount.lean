@@ -453,13 +453,6 @@ lemma HasCellRank.norm_sharedVectors_le_tight [S.IsAdmissible]
       181 * 𝔰.n ^ 2 := by lia
   grw [h_entry, h_coeff, ← pow_add, ← pow_add, pow_le_pow_right₀ hb h_exponent]
 
-lemma HasCellRank.norm_sharedVectors_le [S.IsAdmissible]
-    {j : Fin (𝔰.ϱ + 2)} {γ : S.G E} (h : S.HasCellRank j γ) (h_near : S.IsNear γ)
-    (v : InfinitePlace E) (a : Fin 𝔰.ϱ) (k : Fin (𝔰.ϱ + 1)) :
-    ‖Φ v (S.sharedVectors j γ a k)‖ ≤ S.b ^ (182 * 𝔰.n ^ 2) :=
-  (h.norm_sharedVectors_le_tight h_near v a k).trans
-    (pow_le_pow_right₀ S.one_le_b (by lia))
-
 lemma HasCellRank.cW_pow_mul_norm_sharedVectors_le [S.IsAdmissible]
     {j : Fin (𝔰.ϱ + 2)} {γ : S.G E} (h : S.HasCellRank j γ) (h_near : S.IsNear γ)
     (v : InfinitePlace E) (a : Fin 𝔰.ϱ) (k : Fin (𝔰.ϱ + 1)) :
@@ -569,14 +562,6 @@ lemma isStarStable_comap_Ô :
 nonzero. -/
 lemma frameModulus_ne_zero (h_minor : leadingMinor Z j ≠ 0) : S.frameModulus j Z ≠ 0 := by
   simp [frameModulus, h_minor, S.levelPrime_prime_and_ne, Nat.Prime.ne_zero]
-
-/-- If the entries of `Z` are algebraic integers, then its first `j` rows completed by rows of `1`
-have entries that are integral at every finite place. -/
-lemma isIntMatrix_paddedLeading {𝔰 : Shape} {j : Fin (𝔰.ϱ + 2)}
-    {Z : Matrix (Fin (𝔰.ϱ + 1)) (Fin (𝔰.ϱ + 1)) E}
-    (hZ : ∀ a b : Fin (𝔰.ϱ + 1), IsIntegral ℤ (Z a b)) :
-    IsIntMatrix ((Ô E).comap (algebraMap E (𝔸f E))) (paddedLeading j Z) := by
-  simp [IsIntMatrix, paddedLeading, ite_mem, hZ]
 
 /-- Let `Y` be the first `j` rows of `Z` completed by rows of `1`, and let `P = isotropicRows Z` be
 the first `ϱ` rows of `Z`. If the last column and the columns `k ≥ j` of `η` vanish, then `η Y` is

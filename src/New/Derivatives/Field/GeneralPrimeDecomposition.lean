@@ -553,11 +553,6 @@ lemma natCast_n₀_mem_differentIdeal_E₀_E :
   exact Lib.RelativeDifferent.natCast_elementDiscr_mem_differentIdeal
     (P.adjoin_primitiveElt_eq_top (fun _ ↦ rfl) (fun _ ↦ rfl) hsup)
 
-/-- Divisibility form of `natCast_n₀_mem_differentIdeal_E₀_E`: `𝔇(E / E₀) ∣ (n₀)`. -/
-lemma differentIdeal_E₀_dvd_n₀ (P : Parameters) (s : ℕ) :
-    differentIdeal (𝓞 (P.E₀ s)) (𝓞 (P.E s)) ∣ span {(P.n₀ : 𝓞 (P.E s))} :=
-  Ideal.dvd_span_singleton.2 P.natCast_n₀_mem_differentIdeal_E₀_E
-
 /-- Unconditional relative-different bound `P.n₀ ∈ 𝔇(M'' / F₀)`. -/
 lemma natCast_n₀_mem_differentIdeal_F₀_M'' (P : Parameters) :
     ((P.n₀ : ℕ) : 𝓞 P.M'') ∈ differentIdeal (𝓞 P.F₀) (𝓞 P.M'') := by
@@ -736,13 +731,6 @@ lemma map_differentIdeal_K_E₀_eq_span_derivative_cyclotomic (hz : IsPrimitiveR
   rw [P.differentIdeal_E₀_eq_span_derivative_cyclotomic hz₀, map_span, Set.image_singleton,
     ← eval_map_apply, ← derivative_map, map_cyclotomic, hz_eq]
 
-/-- For every primitive `q₁`-th root of unity `z ∈ 𝓞 E`, `Φ'_{q₁}(z)` generates the same ideal of
-`𝓞 E` as `P.relDifferentGen s` (unconditional). -/
-lemma span_eval_derivative_cyclotomic_eq (hz : IsPrimitiveRoot z (P.q₁ s)) :
-    span {(cyclotomic (P.q₁ s) (𝓞 (P.E s))).derivative.eval z} = span {P.relDifferentGen s} := by
-  rw [← P.map_differentIdeal_K_E₀_eq_span_derivative_cyclotomic hz,
-    P.map_differentIdeal_K_E₀_eq_span_derivative_cyclotomic isPrimitiveRoot_zetaInt]
-
 /-- Unconditional tower factorization of `𝔇(E/K)`. -/
 lemma differentIdeal_K_E_eq_span_relDifferentGen_mul :
     differentIdeal (𝓞 P.K) (𝓞 (P.E s)) =
@@ -759,12 +747,6 @@ lemma differentIdeal_K_E_eq_span_relDifferentGen_mul :
     Module.Finite.of_restrictScalars_finite ℤ (𝓞 (P.E₀ s)) (𝓞 (P.E s))
   rw [differentIdeal_eq_differentIdeal_mul_differentIdeal (𝓞 P.K) (𝓞 (P.E₀ s)) (𝓞 (P.E s)),
     P.map_differentIdeal_K_E₀_eq_span_derivative_cyclotomic isPrimitiveRoot_zetaInt, mul_comm]
-
-/-- `𝔇(E/K) ≤ span {P.relDifferentGen s}` unconditionally. -/
-lemma differentIdeal_K_E_le_span_relDifferentGen :
-    differentIdeal (𝓞 P.K) (𝓞 (P.E s)) ≤ span {P.relDifferentGen s} := by
-  rw [differentIdeal_K_E_eq_span_relDifferentGen_mul]
-  exact Ideal.mul_le_left
 
 /-- `n₀ · Φ'_{q₁}(ζ) ∈ 𝔇(E/K)` unconditionally. -/
 lemma n₀_mul_relDifferentGen_mem_differentIdeal_K_E :
@@ -949,10 +931,6 @@ def deltaE₀ (P : Parameters) (s : ℕ) : 𝓞 (P.E s) :=
 lemma deltaE₀_def : P.deltaE₀ s = P.differentGenPhase s * (P.relDifferentGen s * P.sqrtNegDInE s) :=
   rfl
 
-lemma star_deltaE₀ : star (P.deltaE₀ s) = -P.deltaE₀ s := by
-  rw [deltaE₀_def, ← mul_assoc, star_mul', star_differentGenPhase_mul_relDifferentGen,
-    star_sqrtNegDInE, mul_neg]
-
 lemma deltaE₀_ne_zero (P : Parameters) (s : ℕ) : P.deltaE₀ s ≠ 0 := by
   rw [deltaE₀_def]
   have hsq : P.sqrtNegDInE s ≠ 0 := by
@@ -1008,9 +986,6 @@ def imagDeltaE (P : Parameters) (s : ℕ) : 𝓞 (P.E s) :=
 
 lemma imagDeltaE_def : P.imagDeltaE s = (P.n₀ : 𝓞 (P.E s)) * P.deltaE₀ s := rfl
 
-lemma star_imagDeltaE : star (P.imagDeltaE s) = -P.imagDeltaE s := by
-  rw [imagDeltaE_def, star_mul', star_natCast, star_deltaE₀, mul_neg]
-
 lemma deltaE_ne_zero (P : Parameters) (s : ℕ) : P.imagDeltaE s ≠ 0 :=
   mul_ne_zero (Nat.cast_ne_zero.2 (NeZero.ne P.n₀)) (P.deltaE₀_ne_zero s)
 
@@ -1027,23 +1002,6 @@ lemma infinitePlace_apply_imagDeltaE (v : P.Φ s) :
   have h_nat : v (P.n₀ : P.E s) = (P.n₀ : ℝ) := by
     rw [← v.norm_embedding_eq, map_natCast, Complex.norm_natCast]
   rw [h_nat]
-
-/-- Excess-ideal factorization: `span {P.imagDeltaE s} = 𝔇(E/ℚ) * K` with `n₀ ∈ K`
-(directly supplies `FillingData.uFin_dvd_cW` with `cW = P.n₀`). -/
-lemma exists_excessIdeal (P : Parameters) (s : ℕ) :
-    ∃ K : Ideal (𝓞 (P.E s)),
-      span {P.imagDeltaE s} = differentIdeal ℤ (𝓞 (P.E s)) * K ∧
-      (P.n₀ : 𝓞 (P.E s)) ∈ K := by
-  obtain ⟨K, hK⟩ := P.differentIdeal_E₀_dvd_n₀ s
-  refine ⟨K, ?_, ?_⟩
-  · calc span {P.imagDeltaE s}
-        = span {(P.n₀ : 𝓞 (P.E s))} * span {P.deltaE₀ s} := by
-            rw [imagDeltaE_def, span_singleton_mul_span_singleton]
-      _ = (differentIdeal (𝓞 (P.E₀ s)) (𝓞 (P.E s)) * K) * span {P.deltaE₀ s} := by rw [← hK]
-      _ = (differentIdeal (𝓞 (P.E₀ s)) (𝓞 (P.E s)) * span {P.deltaE₀ s}) * K := by ring
-      _ = differentIdeal ℤ (𝓞 (P.E s)) * K := by rw [← differentIdeal_Z_E_eq_span_deltaE₀_mul]
-  · have hle : span {(P.n₀ : 𝓞 (P.E s))} ≤ K := hK ▸ Ideal.mul_le_right
-    exact hle (mem_span_singleton_self _)
 
 /-- Unconditional lower root-discriminant bound: `∏ v, |δ_{E₀}|_v ≤ rd_E ^ f`. -/
 lemma prod_deltaE₀_le_rootDiscr_pow :
@@ -1084,19 +1042,6 @@ lemma rootDiscr_pow_le_prod_deltaE :
 /-- The purely imaginary element `δ = n₀ · δ_{E₀}` of the different of `E`. -/
 def deltaE (P : Parameters) (s : ℕ) : 𝓞 (P.E s) := P.imagDeltaE s
 
-lemma deltaE_def : P.deltaE s =
-    (P.n₀ : 𝓞 (P.E s)) * (P.differentGenPhase s * (P.relDifferentGen s * P.sqrtNegDInE s)) :=
-  rfl
-
-lemma star_deltaE : star (P.deltaE s) = -P.deltaE s := P.star_imagDeltaE
-
-lemma deltaE_mem_differentIdeal : P.deltaE s ∈ differentIdeal ℤ (𝓞 (P.E s)) :=
-  P.imagDeltaE_mem_differentIdeal s
-
-lemma infinitePlace_apply_deltaE (v : P.Φ s) :
-    v (P.deltaE s).val = P.n₀ * (v (P.relDifferentGen s).val * √P.d) := by
-  rw [deltaE, infinitePlace_apply_imagDeltaE, infinitePlace_apply_deltaE₀]
-
 end Different
 
 /-!
@@ -1123,17 +1068,6 @@ lemma chiK_eq_one_of_modEq_one (hp_modEq : p ≡ 1 [MOD P.q₁ s * P.d]) : chiK 
 
 variable [hp : Fact p.Prime] {w : FinPlace (P.E s)}
 
-lemma isCoprime_q₀_of_not_dvd (hp_not_dvd : ¬p ∣ P.q₁ s) : IsCoprime (p : ℤ) P.q₀ :=
-  Nat.isCoprime_iff_coprime.2 <| hp.out.coprime_iff_not_dvd.2 fun h_dvd ↦
-    hp_not_dvd (h_dvd.mul_right (towerDeg s))
-
-lemma chiK_pow_eq_one_or_neg_one (hp_not_dvd : ¬p ∣ P.d) (n : ℕ) :
-    chiK P.d p ^ n = 1 ∨ chiK P.d p ^ n = -1 := by
-  rcases chiK_cases P.d p with ⟨h_eq, -⟩ | ⟨-, h_chi | h_chi⟩
-  · exact absurd h_eq.dvd hp_not_dvd
-  · simp [h_chi]
-  · simpa [h_chi] using neg_one_pow_eq_or ℤ n
-
 /-- Let `p ∤ q₁ d` be prime and `w` a place above `p`. Then `p` does not lie in `w ^ 2`. -/
 lemma natCast_notMem_sq (hp_mem : (p : 𝓞 (P.E s)) ∈ w.asIdeal) (hp_not_dvd : ¬p ∣ P.q₁ s * P.d) :
     (p : 𝓞 (P.E s)) ∉ w.asIdeal ^ 2 := by
@@ -1158,128 +1092,6 @@ lemma intValuation_natCast_eq_exp_neg_one (hp_mem : (p : 𝓞 (P.E s)) ∈ w.asI
   simp [intValuation_eq_exp_neg_multiplicity, ne, mult]
 
 /-! ### Unramifiedness and splitting of `E / E⁺` -/
-
-/-- `E / E⁺` is unramified at every finite place of `E⁺`. -/
-lemma isUnramifiedIn_E_maximalReal (P : Parameters) (s : ℕ)
-    (v : HeightOneSpectrum (𝓞 (maximalRealSubfield (P.E s)))) :
-    Algebra.IsUnramifiedIn (𝓞 (P.E s)) v.asIdeal :=
-  Lib.BrumerStark.isUnramifiedIn_of_hasPrimitiveRoot5040 (P.E s) v
-
-/-- Every finite place `w` of `E` above a prime `p ∣ q₀`
-splits in `E / E⁺` (`star w ≠ w`). -/
-lemma star_ne_self_of_dvd_q₀ (hp_dvd : p ∣ P.q₀) (hp_mem : (p : 𝓞 (P.E s)) ∈ w.asIdeal) :
-    star w ≠ w := by
-  have hp_div4 : p ∣ (P.d + 1) / 4 :=
-    P.dvd_d_add_one_div_four_of_dvd_q₁ hp.out (hp_dvd.mul_right (towerDeg s))
-  have hsum : P.betaKInE s + star (P.betaKInE s) = 1 := by
-    rw [star_betaKInE]; ring
-  have hprod : P.betaKInE s * star (P.betaKInE s) ∈ w.asIdeal := by
-    rw [star_betaKInE, betaKInE_mul_one_sub]
-    obtain ⟨m, hm⟩ := hp_div4
-    rw [hm, Nat.cast_mul]
-    exact w.asIdeal.mul_mem_right _ hp_mem
-  obtain ⟨z, hz, hz'⟩ := Lib.RelativeDifferent.exists_mem_star_notMem hsum hprod
-  intro hstar
-  have hz_star : z ∈ (star w).asIdeal := hstar.symm ▸ hz
-  exact hz' (mem_star_place.1 hz_star)
-
-/-- Every finite place `w` of `E` above `d` splits in
-`E / E⁺` (`star w ≠ w`). -/
-lemma star_ne_self_of_dvd_d (P : Parameters) (s : ℕ) {w : FinPlace (P.E s)}
-    (hd_mem : (P.d : 𝓞 (P.E s)) ∈ w.asIdeal) : star w ≠ w := by
-  classical
-  let ζ₀ : 𝓞 (P.E s) := P.zetaInt s ^ towerDeg s
-  have hζ₀ : IsPrimitiveRoot ζ₀ P.q₀ :=
-    isPrimitiveRoot_zetaInt.pow (NeZero.pos _) (mul_comm P.q₀ (towerDeg s))
-  have hζ₀_mul_star : ζ₀ * star ζ₀ = 1 := by
-    rw [mul_comm, star_pow]
-    exact star_zetaInt_pow_mul_zetaInt_pow_eq_one (towerDeg s)
-  have h_dvd_q₀ : ∀ k : ℕ, 0 < k → k < P.q₀ → 1 - ζ₀ ^ k ∣ (P.q₀ : 𝓞 (P.E s)) := by
-    intro k hk0 hklt
-    have hpoly : (X ^ P.q₀ - 1 : (𝓞 (P.E s))[X]) =
-        ∏ j ∈ Finset.range P.q₀, (X - C (ζ₀ ^ j)) := by
-      apply Polynomial.map_injective (algebraMap (𝓞 (P.E s)) (P.E s)) RingOfIntegers.coe_injective
-      rw [Polynomial.map_sub, Polynomial.map_pow, Polynomial.map_X, Polynomial.map_one,
-        Polynomial.map_prod]
-      have hmap : ∀ j ∈ Finset.range P.q₀,
-          (X - C (ζ₀ ^ j)).map (algebraMap (𝓞 (P.E s)) (P.E s)) =
-            X - C ((ζ₀ : P.E s) ^ j) := fun j _ ↦ by
-        simp [Polynomial.map_sub, Polynomial.map_X, Polynomial.map_C]
-      rw [Finset.prod_congr rfl hmap]
-      have hζ₀_E : IsPrimitiveRoot (ζ₀ : P.E s) P.q₀ :=
-        hζ₀.map_of_injective RingOfIntegers.coe_injective
-      have hmon_lhs : (X ^ P.q₀ - 1 : (P.E s)[X]).Monic :=
-        Polynomial.monic_X_pow_sub_C 1 (NeZero.ne P.q₀)
-      have hmon_rhs : (∏ j ∈ Finset.range P.q₀, (X - C ((ζ₀ : P.E s) ^ j))).Monic :=
-        Polynomial.monic_prod_of_monic _ _ fun _ _ ↦ Polynomial.monic_X_sub_C _
-      have hdvd : (∏ j ∈ Finset.range P.q₀, (X - C ((ζ₀ : P.E s) ^ j))) ∣
-          (X ^ P.q₀ - 1 : (P.E s)[X]) := by
-        refine Finset.prod_dvd_of_coprime ?_ fun j _ ↦ ?_
-        · intro a ha b hb hab
-          refine Polynomial.isCoprime_X_sub_C_of_isUnit_sub (IsUnit.mk0 _ (sub_ne_zero.2 fun h ↦ ?_))
-          exact hab (hζ₀_E.injOn_pow (Finset.mem_coe.2 ha) (Finset.mem_coe.2 hb) h)
-        · rw [Polynomial.dvd_iff_isRoot, Polynomial.IsRoot, Polynomial.eval_sub,
-            Polynomial.eval_pow, Polynomial.eval_X, Polynomial.eval_one, ← pow_mul, mul_comm,
-            pow_mul, hζ₀_E.pow_eq_one, one_pow, sub_self]
-      have hdeg_lhs : (X ^ P.q₀ - 1 : (P.E s)[X]).natDegree = P.q₀ := by
-        simpa using Polynomial.natDegree_X_pow_sub_C (n := P.q₀) (a := (1 : P.E s))
-      have hdeg_rhs : (∏ j ∈ Finset.range P.q₀, (X - C ((ζ₀ : P.E s) ^ j))).natDegree = P.q₀ := by
-        rw [Polynomial.natDegree_prod_of_monic _ _ fun _ _ ↦ Polynomial.monic_X_sub_C _]
-        simp_rw [Polynomial.natDegree_X_sub_C]
-        simp
-      exact Polynomial.eq_of_monic_of_dvd_of_natDegree_le hmon_rhs hmon_lhs hdvd
-        (by rw [hdeg_lhs, hdeg_rhs])
-    have hfac : (X ^ P.q₀ - 1 : (𝓞 (P.E s))[X]) =
-        (X - 1) * ∏ j ∈ (Finset.range P.q₀).erase 0, (X - C (ζ₀ ^ j)) := by
-      rw [hpoly, ← Finset.mul_prod_erase (Finset.range P.q₀) _
-        (Finset.mem_range.2 (NeZero.pos P.q₀)), pow_zero, map_one]
-    have hq₀_eq : (P.q₀ : 𝓞 (P.E s)) = ∏ j ∈ (Finset.range P.q₀).erase 0, (1 - ζ₀ ^ j) := by
-      have hderiv := congrArg (fun f : (𝓞 (P.E s))[X] ↦ f.derivative.eval 1) hfac
-      simpa [derivative_mul, derivative_pow, eval_prod] using hderiv
-    rw [hq₀_eq]
-    exact Finset.dvd_prod_of_mem _ (Finset.mem_erase.2 ⟨hk0.ne', Finset.mem_range.2 hklt⟩)
-  intro hstar
-  have : Fact P.d.Prime := ⟨P.d_prime⟩
-  have : CharP (𝓞 (P.E s) ⧸ w.asIdeal) P.d := w.charP_quotient hd_mem
-  have : Finite (𝓞 (P.E s) ⧸ w.asIdeal) := Ideal.finiteQuotientOfFreeOfNeBot w.asIdeal w.ne_bot
-  have : Module.Finite (ZMod P.d) (𝓞 (P.E s) ⧸ w.asIdeal) := Module.Finite.of_finite
-  let π : 𝓞 (P.E s) →+* 𝓞 (P.E s) ⧸ w.asIdeal := Ideal.Quotient.mk w.asIdeal
-  let f : (𝓞 (P.E s) ⧸ w.asIdeal) →+* (𝓞 (P.E s) ⧸ w.asIdeal) :=
-    Ideal.Quotient.lift w.asIdeal (π.comp (starRingEnd (𝓞 (P.E s)))) fun a ha ↦
-      Ideal.Quotient.eq_zero_iff_mem.2 (mem_star_place.1 (hstar.symm ▸ ha))
-  let x : 𝓞 (P.E s) ⧸ w.asIdeal := π ζ₀
-  let y : 𝓞 (P.E s) ⧸ w.asIdeal := π (star ζ₀)
-  have hx_int : IsIntegral (ZMod P.d) x := Algebra.IsIntegral.isIntegral x
-  have hirr : Irreducible (minpoly (ZMod P.d) x) := minpoly.irreducible hx_int
-  have hcomp : f.comp (algebraMap (ZMod P.d) (𝓞 (P.E s) ⧸ w.asIdeal)) =
-      algebraMap (ZMod P.d) (𝓞 (P.E s) ⧸ w.asIdeal) := Subsingleton.elim _ _
-  let fA : (𝓞 (P.E s) ⧸ w.asIdeal) →ₐ[ZMod P.d] (𝓞 (P.E s) ⧸ w.asIdeal) :=
-    { f with commutes' := fun r ↦ RingHom.congr_fun hcomp r }
-  have hy_root : aeval y (minpoly (ZMod P.d) x) = 0 := by
-    have hfx : fA x = y := rfl
-    rw [← hfx, aeval_algHom_apply, minpoly.aeval, map_zero]
-  obtain ⟨i, -, hi⟩ := exists_pow_card_pow_eq_of_root hirr (minpoly.aeval (ZMod P.d) x) hy_root
-  rw [Nat.card_zmod] at hi
-  have hpow_one : π (ζ₀ ^ (P.d ^ i + 1)) = 1 := by
-    rw [pow_succ, map_mul, map_pow, hi, ← map_mul, mul_comm, hζ₀_mul_star, map_one]
-  have hmem_w : 1 - ζ₀ ^ (P.d ^ i + 1) ∈ w.asIdeal := by
-    rw [← Ideal.Quotient.eq_zero_iff_mem, map_sub, map_one, hpow_one, sub_self]
-  let r : ℕ := (P.d ^ i + 1) % P.q₀
-  have hpow_mod : ζ₀ ^ (P.d ^ i + 1) = ζ₀ ^ r := by
-    conv_lhs => rw [← Nat.div_add_mod (P.d ^ i + 1) P.q₀]
-    rw [pow_add, pow_mul, hζ₀.pow_eq_one, one_pow, one_mul]
-  have hr_zero : r = 0 := by
-    by_contra hr_ne
-    have hq₀_mem : (P.q₀ : 𝓞 (P.E s)) ∈ w.asIdeal :=
-      mem_of_dvd w.asIdeal (h_dvd_q₀ r (Nat.pos_of_ne_zero hr_ne) (Nat.mod_lt _ (NeZero.pos P.q₀)))
-        (hpow_mod ▸ hmem_w)
-    have hd_dvd_q₀ : P.d ∣ P.q₀ := (w.natCast_mem_iff_dvd hd_mem).1 hq₀_mem
-    have hcop : P.q₀.Coprime P.d := (P.coprime_q₁_d s).of_dvd_left (P.q₀.dvd_mul_right (towerDeg s))
-    exact P.d_prime.one_lt.ne' (Nat.Coprime.eq_one_of_dvd hcop.symm hd_dvd_q₀)
-  have hdvd : P.q₀ ∣ P.d ^ i + 1 := Nat.dvd_of_mod_eq_zero hr_zero
-  have hcast : ((P.d ^ i + 1 : ℕ) : ZMod P.q₀) = 0 := (ZMod.natCast_eq_zero_iff _ _).2 hdvd
-  push_cast at hcast
-  exact P.d_pow_ne_neg_one i (eq_neg_of_add_eq_zero_left hcast)
 
 @[local simp]
 lemma not_dvd_q₁_mul_d_of_inert (h_inert : chiK P.d p = -1) : ¬p ∣ P.q₁ s * P.d := by
@@ -1703,51 +1515,6 @@ lemma inertia_N_gal_eq_bot (hp_not_dvd : ¬p ∣ P.q₁ s) {𝔓 : Ideal (𝓞 (
   have hx : x.1 ∈ Fix := (hN_gal_eq ▸ sup_le hM_fix hF₁_fix) x.2
   exact congrArg Subtype.val hx.2
 
-/-- Linear disjointness: `K ∩ N_gal = ⊥`. -/
-lemma K_inf_N_gal_eq_bot : P.K ⊓ P.N_gal s = ⊥ := by
-  have hq₀_half : cycloField_ℂ (P.q₀ / 2) ≤ P.F₁ s := by
-    have : NeZero (P.q₀ / 2) := ⟨by
-      have h16 : 16 ≤ P.q₀ :=
-        Nat.le_of_dvd (NeZero.pos _) ((by norm_num : 16 ∣ 18480).trans P.dvd_q₀)
-      omega⟩
-    exact (cycloField_ℂ_le_of_dvd (Nat.div_dvd_of_dvd P.two_dvd_q₀)).trans (P.F₀_le_F₁ s)
-  have hN_gal_le : P.N_gal s ≤ P.M_gal ⊔ P.F₁ s := by
-    have hM'_N : P.M' ≤ P.N_field s := le_sup_left
-    have hF₁_N : P.F₁ s ≤ P.N_field s := le_sup_right
-    have hMgal_sup : P.M_gal ≤ P.M_gal ⊔ P.F₁ s := le_sup_left
-    have hF₁_sup : P.F₁ s ≤ P.M_gal ⊔ P.F₁ s := le_sup_right
-    rw [N_gal, _root_.normalClosure_def, iSup_le_iff]
-    intro τ
-    have hM : ∀ a : P.M', τ ⟨a.1, hM'_N a.2⟩ ∈ P.M_gal := fun a ↦ by
-      rw [M_gal, _root_.normalClosure_def]
-      exact (le_iSup (fun ρ : P.M' →ₐ[ℚ] ℂ ↦ ρ.fieldRange)
-        (τ.comp (IntermediateField.inclusion hM'_N)) : _) ⟨a, rfl⟩
-    have hF : τ ⟨zetaℂ (P.q₁ s), hF₁_N (zetaℂ_mem_cycloField_ℂ _)⟩ ∈ P.F₁ s := by
-      have hprim : IsPrimitiveRoot (τ ⟨zetaℂ (P.q₁ s), hF₁_N (zetaℂ_mem_cycloField_ℂ _)⟩) (P.q₁ s) :=
-        ((isPrimitiveRoot_zetaℂ_in (P.q₁ s)).map_of_injective
-          (IntermediateField.inclusion hF₁_N).injective).map_of_injective τ.injective
-      obtain ⟨k, -, hk⟩ := (isPrimitiveRoot_zetaℂ (P.q₁ s)).eq_pow_of_pow_eq_one hprim.pow_eq_one
-      rw [← hk]
-      exact pow_mem (zetaℂ_mem_cycloField_ℂ (P.q₁ s)) k
-    let S : IntermediateField ℚ ℂ := ((P.M_gal ⊔ P.F₁ s).comap τ).map (P.N_field s).val
-    have hM_S : P.M' ≤ S := fun a ha ↦ ⟨⟨a, hM'_N ha⟩, hMgal_sup (hM ⟨a, ha⟩), rfl⟩
-    have hF_S : P.F₁ s ≤ S := by
-      rw [F₁, ParametersCore.F₁, cycloField_ℂ, IntermediateField.adjoin_le_iff]
-      rintro _ rfl
-      exact ⟨⟨zetaℂ (P.q₁ s), hF₁_N (zetaℂ_mem_cycloField_ℂ _)⟩, hF₁_sup hF, rfl⟩
-    rintro _ ⟨x, rfl⟩
-    obtain ⟨y, hy, hyx⟩ := (sup_le hM_S hF_S) x.2
-    exact Subtype.ext hyx ▸ hy
-  have : FiniteDimensional ℚ ↥(P.K ⊓ P.N_gal s) :=
-    FiniteDimensional.of_injective (IntermediateField.inclusion inf_le_left).toLinearMap
-      (IntermediateField.inclusion inf_le_left).injective
-  have : IsAbelianGalois ℚ ↥(P.K ⊓ P.N_gal s) :=
-    IsAbelianGalois.of_algHom (IntermediateField.inclusion inf_le_left)
-  have hleF₁ : P.K ⊓ P.N_gal s ≤ P.F₁ s :=
-    abelianSubfield_sup_le (fun K₀ hfin hab hle ↦
-      (P.abelianSubfield_le_cyclo K₀ hfin hab hle).trans hq₀_half) (inf_le_right.trans hN_gal_le)
-  exact le_antisymm ((le_inf inf_le_left hleF₁).trans (P.K_inf_F₁_eq_bot s).le) bot_le
-
 lemma E_gal_eq_K_sup_N_gal : P.E_gal s = P.K ⊔ P.N_gal s := by
   have hK_E : P.K ≤ P.E_field s := le_sup_left
   have hN_E : P.N_field s ≤ P.E_field s := le_sup_right
@@ -2083,11 +1850,6 @@ lemma norm_frobN_pow_sub_pow_le [PadicPlace p] (hp_ndvd : ¬p ∣ P.q₁ s) (e :
 
 /-! ### The `ι`-dependent permutations `F_M`, `cFM`, `cF`, and `partner` -/
 
-/-- The `ι`-dependent Frobenius permutation `F_ι` on `Hom(M'', ℂ)`. -/
-def F_M (P : Parameters) (s p : ℕ) [Fact p.Prime] [PadicPlace p] :
-    Equiv.Perm (P.M'' →ₐ[ℚ] ℂ) :=
-  P.actGalM'' s (P.frobN s p)
-
 /-- The `ι`-dependent permutation `c ∘ F_ι` on `Hom(M'', ℂ)`. -/
 def cFM (P : Parameters) (s p : ℕ) [Fact p.Prime] [PadicPlace p] :
     Equiv.Perm (P.M'' →ₐ[ℚ] ℂ) :=
@@ -2106,11 +1868,6 @@ def partner (P : Parameters) (s p e : ℕ) [Fact p.Prime] [PadicPlace p] :
 lemma resM''_cF [PadicPlace p] (τ : P.Φ s) :
     P.resM'' s (P.cF s p τ) = P.cFM s p (P.resM'' s τ) :=
   P.resM''_actGalN (P.conjN_gal s * P.frobN s p) τ
-
-lemma resM''_partner [PadicPlace p] (e : ℕ) (τ : P.Φ s) :
-    P.resM'' s (P.partner s p e τ) = P.conjM'' ((P.F_M s p ^ e) (P.resM'' s τ)) := by
-  rw [partner, P.resM''_actGalN, map_mul, map_pow, Equiv.Perm.mul_apply, P.actGalM''_conjN_gal]
-  rfl
 
 lemma conjM''_cFM [PadicPlace p] (ν : P.M'' →ₐ[ℚ] ℂ) :
     P.conjM'' (P.cFM s p ν) = P.cFM s p (P.conjM'' ν) := by
@@ -3179,14 +2936,6 @@ lemma frobNOfEmb_mem_stabilizer (hp_ndvd : ¬p ∣ P.q₁ s)
   exact (exists_unique_frob_of_inertia_eq_bot (natCast_mem_placeOfEmb j.toRingHom)
     (P.inertia_N_gal_eq_bot hp_ndvd (natCast_mem_placeOfEmb j.toRingHom))).choose_spec.1.1
 
-lemma frobNOfEmb_sub_pow_mem (hp_ndvd : ¬p ∣ P.q₁ s)
-    (j : P.N_gal s →ₐ[ℚ] PadicAlgCl p) (x : 𝓞 (P.N_gal s)) :
-    P.frobNOfEmb s p j • x - x ^ p ∈ (placeOfEmb j.toRingHom).asIdeal := by
-  classical
-  simp only [frobNOfEmb, dite_eq_left hp_ndvd]
-  exact (exists_unique_frob_of_inertia_eq_bot (natCast_mem_placeOfEmb j.toRingHom)
-    (P.inertia_N_gal_eq_bot hp_ndvd (natCast_mem_placeOfEmb j.toRingHom))).choose_spec.1.2.1 x
-
 lemma frobNOfEmb_gen_stabilizer (hp_ndvd : ¬p ∣ P.q₁ s)
     (j : P.N_gal s →ₐ[ℚ] PadicAlgCl p) {τ : Gal(P.N_gal s / ℚ)}
     (hτ : τ ∈ MulAction.stabilizer Gal(P.N_gal s / ℚ) (placeOfEmb j.toRingHom).asIdeal) :
@@ -3219,38 +2968,10 @@ def F_M_ofEmb (P : Parameters) (s p : ℕ) [Fact p.Prime]
     (j : P.N_gal s →ₐ[ℚ] PadicAlgCl p) : Equiv.Perm (P.M'' →ₐ[ℚ] ℂ) :=
   P.actGalM'' s (P.frobNOfEmb s p j)
 
-/-- The explicit-embedding permutation `c ∘ F_j` on `Hom(M'', ℂ)`. -/
-def cFM_ofEmb (P : Parameters) (s p : ℕ) [Fact p.Prime]
-    (j : P.N_gal s →ₐ[ℚ] PadicAlgCl p) : Equiv.Perm (P.M'' →ₐ[ℚ] ℂ) :=
-  P.actGalM'' s (P.conjN_gal s * P.frobNOfEmb s p j)
-
-/-- The explicit-embedding permutation `c ∘ F_j` on `P.Φ s`. -/
-def cF_ofEmb (P : Parameters) (s p : ℕ) [Fact p.Prime]
-    (j : P.N_gal s →ₐ[ℚ] PadicAlgCl p) : Equiv.Perm (P.Φ s) :=
-  P.actGalN s (P.conjN_gal s * P.frobNOfEmb s p j)
-
 /-- The explicit-embedding partner permutation `τ ↦ c ∘ F_j ^ e (τ)` on `P.Φ s`. -/
 def partnerOfEmb (P : Parameters) (s p e : ℕ) [Fact p.Prime]
     (j : P.N_gal s →ₐ[ℚ] PadicAlgCl p) : Equiv.Perm (P.Φ s) :=
   P.actGalN s (P.conjN_gal s * P.frobNOfEmb s p j ^ e)
-
-lemma F_M_eq_F_M_ofEmb (ι : ℂ ≃+* PadicAlgCl p) :
-    let _ : PadicPlace p := ⟨complexToCp ι⟩
-    P.F_M s p = P.F_M_ofEmb s p (restrictTo (P.N_gal s) ι) := by
-  let _ : PadicPlace p := ⟨complexToCp ι⟩
-  simp only [F_M, F_M_ofEmb, P.frobN_eq_frobNOfEmb ι]
-
-lemma cFM_eq_cFM_ofEmb (ι : ℂ ≃+* PadicAlgCl p) :
-    let _ : PadicPlace p := ⟨complexToCp ι⟩
-    P.cFM s p = P.cFM_ofEmb s p (restrictTo (P.N_gal s) ι) := by
-  let _ : PadicPlace p := ⟨complexToCp ι⟩
-  simp only [cFM, cFM_ofEmb, P.frobN_eq_frobNOfEmb ι]
-
-lemma cF_eq_cF_ofEmb (ι : ℂ ≃+* PadicAlgCl p) :
-    let _ : PadicPlace p := ⟨complexToCp ι⟩
-    P.cF s p = P.cF_ofEmb s p (restrictTo (P.N_gal s) ι) := by
-  let _ : PadicPlace p := ⟨complexToCp ι⟩
-  simp only [cF, cF_ofEmb, P.frobN_eq_frobNOfEmb ι]
 
 lemma partner_eq_partnerOfEmb (e : ℕ) (ι : ℂ ≃+* PadicAlgCl p) :
     let _ : PadicPlace p := ⟨complexToCp ι⟩

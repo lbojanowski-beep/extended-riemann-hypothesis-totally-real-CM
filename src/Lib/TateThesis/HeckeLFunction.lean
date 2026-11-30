@@ -381,10 +381,6 @@ theorem abscissaOfAbsConv_LCoeff_le : LSeries.abscissaOfAbsConv χ.LCoeff ≤ 1 
   LSeries.abscissaOfAbsConv_le_of_forall_lt_LSeriesSummable fun y hy ↦
     χ.LSeriesSummable_LCoeff (by simpa using hy)
 
-theorem differentiableOn_LFunction : DifferentiableOn ℂ χ.LFunction {s | 1 < s.re} :=
-  (LSeries_differentiableOn χ.LCoeff).mono fun s hs ↦
-    χ.abscissaOfAbsConv_LCoeff_le.trans_lt (by exact_mod_cast hs)
-
 theorem LFunction_hasProd_all {s : ℂ} (hs : 1 < s.re) :
     HasProd (fun v : HeightOneSpectrum (𝓞 K) ↦
       (1 - χ.coeff v.asIdeal * (absNorm v.asIdeal : ℂ) ^ (-s))⁻¹) (χ.LFunction s) := by

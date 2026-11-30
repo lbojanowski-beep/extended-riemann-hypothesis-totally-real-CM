@@ -183,7 +183,7 @@ lemma isAdmissibleEval_doubleLiftEvalY (i : ℕ) (hi : i ≤ D.ϱ) :
   have h_scale : (flipScale D.E : 𝔸f D.E) * D.latticeScale (2 * i) =
       star (normNegOne (E := D.E) : 𝔸f D.E) * D.chosenRatio * D.latticeScale (2 * i + 2) := by
     rw [D.latticeScale_two_mul hi, Submonoid.coe_mul, ← mul_assoc, D.flipScale_mul_divStar_ideleA]
-  have hP_w1 : _root_.New.Tower.IsSplitLevel D.piNPlaces D.N :=
+  have hP_w1 : _root_.New.IsSplitLevel D.piNPlaces D.N :=
     ⟨D.isSplitLevel_piNPlaces.star_notMem, D.isSplitLevel_piNPlaces.q_eq,
       D.isSplitLevel_piNPlaces.v_natCast, D.isSplitLevel_piNPlaces.natCast_mem_iff⟩
   unfold doubleLiftEvalY
@@ -573,9 +573,7 @@ lemma exists_isAdmissibleCombination_gluedVacuum :
       C i • glued i t = c i • D.gluedDoubleLiftDatum (D.translateDatum t) i := by
     have h_const : c i * (κ (2 * i) * κ (2 * i + 1)) = C i := div_mul_cancel₀ _ (by simp [κ])
     simp only [glued, gluedTranslate, gluedDoubleLiftDatum, h_datum, smul_tmul_smul, map_smul,
-      smul_smul, h_const, _root_.New.Tower.Seesaw.doubleLiftGluing,
-      _root_.New.General.Seesaw.doubleLiftGluing]
-    rfl
+      smul_smul, h_const, _root_.New.General.Seesaw.doubleLiftGluing]
   have h_pure (t : D.Translations) : pure (fun i ↦ C i • glued i t) (D.ϱ + 1) =
       (∏ i ∈ range (D.ϱ + 1), c i) • D.gluedVacuum t :=
     pure_smul _ c _ fun i _ ↦ h_factor t i

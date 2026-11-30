@@ -79,8 +79,4 @@ theorem existsUnique_complexUnits_circle (χ : ℂˣ →ₜ* Circle) :
     div_self hne, one_zpow, one_mul] at h
   rw [← h, Circle.norm_coe]
 
-theorem existsUnique_addChar_real_units (χ : AddChar ℝ ℂˣ) (hχ : Continuous χ) :
-    ∃! s : ℂ, ∀ t : ℝ, (χ t : ℂ) = Complex.exp (s * t) :=
-  existsUnique_exp_of_continuous χ hχ χ.map_add_eq_mul
-
 end GroundTheory.Global

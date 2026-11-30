@@ -5,8 +5,6 @@ public import Lib.BrumerStark.DeligneRibetPrime
 public import Lib.BrumerStark.DetectingPoints
 import Lib.ClassField.Global.ArtinMap
 import Lib.ClassField.Global.ArtinReciprocity
-import Mathlib.NumberTheory.Padics.PadicIntegers
-import TauCeti.RingTheory.DedekindDomain.Factorization
 
 /-!
 # Dyadic (`ℓ = 2`) Length Bound for `shaOdd` via the Brumer–Stark Conjecture over `ℤ`
@@ -30,9 +28,8 @@ and every `[New.PadicIntegerRing O 2]`.
 
 noncomputable section
 
-open Complex NumberField IsDedekindDomain IsDedekindDomain.HeightOneSpectrum
-  New New.Selmer New.OddPart New.QZ Lib.BrumerStark Lib.Iwasawa
-open scoped NumberField MonoidAlgebra BigOperators Pointwise nonZeroDivisors
+open NumberField IsDedekindDomain New New.Selmer New.QZ Lib.Iwasawa
+open scoped Pointwise nonZeroDivisors
 
 namespace Lib.BrumerStark
 

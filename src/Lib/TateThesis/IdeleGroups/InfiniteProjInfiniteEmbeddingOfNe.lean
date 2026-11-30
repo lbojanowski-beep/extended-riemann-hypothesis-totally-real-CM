@@ -60,14 +60,10 @@ def mk : IdeleGroup K →* IdeleClassGroup K := QuotientGroup.mk' _
 
 theorem continuous_mk : Continuous (mk K) := QuotientGroup.continuous_mk
 
-theorem isOpenMap_mk : IsOpenMap (mk K) := QuotientGroup.isOpenMap_coe
-
 theorem mk_surjective : Function.Surjective (mk K) := QuotientGroup.mk'_surjective _
 
 theorem mk_diagonal (x : Kˣ) : mk K (IdeleGroup.diagonal K x) = 1 :=
   (QuotientGroup.eq_one_iff _).2 ⟨x, rfl⟩
-
-theorem ker_mk : (mk K).ker = (IdeleGroup.diagonal K).range := QuotientGroup.ker_mk' _
 
 end IdeleClassGroup
 
@@ -76,7 +72,6 @@ namespace IdeleGroup
 section Finite
 
 variable {K}
-
 
 open Classical in
 def finiteAdeleSingle (v : HeightOneSpectrum (𝓞 K)) :
@@ -175,7 +170,6 @@ section Infinite
 
 variable {K}
 
-
 open Classical in
 def infiniteAdeleSingle (w : InfinitePlace K) : w.Completion →* InfiniteAdeleRing K :=
   MonoidHom.mulSingle (fun u : InfinitePlace K ↦ u.Completion) w
@@ -219,25 +213,6 @@ theorem continuous_infiniteEmbedding (w : InfinitePlace K) :
 theorem continuous_infiniteProj (w : InfinitePlace K) :
     Continuous (infiniteProj (K := K) w) :=
   Units.continuous_map ((continuous_apply w).comp continuous_fst)
-
-@[simp]
-theorem infiniteProj_infiniteEmbedding (w : InfinitePlace K) (x : (w.Completion)ˣ) :
-    infiniteProj w (infiniteEmbedding w x) = x := by
-  classical
-  ext
-  simp [infiniteAdeleSingle_apply]
-
-theorem infiniteProj_infiniteEmbedding_of_ne {w u : InfinitePlace K} (h : u ≠ w)
-    (x : (w.Completion)ˣ) : infiniteProj u (infiniteEmbedding w x) = 1 := by
-  classical
-  ext
-  simp [infiniteAdeleSingle_apply, Pi.mulSingle_eq_of_ne h]
-
-@[simp]
-theorem coe_infiniteProj_diagonal (w : InfinitePlace K) (x : Kˣ) :
-    ((infiniteProj w (diagonal K x) : (w.Completion)ˣ) : w.Completion) =
-      ((x : K) : w.Completion) := by
-  rw [coe_infiniteProj, coe_diagonal, AdeleRing.algebraMap_fst_apply]
 
 end Infinite
 

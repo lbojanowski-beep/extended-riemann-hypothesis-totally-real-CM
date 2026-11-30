@@ -72,10 +72,6 @@ theorem ofFinite_toFinite_of_toInfinite_eq_one {x : IdeleGroup K} (hx : toInfini
   · change toFinite K (ofFinite (toFinite K x)) = toFinite K x
     rw [toFinite_ofFinite]
 
-theorem ord_eq_zero_of_mem_unitsLevel {v : HeightOneSpectrum (𝓞 K)} {x : IdeleGroup K} {n : ℕ}
-    (h : finiteProj v x ∈ unitsLevel v n) : ord v x = 0 := by
-  rw [ord, ← coe_finiteProj, (mem_unitsLevel.1 h).1, log_one, neg_zero]
-
 theorem toFractionalIdeal_finiteEmbedding_of_uniformizer {v : HeightOneSpectrum (𝓞 K)}
     {π : (v.adicCompletion K)ˣ} (hπ : Valued.v (π : v.adicCompletion K) = exp (-1 : ℤ)) :
     toFractionalIdeal (finiteEmbedding v π) = primeIdealUnit v := by
@@ -199,29 +195,6 @@ theorem not_dvd_conductor_iff (v : HeightOneSpectrum (𝓞 K)) :
     rfl
   rw [conductor, IdeleGroup.not_dvd_conductor_iff Circle.noSmallSubgroups _
     (χ.continuous_toIdele.comp continuous_ofFinite), h]
-
-theorem localComponent_eq_one_of_not_dvd {v : HeightOneSpectrum (𝓞 K)}
-    (hv : ¬ v.asIdeal ∣ χ.conductor) {a : (v.adicCompletion K)ˣ}
-    (ha : a ∈ (Submonoid.ofClass (v.adicCompletionIntegers K)).units) :
-    χ.localComponent v a = 1 :=
-  (χ.not_dvd_conductor_iff v).1 hv ha
-
-theorem localComponent_uniformizer_eq {v : HeightOneSpectrum (𝓞 K)}
-    (hv : ¬ v.asIdeal ∣ χ.conductor) {π π' : (v.adicCompletion K)ˣ}
-    (hπ : Valued.v (π : v.adicCompletion K) = exp (-1 : ℤ))
-    (hπ' : Valued.v (π' : v.adicCompletion K) = exp (-1 : ℤ)) :
-    χ.localComponent v π = χ.localComponent v π' := by
-  have hu : π * π'⁻¹ ∈ (Submonoid.ofClass (v.adicCompletionIntegers K)).units := by
-    rw [← unitsLevel_zero, mem_unitsLevel]
-    have hπ0 : Valued.v (π' : v.adicCompletion K) ≠ 0 := by rw [hπ']; exact exp_ne_zero
-    have h1 : Valued.v ((π * π'⁻¹ : (v.adicCompletion K)ˣ) : v.adicCompletion K) = 1 := by
-      rw [Units.val_mul, Units.val_inv_eq_inv_val, map_mul, map_inv₀, hπ, ← hπ',
-        mul_inv_cancel₀ hπ0]
-    refine ⟨h1, ?_⟩
-    rw [Nat.cast_zero, neg_zero, exp_zero]
-    exact Valuation.map_sub_le _ h1.le (by simp)
-  have h := χ.localComponent_eq_one_of_not_dvd hv hu
-  rwa [map_mul, map_inv, mul_inv_eq_one] at h
 
 theorem toIdele_eq_of_toFractionalIdeal_eq {x y : IdeleGroup K}
     (hx : x ∈ primeToLevel χ.conductor) (hy : y ∈ primeToLevel χ.conductor)

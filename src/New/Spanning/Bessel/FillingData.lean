@@ -10,7 +10,7 @@ import TauCeti.Topology.Instances.Matrix
 public import New.UpperBound.Objects.Rows
 public import New.Spanning.Bessel.LargeFunction
 public import New.Spanning.Frames.RealPlaceGauge
-public import New.Spanning.Unfolding.TowerSetup
+public import New.Spanning.Unfolding.Setup
 import Lib.DiscreteSeries.Bessel.SchurBound
 import Lib.DiscreteSeries.Character.FormalDegree
 import Lib.DiscreteSeries.FlenstedJensen.PsiKTypes
