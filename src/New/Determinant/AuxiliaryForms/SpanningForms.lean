@@ -62,9 +62,10 @@ Notions from other files:
 
 noncomputable section
 
-namespace New.Data
+namespace New.General.Data
+open New
 
-open Real Matrix Fintype Submodule LevelPlaces.LevelForm Space Rows Finset Function
+open Real Matrix Fintype Submodule _root_.New.LevelPlaces.LevelForm _root_.New.Space _root_.New.General.Space _root_.New.Rows _root_.New.General.Rows Finset Function
 
 variable {P : Parameters} (D : Data P)
 
@@ -115,16 +116,16 @@ lemma liftDenominator_smul_lastPathEdgeDatum_mem_raises {ϑ : D.MFoldTwist} {p :
     embValRing.one_mem h_dvd
 
 /-- Let `t` be the idele that generates the modulus `𝔪 = gridModulus ϑ` of the `m`-fold twist `ϑ`
-and `α = P.α D.towerExp` the fixed idele of the CM field `D.E`, for which `q₁ * α` and `α⁻¹` are
-integral, with `q₁ = P.q₁ D.towerExp`. Write `star` for complex conjugation on the finite adeles of
+and `α = P.α D.towerExp` the fixed idele of the CM field `D.E`, for which `n₀ q₁ * α` and `α⁻¹` are
+integral, with `q₁ = P.q₁ D.towerExp` and `n₀ = P.n₀`. Write `star` for complex conjugation on the finite adeles of
 `D.E`, `normQ` for the product of the norms of the places in the set `Q` of `ϑ`, `M = D.M` for the
 level and `natB = D.natB` for the exponent of the chosen places in `𝔪`. The flip scalar
 `u = star (t * α) / (t * α)` becomes an integral adele after multiplication by
-`normQ * M ^ natB * q₁`. -/
+`normQ * M ^ natB * n₀ q₁`. -/
 lemma generator_inv_mul_normQ_mul_star_mem (ϑ : D.MFoldTwist) :
     (gridModulus ϑ).generator⁻¹.val *
         algebraMap (NumberField.RingOfIntegers D.E) (Ô D.E) ↑(ϑ.normQ * D.M ^ D.natB) *
-      (star ((gridModulus ϑ).generator.val * (P.q₁ D.towerExp * (P.α D.towerExp).val)) *
+      (star ((gridModulus ϑ).generator.val * (((P.n₀ * P.q₁ D.towerExp : ℕ) : 𝔸f D.E) * (P.α D.towerExp).val)) *
         (P.α D.towerExp)⁻¹.val) ∈
       Ô D.E := by
   -- `t`, `q₁ * α` and `α⁻¹` are integral, and `t` divides `normQ * M ^ natB`.
@@ -133,7 +134,7 @@ lemma generator_inv_mul_normQ_mul_star_mem (ϑ : D.MFoldTwist) :
     (Modulus.reduction_eq_zero_iff _).2 (Ideal.mem_map_of_mem _ normQ_mul_M_pow_mem_modulus)
   rw [Modulus.reduction_eq_zero_iff_generator_inv_mul_mem] at h_red
   exact mul_mem h_red (mul_mem
-    (star_mem_Ô (mul_mem (gridModulus ϑ).generator_mem P.q₁_mul_alpha_mem)) P.inv_alpha_mem)
+    (star_mem_Ô (mul_mem (gridModulus ϑ).generator_mem P.n₀_mul_q₁_mul_alpha_mem)) P.inv_alpha_mem)
 
 /-- Let `ϑ` be an `m`-fold twist, `ϑ.normQ` the product of the norms of its places, and `p` a prime
 that does not divide it. Let `u` be the flip scalar `star (t * α) / (t * α)` of the modulus
@@ -141,10 +142,10 @@ that does not divide it. Let `u` be the flip scalar `star (t * α) / (t * α)` o
 `Unit`) over the finite adeles. For an infinite place `τ : D.Φ` of the CM field `D.E`, map the
 matrix `(u ^ m)⁻¹` to `ℂ_[p]`. The map is the component at the prime above `p` of the embedding
 `weightEmbedding ιₚ τ`. Let `δ` be the determinant of the image. For every integer `l`, the product
-of `(M ^ natB * q₁) ^ (m * |l|)` and `(δ ^ l)⁻¹` has absolute value at most `1`. -/
+of `(M ^ natB * n₀ q₁) ^ (m * |l|)` and `(δ ^ l)⁻¹` has absolute value at most `1`. -/
 lemma norm_mul_det_flipScalar_zpow_le_one {ϑ : D.MFoldTwist} {p : ℕ} [Fact p.Prime] [PadicPlace p]
     (hp : p.Coprime ϑ.normQ) (τ : D.Φ) (l : ℤ) :
-    ‖((D.M ^ D.natB * D.q₁) ^ (D.m * l.natAbs) : ℕ) *
+    ‖((D.M ^ D.natB * (P.n₀ * D.q₁)) ^ (D.m * l.natAbs) : ℕ) *
       (((((gridModulus ϑ).flipScalar Unit).val ^ D.m)⁻¹.map
         (adeleExtension (weightEmbedding ιₚ τ))).det ^ l)⁻¹.val‖ ≤ 1 := by
   -- According to the sign of `l`, the number has the norm of a power of the integral adele `a` or
@@ -153,9 +154,9 @@ lemma norm_mul_det_flipScalar_zpow_le_one {ϑ : D.MFoldTwist} {p : ℕ} [Fact p.
   let u : unitary (𝔸f D.E) := divStar (star ((gridModulus ϑ).generator * P.α D.towerExp))
   let a : 𝔸f D.E := (gridModulus ϑ).generator⁻¹.val *
       algebraMap (NumberField.RingOfIntegers D.E) (Ô D.E) ↑(ϑ.normQ * D.M ^ D.natB) *
-    (star ((gridModulus ϑ).generator.val * (P.q₁ D.towerExp * (P.α D.towerExp).val)) *
+    (star ((gridModulus ϑ).generator.val * (((P.n₀ * P.q₁ D.towerExp : ℕ) : 𝔸f D.E) * (P.α D.towerExp).val)) *
       (P.α D.towerExp)⁻¹.val)
-  have ha_eq : a = ((ϑ.normQ * (D.M ^ D.natB * D.q₁) : ℕ) : 𝔸f D.E) * u.val := by
+  have ha_eq : a = ((ϑ.normQ * (D.M ^ D.natB * (P.n₀ * D.q₁)) : ℕ) : 𝔸f D.E) * u.val := by
     have hnat : (algebraMap (NumberField.RingOfIntegers D.E) (Ô D.E)
         ↑(ϑ.normQ * D.M ^ D.natB) : 𝔸f D.E) = ((ϑ.normQ * D.M ^ D.natB : ℕ) : 𝔸f D.E) := by
       simp
@@ -168,7 +169,7 @@ lemma norm_mul_det_flipScalar_zpow_le_one {ϑ : D.MFoldTwist} {p : ℕ} [Fact p.
     rw [hnat, hu]
     simp only [star_mul', star_natCast, Nat.cast_mul, Nat.cast_pow]
     ring
-  have hstar_a_eq : star a = ((ϑ.normQ * (D.M ^ D.natB * D.q₁) : ℕ) : 𝔸f D.E) * (u⁻¹).val := by
+  have hstar_a_eq : star a = ((ϑ.normQ * (D.M ^ D.natB * (P.n₀ * D.q₁)) : ℕ) : 𝔸f D.E) * (u⁻¹).val := by
     rw [ha_eq, star_mul', star_natCast]
     rfl
   have hdet : (((((gridModulus ϑ).flipScalar Unit).val ^ D.m)⁻¹.map f).det : ℂ_[p]) =
@@ -180,13 +181,13 @@ lemma norm_mul_det_flipScalar_zpow_le_one {ϑ : D.MFoldTwist} {p : ℕ} [Fact p.
       congr 1
     rw [map_inv, map_pow, map_inv, map_pow, Units.val_inv_eq_inv_val, Units.val_pow_eq_pow_val, h1]
   have hnorm (c : 𝔸f D.E) (v : unitary (𝔸f D.E))
-      (hc : c = ((ϑ.normQ * (D.M ^ D.natB * D.q₁) : ℕ) : 𝔸f D.E) * v.val) :
-      ‖((D.M ^ D.natB * D.q₁ : ℕ) : ℂ_[p]) * f v.val‖ = ‖f c‖ := by
+      (hc : c = ((ϑ.normQ * (D.M ^ D.natB * (P.n₀ * D.q₁)) : ℕ) : 𝔸f D.E) * v.val) :
+      ‖((D.M ^ D.natB * (P.n₀ * D.q₁) : ℕ) : ℂ_[p]) * f v.val‖ = ‖f c‖ := by
     symm
     rw [hc, map_mul, map_natCast, Nat.cast_mul ϑ.normQ, mul_assoc, norm_mul,
       hp.norm_natCast_eq_one, one_mul]
   obtain ⟨k, rfl | rfl⟩ := l.eq_nat_or_neg
-  · have h_eq : ‖((D.M ^ D.natB * D.q₁) ^ (D.m * (k : ℤ).natAbs) : ℕ) *
+  · have h_eq : ‖((D.M ^ D.natB * (P.n₀ * D.q₁)) ^ (D.m * (k : ℤ).natAbs) : ℕ) *
         (((((gridModulus ϑ).flipScalar Unit).val ^ D.m)⁻¹.map f).det ^ (k : ℤ))⁻¹.val‖ =
         ‖f a‖ ^ (D.m * k) := by
       rw [Int.natAbs_natCast, Nat.cast_pow, Units.val_inv_eq_inv_val, Units.val_zpow_eq_zpow_val,
@@ -194,7 +195,7 @@ lemma norm_mul_det_flipScalar_zpow_le_one {ϑ : D.MFoldTwist} {p : ℕ} [Fact p.
     rw [h_eq]
     exact pow_le_one₀ (norm_nonneg _)
       (norm_adeleExtension_le_one _ (generator_inv_mul_normQ_mul_star_mem ϑ))
-  · have h_eq : ‖((D.M ^ D.natB * D.q₁) ^ (D.m * (-(k : ℤ)).natAbs) : ℕ) *
+  · have h_eq : ‖((D.M ^ D.natB * (P.n₀ * D.q₁)) ^ (D.m * (-(k : ℤ)).natAbs) : ℕ) *
         (((((gridModulus ϑ).flipScalar Unit).val ^ D.m)⁻¹.map f).det ^ (-(k : ℤ)))⁻¹.val‖ =
         ‖f (star a)‖ ^ (D.m * k) := by
       rw [Int.natAbs_neg, Int.natAbs_natCast, Nat.cast_pow, Units.val_inv_eq_inv_val,
@@ -230,15 +231,15 @@ lemma exists_norm_mul_lastPathPairing_le_one : ∃ N ≠ (0 : ℕ),
   have hL_le (τ : D.Φ) : (L τ).natAbs ≤ D.natB * D.r ^ 4 + ⌈20 * D.b⌉₊ :=
     (hL τ).trans (add_le_add (boxes_lastPathColumns_le_natB_mul true le_rfl)
       (natAbs_lastPathDetExp_le true le_rfl τ))
-  let N (τ : D.Φ) : ℕ := (D.M ^ D.natB * D.q₁) ^ (D.m * (L τ).natAbs)
+  let N (τ : D.Φ) : ℕ := (D.M ^ D.natB * (P.n₀ * D.q₁)) ^ (D.m * (L τ).natAbs)
   have h_log : log (∏ τ, N τ : ℕ) ≤ D.x ^ 98 * D.b ^ 2 :=
     calc _ = ∑ τ, D.m * (L τ).natAbs *
-          (D.natB * log D.M + (log P.q₀ + log (towerDeg D.towerExp))) := by
+          (D.natB * log D.M + (log P.n₀ + (log P.q₀ + log (towerDeg D.towerExp)))) := by
           simp [N, log_prod, log_mul, NeZero.ne, -Nat.cast_natAbs]
       _ ≤ _ := by
           grw [hL_le]
           rw [sum_const, card_univ, nsmul_eq_mul]
-          exact D.le_of_hasLogBound (by scale_grind D)
+          exact D.le_of_hasLogBound
   refine ⟨∏ τ, N τ, by simp [N, NeZero.ne, prod_eq_zero_iff], h_log,
     fun {ϑ p _ _} hp g v' v hv' hv ↦ ?_⟩
   let f (τ : D.Φ) : 𝔸f D.E →+* ℂ_[p] := adeleExtension (weightEmbedding ιₚ τ)
@@ -300,7 +301,7 @@ lemma exists_mul_lastPathPeriod_mem_embValRing : ∃ N ≠ (0 : ℕ),
     calc _ = log M + (D.m * log d + D.m * log d) := by simp [log_mul, hM_ne, hd_ne]
       _ ≤ _ := by
         grw [hM_le, h_log_d]
-        exact D.le_of_hasLogBound (by scale_grind D)
+        exact D.le_of_hasLogBound
   refine ⟨M * (d ^ D.m * d ^ D.m), by simp [hM_ne, hd_ne], le_exp_of_log_le h_log,
     fun {ϑ n Ψ y p _ _} hΨ hy hp h_int ↦ ?_⟩
   -- After `j` lifts, `d ^ j • v` has gauge at most `1`.
@@ -372,73 +373,7 @@ lemma sqrt_weylNormSq_lastPathKernel_le (σ : ℂ ≃+* ℂ) (S : EdgeTuple (1 :
   -- 'le_of_hasLogBound' uses these two bounds for the ranks as local instances.
   have := D.hasLogUpper_of_le (card_lastPathIndex_le z hj)
   have := D.hasLogUpper_of_le (card_lastPathIndex_le z hj.le)
-  simpa using D.le_of_hasLogBound (by scale_grind D)
-
-/-- Conjugates of the branching pairing `D.lastPathPairing v' v` are bounded by the branching
-constant `((D.natB * D.r ^ 4) ^ (D.natB * D.r ^ 4)) ^ 3` times the norms of `σ ∘ v'` and
-`σ ∘ v`. -/
-private lemma norm_map_lastPathPairing_le (σ : ℂ ≃+* ℂ)
-    (v' : D.LastPathVector false D.m) (v : D.LastPathVector true D.m) :
-    ‖σ (D.lastPathPairing v' v)‖ ≤
-      (((D.natB * D.r ^ 4) ^ (D.natB * D.r ^ 4)) ^ 3 : ℕ) *
-        √(weylNormSq (σ ∘ v')) * √(weylNormSq (σ ∘ v)) :=
-  calc _ = ‖(σ ∘ v') ⬝ᵥ D.lastPathBranching.map (↑) *ᵥ (σ ∘ v)‖ := by
-        simp only [LinearMap.compl₂_apply, Matrix.mulVecLin_apply, dotProductBilin_apply_apply,
-          dotProduct, mulVec, map_sum, map_mul, map_intCast, Matrix.map_apply,
-          Function.comp_apply]
-    _ ≤ _ := D.norm_dotProduct_lastPathBranching_mulVec_le
-      (boxes_lastPathColumns_le_natB_mul true le_rfl) _ _
-
-/-- For the trivial twist, the number of terms in `exists_lastPathPeriod_mem_smul_norm_le` times
-the branching and lift growth factors is at most `exp (D.x ^ 200 * D.b ^ 2)`. -/
-private lemma lastPathPeriod_const_le {L : ℕ}
-    (hL : L ≤ lastPathBound (1 : D.MFoldTwist) *
-      edgeMatrixCountBound (1 : D.MFoldTwist) ^ (2 * D.m)) :
-    ((L * ∏ z : Bool, ∏ j ∈ range (D.m + (!z).toNat),
-        Nat.card (StdClasses (lastPathLevel (1 : D.MFoldTwist) z j)) : ℕ) : ℝ) *
-      ((((D.natB * D.r ^ 4) ^ (D.natB * D.r ^ 4)) ^ 3 : ℕ) *
-        exp (D.x ^ 99 * D.b ^ 2) ^ D.m * exp (D.x ^ 99 * D.b ^ 2) ^ D.m) ≤
-      exp (D.x ^ 200 * D.b ^ 2) := by
-  let G : ℝ := exp (D.x ^ 99 * D.b ^ 2)
-  let C : ℕ := ((D.natB * D.r ^ 4) ^ (D.natB * D.r ^ 4)) ^ 3
-  have h_prod (z : Bool) (k : ℕ) (hk : k ≤ D.m + 1) :
-      ∏ j ∈ range k, (Nat.card (StdClasses (lastPathLevel (1 : D.MFoldTwist) z j)) : ℝ) ≤
-        G ^ k :=
-    calc _ ≤ ∏ _j ∈ range k, G := by
-          gcongr with j hj
-          exact D.card_stdClasses_lastPathLevel_le z
-            (Nat.le_of_lt_succ ((mem_range.1 hj).trans_le hk))
-      _ = G ^ k := by rw [prod_const, card_range]
-  have hn_le :
-      ((L * ∏ z : Bool, ∏ j ∈ range (D.m + (!z).toNat),
-          Nat.card (StdClasses (lastPathLevel (1 : D.MFoldTwist) z j)) : ℕ) : ℝ) ≤
-        L * (G ^ D.m * G ^ (D.m + 1)) := by
-    grw [← h_prod true D.m (by simp), ← h_prod false (D.m + 1) le_rfl]
-    simp [-Nat.card_eq_fintype_card]
-  have hLC : (L : ℝ) * C ≤ exp (D.x ^ 199 * D.b ^ 2) := by
-    have h_normQ : (1 : D.MFoldTwist).normQ = 1 := by
-      simp [toAutChar_one_and_toTwist_one_and_Q_one]
-    grw [hL]
-    refine le_exp_of_log_le ?_
-    rw [log_mul (by simp [lastPathBound, NeZero.ne]) (by simp [C, NeZero.ne]), lastPathBound,
-      Nat.cast_mul, Nat.cast_mul,
-      log_mul (by simp [NeZero.ne]) (by simp [NeZero.ne]),
-      log_mul (by simp [NeZero.ne]) (by simp [NeZero.ne])]
-    simp only [C, vectorCountBound, edgeMatrixCountBound, card_residueRing_twistModulus,
-      prod_q_chosenPlace, h_normQ, mul_one, Nat.cast_pow, log_pow, Nat.cast_mul,
-      Nat.cast_ofNat]
-    exact D.le_of_hasLogBound (by scale_grind D)
-  have hG : G ^ (D.m + (D.m + 1) + D.m + D.m) =
-      exp ((D.m + (D.m + 1) + D.m + D.m : ℕ) * (D.x ^ 99 * D.b ^ 2)) :=
-    (exp_natCast_mul _ _).symm
-  calc _ ≤ L * (G ^ D.m * G ^ (D.m + 1)) * (C * G ^ D.m * G ^ D.m) := by gcongr
-    _ = (L * C) * G ^ (D.m + (D.m + 1) + D.m + D.m) := by ring
-    _ ≤ exp (D.x ^ 199 * D.b ^ 2) *
-          exp ((D.m + (D.m + 1) + D.m + D.m : ℕ) * (D.x ^ 99 * D.b ^ 2)) := by
-        rw [hG]; gcongr
-    _ = exp (D.x ^ 199 * D.b ^ 2 +
-          (D.m + (D.m + 1) + D.m + D.m : ℕ) * (D.x ^ 99 * D.b ^ 2)) := (exp_add _ _).symm
-    _ ≤ exp (D.x ^ 200 * D.b ^ 2) := exp_le_exp.2 <| D.le_of_hasLogBound (by scale_grind D)
+  simpa using D.le_of_hasLogBound
 
 /-- Conjugates of `Ξ = lastPathPeriod Ψ y` for the trivial twist. Let `Ψ` be a path datum on the
 last path and `y` a pair of forms fixed by the levels at the outer ends of the two halves, whose
@@ -471,20 +406,63 @@ lemma norm_lastPathPeriod_le {Ψ : EdgeTuple (1 : D.MFoldTwist) → ℂ}
       _ = G ^ (j + 1) * √(B z) := by ring
   let C : ℕ := ((D.natB * D.r ^ 4) ^ (D.natB * D.r ^ 4)) ^ 3
   let R : ℝ := C * (G ^ D.m * √(B false)) * (G ^ D.m * √(B true))
-  -- `C` bounds the branching pairing, so `R` bounds each term of the sum.
+  -- 'C' bounds the branching pairing, so 'R' bounds each term of the sum.
   have h_end {v' : D.LastPathVector false D.m} {v : D.LastPathVector true D.m}
       (hv' : IsSmall false D.m v') (hv : IsSmall true D.m v) :
-      ‖σ (1 * D.lastPathPairing v' v)‖ ≤ R := by
-    rw [one_mul]
-    exact (D.norm_map_lastPathPairing_le σ v' v).trans <|
-      mul_le_mul (mul_le_mul_of_nonneg_left hv' (Nat.cast_nonneg _)) hv (sqrt_nonneg _)
+      ‖σ (1 * D.lastPathPairing v' v)‖ ≤ R :=
+    calc _ = ‖(σ ∘ v') ⬝ᵥ D.lastPathBranching.map (↑) *ᵥ (σ ∘ v)‖ := by
+          simp only [one_mul, LinearMap.compl₂_apply, Matrix.mulVecLin_apply,
+            dotProductBilin_apply_apply, dotProduct, mulVec, map_sum, map_mul, map_intCast,
+            Matrix.map_apply, Function.comp_apply]
+      _ ≤ _ := D.norm_dotProduct_lastPathBranching_mulVec_le
+        (boxes_lastPathColumns_le_natB_mul true le_rfl) _ _
+      _ ≤ R := mul_le_mul (mul_le_mul_of_nonneg_left hv' (Nat.cast_nonneg _)) hv (sqrt_nonneg _)
         (mul_nonneg (Nat.cast_nonneg _) (mul_nonneg (pow_nonneg (exp_pos _).le _) (sqrt_nonneg _)))
   obtain ⟨L, hL, h_sum⟩ := exists_lastPathPeriod_mem_smul_norm_le hΨ hy (fun z j _ ↦ IsSmall z j)
-    σ.toRingHom h_lift (fun z g ↦ by simp [IsSmall, sqrt_le_sqrt, hB]) h_end
+    σ.toRingHom h_lift
+    (fun z g ↦ by simp [IsSmall, sqrt_le_sqrt, hB]) h_end
   -- The number of terms is `L` times the `2 * m + 1` class numbers of the nodes `j < m` of the
   -- half `true` and `j ≤ m` of the half `false`; `(!z).toNat` counts the extra node.
-  let n : ℕ := L * ∏ z : Bool, ∏ j ∈ range (D.m + (!z).toNat),
-    Nat.card (StdClasses (lastPathLevel (1 : D.MFoldTwist) z j))
+  set n : ℕ := L * ∏ z : Bool, ∏ j ∈ range (D.m + (!z).toNat),
+    Nat.card (StdClasses (lastPathLevel (1 : D.MFoldTwist) z j)) with hn
+  have h_prod (z : Bool) (k : ℕ) (hk : k ≤ D.m + 1) :
+      ∏ j ∈ range k, (Nat.card (StdClasses (lastPathLevel (1 : D.MFoldTwist) z j)) : ℝ) ≤ G ^
+        k :=
+    calc ∏ j ∈ range k, (Nat.card (StdClasses (lastPathLevel (1 : D.MFoldTwist) z j)) : ℝ)
+      _ ≤ ∏ _j ∈ range k, G := by
+          gcongr with j hj
+          exact D.card_stdClasses_lastPathLevel_le z
+            (Nat.le_of_lt_succ ((mem_range.1 hj).trans_le hk))
+      _ = G ^ k := by rw [prod_const, card_range]
+  have hn_le : n ≤ L * (G ^ D.m * G ^ (D.m + 1)) := by
+    grw [← h_prod true D.m (by simp), ← h_prod false (D.m + 1) le_rfl]
+    simp [hn, -Nat.card_eq_fintype_card]
+  have h_const : L * (G ^ D.m * G ^ (D.m + 1)) * (C * G ^ D.m * G ^ D.m) ≤
+      exp (D.x ^ 200 * D.b ^ 2) := by
+    have hLC : (L : ℝ) * C ≤ exp (D.x ^ 199 * D.b ^ 2) := by
+      have h_normQ : (1 : D.MFoldTwist).normQ = 1 := by
+        simp [toAutChar_one_and_toTwist_one_and_Q_one]
+      grw [hL]
+      refine le_exp_of_log_le ?_
+      rw [log_mul (by simp [lastPathBound, NeZero.ne]) (by simp [C, NeZero.ne]), lastPathBound,
+        Nat.cast_mul, Nat.cast_mul,
+        log_mul (by simp [NeZero.ne]) (by simp [NeZero.ne]),
+        log_mul (by simp [NeZero.ne]) (by simp [NeZero.ne])]
+      simp only [C, vectorCountBound, edgeMatrixCountBound, card_residueRing_twistModulus,
+        prod_q_chosenPlace, h_normQ, mul_one, Nat.cast_pow, log_pow, Nat.cast_mul,
+        Nat.cast_ofNat]
+      exact D.le_of_hasLogBound
+    have hG : G ^ (D.m + (D.m + 1) + D.m + D.m) =
+        exp ((D.m + (D.m + 1) + D.m + D.m : ℕ) * (D.x ^ 99 * D.b ^ 2)) :=
+      (exp_natCast_mul _ _).symm
+    calc (L : ℝ) * (G ^ D.m * G ^ (D.m + 1)) * (C * G ^ D.m * G ^ D.m)
+      _ = (L * C) * G ^ (D.m + (D.m + 1) + D.m + D.m) := by ring
+      _ ≤ exp (D.x ^ 199 * D.b ^ 2) *
+            exp ((D.m + (D.m + 1) + D.m + D.m : ℕ) * (D.x ^ 99 * D.b ^ 2)) := by
+          rw [hG]; gcongr
+      _ = exp (D.x ^ 199 * D.b ^ 2 +
+            (D.m + (D.m + 1) + D.m + D.m : ℕ) * (D.x ^ 99 * D.b ^ 2)) := (exp_add _ _).symm
+      _ ≤ exp (D.x ^ 200 * D.b ^ 2) := exp_le_exp.2 D.le_of_hasLogBound
   obtain ⟨a, ha, ha_sum⟩ := Set.mem_nsmul_iff_sum.1 h_sum
   calc _ = ‖∑ i, σ (a i)‖ := by rw [← ha_sum, map_sum]
     _ ≤ n * R :=
@@ -494,7 +472,7 @@ lemma norm_lastPathPeriod_le {Ψ : EdgeTuple (1 : D.MFoldTwist) → ℂ}
         exact h : ‖σ (a i)‖ ≤ R)).trans_eq
         (by rw [sum_const, card_univ, Fintype.card_fin, nsmul_eq_mul])
     _ = n * (C * G ^ D.m * G ^ D.m) * √(B false) * √(B true) := by ring
-    _ ≤ exp (D.x ^ 200 * D.b ^ 2) * √(B false) * √(B true) := by grw [D.lastPathPeriod_const_le hL]
+    _ ≤ exp (D.x ^ 200 * D.b ^ 2) * √(B false) * √(B true) := by grw [hn_le, h_const]
 
 /-! ### Going back through the turns -/
 
@@ -885,7 +863,7 @@ lemma span_isShort_eq_top_gridLevelForms : span ℂ {φ : D.gridLevelForms D.m |
     (D.gridSpace 0 true 0 D.m).algFormEquiv (D.isHCParam_lastPathColumns true zero_le)
       (principalLevel (D.LastPathIndex true 0) D.gridLevelGen)
   have h_card := D.card_lastPathIndex_le true zero_le
-  rw [← e.range, e.range_eq_map, ← New.span_isShort_eq_top
+  rw [← e.range, e.range_eq_map, ← New.General.span_isShort_eq_top
     (D.classAut_eq_bot_of_le_chosenLevel (D.principalLevel_le_chosenLevel piM_dvd_gridLevelGen)
       h_card) P.conductor_mem_differentIdeal
     (by grw [boxes_lastPathColumns_le_natB_mul true zero_le, h_card]) _,
@@ -923,6 +901,6 @@ lemma exists_span_short_lifts_eq_top : ∃ c : D.MFoldTwist → ℂˣ,
     _ = exp (2 * D.x ^ 201 * D.b ^ 2 + D.x ^ 99 * D.b ^ 2) := by rw [exp_add]
     _ ≤ _ := exp_le_exp.2 D.le_of_hasLogBound
 
-end New.Data
+end New.General.Data
 
 end

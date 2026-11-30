@@ -1,9 +1,12 @@
 module
 
+public import TauCeti.RingTheory.MvPolynomial.JetPairing
 public import New.Derivatives.FormalGroup.Resolution
-public import New.Derivatives.Vacuum.IntegralVacuum
+public import New.Derivatives.Vacuum.GeneralIntegralVacuum
 public import Lib.Adelic.AutomorphicForms.SmoothAlgebraicForms
 import Lib.CM.Integrality.IsogenyIntegrality
+import Lib.PadicComparison.Descent.TestCategory
+import Lib.Shimura.Uniformisation.HolomorphicFamilies
 import New.UpperBound.Seesaw.AdmissibleCombinations
 
 /-!
@@ -16,7 +19,7 @@ Standard data of level `δ` are stable under the Heisenberg operators of finite 
 makes integral above `p`, and under the Weil operators of finite points that are integral above
 `p`. An element of `ℂ_[p]` is integral if its norm is at most `1`.
 
-* `MvPolynomial.jetPairing`: the pairing `(Q(∂) F)(0)` of a polynomial `Q` with a power series `F`.
+* `New.jet`: the pairing `(Q(∂) F)(0)` of a polynomial `Q` with a power series `F`.
 * `New.taylorVia ιₚ C.θ`: the Taylor series at `0` of the function `θ` of the CM lattice `C`, with
   coefficients sent to `ℂ_[p]` by `ιₚ`; and `New.linearSeries c`, the linear form `∑ c_x z_x`.
 * `New.CMLattice.multiSeriesRing`: the integral power series in the `y(μ_i z)`, where the parameter
@@ -38,6 +41,10 @@ makes integral above `p`, and under the Weil operators of finite points that are
 
 @[expose] public section
 
+open MvPolynomial (jetPairing jetPairing_eq_sum jetPairing_monomial jetPairing_mul_X
+  map_jetPairing)
+open New New.CMLattice
+
 /-!
 ## Integrality of the derivatives of products of copies of `θ`
 
@@ -47,10 +54,9 @@ The series of `New.CMLattice.norm_jet_thetaProd_pow_mul_le_one` lies in the ring
 
 section ProductJetIntegrality
 
-open MvPolynomial (jetPairing jetPairing_monomial jetPairing_mul_X)
 open MvPowerSeries
 
-namespace New
+namespace New.General
 
 /-- Let `S` be a ring of power series that is preserved by partial derivatives and whose elements
 have integral constant terms, and let `φ : R →+* ℂ_[p]` have integral values. Then the jet
@@ -82,7 +88,7 @@ normalised to `θ(0) = 1`, and let `g = -log θ` (`negLogTheta`), a power series
 be the Taylor series at `0`, read in `ℂ_[p]` through `ιₚ`, of the function `C.translatedY`. Then
 `d g''` lies in `integralSeriesRing`, the ring of power series in `y` with coefficients of norm at
 most `1`. -/
-lemma smul_derivative_derivative_negLogTheta_mem [PrimeSevenModEight d] :
+lemma _root_.New.CMLattice.smul_derivative_derivative_negLogTheta_mem [PrimeSevenModEight d] :
     (d : ℂ_[p]) • PowerSeries.derivative (PowerSeries.derivative C.negLogTheta) ∈
       C.integralSeriesRing := by
   -- Multiplication by `√-d` maps the lattice to itself, so `√-d` is integral.
@@ -108,7 +114,7 @@ lemma smul_derivative_derivative_negLogTheta_mem [PrimeSevenModEight d] :
 series in the `y(μ_i z)`, and by the `θ(μ_i z)` and `g'(μ_i z)`, where `g = -log θ`. Here `y` is the
 Taylor series of `C.translatedY`, the function `(℘'(z + t) - a₁ (℘(z + t) - ℘(t))) / 2` for the
 `2`-torsion point `t` of `C` and the square root `a₁` of `12 ℘(t)`. -/
-noncomputable def jetRing (μ : I → X → ℂ_[p]) : Subring (MvPowerSeries X ℂ_[p]) :=
+noncomputable def _root_.New.CMLattice.jetRing (μ : I → X → ℂ_[p]) : Subring (MvPowerSeries X ℂ_[p]) :=
   .closure (C.multiSeriesRing μ ∪
     (Set.range fun i : I ↦ (taylorVia ιₚ C.θ).subst (linearSeries (μ i))) ∪
     Set.range fun i : I ↦ (PowerSeries.derivative C.negLogTheta).subst (linearSeries (μ i)))
@@ -118,27 +124,27 @@ section Generators
 variable {μ : I → X → ℂ_[p]} {F : MvPowerSeries X ℂ_[p]}
 
 /-- The integral series in the `y(μ_i z)` lie in `jetRing`. -/
-lemma mem_jetRing_of_mem_multiSeriesRing (hF : F ∈ C.multiSeriesRing μ) : F ∈ C.jetRing μ :=
+lemma _root_.New.CMLattice.mem_jetRing_of_mem_multiSeriesRing (hF : F ∈ C.multiSeriesRing μ) : F ∈ C.jetRing μ :=
   Subring.subset_closure (.inl (.inl hF))
 
 /-- The series `θ(μ_i z)` lies in `jetRing`. -/
-lemma theta_mem_jetRing (i : I) :
+lemma _root_.New.CMLattice.theta_mem_jetRing (i : I) :
     (taylorVia ιₚ C.θ).subst (linearSeries (μ i)) ∈ C.jetRing μ :=
   Subring.subset_closure (.inl (.inr ⟨i, rfl⟩))
 
 /-- The series `g'(μ_i z)`, where `g = -log θ`, lies in `jetRing`. -/
-lemma derivative_negLogTheta_mem_jetRing (i : I) :
+lemma _root_.New.CMLattice.derivative_negLogTheta_mem_jetRing (i : I) :
     (PowerSeries.derivative C.negLogTheta).subst (linearSeries (μ i)) ∈ C.jetRing μ :=
   Subring.subset_closure (.inr ⟨i, rfl⟩)
 
 /-- The ring `jetRing` is stable under multiplication by integral constants. -/
-lemma smul_mem_jetRing {c : ℂ_[p]} (hc : ‖c‖ ≤ 1) (hF : F ∈ C.jetRing μ) :
+lemma _root_.New.CMLattice.smul_mem_jetRing {c : ℂ_[p]} (hc : ‖c‖ ≤ 1) (hF : F ∈ C.jetRing μ) :
     c • F ∈ C.jetRing μ := by
   rw [smul_eq_C_mul]
   exact mul_mem (C.mem_jetRing_of_mem_multiSeriesRing (C.C_mem_multiSeriesRing hc)) hF
 
 /-- The product `∏ θ(μ_i z) ^ m i` lies in `jetRing`. -/
-lemma thetaProd_mem_jetRing (m : I → ℕ) : C.thetaProd μ m ∈ C.jetRing μ :=
+lemma _root_.New.CMLattice.thetaProd_mem_jetRing (m : I → ℕ) : C.thetaProd μ m ∈ C.jetRing μ :=
   prod_mem fun i _ ↦ pow_mem (C.theta_mem_jetRing i) (m i)
 
 end Generators
@@ -148,7 +154,7 @@ end Generators
 `i : I` and `x : X`. The ring `C.jetRing μ` is generated by the integral power series in the
 `y(μ_i z)` and by the `θ(μ_i z)` and `(-log θ)'(μ_i z)`. Its elements have constant term of norm at
 most `1`, because `y(0) = 0`, `θ(0) = 1` and `(-log θ)'(0) = 0`. -/
-lemma norm_constantCoeff_le_of_mem_jetRing {μ : I → X → ℂ_[p]} {F : MvPowerSeries X ℂ_[p]}
+lemma _root_.New.CMLattice.norm_constantCoeff_le_of_mem_jetRing {μ : I → X → ℂ_[p]} {F : MvPowerSeries X ℂ_[p]}
     (hF : F ∈ C.jetRing μ) : ‖constantCoeff F‖ ≤ 1 := by
   suffices h_le : C.jetRing μ ≤ (valRingCp p).comap constantCoeff from h_le hF
   rw [jetRing, Subring.closure_le]
@@ -165,7 +171,7 @@ variable [PrimeSevenModEight d]
 /-- Let `C` be a CM lattice for a prime `d ≡ 7` modulo `8`, with `2`-torsion point `t`. Let the
 linear forms `μ_i = d ν_i` be `d` times forms `ν_i` with coefficients of norm at most `1`. If `F`
 lies in `jetRing`, then so does each partial derivative `pderiv x F`. -/
-lemma pderiv_mem_jetRing {F : MvPowerSeries X ℂ_[p]} {ν : I → X → ℂ_[p]}
+lemma _root_.New.CMLattice.pderiv_mem_jetRing {F : MvPowerSeries X ℂ_[p]} {ν : I → X → ℂ_[p]}
     (hν : ∀ (i : I) (x : X), ‖ν i x‖ ≤ 1) (hF : F ∈ C.jetRing ((d : ℂ_[p]) • ν)) (x : X) :
     pderiv x F ∈ C.jetRing ((d : ℂ_[p]) • ν) := by
   set μ : I → X → ℂ_[p] := (d : ℂ_[p]) • ν
@@ -206,7 +212,7 @@ the linear forms `μ_i = d ν_i` be `d` times forms `ν_i` with integral coeffic
 an integral series in the `y(μ_i z)`. If `φ : R →+* ℂ_[p]` has integral values, then the jet
 `(φ(Q)(∂) F)(0)` of `F = (∏ θ(μ_i z) ^ m i) ^ N * H` is integral for every polynomial `Q` over
 `R`. -/
-lemma norm_jet_thetaProd_pow_mul_le_one {ν : I → X → ℂ_[p]}
+lemma _root_.New.CMLattice.norm_jet_thetaProd_pow_mul_le_one {ν : I → X → ℂ_[p]}
     (hν : ∀ (i : I) (x : X), ‖ν i x‖ ≤ 1) (m : I → ℕ) (N : ℕ)
     {H : MvPowerSeries X ℂ_[p]} (hH : H ∈ C.multiSeriesRing ((d : ℂ_[p]) • ν))
     {R : Type} [CommRing R] {φ : R →+* ℂ_[p]} (hφ : ∀ a : R, ‖φ a‖ ≤ 1) (Q : MvPolynomial X R) :
@@ -217,15 +223,16 @@ lemma norm_jet_thetaProd_pow_mul_le_one {ν : I → X → ℂ_[p]}
 
 end CMLattice
 
-end New
+end New.General
 
 end ProductJetIntegrality
 
 /-! ## Stability of standard data -/
 
-namespace New.Parameters
+namespace New.General.Parameters
+open New.Parameters
 
-open Finset Complex Matrix Space Submodule NumberField
+open Finset Complex Matrix _root_.New.Space _root_.New.General.Space Submodule NumberField
 
 variable {P : Parameters} {s : ℕ} {n : Type} {δ : 𝓞 P.K}
 
@@ -330,4 +337,4 @@ lemma omega_mem_standardData {g : Gf (P.E s) n} (hg : g ∈ integralAbove n p)
   | add f f' _ _ hf hf' => simpa using add_mem hf hf'
   | smul c f _ hf => simpa using smul_mem _ c hf
 
-end New.Parameters
+end New.General.Parameters

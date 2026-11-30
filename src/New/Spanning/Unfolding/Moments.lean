@@ -11,6 +11,7 @@ public import Lib.General.Groups.CharacterTheory
 public import Lib.Shimura.ComplexTheta.AppellHumbertData
 public import New.Spanning.Frames.FixedLines
 public import New.Spanning.RemainingTerms.Size
+import Lib.Shimura.Uniformisation.HolomorphicFamilies
 import New.Spanning.Frames.FiniteDepth
 import New.Spanning.Frames.FiniteShells
 import New.Spanning.MainTerm.GlobalToLocal
@@ -67,8 +68,10 @@ work.
 -/
 
 @[expose] public section
+open New.Floors New.Floors.IntegralPlace
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 
 /-!
 ## The operators `P_s` and `r_ψ(s)`, and the second moments
@@ -85,6 +88,15 @@ attribute [local instance low] Fintype.ofFinite
 
 variable {E : Type} [Field E] [CMType E] {𝔰 : Shape} {S : Filling E 𝔰} [ok : S.IsAdmissible]
   {V : Type} [NormedAddCommGroup V] [InnerProductSpace ℂ V]
+
+/-- In a unitary representation `ρ` of a finite group, a central idempotent `z` of the group algebra
+(an idempotent whose coefficients form a class function) acts as an orthogonal projection. -/
+lemma _root_.New.IsCentralProj.towerIsSymmetricProjection {H : Type} [Group H] [Fintype H]
+    {ρ : Representation ℂ H V} (hρ : ∀ (s : H) (x y : V), ⟪ρ s x, ρ s y⟫_ℂ = ⟪x, y⟫_ℂ)
+    {z : MonoidAlgebra ℂ H} (hz : IsCentralProj z) :
+    (ρ.asAlgebraHom z).IsSymmetricProjection :=
+  have h_idem : IsIdempotentElem z := hz.1
+  ⟨h_idem.map ρ.asAlgebraHom, hz.self_adjoint ρ 1 (innerₛₗ ℂ) hρ⟩
 
 open scoped Classical in
 variable (S) in
@@ -470,23 +482,6 @@ lemma le_sourceDim_div_of_card_nsmul_le {y : ℝ}
     ← div_eq_inv_mul] at h_le
   exact le_of_mul_le_mul_left h_le (Nat.cast_pos.2 Nat.card_pos)
 
-/-- Suppose `HasAmplitudeBlocks`. For `s` in `S.reducedImage besselS` we have
-`P* ρ(s) P - r_ψ(s) = (P* P - 1) r_ψ(s)` with `r_ψ(s) = S.besselTranslate s`, so this operator has
-the Hilbert–Schmidt norm of `P* P - 1`. -/
-private lemma HasAmplitudeBlocks.hilbertSchmidtNorm_sub_one_eq [HasPrimitiveRoot5040 E]
-    (hP : S.HasAmplitudeBlocks ρ P) {s : S.ResidueGL} (hs : s ∈ S.reducedImage besselS) :
-    hilbertSchmidtNorm (P.adjoint ∘ₗ P - 1) =
-      hilbertSchmidtNorm (P.adjoint ∘ₗ ρ s ∘ₗ P - S.besselTranslate s) := by
-  have h_right : P.adjoint ∘ₗ ρ s ∘ₗ P = (P.adjoint ∘ₗ P) ∘ₗ S.besselTranslate s := by
-    simpa [End.one_eq_id] using hP.adjoint_comp_rep_mul_right 1 hs
-  calc hilbertSchmidtNorm (P.adjoint ∘ₗ P - 1)
-    _ = hilbertSchmidtNorm (S.besselTranslate s⁻¹ ∘ₗ (P.adjoint ∘ₗ P - 1).adjoint) := by
-      rw [hilbertSchmidtNorm_besselTranslate_comp (inv_mem hs), hilbertSchmidtNorm_adjoint]
-    _ = hilbertSchmidtNorm ((P.adjoint ∘ₗ P - 1) ∘ₗ S.besselTranslate s) := by
-      rw [← adjoint_besselTranslate, ← LinearMap.adjoint_comp, hilbertSchmidtNorm_adjoint]
-    _ = hilbertSchmidtNorm (P.adjoint ∘ₗ ρ s ∘ₗ P - S.besselTranslate s) := by
-      rw [h_right, LinearMap.sub_comp, End.one_eq_id, LinearMap.id_comp]
-
 /-- **Near isometry.** Let `S` be admissible filling data for a unitary group `G` over the CM field
 `E`, which contains a primitive `5040`-th root of unity, and let `Ḡ = S.ResidueGL` be the product of
 the general linear groups over the residue fields at the chosen places above the two level primes
@@ -504,10 +499,18 @@ theorem HasAmplitudeBlocks.hilbertSchmidtNorm_sub_one_sq_le [HasPrimitiveRoot504
     hilbertSchmidtNorm (P.adjoint ∘ₗ P - 1) ^ 2 ≤ S.sourceDim / S.b ^ 12 := by
   classical
   -- For `s ∈ R̄₀` we have `P_s - r_ψ(s) = (P* P - 1) r_ψ(s)`, which has the norm of `P* P - 1`.
-  set D : End ℂ (EuclideanSpace ℂ (S.Classes × S.BesselCoord)) := P.adjoint ∘ₗ P - 1
+  set D : End ℂ (EuclideanSpace ℂ (S.Classes × S.BesselCoord)) := P.adjoint ∘ₗ P - 1 with hD
   have h_eq (s : S.ResidueGL) (hs : s ∈ S.reducedImage besselS) :
-      hilbertSchmidtNorm D = hilbertSchmidtNorm (P.adjoint ∘ₗ ρ s ∘ₗ P - S.besselTranslate s) :=
-    hP.hilbertSchmidtNorm_sub_one_eq hs
+      hilbertSchmidtNorm D = hilbertSchmidtNorm (P.adjoint ∘ₗ ρ s ∘ₗ P - S.besselTranslate s) := by
+    have h_right : P.adjoint ∘ₗ ρ s ∘ₗ P = (P.adjoint ∘ₗ P) ∘ₗ S.besselTranslate s := by
+      simpa [End.one_eq_id] using hP.adjoint_comp_rep_mul_right 1 hs
+    calc hilbertSchmidtNorm D
+      _ = hilbertSchmidtNorm (S.besselTranslate s⁻¹ ∘ₗ D.adjoint) := by
+        rw [hilbertSchmidtNorm_besselTranslate_comp (inv_mem hs), hilbertSchmidtNorm_adjoint]
+      _ = hilbertSchmidtNorm (D ∘ₗ S.besselTranslate s) := by
+        rw [← adjoint_besselTranslate, ← LinearMap.adjoint_comp, hilbertSchmidtNorm_adjoint]
+      _ = hilbertSchmidtNorm (P.adjoint ∘ₗ ρ s ∘ₗ P - S.besselTranslate s) := by
+        rw [h_right, hD, LinearMap.sub_comp, End.one_eq_id, LinearMap.id_comp]
   refine le_sourceDim_div_of_card_nsmul_le ?_
   calc #{s : S.ResidueGL | s ∈ S.reducedImage besselS} • hilbertSchmidtNorm D ^ 2
     _ ≤ ∑ s with s ∈ S.reducedImage besselS,
@@ -1128,7 +1131,7 @@ lemma HasAmplitudeBlocks.hilbertSchmidtNorm_asAlgebraHom_comp_sq_le [WeilData E]
   have hb : 1000 ≤ S.b := S.thousand_le_b
   set e : End ℂ V := Representation.asAlgebraHom (ρ.comp (.mulSingle _ i)) x with he_def
   have he : e.IsSymmetricProjection :=
-    hx.isSymmetricProjection (ρ := ρ.comp (.mulSingle _ i)) fun _ ↦ hρ _
+    hx.towerIsSymmetricProjection (ρ := ρ.comp (.mulSingle _ i)) fun _ ↦ hρ _
   set P' : End ℂ (EuclideanSpace ℂ (S.Classes × S.BesselCoord)) := ∑ t, x.coeff t •
     (P.adjoint ∘ₗ ρ (Pi.mulSingle i t) ∘ₗ P - S.besselTranslate (Pi.mulSingle i t)) with hP'
   -- `‖x P‖² = tr (P* x P) = tr r_ψ(x) + tr P'_x`, with `r_ψ(x) = ∑ x(t) r_ψ(t)`, `P'_x = P'`.
@@ -1207,7 +1210,7 @@ theorem HasAmplitudeBlocks.hilbertSchmidtNorm_one_sub_piTensorElem_comp_sq_le [W
     rw [h_split, map_mul, map_mul, asAlgebraHom_piTensorElem_mulSingle,
       asAlgebraHom_piTensorElem_mulSingle]
   have h_proj : (e 0).IsSymmetricProjection :=
-    (hg 0).isSymmetricProjection (ρ := ρ.comp (.mulSingle _ 0)) fun _ ↦ hρ _
+    (hg 0).towerIsSymmetricProjection (ρ := ρ.comp (.mulSingle _ 0)) fun _ ↦ hρ _
   have h_prime (i : Fin 2) : hilbertSchmidtNorm ((1 - e i) ∘ₗ P) ^ 2 ≤ 2 * (S.b ^ 4)⁻¹ *
     S.sourceDim := by
     simpa [e] using hP.hilbertSchmidtNorm_asAlgebraHom_comp_sq_le hρ i (hg i).one_sub (hg_small i)
@@ -1253,9 +1256,9 @@ theorem HasAmplitudeBlocks.isNearIsometry_piTensorElem_comp [WeilData E]
     simpa only [finrank_source_eq_sourceDim] using
       hP.hilbertSchmidtNorm_one_sub_piTensorElem_comp_sq_le hρ hg hg_small
   have h_proj : (ρ.asAlgebraHom (piTensorElem g)).IsSymmetricProjection :=
-    (IsCentralProj.piTensorElem hg).isSymmetricProjection hρ
+    (IsCentralProj.piTensorElem hg).towerIsSymmetricProjection hρ
   exact (h_isom.proj_comp h_proj h_bad).mono (le_of_eq (by ring))
 
 end GoodForms
 
-end New.Filling
+end New.Tower.Filling

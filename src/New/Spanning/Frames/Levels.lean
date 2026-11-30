@@ -51,7 +51,8 @@ See `New.Spanning.MainTerm.EnergyEstimate` for related work.
 
 noncomputable section
 
-namespace New.Floors
+namespace New.Tower.Floors
+open New.Floors
 
 section LevelGauge
 
@@ -329,7 +330,9 @@ lemma floorQuadricMeasure_castSucc_eq_map (a : Fin 𝔰.ϱ) :
   -- at `h(e_a, e_a) = 0` of such a disintegration.
   let E : Matrix 𝔰.BesselIndex (Fin 2 ⊕ {i : 𝔰.BesselIndex // a + 1 ≤ floorOf i}) A :=
     inclMatrix A (floorIndexEnum a)
-  have h_left : Eᴴ * E = 1 := inclMatrix_gram_eq_one (floorIndexEnum_injective a)
+  have h_left : Eᴴ * E = 1 := by
+    simpa [submatrix_one _ (floorIndexEnum_injective a)] using
+      conjTranspose_inclMatrix_mul_mul_inclMatrix (R := A) 1 (floorIndexEnum a) (floorIndexEnum a)
   have h_vol : volume.map (E *ᵥ ·) = floorVolume a.castSucc :=
     map_inclMatrix_eq_floorVolume _ (floorIndexEnum_injective a) (mem_range_floorIndexEnum a)
   have h_herm : (upperGram (T := T) (a + 1)).IsHermitian :=
@@ -442,8 +445,9 @@ lemma measurePreserving_orbitPoint {F : PlaceData ι T m} (b : Fin 𝔰.n) :
     _ = ∫⁻ u : V, ∫⁻ β : skewAdjoint A, Φ (χ t u β) ∂P.skewMeasure := by
       -- scaling the higher floors by `t` has modulus `modulus t` to the power of their dimension
       have h_scale : (volume : Measure V).map (t.val • ·) = (modulus t.val ^ d)⁻¹ • volume := by
-        simpa only [card_subtype_succ_le_floorOf_eq] using
-          Place.map_smul_volume_pi {i : 𝔰.BesselIndex // a + 1 ≤ floorOf i} t
+        simpa [↓card_subtype_succ_le_floorOf_eq, smul_mulVec] using
+          map_mulVec_volume _ (t.val • (1 : Matrix {i : 𝔰.BesselIndex // a + 1 ≤ floorOf i} _ A))
+            (by simp [t.isUnit.pow])
       rw [eq_comm, lintegral_eq_mul_lintegral_map h_scale (by simp) (by simp),
         lintegral_map (by fun_prop) (by fun_prop)]
 
@@ -832,6 +836,6 @@ end PlaceData
 
 end LevelGauge
 
-end New.Floors
+end New.Tower.Floors
 
 end

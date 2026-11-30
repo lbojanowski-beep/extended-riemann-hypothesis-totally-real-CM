@@ -2,17 +2,16 @@
   "challenge_module": "Challenge",
   "solution_module": "Main",
   "theorem_names": [
-    "riemannHypothesis",
-    "riemannZeta_eq_zero_re",
-    "LFunction_ne_zero_of_half_lt_re",
-    "LFunction_eq_zero_re",
-    "LFunction_eq_zero_re_of_isPrimitive"
+    "totallyReal_dedekindZeta_zerosOnLine",
+    "cm_dedekindZeta_zerosOnLine"
   ],
   "definition_names": [],
   "permitted_axioms": [
     "propext",
     "Quot.sound",
-    "Classical.choice"
+    "Classical.choice",
+    "Lib.Unformalized.exists_brumerStark_unit",
+    "Lib.Unformalized.stickelberger_mem_fittingIdeal"
   ],
   "enable_nanoda": true
 }

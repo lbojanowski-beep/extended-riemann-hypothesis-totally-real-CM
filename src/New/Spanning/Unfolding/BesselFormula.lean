@@ -4,7 +4,6 @@ import Mathlib.MeasureTheory.Integral.Pi
 import Mathlib.MeasureTheory.SpecificCodomains.WithLp
 public import Lib.Weil.Periods.Equivariant
 public import New.Spanning.Unfolding.PoincareSeries
-import Lib.Weil.CompactLift.ThetaKernelDefs
 
 /-!
 # The Bessel function as an integral over `R(F_∞)`
@@ -49,7 +48,9 @@ open MeasureTheory Measure Matrix ComplexConjugate NumberField
 
 noncomputable section
 
-namespace New
+open _root_.New.Tower.RealPlace _root_.New.Tower.DiscreteSeries
+
+namespace New.Tower
 
 /-- The dot product of a vector `a` with the tensor product of finitely many vector-valued integrals
 `∫ f v` is one integral over the product space, if each `f v` is integrable. -/
@@ -79,8 +80,7 @@ lemma coe_unitSignEquiv {n : Type} [Fintype n] [DecidableEq n] (u : USign (1 : n
     (unitSignEquiv n u : GL n ℂ) = u := rfl
 
 namespace Filling.Fits
-
-open RealPlace DiscreteSeries
+open New.Filling
 
 variable {E : Type} {𝔰 : Shape} [Field E] [CMType E] {S : Filling E 𝔰}
   {ε : 𝔰.BesselIndex → ℤˣ} {l : InfinitePlace E → HCParam ε}
@@ -152,7 +152,7 @@ component `a.1 v` of `a`, embedded in `G₁` by `embedH`. -/
 lemma adelicToInf_mul_inv_inclX (h : S.Fits V l kw Y η) (s : GInf E ε)
     (a : New.G E (1 : 𝔰.κ → ℤˣ)) (v : InfinitePlace E) :
     S.adelicToInf (h.adelicEquiv ((s, 1) * (Y.inclX a)⁻¹)) v =
-      h.realCoords s v * (embedH (unitSignEquiv 𝔰.κ (a.1 v)))⁻¹ := by
+      h.realCoords s v * (_root_.New.RealPlace.embedH (unitSignEquiv 𝔰.κ (a.1 v)))⁻¹ := by
   rw [map_mul, map_mul, map_inv, map_inv, h.adelicToInf_inclX]
   -- Both sides put the same matrix into the middle block.
   rfl
@@ -274,7 +274,14 @@ lemma besselChar_inl_inv (h : S.Fits V l kw Y η) (s : GInf E ε) :
   have hx_fin : S.adelicToFin x = 1 := by
     simpa [← hx, mul_assoc, eq_inv_mul_iff_mul_eq] using h.finiteEquiv_eq_conj_adelicToFin (s, 1)
   have hz_fin : z.2 = 0 := by
-    simp [hz, ← S.simpleRootSum_adelicToFin, hx_fin, simpleRootSum_eq_zero_of_mem_besselH]
+    have h_root : (simpleRootSum x).2 = 0 := by
+      have h_eq : (simpleRootSum x).2 = S.uFin.val * simpleRootSum (S.adelicToFin x) := by
+        calc (simpleRootSum x).2 = S.uFin.val * (S.uFin⁻¹.val * (simpleRootSum x).2) := by
+              rw [← mul_assoc, S.uFin.mul_inv, one_mul]
+          _ = S.uFin.val * simpleRootSum (S.adelicToFin x) := by
+              rw [← S.simpleRootSum_adelicToFin x]
+      rw [h_eq, hx_fin, simpleRootSum_eq_zero_of_mem_besselH (one_mem _), mul_zero]
+    simp [hz, h_root]
   have hz_inf (v : InfinitePlace E) :
       simpleRootSum (h.realCoords s v) = -Real.pi * 2 * Complex.I * z.1 v :=
     S.simpleRootSum_adelicToInf x v
@@ -301,10 +308,12 @@ lemma conj_typeKernel (h : S.Fits V l kw Y η) (g y : GInf E ε) :
         ((h.realHomeomorph g v)⁻¹ * h.realHomeomorph y v) := by
   rw [map_prod, ← Finset.prod_mul_distrib]
   refine Finset.prod_congr rfl fun v _ ↦ ?_
-  have h_frame : frameEquiv ((h.realHomeomorph g v)⁻¹ * h.realHomeomorph y v) = (g⁻¹ * y) v := by
+  have h_frame : _root_.New.DiscreteSeries.frameEquiv
+      ((h.realHomeomorph g v)⁻¹ * h.realHomeomorph y v) = (g⁻¹ * y) v := by
     -- `realHomeomorph` is the inverse frame followed by left multiplication by some `k` at each
     -- place.
-    obtain ⟨k, hk⟩ : ∃ k : 𝔰.G₁, ∀ z : GInf E ε, h.realHomeomorph z v = k * frameEquiv.symm (z v) :=
+    obtain ⟨k, hk⟩ : ∃ k : 𝔰.G₁, ∀ z : GInf E ε,
+        h.realHomeomorph z v = k * _root_.New.DiscreteSeries.frameEquiv.symm (z v) :=
       ⟨_, fun _ ↦ rfl⟩
     simp [hk, mul_assoc]
   simp [HCParam.dsCoeffInFrame, h_frame, HCParam.dsKernel]
@@ -385,8 +394,17 @@ theorem exists_besselFn_eq_integral (h : S.Fits V l kw Y η) :
               t (conjWeylRep kw 0 (Y.leviPart ⟨(s.val, 1), s.property⟩).fst ζ)) ∂haar := by
   -- Take the point with components `x v` and pair with the tensor product of the vectors `u v`;
   -- the constants `a v`, the formal degrees and the ratio `c` of the Haar measures go into `t`.
-  choose a x u h_int h_eq using fun v ↦ (h.isDiscreteSeriesBessel v).exists_eq_besselAverage
-  obtain ⟨c, hc⟩ := h.exists_integral_pi_eq
+  have h_avg (v : InfinitePlace E) :
+      ∃ (a : ℝ) (x : 𝔰.G₁) (u : EuclideanSpace ℂ (S.besselSystem v).Index), ∀ y : 𝔰.G₁,
+        Integrable (besselIntegrand (l v) (S.besselSystem v).rep x u y) 𝔰.besselGraphMeasure ∧
+          (S.besselSystem v).besselFn .full y =
+            a • besselAverage (l v) (S.besselSystem v).rep x u y :=
+    (h.isDiscreteSeriesBessel v).exists_eq_besselAverage
+  choose a x u h_int h_eq using h_avg
+  obtain ⟨c, hc⟩ : ∃ c : ℝ, ∀ F : (InfinitePlace E → 𝔰.besselGraph) → ℂ,
+      ∫ q, F q ∂(Measure.pi fun _ : InfinitePlace E ↦ 𝔰.besselGraphMeasure) =
+        c * ∫ s : Y.besselReal, F (h.besselRealToPi s) ∂haar :=
+    h.exists_integral_pi_eq
   obtain ⟨g, rfl⟩ : ∃ g : GInf E ε, h.realHomeomorph g = x := h.realHomeomorph.surjective x
   let w : S.BesselCoord → ℂ := fun i ↦ ∏ v, u v (i v)
   let C : ℂ := (∏ v, (a v : ℂ)) * c / ∏ v, ((l v).formalDegree : ℂ)
@@ -395,6 +413,12 @@ theorem exists_besselFn_eq_integral (h : S.Fits V l kw Y η) :
   refine ⟨g, t, fun y ζ ↦ ?_⟩
   let f (v : InfinitePlace E) : 𝔰.besselGraph → EuclideanSpace ℂ (S.besselSystem v).Index :=
     besselIntegrand (l v) (S.besselSystem v).rep (h.realHomeomorph g v) (u v) (h.realHomeomorph y v)
+  have h_prod (s : Y.besselReal) :
+      (fun i : S.BesselCoord ↦ ∏ v, f v (h.besselRealToPi s v) (i v)) =
+        (∏ v, (l v).dsCoeffInFrame ((h.realHomeomorph g v)⁻¹ * h.realHomeomorph (s * y) v)) •
+          (h.besselChar (s.val, 1))⁻¹ • (kroneckerPi fun v ↦ ((S.besselSystem v).rep
+            (unitSignEquiv 𝔰.κ ((Y.leviPart ⟨(s.val, 1), s.property⟩).1 v))⁻¹).val) *ᵥ w :=
+    h.prod_besselIntegrand g y u s
   have h_besselFn : S.besselFn .full (h.realHomeomorph y) = (∏ v, (a v : ℂ)) •
       fun i ↦ ∏ v, (∫ s, f v s ∂𝔰.besselGraphMeasure) (i v) := by
     simp [funext_iff, Filling.besselFn, f, h_eq, besselAverage, Finset.prod_mul_distrib]
@@ -404,15 +428,15 @@ theorem exists_besselFn_eq_integral (h : S.Fits V l kw Y η) :
         rw [h_besselFn, dotProduct_smul, dotProduct_prod_integral _ fun v ↦ h_int v _, hc,
           smul_eq_mul, mul_assoc]
     _ = _ := by
-        -- Factor the local integrands at `s` and pair the resulting tensor with the Weyl vector.
+        -- Compare the integrands at `s` by the factorization `h_prod`.
         rw [← integral_const_mul]
         refine integral_congr_ae (.of_forall fun s ↦ ?_)
-        simp only [f, h.prod_besselIntegrand g y u s, mul_assoc g⁻¹, h.conj_typeKernel, ht, C, w,
-          weylBesselEquiv_conjWeylRep, dotProduct_smul, dotProduct_mulVec, smul_eq_mul]
+        simp only [h_prod, mul_assoc g⁻¹, h.conj_typeKernel, ht, C, weylBesselEquiv_conjWeylRep,
+          dotProduct_smul, dotProduct_mulVec, smul_eq_mul]
         field_simp [h.prod_formalDegree_ne_zero]
 
 end Filling.Fits
 
-end New
+end New.Tower
 
 end

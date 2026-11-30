@@ -1,11 +1,11 @@
 module
 
+public import TauCeti.RingTheory.MvPolynomial.JetPairing
 import Mathlib.Analysis.SpecialFunctions.RegularizedHypergeometric
 import Mathlib.NumberTheory.SumFourSquares
 import Mathlib.Topology.Connected.Separation
 import Mathlib.Topology.MetricSpace.Ultra.TotallySeparated
 import TauCeti.RingTheory.MvPowerSeries.Derivative
-import TauCeti.RingTheory.MvPowerSeries.Rescale
 import TauCeti.RingTheory.PowerSeries.Rescale
 public import Lib.CM.FormalGroup.PrimeNotation
 public import New.Derivatives.FormalGroup.Resolution
@@ -52,6 +52,10 @@ The imported notions used in the statements are:
 
 @[expose] public section
 
+open MvPolynomial (jetPairing jetPairing_eq_sum jetPairing_monomial jetPairing_mul_X
+  map_jetPairing)
+open New New.CMLattice
+
 /-!
 ## Least valuations of coefficients of theta products
 
@@ -61,10 +65,9 @@ is a unit of the ring of integral series in the `y(μ_j z)`.
 
 section LeastValuation
 
-open MvPolynomial (jetPairing jetPairing_monomial)
 open MvPowerSeries Finset Nat
 
-namespace New
+namespace New.General
 
 section LowestTerm
 variable {X R : Type} [CommRing R]
@@ -171,12 +174,16 @@ lemma killCompl_copySubst (a : K → R) (F : MvPowerSeries X R) (k : K) :
 lemma rescale_copySubst (a : K → R) (r : R) (F : MvPowerSeries X R) :
     rescale (fun _ : X × K ↦ r) (copySubst a F) = copySubst a (rescale (fun _ : X ↦ r) F) := by
   have ha := hasSubst_sum_smul_X (X := X) a
-  rw [copySubst_apply, copySubst_apply, MvPowerSeries.rescale_subst _ ha,
-    MvPowerSeries.subst_rescale _ _ ha]
+  have hr := HasSubst.smul_X (σ := X × K) (fun _ ↦ r)
+  rw [copySubst_apply, copySubst_apply, rescale_eq_subst, rescale_eq_subst,
+    subst_comp_subst_apply ha hr, subst_comp_subst_apply (HasSubst.smul_X _) ha]
   congr 1
   funext x
-  simp only [← rescaleAlgHom_apply, map_sum, map_smul, rescaleAlgHom_X, ← smul_eq_C_mul,
-    Pi.smul_apply', smul_sum, smul_smul, mul_comm r]
+  -- both sides are the linear form `∑ r a_k z_k`
+  trans ∑ k : K, r • a k • (MvPowerSeries.X (x, k) : MvPowerSeries (X × K) R)
+  · simp only [← coe_substAlgHom hr, map_sum, map_smul, substAlgHom_X, Pi.smul_apply', smul_comm r]
+  · symm
+    rw [Pi.smul_apply', ← coe_substAlgHom ha, map_smul, substAlgHom_X, smul_sum]
 
 /-- The exponent `γ.mapDomain Prod.fst` adds up the copies of each variable in `γ`. -/
 lemma mapDomain_fst_apply (γ : X × K →₀ ℕ) (x : X) :
@@ -201,7 +208,7 @@ lemma prod_factorial_mul_coeff_copySubst (a : K → R) (F : MvPowerSeries X R) (
         coeff (γ.mapDomain Prod.fst) F := by
   classical
   -- Apply the chain rule along `z ^ γ`.
-  -- `jetPairing P F` is `P(∂)F(0)`. The map `linSubst M` substitutes `∑ M x y • z_x` for `y`.
+  -- `jetPairing P F` is `P(∂)F(0)`, and `linSubst M` substitutes `∑ M x y • z_x` for the variable `y`.
   set δ : X →₀ ℕ := γ.mapDomain Prod.fst with hδ
   let M : Matrix X (X × K) R := fun x y ↦ if y.1 = x then a y.2 else 0
   have h_subst : copySubst a F = F.subst fun x : X ↦ linearSeries (M x) := by
@@ -278,28 +285,28 @@ lattice in `ℂ` with a marked point `t` of order two, which is stable under the
 normalized sigma function translated by `t`) and `C.translatedY` (a combination of the Weierstrass
 functions at `z + t`), read in `ℂ_p` through the place `ιₚ` of `PadicPlace p`. A coefficient of the
 product is the product of one coefficient of each factor. -/
-def LeastValLE (C : CMLattice d) (μ : J → X → ℂ_[p]) (m : J → ℕ) (n : ℕ) (ν : X →₀ ℕ) (r : ℝ) :
+def _root_.New.CMLattice.LeastValLE (C : CMLattice d) (μ : J → X → ℂ_[p]) (m : J → ℕ) (n : ℕ) (ν : X →₀ ℕ) (r : ℝ) :
     Prop :=
   ∃ H : Fin n → MvPowerSeries X ℂ_[p], (∀ c : Fin n, H c ∈ C.multiSeriesRing μ) ∧
     ∃ α : Fin n → X →₀ ℕ, ∑ c : Fin n, α c = ν ∧
       (p : ℝ) ^ (-r) ≤ ∏ c : Fin n, ‖coeff (α c) (H c * C.thetaProd μ m)‖
 
 /-- The series `Θ = ∏ θ(μ_j z) ^ m j` has constant term `1`, because `θ(0) = 1`. -/
-lemma constantCoeff_thetaProd {C : CMLattice d} {μ : J → X → ℂ_[p]} {m : J → ℕ} :
+lemma _root_.New.CMLattice.constantCoeff_thetaProd {C : CMLattice d} {μ : J → X → ℂ_[p]} {m : J → ℕ} :
     constantCoeff (C.thetaProd μ m) = 1 := by
   simp [thetaProd, PowerSeries.constantCoeff_subst_of_constantCoeff_zero]
 
 /-- The series `Θ = ∏ θ(μ_j z) ^ m j` has lowest term `1` for the total degree. -/
-lemma isLowestTerm_thetaProd (C : CMLattice d) (μ : J → X → ℂ_[p]) (m : J → ℕ) :
+lemma _root_.New.CMLattice.isLowestTerm_thetaProd (C : CMLattice d) (μ : J → X → ℂ_[p]) (m : J → ℕ) :
     IsLowestTerm (fun _ : X ↦ 1) (C.thetaProd μ m) 0 1 := by
   intro β hβ
   obtain rfl : β = 0 := by
     simpa [← Finsupp.degree_eq_weight_one, Finsupp.degree_eq_zero_iff] using hβ
-  exact constantCoeff_thetaProd
+  simpa using constantCoeff_thetaProd
 
 /-- If `val_n(ν) ≤ r` and `r ≤ r'`, then `val_n(ν) ≤ r'`, where `val_n(ν)` is the least valuation
 of a coefficient of degree `ν` in a product `∏ (H_c Θ)(z_c)` over `n` copies of the variables. -/
-lemma LeastValLE.mono {C : CMLattice d} {μ : J → X → ℂ_[p]} {m : J → ℕ} {n : ℕ} {ν : X →₀ ℕ}
+lemma _root_.New.CMLattice.LeastValLE.mono {C : CMLattice d} {μ : J → X → ℂ_[p]} {m : J → ℕ} {n : ℕ} {ν : X →₀ ℕ}
     {r r' : ℝ} (hν : C.LeastValLE μ m n ν r) (hr : r ≤ r') : C.LeastValLE μ m n ν r' := by
   obtain ⟨H, hH, α, hα, h_le⟩ := hν
   refine ⟨H, hH, α, hα, le_trans ?_ h_le⟩
@@ -309,13 +316,13 @@ lemma LeastValLE.mono {C : CMLattice d} {μ : J → X → ℂ_[p]} {m : J → �
 /-- `C.LeastValLE μ m n 0 0`: in degree `0`, some product `∏ (H_c Θ)(z_c)` over `n` copies `z_c` of
 the variables, with `Θ = C.thetaProd μ m`, has a coefficient of valuation at most `0`: take all
 `H_c = 1`. -/
-lemma leastValLE_zero {C : CMLattice d} {μ : J → X → ℂ_[p]} {m : J → ℕ} {n : ℕ} :
+lemma _root_.New.CMLattice.leastValLE_zero {C : CMLattice d} {μ : J → X → ℂ_[p]} {m : J → ℕ} {n : ℕ} :
     C.LeastValLE μ m n 0 0 :=
   ⟨fun _ ↦ 1, fun _ ↦ one_mem _, fun _ ↦ 0, sum_const_zero, by simp [constantCoeff_thetaProd]⟩
 
 /-- Least valuations are subadditive: if `val_n(ν) ≤ r` and `val_n'(ν') ≤ r'`, then
 `val_(n+n')(ν + ν') ≤ r + r'`. -/
-lemma LeastValLE.add {C : CMLattice d} {μ : J → X → ℂ_[p]} {m : J → ℕ} {n n' : ℕ}
+lemma _root_.New.CMLattice.LeastValLE.add {C : CMLattice d} {μ : J → X → ℂ_[p]} {m : J → ℕ} {n n' : ℕ}
     {ν ν' : X →₀ ℕ} {r r' : ℝ} (hν : C.LeastValLE μ m n ν r)
     (hν' : C.LeastValLE μ m n' ν' r') : C.LeastValLE μ m (n + n') (ν + ν') (r + r') := by
   obtain ⟨H, hH, α, rfl, h_le⟩ := hν
@@ -333,7 +340,7 @@ coefficient of `z' ^ γ` in the result has `p`-adic valuation at most `r`, then
 `C.LeastValLE μ m n ν r` holds for the degree `ν` that adds up the copies of each variable in `γ`:
 some coefficient of degree `ν` in some product `∏ (H'_c Θ)(z_c)` over `n` copies `z_c` of the
 variables, with `H'_c ∈ C.multiSeriesRing μ`, has valuation at most `r`. -/
-lemma leastValLE_of_copySubst {C : CMLattice d} {μ : J → X → ℂ_[p]} {m : J → ℕ} {n : ℕ} {r : ℝ}
+lemma _root_.New.CMLattice.leastValLE_of_copySubst {C : CMLattice d} {μ : J → X → ℂ_[p]} {m : J → ℕ} {n : ℕ} {r : ℝ}
     {K : Type} [Fintype K] {A : Fin n → K → ℂ_[p]} (hA : ∀ (c : Fin n) (k : K), ‖A c k‖ ≤ 1)
     {H : Fin n → MvPowerSeries X ℂ_[p]} (hH : ∀ c : Fin n, H c ∈ C.multiSeriesRing μ)
     {γ : X × K →₀ ℕ}
@@ -362,7 +369,7 @@ for integers `δ_c` of `ℂ_p`, the coefficient of `z ^ ν` in `∏ (H_c Θ)(δ_
 at most `r`, then `C.LeastValLE μ m n ν r` holds: some coefficient of degree `ν` in some product
 `∏ (H'_c Θ)(z_c)` over `n` copies `z_c` of the variables, with `H'_c ∈ C.multiSeriesRing μ`, has
 valuation at most `r`. -/
-lemma leastValLE_of_rescale {C : CMLattice d} {μ : J → X → ℂ_[p]} {m : J → ℕ} {n : ℕ}
+lemma _root_.New.CMLattice.leastValLE_of_rescale {C : CMLattice d} {μ : J → X → ℂ_[p]} {m : J → ℕ} {n : ℕ}
     {ν : X →₀ ℕ} {r : ℝ} {δ : Fin n → ℂ_[p]} (hδ : ∀ c : Fin n, ‖δ c‖ ≤ 1)
     {H : Fin n → MvPowerSeries X ℂ_[p]} (hH : ∀ c : Fin n, H c ∈ C.multiSeriesRing μ)
     (hν : (p : ℝ) ^ (-r) ≤
@@ -381,7 +388,7 @@ of degree `ν` in some product `∏ (H_c Θ)(z_c)` over `n` copies `z_c` of the 
 `H_c ∈ C.multiSeriesRing μ`, has `p`-adic valuation at most `r`. Then the same holds with each `H_c`
 a monomial `∏ y(μ_j z) ^ e c j` of degree at most `|ν|`; the coefficient is the product of the
 coefficients of `z ^ α c` in `H_c Θ`, and `linearSeries (μ j)` is the form `μ_j z`. -/
-lemma LeastValLE.exists_monomial {C : CMLattice d} {μ : J → X → ℂ_[p]} {m : J → ℕ} {n : ℕ}
+lemma _root_.New.CMLattice.LeastValLE.exists_monomial {C : CMLattice d} {μ : J → X → ℂ_[p]} {m : J → ℕ} {n : ℕ}
     {ν : X →₀ ℕ} {r : ℝ} (hν : C.LeastValLE μ m n ν r) :
     ∃ (α : Fin n → X →₀ ℕ) (e : Fin n → J →₀ ℕ),
       ∑ c : Fin n, α c = ν ∧
@@ -410,7 +417,7 @@ place `ιₚ`, for a lattice `C` with multiplication by the integers of `ℚ(√
 normalized sigma function translated by the marked point `t` of order two, and `C.translatedY` a
 combination of its Weierstrass functions at `z + t`. If `∑ δ_c ^ 2 = 0` in `ℤ_p`, then `∏ θ(δ_c z)`
 is an integral series in `y`. -/
-lemma prod_rescale_theta_mem [PrimeSevenModEight d] (C : CMLattice d) {n : ℕ} {δ : Fin n → ℤ_[p]}
+lemma _root_.New.CMLattice.prod_rescale_theta_mem [PrimeSevenModEight d] (C : CMLattice d) {n : ℕ} {δ : Fin n → ℤ_[p]}
     (hδ : ∑ c : Fin n, δ c ^ 2 = 0) :
     ∏ c : Fin n, (taylorVia ιₚ C.θ).rescale (algebraMap ℚ_[p] ℂ_[p] (δ c)) ∈
       C.integralSeriesRing := by
@@ -456,13 +463,13 @@ lemma prod_rescale_theta_mem [PrimeSevenModEight d] (C : CMLattice d) {n : ℕ} 
 /-- The product `∏ Θ(δ_c z)` of copies of `Θ = C.thetaProd μ m = ∏ θ(μ_j z) ^ m j` scaled by
 `p`-adic integers `δ_c`, where `θ` is the Taylor series of the theta function `C.θ`, read in `ℂ_p`,
 and the `μ_j z` are linear forms. -/
-noncomputable def scaledThetaProd (C : CMLattice d) (μ : J → X → ℂ_[p]) (m : J → ℕ) {n : ℕ}
+noncomputable def _root_.New.CMLattice.scaledThetaProd (C : CMLattice d) (μ : J → X → ℂ_[p]) (m : J → ℕ) {n : ℕ}
     (δ : Fin n → ℤ_[p]) : MvPowerSeries X ℂ_[p] :=
   ∏ c : Fin n, (C.thetaProd μ m).rescale fun _ : X ↦ algebraMap ℚ_[p] ℂ_[p] (δ c)
 
 /-- The product `∏ Θ(δ_c z)` of the scaled copies of `Θ = ∏ θ(μ_j z) ^ m j` has constant term
 `1`. -/
-lemma constantCoeff_scaledThetaProd (C : CMLattice d) (μ : J → X → ℂ_[p]) (m : J → ℕ) {n : ℕ}
+lemma _root_.New.CMLattice.constantCoeff_scaledThetaProd (C : CMLattice d) (μ : J → X → ℂ_[p]) (m : J → ℕ) {n : ℕ}
     (δ : Fin n → ℤ_[p]) :
     constantCoeff (C.scaledThetaProd μ m δ) = 1 := by
   rw [scaledThetaProd, map_prod]
@@ -472,7 +479,7 @@ lemma constantCoeff_scaledThetaProd (C : CMLattice d) (μ : J → X → ℂ_[p])
 
 /-- With `u(z) = ∏ θ(δ_c z)`, the product `∏ Θ(δ_c z)` of the scaled copies of
 `Θ = ∏ θ(μ_j z) ^ m j` is `∏ u(μ_j z) ^ m j`. -/
-lemma scaledThetaProd_eq_prod_subst (C : CMLattice d) (μ : J → X → ℂ_[p]) (m : J → ℕ) {n : ℕ}
+lemma _root_.New.CMLattice.scaledThetaProd_eq_prod_subst (C : CMLattice d) (μ : J → X → ℂ_[p]) (m : J → ℕ) {n : ℕ}
     (δ : Fin n → ℤ_[p]) :
     C.scaledThetaProd μ m δ = ∏ i : J, PowerSeries.subst (linearSeries (μ i))
       (∏ c : Fin n, (taylorVia ιₚ C.θ).rescale (algebraMap ℚ_[p] ℂ_[p] (δ c))) ^ m i := by
@@ -493,7 +500,7 @@ series at `0`, read in `ℂ_p` through the embedding `ιₚ` of `ℂ`, of `C.θ`
 `(℘'(z + t) - a₁ (℘(z + t) - ℘(t))) / 2`, where `a₁² = 12 ℘(t)`). The `μ_j z = ∑ μ j x * z_x`, for
 `j : J`, are linear forms in the variables `z_x`, for `x : X`, and `C.multiSeriesRing μ` is the ring
 of power series in the `y(μ_j z)` with coefficients in the integers of `ℂ_p`. -/
-lemma scaledThetaProd_mem (C : CMLattice d) (μ : J → X → ℂ_[p]) (m : J → ℕ) {n : ℕ}
+lemma _root_.New.CMLattice.scaledThetaProd_mem (C : CMLattice d) (μ : J → X → ℂ_[p]) (m : J → ℕ) {n : ℕ}
     {δ : Fin n → ℤ_[p]} (hδ : ∑ c : Fin n, δ c ^ 2 = 0) :
     C.scaledThetaProd μ m δ ∈ C.multiSeriesRing μ := by
   rw [scaledThetaProd_eq_prod_subst]
@@ -501,7 +508,7 @@ lemma scaledThetaProd_mem (C : CMLattice d) (μ : J → X → ℂ_[p]) (m : J �
 
 /-- If `∑ δ_c ^ 2 = 0` in `ℤ_p`, then the product `C.scaledThetaProd μ m δ = ∏ Θ(δ_c z)` of the
 scaled copies of `Θ = ∏ θ(μ_j z) ^ m j` has an inverse in `C.multiSeriesRing μ`. -/
-lemma exists_scaledThetaProd_mul_eq_one (C : CMLattice d) (μ : J → X → ℂ_[p]) (m : J → ℕ) {n : ℕ}
+lemma _root_.New.CMLattice.exists_scaledThetaProd_mul_eq_one (C : CMLattice d) (μ : J → X → ℂ_[p]) (m : J → ℕ) {n : ℕ}
     {δ : Fin n → ℤ_[p]} (hδ : ∑ c : Fin n, δ c ^ 2 = 0) :
     ∃ V ∈ C.multiSeriesRing μ, C.scaledThetaProd μ m δ * V = 1 := by
   -- invert `u(z) = ∏ θ(δ_c z)` in one variable, put `μ_j z` for `z` and multiply over `j`
@@ -521,7 +528,7 @@ lemma exists_scaledThetaProd_mul_eq_one (C : CMLattice d) (μ : J → X → ℂ_
 /-- There are six `p`-adic integers `δ 0 = 1, δ 1, …, δ 5` such that the product
 `C.scaledThetaProd μ m δ` of the scaled copies `Θ(δ_c z)` of `Θ = ∏ θ(μ_j z) ^ m j` is a unit of
 `C.multiSeriesRing μ` with constant term `1`. -/
-lemma exists_scaledThetaProd_mem_mul_eq_one (C : CMLattice d) (μ : J → X → ℂ_[p]) (m : J → ℕ) :
+lemma _root_.New.CMLattice.exists_scaledThetaProd_mem_mul_eq_one (C : CMLattice d) (μ : J → X → ℂ_[p]) (m : J → ℕ) :
     ∃ δ : Fin 6 → ℤ_[p], δ 0 = 1 ∧
     C.scaledThetaProd μ m δ ∈ C.multiSeriesRing μ ∧
     (∃ V ∈ C.multiSeriesRing μ, C.scaledThetaProd μ m δ * V = 1) ∧
@@ -542,7 +549,7 @@ with `Θ = C.thetaProd μ m = ∏ θ(μ_j z) ^ m j` and `H_c ∈ C.multiSeriesRi
 `γ_p |ν| - v(ν!)`. The letter `v` is the `p`-adic valuation, `ν! = ∏ (ν x)!`, and
 `γ_p = gammaPrime d p` is `0`, `p / (p² - 1)`, `1 / (2 p - 2)` when `p` is split, inert, ramified in
 `ℚ(√-d)`. -/
-lemma leastValLE_of_unit_coefficients (C : CMLattice d) {μ : J → X → ℂ_[p]} (m : J → ℕ) {i₀ : J}
+lemma _root_.New.CMLattice.leastValLE_of_unit_coefficients (C : CMLattice d) {μ : J → X → ℂ_[p]} (m : J → ℕ) {i₀ : J}
     (h_unit : ∀ x : X, ‖μ i₀ x‖ = 1) (ν : X →₀ ℕ) :
     C.LeastValLE μ m 6 ν
       (gammaPrime d p * ν.degree - ∑ x : X, (padicValNat p (ν x)! : ℝ)) := by
@@ -583,24 +590,31 @@ lemma leastValLE_of_unit_coefficients (C : CMLattice d) {μ : J → X → ℂ_[p
           Real.rpow_natCast]
 
 omit [PrimeSevenModEight d] in
-/-- Given a coordinate `x : X`, linear forms `μ_i z = ∑ x', μ i x' * z_(x')`, and coefficients
-`c : J → valRingCp p` in the ring of integers of `ℂ_p` such that
-`∑ i, (c i : ℂ_[p]) * μ i x'` equals `s` when `x = x'` and `0` otherwise, there exists a series
-`G ∈ C.multiSeriesRing μ` whose lowest term for the total degree `fun _ : X ↦ 1` is `s z_x`
-(that is, `IsLowestTerm (fun _ ↦ 1) G (.single x 1) s`). -/
-private lemma exists_mem_multiSeriesRing_isLowestTerm_single [DecidableEq X] (C : CMLattice d)
-    {μ : J → X → ℂ_[p]} {c : J → valRingCp p} {x : X} {s : ℂ_[p]}
-    (hc : ∀ x' : X, ∑ i : J, (c i : ℂ_[p]) * μ i x' = if x = x' then s else 0) :
-    ∃ G ∈ C.multiSeriesRing μ, IsLowestTerm (fun _ : X ↦ 1) G (.single x 1) s := by
+/-- If each coordinate `z_x`, up to a unit `s`, is a combination `∑ a x j • μ_j z` with coefficients
+in the ring `valRingCp p` of integers of `ℂ_p`, then `val₆(ν) ≤ 0` in every degree `ν`: some
+coefficient of degree `ν` in some product `∏ (H_c Θ)(z_c)` over six copies `z_c` of the variables,
+with `Θ = C.thetaProd μ m = ∏ θ(μ_j z) ^ m j` and `H_c ∈ C.multiSeriesRing μ`, has `p`-adic
+valuation at most `0`. -/
+lemma _root_.New.CMLattice.leastValLE_zero_of_span [DecidableEq X] (C : CMLattice d) {μ : J → X → ℂ_[p]}
+    (m : J → ℕ) {a : X → J → valRingCp p} {s : ℂ_[p]} (hs : ‖s‖ = 1)
+    (ha : ∀ x x' : X, ∑ i : J, (a x i : ℂ_[p]) * μ i x' = if x = x' then s else 0) (ν : X →₀ ℕ) :
+    C.LeastValLE μ m 6 ν 0 := by
   let y : PowerSeries ℂ_[p] := taylorVia ιₚ C.translatedY
   have hy_const : y.constantCoeff = 0 := C.isSeriesGenerator_translatedY.constantCoeff_eq_zero
   have hy_linear : y.coeff 1 = 1 := C.isSeriesGenerator_translatedY.coeff_one
-  -- The series `G = ∑ c i • y(μ_i z)` begins with `∑ c i • μ_i z = s z_x`.
-  let G : MvPowerSeries X ℂ_[p] := ∑ i, (c i : ℂ_[p]) • y.subst (linearSeries (μ i))
-  have hG_mem : G ∈ C.multiSeriesRing μ := sum_mem fun i _ ↦
-    C.smul_mem_multiSeriesRing (c i).property
+  -- the series `G x = ∑ a x i • y(μ_i z)` begins with `∑ a x i • μ_i z = s z_x`
+  let G (x : X) : MvPowerSeries X ℂ_[p] := ∑ i, (a x i : ℂ_[p]) • y.subst (linearSeries (μ i))
+  have hG_mem (x : X) : G x ∈ C.multiSeriesRing μ := sum_mem fun i _ ↦ by
+    -- by definition, the ring contains the constants of the valuation ring
+    have h_const : MvPowerSeries.C (a x i : ℂ_[p]) ∈ C.multiSeriesRing μ :=
+      ⟨.C (a x i), by
+        rw [RingHom.comp_apply, map_C, AlgHom.toRingHom_eq_coe, RingHom.coe_coe, coe_substAlgHom,
+          subst_C]
+        rfl⟩
+    rw [smul_eq_C_mul]
+    exact mul_mem h_const
       (subst_mem_multiSeriesRing μ C.isSeriesGenerator_translatedY.generator_mem i)
-  have hG_low : IsLowestTerm (fun _ ↦ 1) G (.single x 1) s := by
+  have hG_low (x : X) : IsLowestTerm (fun _ ↦ 1) (G x) (.single x 1) s := by
     intro β hβ
     have hβ_deg : β.degree ≤ 1 := by
       rwa [← Finsupp.degree_eq_weight_one, Finsupp.degree_single] at hβ
@@ -612,7 +626,7 @@ private lemma exists_mem_multiSeriesRing_isLowestTerm_single [DecidableEq X] (C 
       rw [constantCoeff_smul, PowerSeries.constantCoeff_subst_of_constantCoeff_zero
         (constantCoeff_linearSeries _), hy_const, RingHom.map_zero, smul_zero]
     · obtain ⟨x', rfl⟩ : ∃ x', β = .single x' 1 := (Finsupp.sum_eq_one_iff β).1 h_one
-      -- By `hc`, the linear term of `G` is `s z_x`.
+      -- by `ha`, the linear term of `G x` is `s z_x`
       have h_coeff (i : J) : coeff (.single x' 1) (y.subst (linearSeries (μ i))) = μ i x' := by
         simp only [coeff_subst_linearSeries, Finsupp.degree_single, factorial_one, cast_one,
           hy_linear, mul_one, Finsupp.single_apply, pow_ite, pow_one, pow_zero, prod_ite_eq,
@@ -620,23 +634,7 @@ private lemma exists_mem_multiSeriesRing_isLowestTerm_single [DecidableEq X] (C 
           div_one]
       simp only [G, map_sum, coeff_smul, h_coeff, coeff_monomial,
         Finsupp.single_left_inj one_ne_zero, eq_comm (a := x')]
-      exact hc x'
-  exact ⟨G, hG_mem, hG_low⟩
-
-omit [PrimeSevenModEight d] in
-/-- If each coordinate `z_x`, up to a unit `s`, is a combination `∑ a x j • μ_j z` with coefficients
-in the ring `valRingCp p` of integers of `ℂ_p`, then `val₆(ν) ≤ 0` in every degree `ν`: some
-coefficient of degree `ν` in some product `∏ (H_c Θ)(z_c)` over six copies `z_c` of the variables,
-with `Θ = C.thetaProd μ m = ∏ θ(μ_j z) ^ m j` and `H_c ∈ C.multiSeriesRing μ`, has `p`-adic
-valuation at most `0`. -/
-lemma leastValLE_zero_of_span [DecidableEq X] (C : CMLattice d) {μ : J → X → ℂ_[p]}
-    (m : J → ℕ) {a : X → J → valRingCp p} {s : ℂ_[p]} (hs : ‖s‖ = 1)
-    (ha : ∀ x x' : X, ∑ i : J, (a x i : ℂ_[p]) * μ i x' = if x = x' then s else 0) (ν : X →₀ ℕ) :
-    C.LeastValLE μ m 6 ν 0 := by
-  -- For each coordinate `x`, apply with `c = a x` to obtain `G x ∈ C.multiSeriesRing μ` with
-  -- lowest term `s z_x`.
-  choose G hG_mem hG_low using fun x : X ↦
-    C.exists_mem_multiSeriesRing_isLowestTerm_single (ha x)
+      exact ha x x'
   have h_low : IsLowestTerm (fun _ ↦ 1) ((∏ x, G x ^ ν x) * C.thetaProd μ m) ν (∏ x, s ^ ν x) := by
     have h := (IsLowestTerm.prod (s := univ) fun x _ ↦ (hG_low x).pow (ν x)).mul
       (C.isLowestTerm_thetaProd μ m)
@@ -656,15 +654,44 @@ lemma leastValLE_zero_of_span [DecidableEq X] (C : CMLattice d) {μ : J → X �
 least `ρ_p = varpiValuation d p`, then a series `H ∈ C.multiSeriesRing μ` has integral coefficients
 after the scaling `z ↦ ϖ z`: the result is in the range of `seriesToCp`, the inclusion of series
 over the integers of `ℂ_p`. -/
-lemma rescale_mem_range_seriesToCp_of_mem_multiSeriesRing (C : CMLattice d) {μ : J → X → ℂ_[p]}
+lemma _root_.New.CMLattice.rescale_mem_range_seriesToCp_of_mem_multiSeriesRing (C : CMLattice d) {μ : J → X → ℂ_[p]}
     (hμ : ∀ (i : J) (x : X), ‖μ i x‖ ≤ 1) {ϖ : ℂ_[p]} (hϖ : ‖ϖ‖ ≤ p ^ (-varpiValuation d p))
     {H : MvPowerSeries X ℂ_[p]} (hH : H ∈ C.multiSeriesRing μ) :
     H.rescale (fun _ : X ↦ ϖ) ∈ seriesToCp.range := by
-  exact C.rescale_mem_range_of_mem_multiSeriesRing
-    (μ := fun i x ↦ ⟨μ i x, hμ i x⟩) hϖ hH
+  obtain ⟨g, rfl⟩ := hH
+  obtain ⟨y₀, hy₀⟩ :=
+    C.rescale_mem_range_seriesToCp hϖ C.isSeriesGenerator_translatedY.generator_mem
+  -- `y₀` is the integral series `y(ϖ z)`, so `y(μ_i ϖ z)` is the integral series `Y i`
+  let Y (i : J) : MvPowerSeries X (valRingCp p) :=
+    PowerSeries.subst (linearSeries fun x ↦ (⟨μ i x, hμ i x⟩ : valRingCp p)) y₀
+  have hY (i : J) : seriesToCp (Y i) =
+      ((taylorVia ιₚ C.translatedY).subst (linearSeries (μ i))).rescale fun _ ↦ ϖ := by
+    rw [rescale_subst_linearSeries, ← hy₀, PowerSeries.map_subst (hasSubst_linearSeries _)]
+    congr 1
+    change (seriesToCp (p := p)).toAddMonoidHom (∑ x, _) = ∑ x, _
+    rw [map_sum]
+    refine sum_congr rfl fun x _ ↦ ?_
+    change seriesToCp ((⟨μ i x, hμ i x⟩ : valRingCp p) • MvPowerSeries.X x) = _
+    rw [smul_eq_C_mul, smul_eq_C_mul, map_mul, map_C, map_X]
+    rfl
+  have hY₀ (i : J) : constantCoeff (Y i) = 0 := Subtype.ext <|
+    show constantCoeff (seriesToCp (Y i)) = 0 by
+      rw [hY, rescale_subst_linearSeries,
+        PowerSeries.constantCoeff_subst_of_constantCoeff_zero (constantCoeff_linearSeries _),
+        ← PowerSeries.coeff_zero_eq_constantCoeff_apply, PowerSeries.coeff_rescale, pow_zero,
+        one_mul, PowerSeries.coeff_zero_eq_constantCoeff_apply,
+        C.isSeriesGenerator_translatedY.constantCoeff_eq_zero, RingHom.map_zero]
+  refine ⟨g.subst Y, ?_⟩
+  -- both sides substitute the series `y(μ_i ϖ z)` into `g`
+  rw [map_subst (hasSubst_of_constantCoeff_zero hY₀), RingHom.comp_apply]
+  simp only [hY, rescale_eq_subst, AlgHom.toRingHom_eq_coe, RingHom.coe_coe, coe_substAlgHom]
+  -- the two substituted families agree by definition of composition
+  exact (subst_comp_subst_apply (hasSubst_of_constantCoeff_zero fun i ↦ by
+    rw [PowerSeries.constantCoeff_subst_of_constantCoeff_zero (constantCoeff_linearSeries _),
+      C.isSeriesGenerator_translatedY.constantCoeff_eq_zero, RingHom.map_zero]) (.smul_X _) _).symm
 
 end CMLattice
 
-end New
+end New.General
 
 end LeastValuation

@@ -47,10 +47,11 @@ See `New.Spanning.MainTerm.EnergyEstimate` for related work.
 -/
 
 @[expose] public section
+open New.Floors New.Floors.IntegralPlace
 
 noncomputable section
 
-namespace New.Floors
+namespace New.Tower.Floors
 
 open Matrix MeasureTheory Measure ENNReal Fintype FloorGroups InnerProductSpace Subgroup
   IntegralPlace Place Set PlaceData Size SemilocalField QuotientGroup Finset
@@ -61,6 +62,7 @@ variable {A ι : Type} {𝔰 : Shape} [SemilocalField A] [StarRing A] [P : Integ
 variable {F : PlaceData ι T (m + 1)} {x y : T.G} (Z : F.IntermediateGroup)
 
 namespace IntegralPlace.IsLargeLatticeData
+open New.Floors.IntegralPlace.IsLargeLatticeData
 
 variable [h : IsLargeLatticeData F]
 
@@ -70,7 +72,7 @@ variable {j K : ℕ} (r t : ℕ) {p q : ℕ → Aˣ} {ξ : Aˣ} {Γ : Gauge F} (
 omit h in
 /-- The shell of an ideal `J` of `R = P.integers`: the positions `x` for which `J` is the set of the
 common denominators in `R` of the entries of `(x - 1) / g`, where `g = F.levelUnit`. -/
-def _root_.New.Floors.PlaceData.idealShell (F : PlaceData ι T (m + 1)) (J : Ideal P.integers) :
+def _root_.New.Tower.Floors.PlaceData.idealShell (F : PlaceData ι T (m + 1)) (J : Ideal P.integers) :
     Set T.G :=
   {x ∈ F.positions |
     {ε : A | ε ∈ integers ∧
@@ -81,7 +83,7 @@ omit h in
 /-- For `x` in the group `T.G` and `g = F.levelUnit`, the common denominators in `R = P.integers` of
 the entries of `(x - 1) / g` form a principal ideal `J = c R`, where `c ∈ R` is a unit of `A`, and
 `J` has finite index `(modulus c)⁻¹`. -/
-theorem exists_denominator_ideal (x : T.G) :
+theorem _root_.New.Floors.IntegralPlace.IsLargeLatticeData.exists_denominator_ideal (x : T.G) :
     ∃ (c : Aˣ) (J : Ideal P.integers),
       c.val ∈ integers ∧
       J.cardQuot ≠ 0 ∧
@@ -118,7 +120,7 @@ theorem exists_denominator_ideal (x : T.G) :
 omit h in
 /-- If the shell `F.idealShell J` has a point `x`, then `J = c R` for a unit `c` of `A` that lies in
 `R = P.integers`, and the index of `J` is `(modulus c)⁻¹`. -/
-theorem exists_generator_of_mem_idealShell {J : Ideal P.integers} {x : T.G}
+theorem _root_.New.Floors.IntegralPlace.IsLargeLatticeData.exists_generator_of_mem_idealShell {J : Ideal P.integers} {x : T.G}
     (hx : x ∈ F.idealShell J) :
     ∃ c : Aˣ,
       c.val ∈ integers ∧
@@ -134,13 +136,13 @@ theorem exists_generator_of_mem_idealShell {J : Ideal P.integers} {x : T.G}
 
 /-- An ideal of denominators of large index forces a deep vector. Let `F` be a large lattice datum
 with level unit `g = F.levelUnit`, and let `Γ = h.gauge α` be the gauge of scale `α`. Let `p`, `q`
-be heads of length `j` for `Γ`, and let `g⁻¹` have size 1 if `j ≠ 0`. Let `x` lie in the shell
+be heads of length `j ≤ 𝔰.ϱ` for `Γ`, and let `g⁻¹` have size 1 if `j ≠ 0`. Let `x` lie in the shell
 `F.idealShell J` of the ideal `J` of `R = P.integers`. Suppose `σ < 1` and
 `Γ.loss ^ (990 𝔰.n²) ≤ σ ^ (400 𝔰.n²) · J.cardQuot`. Then
 `F.HasDeepVector j p q Z.besselVector x (σ²)⁻¹` holds: at every point `y` that is active at `x` for
 the Bessel vector of `Z`, the depth `F.depth a y x` is at least `σ⁻²` for some index `a ≥ j`. -/
-theorem hasDeepVector_of_mem_idealShell {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
-    [h : IsLargeLatticeData F] {j : ℕ} {p q : ℕ → Aˣ} {Γ : Gauge F}
+theorem _root_.New.Floors.IntegralPlace.IsLargeLatticeData.hasDeepVector_of_mem_idealShell {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
+    [h : IsLargeLatticeData F] {j : ℕ} {p q : ℕ → Aˣ} {Γ : Gauge F} (hj : j ≤ 𝔰.ϱ)
     {α : Aˣ} {hα : α.val ∈ integers} {hα_star : star α.val = α} (hΓ : Γ = h.gauge α hα hα_star)
     (hp_head : Γ.IsHead j p) (hq_head : Γ.IsHead j q)
     (hg_size : j ≠ 0 → F.levelUnit⁻¹.val ∈ Γ.ofSize 1)
@@ -160,14 +162,14 @@ theorem hasDeepVector_of_mem_idealShell {F : PlaceData ι T (m + 1)} (Z : F.Inte
       c⁻¹.val * ε ∈ integers :=
     (hx_den.trans hJ_eq).subset ⟨hε, h_den⟩
   exact hasDeepVector_inv_iff.2 fun y ⟨hy, h_near_p, h_near_q⟩ ↦
-    exists_volume_stableProducts_le Z hΓ hp_head hq_head hg_size hσ_lt h_root h_dvd hy h_near_p
+    exists_volume_stableProducts_le Z hj hΓ hp_head hq_head hg_size hσ_lt h_root h_dvd hy h_near_p
       h_near_q
 
 /-- Let `F` be a large lattice datum, `Γ` a gauge and `J` an ideal of finite index of
 `R = P.integers`. Then some gauge `Γ'` contains the shell `F.idealShell J` in `Γ'.positionsOfSize`:
 for every position `x` in it, the matrix `(x - 1) / F.levelUnit` has size 1 for `Γ'`. Moreover
 `Γ'.loss ≤ Γ.loss · J.cardQuot²`, where `J.cardQuot = [R : J]`. -/
-theorem exists_gauge_idealShell_subset {F : PlaceData ι T (m + 1)} [h : IsLargeLatticeData F]
+theorem _root_.New.Floors.IntegralPlace.IsLargeLatticeData.exists_gauge_idealShell_subset {F : PlaceData ι T (m + 1)} [h : IsLargeLatticeData F]
     (Γ : Gauge F) {J : Ideal P.integers} (hJ : J.cardQuot ≠ 0) :
     ∃ Γ' : Gauge F, F.idealShell J ⊆ Γ'.positionsOfSize ∧ Γ'.loss ≤ Γ.loss * J.cardQuot ^ 2 := by
   obtain h_empty | ⟨x₀, hx₀⟩ := (F.idealShell J).eq_empty_or_nonempty
@@ -186,11 +188,11 @@ theorem exists_gauge_idealShell_subset {F : PlaceData ι T (m + 1)} [h : IsLarge
 omit h in
 /-- The dyadic shell of height `2 ^ t`: the positions for which `2 ^ t` is the least of `1, 2, 4, …`
 that bounds the index of the ideal of the common denominators of the entries of `(x - 1) / g`. -/
-def _root_.New.Floors.PlaceData.dyadicShell (F : PlaceData ι T (m + 1)) (t : ℕ) : Set T.G :=
+def _root_.New.Tower.Floors.PlaceData.dyadicShell (F : PlaceData ι T (m + 1)) (t : ℕ) : Set T.G :=
   ⋃ J ∈ {J : Ideal P.integers | J.cardQuot ≠ 0 ∧ Nat.clog 2 J.cardQuot = t}, F.idealShell J
 
 /-- For `N ≠ 0`, the least power of two that is at least `N` is at most `2 N`. -/
-theorem two_pow_clog_le_two_mul {N : ℕ} (hN : N ≠ 0) : 2 ^ Nat.clog 2 N ≤ 2 * N := by
+theorem _root_.New.Floors.IntegralPlace.IsLargeLatticeData.two_pow_clog_le_two_mul {N : ℕ} (hN : N ≠ 0) : 2 ^ Nat.clog 2 N ≤ 2 * N := by
   obtain rfl | h_one := (Nat.one_le_iff_ne_zero.2 hN).eq_or_lt
   · simp
   · have h_pred : 2 ^ (Nat.clog 2 N).pred < N := Nat.pow_pred_clog_lt_self 2 h_one
@@ -198,12 +200,12 @@ theorem two_pow_clog_le_two_mul {N : ℕ} (hN : N ≠ 0) : 2 ^ Nat.clog 2 N ≤ 
     omega
 
 /-- Let `F` be a large lattice datum with level unit `g = F.levelUnit`, let `Γ = h.gauge α` be the
-gauge of scale `α`, let `p`, `q` be heads of length `j` for `Γ`, and let `g⁻¹` have size 1
+gauge of scale `α`, let `p`, `q` be heads of length `j ≤ ϱ` for `Γ`, and let `g⁻¹` have size 1
 unless `j = 0`. Then `F.dyadicShell t` is a shell of height `2 ^ t` for the Bessel vector of `Z`: it
 is covered by the position balls of few gauges `Γ'` with `Γ'.loss ≤ Γ.loss (2 ^ t)²`, and a large
 height forces a deep vector. -/
-theorem isShell_dyadicShell {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
-    [h : IsLargeLatticeData F] {j : ℕ} {p q : ℕ → Aˣ} {Γ : Gauge F} {α : Aˣ}
+theorem _root_.New.Floors.IntegralPlace.IsLargeLatticeData.isShell_dyadicShell {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
+    [h : IsLargeLatticeData F] {j : ℕ} {p q : ℕ → Aˣ} {Γ : Gauge F} (hj : j ≤ 𝔰.ϱ) {α : Aˣ}
     {hα : α.val ∈ integers} {hα_star : star α.val = α} (hΓ : Γ = h.gauge α hα hα_star)
     (hp_head : Γ.IsHead j p) (hq_head : Γ.IsHead j q)
     (hg_size : j ≠ 0 → F.levelUnit⁻¹.val ∈ Γ.ofSize 1) (t : ℕ) :
@@ -261,7 +263,7 @@ theorem isShell_dyadicShell {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGrou
         _ ≤ 2 * (σ ^ (400 * 𝔰.n ^ 2) * J.cardQuot) := by grw [hσ, h_half, mul_left_comm]
     have h_large : Γ.loss ^ (10 * 𝔰.n * (99 * 𝔰.n)) ≤ σ ^ (400 * 𝔰.n ^ 2) * J.cardQuot := by
       rwa [ENNReal.mul_le_mul_iff_right two_ne_zero ofNat_ne_top] at h_double
-    exact hasDeepVector_of_mem_idealShell Z hΓ hp_head hq_head hg_size hxJ hσ_lt h_large
+    exact hasDeepVector_of_mem_idealShell Z hj hΓ hp_head hq_head hg_size hxJ hσ_lt h_large
 
 /-- The sum over the shells at the finite places. Let `F` be a large lattice datum with level unit
 `g = F.levelUnit`, let `Γ = h.gauge α` be the gauge of scale `α`, let `p`, `q` be heads of length
@@ -270,7 +272,7 @@ the majorant `F.formMajorant` of `p`, `q` and the Bessel vector of `Z` and, if `
 square at most `(e ^ s)²` times `Γ.weightedSquareProduct` at every position, where
 `s = F.volumeExponent`. Then `F.headDensity j p q` times the integral of `f` is at most
 `min 1 e ^ r · Z.massRatio · Γ.loss ^ (10⁹ 𝔰.n⁴)`. -/
-theorem lintegral_shells_le {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
+theorem _root_.New.Floors.IntegralPlace.IsLargeLatticeData.lintegral_shells_le {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
     [h : IsLargeLatticeData F] {j : ℕ} (r : ℕ) {p q : ℕ → Aˣ} {Γ : Gauge F} (hj : j ≤ 𝔰.ϱ)
     (hr : r + 10 ^ 8 * 𝔰.n ^ 4 ≤ 𝔰.k) {α : Aˣ} {hα : (α : A) ∈ integers}
     {hα_star : star (α : A) = (α : A)} (hΓ : Γ = h.gauge α hα hα_star)
@@ -308,7 +310,7 @@ theorem lintegral_shells_le {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGrou
   calc F.headDensity j p q * ∫⁻ x : T.G, f x ∂F.groupMeasure
       ≤ 2 ^ (99 * (𝔰.n * 13)) * min 1 e ^ r * Γ.loss ^ (4 * 10 ^ 8 * 𝔰.n ^ 4) *
           F.shellNormalization Z.besselVector :=
-        Γ.lintegral_le_of_shells (isShell_dyadicShell Z hΓ hp_head hq_head hg_size) h_cover
+        Γ.lintegral_le_of_shells (isShell_dyadicShell Z hj hΓ hp_head hq_head hg_size) h_cover
           (isCut_besselVector Z) hj hp_head hq_head h_mass one_le_mass (fun _ ↦ hf) h_gain h_exp
     _ ≤ min 1 e ^ r * Z.massRatio * Γ.loss ^ (99 * (𝔰.n * 13) + 4 * 10 ^ 8 * 𝔰.n ^ 4) := by
         grw [h_unit, Γ.two_le_loss]
@@ -323,7 +325,7 @@ where K is the integral unitary group, let `p`, `q` be any sequences of units of
 `j ≤ 𝔰.ϱ`. Suppose `r + 10⁸ 𝔰.n⁴ ≤ 𝔰.k` for some `r`, so the rank `𝔰.k` is large. Then the majorant
 `F.formMajorant j p q Z.besselVector` of the form of floor `j` has a finite integral over the group
 `T.G` for `F.groupMeasure`. -/
-theorem lintegral_formMajorant_ne_top {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
+theorem _root_.New.Floors.IntegralPlace.IsLargeLatticeData.lintegral_formMajorant_ne_top {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
     [h : IsLargeLatticeData F] {j : ℕ} (r : ℕ) {p q : ℕ → Aˣ} (hj : j ≤ 𝔰.ϱ)
     (hr : r + 10 ^ 8 * 𝔰.n ^ 4 ≤ 𝔰.k) :
     ∫⁻ x : T.G, F.formMajorant j p q Z.besselVector x ∂F.groupMeasure ≠ ∞ := by
@@ -347,7 +349,7 @@ theorem lintegral_formMajorant_ne_top {F : PlaceData ι T (m + 1)} (Z : F.Interm
 /-- Two units `ξ`, `β` of `A` have a common divisor `η` over the ring `R = P.integers` of integers.
 That is, `ξ η⁻¹ ∈ R` and `η⁻¹ β ∈ R`. This `η` is a unit of `A` and is congruent to `ξ` modulo
 `β R`: `η = ξ + c β` for some `c ∈ R`. -/
-theorem exists_unit_common_divisor (ξ β : Aˣ) :
+theorem _root_.New.Floors.IntegralPlace.IsLargeLatticeData.exists_unit_common_divisor (ξ β : Aˣ) :
     ∃ η : Aˣ,
       ξ * η⁻¹.val ∈ P.integers ∧
       η⁻¹ * β.val ∈ P.integers ∧
@@ -383,7 +385,7 @@ units `η` and `w` such that `w`, `ξ w` and `ξ / η` are integral, at every po
 `(kernelBound / modulus η) ^ card F.FreeIndex` times `Γ.weightedSquareProduct`, and
 `min 1 √(genIndex η) ^ 2` is at most `modulus w / modulus (α ^ (200 n²))`. Here `genIndex η` is the
 inverse of the modulus of `η` and `kernelBound` is the constant in Plancherel's formula. -/
-theorem exists_unit_formIntegrandL1Norm_sq_le {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
+theorem _root_.New.Floors.IntegralPlace.IsLargeLatticeData.exists_unit_formIntegrandL1Norm_sq_le {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
     [h : IsLargeLatticeData F] {j : ℕ} {p q : ℕ → Aˣ} {ξ : Aˣ} (hj : j ≤ 𝔰.ϱ) {α : Aˣ}
     (hα : (α : A) ∈ integers) (hα_star : star (α : A) = (α : A)) {ω : T.G → ℂ}
     (hp_head : (h.gauge α hα hα_star).IsHead j p)
@@ -433,7 +435,7 @@ theorem exists_unit_formIntegrandL1Norm_sq_le {F : PlaceData ι T (m + 1)} (Z : 
 
 /-- If `ξ`, `w` are units of `A` with `w` and `ξ w` in `R = P.integers`, then `P.modulus w` is at
 most the inverse of `denomIndex R ξ = [R : R ∩ ξ⁻¹ R]`. -/
-theorem modulus_le_inv_denomIndex {ξ w : Aˣ} (hw : w.val ∈ P.integers)
+theorem _root_.New.Floors.IntegralPlace.IsLargeLatticeData.modulus_le_inv_denomIndex {ξ w : Aˣ} (hw : w.val ∈ P.integers)
     (hξw : ξ * w.val ∈ P.integers) :
     P.modulus w ≤ (denomIndex P.integers ξ.val : ℝ≥0∞)⁻¹ := by
   -- `w R` lies in `R ∩ ξ⁻¹ R`, whose volume is the inverse of its index in `R`.
@@ -452,7 +454,7 @@ theorem modulus_le_inv_denomIndex {ξ w : Aˣ} (hw : w.val ∈ P.integers)
 `e = √(genIndex η)`. If `min 1 e ^ 2 ≤ modulus w · L`, then `min 1 e ^ (t + 12)` is at most
 `√(genIndex ξ) ^ t` times the sixth power of `L / denomIndex R ξ`, where
 `denomIndex R ξ = [R : R ∩ ξ⁻¹ R]`. -/
-theorem min_sqrt_genIndex_pow_le {ξ η w : Aˣ} {L : ℝ≥0∞} (t : ℕ) (hw : w.val ∈ P.integers)
+theorem _root_.New.Floors.IntegralPlace.IsLargeLatticeData.min_sqrt_genIndex_pow_le {ξ η w : Aˣ} {L : ℝ≥0∞} (t : ℕ) (hw : w.val ∈ P.integers)
     (hξw : ξ * w.val ∈ P.integers) (hξη : ξ * η⁻¹.val ∈ P.integers)
     (h_sq : min 1 (ENNReal.ofReal √(genIndex η.val)) ^ 2 ≤ P.modulus w * L) :
     min 1 (ENNReal.ofReal √(genIndex η.val)) ^ (t + 12) ≤
@@ -476,7 +478,7 @@ the frame vector `f_j`, or (b) `ω = 1`, `j = i + 1` and `ξ = (1 / p i - 1 / q 
 `Z.massRatio = vol(Z) vol(K(g)) / F.unipotentMass ^ 2`, of `√(genIndex ξ) ^ t`, of the sixth power
 of the inverse of `denomIndex R ξ = [R : R ∩ ξ⁻¹ R]`, of `(2 / P.modulus g) ^ K` and of the weights
 `New.finHeadWeight K j` of `p` and `q`. -/
-theorem enorm_floorForm_le {F : PlaceData ι T (m + 1)} [h : IsLargeLatticeData F]
+theorem _root_.New.Floors.IntegralPlace.IsLargeLatticeData.enorm_floorForm_le {F : PlaceData ι T (m + 1)} [h : IsLargeLatticeData F]
   (Z : F.IntermediateGroup)
     {j K : ℕ} (t : ℕ) {p q : ℕ → Aˣ} {ξ : Aˣ} (hj : j ≤ 𝔰.ϱ)
     (ht : t + 10 ^ 10 * 𝔰.n ^ 4 ≤ 𝔰.k) {ω : T.G → ℂ} (hK : 10 ^ 10 * 𝔰.n ^ 4 ≤ K)
@@ -554,7 +556,7 @@ theorem enorm_floorForm_le {F : PlaceData ι T (m + 1)} [h : IsLargeLatticeData 
 /-- Let `Q` be at most the index of every proper ideal of finite index of the ring of integers `R`.
 A unit `c` of `A` with `c ∈ R` and `c⁻¹ ∉ R` has modulus at most `Q⁻¹`: it generates a proper ideal
 of index `(modulus c)⁻¹`. -/
-theorem modulus_le_inv_of_le_cardQuot {A : Type} [SemilocalField A] [StarRing A]
+theorem _root_.New.Floors.IntegralPlace.IsLargeLatticeData.modulus_le_inv_of_le_cardQuot {A : Type} [SemilocalField A] [StarRing A]
     [P : IntegralPlace A]
     {Q : ℕ} (hQ_le : ∀ I : Ideal P.integers, I ≠ ⊤ → I.cardQuot ≠ 0 → Q ≤ I.cardQuot) (c : Aˣ)
     (hc : c.val ∈ P.integers) (hc_inv : c⁻¹.val ∉ P.integers) : P.modulus c ≤ (Q : ℝ≥0∞)⁻¹ := by
@@ -571,7 +573,7 @@ theorem modulus_le_inv_of_le_cardQuot {A : Type} [SemilocalField A] [StarRing A]
 
 /-- Let `R = P.integers` be the ring of integers of `A`. A unit `c` of `A` with `c ∈ R` and
 `c⁻¹ ∉ R` has modulus at most `1 / 2`. -/
-theorem modulus_le_half {A : Type} [SemilocalField A] [StarRing A] [P : IntegralPlace A] (c : Aˣ)
+theorem _root_.New.Floors.IntegralPlace.IsLargeLatticeData.modulus_le_half {A : Type} [SemilocalField A] [StarRing A] [P : IntegralPlace A] (c : Aˣ)
     (hc : c.val ∈ P.integers) (hc_inv : c⁻¹.val ∉ P.integers) : P.modulus c ≤ 2⁻¹ := by
   have h_two (I : Ideal P.integers) (h_proper : I ≠ ⊤) (h_finite : I.cardQuot ≠ 0) :
       2 ≤ I.cardQuot :=
@@ -581,7 +583,7 @@ theorem modulus_le_half {A : Type} [SemilocalField A] [StarRing A] [P : Integral
 /-- Let `R = P.integers` be the ring of integers of `A`. For a unit `c` of `A` with `c ∈ R` and
 `c⁻¹ ∉ R`, the ideal `c R` consists of non-units of `R`, so the modulus of `c` is at most the volume
 of the set of non-units. -/
-theorem modulus_le_volume_nonunits {A : Type} [SemilocalField A] [StarRing A] [P : IntegralPlace A]
+theorem _root_.New.Floors.IntegralPlace.IsLargeLatticeData.modulus_le_volume_nonunits {A : Type} [SemilocalField A] [StarRing A] [P : IntegralPlace A]
     (c : Aˣ) (hc : c.val ∈ P.integers) (hc_inv : c⁻¹.val ∉ P.integers) :
     P.modulus c ≤ volume (P.integers \ P.intUnits) := by
   refine modulus_le_volume fun a ha ↦ ⟨mul_mem hc ha, ?_⟩
@@ -595,7 +597,7 @@ K(g) = `F.congruenceSubgroup`, let `Z` be an integral group that contains K(g), 
 the modulus of every integral unit of `A` whose inverse is not integral. If the point `x` of the
 group `T.G` is not in K(g), every point `y` that is active at `x` has an index `a` with
 `e⁻¹ ≤ F.depth a y x`. -/
-theorem hasDeepVector_of_notMem_congruenceSubgroup {F : PlaceData ι T (m + 1)} {x : T.G}
+theorem _root_.New.Floors.IntegralPlace.IsLargeLatticeData.hasDeepVector_of_notMem_congruenceSubgroup {F : PlaceData ι T (m + 1)} {x : T.G}
     (Z : F.IntermediateGroup) [h : IsLargeLatticeData F] {e : ℝ≥0∞}
     (he : ∀ c : Aˣ, c.val ∈ integers → c⁻¹.val ∉ integers → P.modulus c ≤ e)
     (hx : x ∉ F.congruenceSubgroup) :
@@ -616,7 +618,7 @@ theorem hasDeepVector_of_notMem_congruenceSubgroup {F : PlaceData ι T (m + 1)} 
       exact (h_big a ha).not_ge (hc_vol.trans (he c hc h_not))
     exact ⟨c, hc_mem, by simpa [Γ] using hc_inv⟩
   have h_size : Γ.HasMatrixSize (99 * 𝔰.n) (F.levelUnit⁻¹.val • (x.val.val - 1)) :=
-    Γ.hasMatrixSize_sub_one_of_stableProducts Γ h_head h_head (hM := by simp) (hS := by simp)
+    Γ.hasMatrixSize_sub_one_of_stableProducts Γ bot_le h_head h_head (hM := by simp) (hS := by simp)
       (exists_mem_boxSet_hasMatrixSize_of_inner_ne_zero Z hy) h_near_p h_near_q h_unit
   -- In the gauge of scale `1` every size means integral.
   have h_int : IsIntMatrix integers (F.levelUnit⁻¹.val • (x.val.val - 1)) := fun i k ↦ by
@@ -631,7 +633,7 @@ theorem hasDeepVector_of_notMem_congruenceSubgroup {F : PlaceData ι T (m + 1)} 
 `integers` whose inverse is not in `integers`, and let `r + 10⁸ 𝔰.n⁴ ≤ 𝔰.k`. Then the majorant
 `F.formMajorant 0 1 1 Z.besselVector` has integral at most
 `min 1 e ^ r · Z.massRatio · 2 ^ (10⁹ 𝔰.n⁴)` outside K(g). -/
-theorem setLIntegral_compl_congruenceSubgroup_le_pow {F : PlaceData ι T (m + 1)}
+theorem _root_.New.Floors.IntegralPlace.IsLargeLatticeData.setLIntegral_compl_congruenceSubgroup_le_pow {F : PlaceData ι T (m + 1)}
     (Z : F.IntermediateGroup) [h : IsLargeLatticeData F] {e : ℝ≥0∞}
     (he : ∀ c : Aˣ, c.val ∈ integers → c⁻¹.val ∉ integers → P.modulus c ≤ e) {r : ℕ}
     (hr : r + 10 ^ 8 * 𝔰.n ^ 4 ≤ 𝔰.k) :
@@ -665,7 +667,7 @@ unitary group. Let `Q ≥ 2` be such that every unit `c` of `A` with `c ∈ R` a
 at most `Q⁻¹`. If `t + 2 · 10⁹ n⁴ ≤ k`, where n = `𝔰.n` and k = `𝔰.k`, then the integral of
 `F.formMajorant 0 1 1 Z.besselVector` over the complement of K(g), against `F.groupMeasure`, is at
 most `Q⁻¹ ^ t * Z.massRatio`. -/
-theorem setLIntegral_compl_congruenceSubgroup_le {F : PlaceData ι T (m + 1)}
+theorem _root_.New.Floors.IntegralPlace.IsLargeLatticeData.setLIntegral_compl_congruenceSubgroup_le {F : PlaceData ι T (m + 1)}
     (Z : F.IntermediateGroup) [h : IsLargeLatticeData F] {Q : ℝ≥0∞} {t : ℕ} (hQ_two : 2 ≤ Q)
     (hQ : ∀ c : Aˣ, c.val ∈ integers → c⁻¹.val ∉ integers → P.modulus c ≤ Q⁻¹)
     (ht : t + 2 * 10 ^ 9 * 𝔰.n ^ 4 ≤ 𝔰.k) :
@@ -692,7 +694,7 @@ theorem setLIntegral_compl_congruenceSubgroup_le {F : PlaceData ι T (m + 1)}
 times the sum of `vol(Z)`, which comes from K(g), and the error `Q⁻¹ ^ t`, which comes from its
 complement. The function `extendedBesselChar g` is `New.Floors.IntegralPlace.extendedBesselChar
 F.levelUnit`. -/
-theorem massIntegral_le_main_add_error {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
+theorem _root_.New.Floors.IntegralPlace.IsLargeLatticeData.massIntegral_le_main_add_error {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
     [h : IsLargeLatticeData F] {Q : ℝ≥0∞} {t : ℕ} (hQ_two : 2 ≤ Q)
     (hQ : ∀ c : Aˣ, c.val ∈ integers → c⁻¹.val ∉ integers → P.modulus c ≤ Q⁻¹)
     (ht : t + 2 * 10 ^ 9 * 𝔰.n ^ 4 ≤ 𝔰.k) :
@@ -727,6 +729,6 @@ theorem massIntegral_le_main_add_error {F : PlaceData ι T (m + 1)} (Z : F.Inter
 
 end IntegralPlace.IsLargeLatticeData
 
-end New.Floors
+end New.Tower.Floors
 
 end

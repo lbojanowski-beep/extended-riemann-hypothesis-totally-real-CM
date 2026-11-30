@@ -78,9 +78,10 @@ group (`New.exists_pairedDetProd_eq_sum_unitary`).
 
 section RealMatching
 
-namespace New.Rows
+namespace New.General.Rows
+open New New.Rows
 
-open NumberField Finset Matrix MvPolynomial Sum Fock Fintype Function Real ComplexOrder
+open NumberField Finset Matrix MvPolynomial Sum _root_.New.Fock Fintype Function Real ComplexOrder
 
 variable {E n m a b p l : Type} [Field E] [NumberField E] [Fintype n] [DecidableEq n] [Fintype m]
   [DecidableEq m] [Fintype a] [DecidableEq a] [Fintype b] [Fintype p] [DecidableEq p] [Fintype l]
@@ -272,26 +273,6 @@ lemma stackedDet_standardFrame (τ : InfinitePlace E) :
     rintro (i | i) (k | k) <;> simp [standardFrame, Matrix.one_apply, apply_ite C]
   · simp [variableMinor]
 
-/-- The determinant-normalized circle action on a polynomial Fock vector fixes the variables in
-the columns `j ∘ inl ∘ e ∘ inr` and multiplies every other variable by `z`. -/
-private lemma frameTorus_polyVector_eq {γ : InfinitePlace E → ℤ}
-    (hγ : γ = fun τ : InfinitePlace E ↦ (Fintype.card l - Fintype.card (ι τ) : ℤ))
-    (P : MvPolynomial (InfinitePlace E × a × n) ℂ) (z : Circle) :
-    (∏ τ : InfinitePlace E, (diagTorus 1 (const a z⁻¹) : Matrix a a ℂ).det ^ card (ι τ)) •
-      realPairWeil γ 0 (posBlockEmb j (frameTorus E e z), fun _ ↦ diagTorus 1 (const a z⁻¹))
-        (polyVector _ P) =
-      polyVector _ (aeval (fun (τ, i, k) ↦
-        (z : ℂ) ^ extend (j ∘ inl ∘ e ∘ inr) 0 1 k • X (R := ℂ) (τ, i, k)) P) := by
-  simp [hγ, principalMinor_of_forall, DiscreteSeries.principalMinor_of_forall_not,
-    ↓coe_inv_posBlockEmb, ↓posBlockEmb_mem_blockDiagAlg, ↓principalMinor_posBlockEmb_eq_det,
-    ↓principalMinor_posBlockEmb_eq_one, ↓realPairWeil_polyVector, ↓prod_pair,
-    ↓Nat.card_eq_fintype_card, ↓val_posBlockEmb_apply_coe, ↓prod_ne_zero_iff,
-    GeneralLinearGroup.det_ne_zero]
-  -- The scalars cancel; it remains to compare the substitutions variable by variable.
-  congr
-  simp [frameTorus, extend, reindex_equiv j, reindex_equiv e, inv_diagonal, Ring.inverse,
-    Pi.isUnit_iff, sq, ↓_root_.funext_iff, ↓diagTorus, ↓diagonal_apply, Matrix.one_apply]
-
 end Blocks
 
 /-- Let `γ τ = card l - card (ι τ)` and let `y` lie in `PairFock`, the Fock space of the pair
@@ -352,7 +333,15 @@ lemma exists_mul_eq_circle_mean (j : m ⊕ l ≃ n) (e : p ⊕ a ≃ m)
   let scaled (s : ℂ) : ℂ :=
     ℓ (polyVector _ (aeval (fun (τ, i, k) ↦ s ^ extend cols 0 1 k • X (R := ℂ) (τ, i, k)) P))
   have h_torus (z : Circle) : ℓ (orbit (polyVector _ P) z) = scaled z := by
-    simpa only [orbit, scaled, cols] using congrArg ℓ (frameTorus_polyVector_eq j e hγ P z)
+    simp [orbit, hγ, principalMinor_of_forall, DiscreteSeries.principalMinor_of_forall_not,
+      ↓coe_inv_posBlockEmb, ↓posBlockEmb_mem_blockDiagAlg, ↓principalMinor_posBlockEmb_eq_det,
+      ↓principalMinor_posBlockEmb_eq_one, ↓realPairWeil_polyVector, ↓prod_pair,
+      ↓Nat.card_eq_fintype_card, ↓val_posBlockEmb_apply_coe, ↓prod_ne_zero_iff,
+      GeneralLinearGroup.det_ne_zero]
+    -- The scalars cancel; it remains to compare the substitutions variable by variable.
+    congr
+    simp [cols, frameTorus, extend, reindex_equiv j, reindex_equiv e, inv_diagonal, Ring.inverse,
+      Pi.isUnit_iff, sq, ↓_root_.funext_iff, ↓diagTorus, ↓diagonal_apply, Matrix.one_apply]
   have h_diff : Differentiable ℂ scaled :=
     differentiable_apply_bind₁_pow_smul (ℓ.toLinearMap ∘ₗ polyVector _) _ P
   have mean_eq : mean (polyVector _ P) ⟨ℓ, hℓ⟩ = scaled 0 := by
@@ -514,15 +503,16 @@ lemma exists_mul_apply_eq_apply_matchedPoly (f : p ⊕ l ≃ b) (j : m ⊕ l ≃
   simp only [h_stacked, h_matched, map_finsuppSum, map_smul, Finsupp.mul_sum, mul_smul_comm]
   exact Finsupp.sum_congr fun k _ ↦ congrArg (w k • ·) (h_unitary k)
 
-end New.Rows
+end New.General.Rows
 
 end RealMatching
 
 section ExplicitMatching
 
-open MeasureTheory New WeilData Exchange Fock Fintype Space NumberField
+open MeasureTheory New New.General WeilData Exchange Fock Fintype Space NumberField
 
-namespace New.Rows
+namespace New.General.Rows
+open New New.Rows
 
 variable {E : Type} [Field E] [CMType E] [WeilData E] {n m a b p l : Type}
   [Fintype n] [DecidableEq n] [Fintype m] [Fintype a] [DecidableEq a] [Fintype b] [DecidableEq b]
@@ -745,6 +735,7 @@ theorem exists_stdClassSum_eq_mul_integral_modKernel (j : m ⊕ l ≃ n) (W : Sp
   -- The exchange identity for the polynomial `Q₀` of `exists_stdClassSum_eq_of_exchange` gives `C`,
   -- a real datum `v` and `c`. That lemma moves it from `v`, `Q₀` to the products of determinants,
   -- at the cost of the factor `c'`.
+  classical
   have h_card : card n = card b + card a := by rw [← card_congr σ, card_sum]
   have h_neg : negCount (blockSigns j) = card l := by simp [negCount]
   have h_nonempty : Nonempty a := card_pos_iff.1 (by omega)
@@ -951,7 +942,7 @@ lemma integral_modKernel_matchedPoly_of_isEmpty [IsEmpty b] {s : n → ℤˣ} (W
     simp [matchedPoly_of_isEmpty, modKernel_one_of_isEmpty, Subsingleton.eq_one x]
   simpa only [h_integrand] using integral_one_quotMeasure_of_isEmpty V'
 
-end New.Rows
+end New.General.Rows
 
 end ExplicitMatching
 

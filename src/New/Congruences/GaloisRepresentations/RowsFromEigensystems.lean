@@ -62,8 +62,10 @@ symplectic Galois representations III, 2015.
 -/
 
 @[expose] public section
+open New
 
-namespace New.Selmer
+namespace New.General.Selmer
+open New.Selmer
 
 /-! ## The jumps of descent pairs and of main pairs satisfy the conditions on a main summand -/
 
@@ -114,7 +116,7 @@ lemma le_natAbs_descentPair_jump_and_le {j : ℕ} (hj : j ∈ D.LiftIndex) (σ :
   obtain ⟨i, hi⟩ : ∃ i : ℕ, q + 2 - D.k = i := ⟨_, rfl⟩
   have h_rank : D.r + 1 = D.k + D.m := D.r_add_one
   have ht_le : D.k + D.t + 1 ≤ D.halfGap := D.k_add_t_add_one_le_halfGap
-  have h_gap := D.gap_eq_two_mul_halfGap
+  have h_gap : D.gap = 2 * D.halfGap := rfl
   have hi_bound : D.gap ≤ i * D.gap ∧ i * D.gap ≤ D.m * D.gap :=
     ⟨Nat.le_mul_of_pos_left _ (by omega), Nat.mul_le_mul_right _ (by omega)⟩
   have hj_bound : D.gap ≤ j * D.gap ∧ j * D.gap ≤ D.m * D.gap :=
@@ -232,8 +234,8 @@ end RowJumps
 
 section RowsExist
 
-open Matrix Polynomial Fintype Filter Data GaloisRep AutChar LinearMap Space Subtype
-  SiegelWeil Finset
+open Matrix Polynomial Fintype Filter Data _root_.New.GaloisRep _root_.New.AutChar LinearMap _root_.New.Space _root_.New.General.Space Subtype
+  _root_.New.SiegelWeil Finset
 
 variable {P : Parameters} {D : Data P}
 
@@ -418,9 +420,12 @@ lemma exists_isMainSummand_of_isRepOfType (ι : PadicIso ℓ) [DecidableEq n]
   -- the avatar of `θ₀` is `ϑ.invAvatar`
   let θ₀ : AlgHeckeChar D.E := ϑ.hasWeight.inv.toAlgebraic 0 0
   -- `S` is attached to `H`, and `normalizingAvatar V` is continuous
-  let _ : Nonempty n := Fintype.card_pos_iff.mp O.rank_lt.pos
-  have lim_lift := (tendsto_mostFrobeniiAt (g := g) fun s ↦ (normalizingAvatar V s).val).mul
-    (hS.tendsto_trace g)
+  have lim_lift : Tendsto
+      (fun x ↦ -((normalizingAvatar V x.frob).val * ι.ιℓ ((H x.place).coeff (card n - 1))))
+      (mostFrobeniiAt D.E g)
+      (nhds (-((normalizingAvatar V g).val * (S g).val.charpoly.coeff (card n - 1)))) :=
+    ((tendsto_mostFrobeniiAt fun s ↦ (normalizingAvatar V s).val).mul
+      (hS.tendsto_charpoly_coeff g (card n - 1))).neg
   have lim_summand : Tendsto
       (fun x ↦ (θ₀.avatar x.frob).val * ((θ.avatar x.frob).val * ι.ιℓ (b x.place 1)))
       (mostFrobeniiAt D.E g) (nhds ((θ₀.avatar g).val * ((θ.avatar g).val * (R g).val.trace))) :=
@@ -430,10 +435,15 @@ lemma exists_isMainSummand_of_isRepOfType (ι : PadicIso ℓ) [DecidableEq n]
     ∑ e ∈ .range V.rankDiff, cyclotomicInv ℓ D.E (PadicAlgCl ℓ) s ^ e
   have lim_string : Tendsto (fun x : FrobeniusDatum D.E ↦ string x.frob) (mostFrobeniiAt D.E g)
       (nhds (string g)) := tendsto_mostFrobeniiAt string
-  have trace_eq := tendsto_nhds_unique_of_eventuallyEq lim_lift (lim_summand.add lim_string)
-    (((eventually_trace_frob_eq_of_hasLiftHeckePolynomial ι hO ha hμ hy_lifts hy_eig).filter_mono
-      inf_le_left).mono fun x hx ↦ by simpa only [mul_neg] using hx)
-  simpa [TameChar.invAvatar, Units.smul_def] using trace_eq
+  have trace_eq : -((normalizingAvatar V g).val * (S g).val.charpoly.coeff (card n - 1)) =
+      (θ₀.avatar g).val * ((θ.avatar g).val * (R g).val.trace) + string g :=
+    tendsto_nhds_unique_of_eventuallyEq lim_lift (lim_summand.add lim_string)
+      ((eventually_trace_frob_eq_of_hasLiftHeckePolynomial ι hO ha hμ hy_lifts hy_eig).filter_mono
+        inf_le_left)
+  -- the trace of `S g` is minus the coefficient of `X ^ (n - 1)` in its characteristic polynomial
+  have trace_S : (S g).val.trace = -(S g).val.charpoly.coeff (card n - 1) := by
+    simp [trace_eq_neg_charpoly_nextCoeff (S g).val, nextCoeff, O.rank_lt.pos.ne']
+  simpa [trace_S, TameChar.invAvatar, Units.smul_def] using trace_eq
 
 /-- Let the weight `(d, κ)` give at each infinite place `v` of the CM field `D.E` (the type `D.Φ`) a
 shape `d v` and an integer `κ v`, and suppose that its doubled Harish-Chandra parameter is
@@ -460,7 +470,7 @@ lemma map_jumps_sub_eq_map_targetParameter {d : D.Φ → ℕ → ℕ} {κ : D.Φ
 
 /-- A nonzero function with Hecke polynomial `Q w` at every split place `w` off the chosen places
 and their conjugates is an eigenform for the system `Q`. -/
-theorem _root_.New.Data.isEigenform_of_hasHeckePolyAt [DecidableEq n] (D : Data P) {M : Type}
+theorem _root_.New.General.Data.isEigenform_of_hasHeckePolyAt [DecidableEq n] (D : Data P) {M : Type}
     {f : Gf D.E n → M → ℂ} (hf : f ≠ 0) {Q : FinPlace D.E → ℂ[X]}
     (h_eig : ∀ (w : FinPlace D.E) (hw : D.IsSplitOffLevel w), HasHeckePolyAt f w hw.isSplit (Q w)) :
     IsEigenform f Q := by
@@ -562,4 +572,4 @@ theorem exists_isMainSummand_descentPair {ℓ : ℕ} [ThePrime ℓ] (ι : PadicI
 
 end RowsExist
 
-end New.Selmer
+end New.General.Selmer

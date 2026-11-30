@@ -44,6 +44,7 @@ See `New.Determinant.Chain.ChainNorms` for related work.
 -/
 
 @[expose] public section
+open New New.Exchange New.Exchange.IsEdgeFamily
 
 noncomputable section
 
@@ -51,9 +52,9 @@ section TriangleArrows
 
 open MeasureTheory Matrix Complex ComplexConjugate Fintype LinearMap
 
-namespace New
+namespace New.General
 
-open Rows Exchange WeilData Space Modulus SiegelWeil ComplexInnerProductSpace
+open _root_.New.Rows _root_.New.Exchange _root_.New.WeilData _root_.New.Space _root_.New.General.Space _root_.New.Modulus _root_.New.SiegelWeil ComplexInnerProductSpace
 
 variable {E N N' : Type} [Field E] [CMType E] [WeilData E] [Fintype N] [DecidableEq N] [Fintype N']
   [DecidableEq N'] {s : N → ℤˣ} {s' : N' → ℤˣ} (S : Space E N s) (T : Space E N' s') {I : Type*}
@@ -106,13 +107,7 @@ lemma Exchange.modTransposedLift_eq_sum (α : ∀ (M : Type) [Fintype M], AutCha
   rw [modTransposedLift, modDatum_eq_sum]
   simp
 
-/-- When `conj (K a) = c * K' a`, conjugating the integral of `K * f` gives `c` times
-the integral of `K'` against the conjugate of `f`. -/
-lemma Exchange.conj_integral_mul {α : Type*} [MeasurableSpace α] {c : ℂ} {K K' : α → ℂ}
-    (hK : ∀ a, conj (K a) = c * K' a) (μ : Measure α) (f : α → ℂ) :
-    conj (∫ a, K a * f a ∂μ) = c * ∫ a, K' a * conj (f a) ∂μ := by
-  simp [← integral_conj, hK, mul_assoc, integral_const_mul]
-
+open _root_.New.General.Exchange
 /-- The theta lift of a function `y`, with finite datum `Ψ` modulo `𝔪` and polynomial `Φ` at
 infinity, is the integral of `y` against the theta kernel `modKernel`. -/
 lemma Exchange.lift_modDatum_apply (α β : AutChar E) {𝔪 : Modulus E}
@@ -126,7 +121,7 @@ lemma Exchange.lift_modDatum_apply (α β : AutChar E) {𝔪 : Modulus E}
 /-- Let `Φ` make an edge (`IsEdgeFamily`) with types `k` on `S`, `k'` on `T` and flag `d`. The
 transposed lift to `S` of a form `x` on `T` of the conjugate type `k' !d` is the integral of `x`
 over the quotient of `T` against the theta kernel `modKernel`. -/
-lemma Exchange.IsEdgeFamily.modTransposedLift_apply {α : I → ∀ (M : Type) [Fintype M], AutChar E}
+lemma _root_.New.Exchange.IsEdgeFamily.modTransposedLift_apply {α : I → ∀ (M : Type) [Fintype M], AutChar E}
     {k : Bool → GInf E s → ℂ} {k' : Bool → GInf E s' → ℂ} {d : Bool}
     {Φ : MvPolynomial (NumberField.InfinitePlace E × N' × N) ℂ} (h_edge : IsEdgeFamily α k k' d Φ)
     (j : I) {𝔪 : Modulus E} (Ψ : Matrix N' N 𝔪.ResidueRing → ℂ) (x : T.Form (k' !d)) (g : G E s) :
@@ -141,7 +136,7 @@ the real Weil representation. Fix `j`, a function `Ψ` on matrices modulo `𝔪`
 right translate (`formRep`) of `x` by `u⁻¹` is the integral of `x` over the automorphic quotient of
 `T` against the right translate by `u` of `modKernel`, the theta kernel with characters `α j N`,
 `α j N'` of the Schwartz function that is `Φ` at infinity, `Ψ` at `𝔪` and the vacuum elsewhere. -/
-lemma Exchange.IsEdgeFamily.modTransposedLift_formRep_inv_apply
+lemma _root_.New.Exchange.IsEdgeFamily.modTransposedLift_formRep_inv_apply
     {α : I → ∀ (M : Type) [Fintype M], AutChar E}
     {k : Bool → GInf E s → ℂ} {k' : Bool → GInf E s' → ℂ} {d : Bool}
     {Φ : MvPolynomial (NumberField.InfinitePlace E × N' × N) ℂ} (h_edge : IsEdgeFamily α k k' d Φ)
@@ -178,7 +173,7 @@ the parameters `l` (at `false`) and `-l` (at `true`); the pair on `T` is `k'`. F
 `Ψ` on matrices modulo `𝔪` there is a `Ψ'` such that the transposed theta lift `modTransposedLift`
 from `T` to `S.neg` with `Φ'`, `Ψ'` is the adjoint of the theta lift `modLift` from `S` to `T` with
 `Φ`, `Ψ`, once forms on `S` and on `S.neg` are identified by `formNegEquiv`. -/
-theorem Exchange.IsEdgeFamily.exists_inner_modLift_eq_inner_modTransposedLift
+theorem _root_.New.Exchange.IsEdgeFamily.exists_inner_modLift_eq_inner_modTransposedLift
     {l : NumberField.InfinitePlace E → N → ℤ} {a : I → ∀ (M : Type) [Fintype M], AutChar E}
     {k' : Bool → GInf E s' → ℂ} {Φ Φ' : MvPolynomial (NumberField.InfinitePlace E × N' × N) ℂ}
     (h_edge : IsEdgeFamily a (kernelPair l s) k' false Φ)
@@ -205,8 +200,9 @@ theorem Exchange.IsEdgeFamily.exists_inner_modLift_eq_inner_modTransposedLift
     have h_kernel : (modLift S T (a j) Φ Ψ (typeKernel l s) (k' false) y).val g =
         ∫ g' : G E s, modKernel S T (a j N) (a j N') 𝔪 Ψ Φ g' g * y.val g' ∂S.quotMeasure :=
       congrFun ((h_edge.isArrow_lift S T Ψ j).coe_formLift y) g
-    rw [h_kernel, conj_integral_mul (fun g' ↦ h_neg (a j N) (a j N') 𝔪 Ψ Φ g' g)]
-    simp [L, b, Ψ₀, y', lift_modDatum_apply, integral_neg_quotMeasure, formNegEquiv_apply_neg]
+    rw [h_kernel]
+    simp [L, b, Ψ₀, y', lift_modDatum_apply, integral_neg_quotMeasure, formNegEquiv_apply_neg,
+      ← integral_conj, h_neg, mul_assoc, integral_const_mul]
   have h_trade : T.petersson x.val (star L) =
       κ * ⟪modTransposedLift S.neg T b Φ' Ψ₀ (k' false) (typeKernel l (-s)) x, y'⟫ :=
     hκ j S.neg T 𝔪 Ψ₀ y' x
@@ -238,19 +234,6 @@ abbrev TriangleForm : Type :=
 abbrev triangleRep : Representation ℂ (Gf D.E (D.GridIndex z 0 n)) (D.TriangleForm z i n) :=
   formRep (D.gridSpace i z 0 n) (typeKernel (D.gridParam z i 0 n) (D.gridSigns z i 0 n))
 
-/-- Finite data for an edge from a node in column `n` to a node in column `n'`. -/
-abbrev EdgeDatum (n' : ℕ) : Type :=
-  Matrix (D.GridIndex z 0 n') (D.GridIndex z 0 n) (triangleModulus z ϑ).ResidueRing → ℂ
-
-/-- The theta lift from the node `(i, n)` to the node `(i, n + 1)` with an arbitrary finite datum
-`Ψ`; `triangleLift` is the case of the point datum `pointDatum`. -/
-abbrev triangleDatumLift (Ψ : D.EdgeDatum z ϑ n (n + 1)) :
-    D.TriangleForm z i n →ₗ[ℂ] D.TriangleForm z i (n + 1) :=
-  modLift (D.gridSpace i z 0 n) (D.gridSpace i z 0 (n + 1)) (gridChar ϑ (!z) (n + i))
-    (D.gridHarmonic i false (!z) (n + i) z 0 n 0 (n + 1)) Ψ
-    (typeKernel (D.gridParam z i 0 n) (D.gridSigns z i 0 n))
-    (typeKernel (D.gridParam z i 0 (n + 1)) (D.gridSigns z i 0 (n + 1)))
-
 /-- The theta lift from the forms at position `(i, n)` of the triangle to those at `(i, n + 1)`,
 for the twist `ϑ`. It adds the block `n + i + 1`. Its character `gridChar ϑ (!z) (n + i)` is the
 character `liftChar` of index `n + i + 1`, twisted by `ϑ ^ (n + i + 1)` if `z` is false, times a
@@ -258,7 +241,11 @@ power of `upsilonU1`. Its polynomial at infinity `gridHarmonic` is the joint har
 weights of this character and the parameters of the two nodes, not negated (flag `false`). Its
 finite datum is the point datum `New.Exchange.pointDatum` modulo `New.Data.triangleModulus`. -/
 def triangleLift : D.TriangleForm z i n →ₗ[ℂ] D.TriangleForm z i (n + 1) :=
-  D.triangleDatumLift z ϑ i n (pointDatum (triangleModulus z ϑ).ResidueRing)
+  modLift (D.gridSpace i z 0 n) (D.gridSpace i z 0 (n + 1)) (D.gridChar ϑ (!z) (n + i))
+    (D.gridHarmonic i false (!z) (n + i) z 0 n 0 (n + 1))
+    (pointDatum (triangleModulus z ϑ).ResidueRing)
+    (typeKernel (D.gridParam z i 0 n) (D.gridSigns z i 0 n))
+    (typeKernel (D.gridParam z i 0 (n + 1)) (D.gridSigns z i 0 (n + 1)))
 
 /-- For each `i`, the linear isometric isomorphism from forms at `(0, 0)` to forms at `(i, 0)`,
 composed of `i` passages `New.formNegEquiv` to the opposite hermitian space. -/
@@ -565,6 +552,10 @@ abbrev leftPairChar (M : Type) [Fintype M] : AutChar D.E :=
 abbrev EdgePoly (n' : ℕ) : Type :=
   MvPolynomial (NumberField.InfinitePlace D.E × D.GridIndex z 0 n' × D.GridIndex z 0 n) ℂ
 
+/-- Finite data for an edge from a node in column `n` to a node in column `n'`. -/
+abbrev EdgeDatum (n' : ℕ) : Type :=
+  Matrix (D.GridIndex z 0 n') (D.GridIndex z 0 n) (triangleModulus z ϑ).ResidueRing → ℂ
+
 /-- The polynomial `Φ` makes an edge (`IsEdgeFamily`) along the left pair, from the node
 `(i + 1, n)` to the node `(i, n + 1)`, with the characters `leftPairChar` of row `i`. -/
 abbrev IsLeftPair (Φ : D.EdgePoly z n (n + 1)) : Prop :=
@@ -593,6 +584,15 @@ abbrev triangleReversedLift (Φ : D.EdgePoly z (n + 1) n) (Ψ : D.EdgeDatum z ϑ
   modTransposedLift (D.gridSpace i z 0 (n + 1)) (D.gridSpace (i + 1) z 0 n) (D.leftPairChar z ϑ i) Φ
     Ψ
     (typeKernel (D.gridParam z (i + 1) 0 n) (D.gridSigns z (i + 1) 0 n))
+    (typeKernel (D.gridParam z i 0 (n + 1)) (D.gridSigns z i 0 (n + 1)))
+
+/-- The theta lift from the node `(i, n)` to the node `(i, n + 1)` with an arbitrary finite datum
+`Ψ`; `triangleLift` is the case of the point datum `pointDatum`. -/
+abbrev triangleDatumLift (Ψ : D.EdgeDatum z ϑ n (n + 1)) :
+    D.TriangleForm z i n →ₗ[ℂ] D.TriangleForm z i (n + 1) :=
+  modLift (D.gridSpace i z 0 n) (D.gridSpace i z 0 (n + 1)) (gridChar ϑ (!z) (n + i))
+    (D.gridHarmonic i false (!z) (n + i) z 0 n 0 (n + 1)) Ψ
+    (typeKernel (D.gridParam z i 0 n) (D.gridSigns z i 0 n))
     (typeKernel (D.gridParam z i 0 (n + 1)) (D.gridSigns z i 0 (n + 1)))
 
 lemma triangleLift_eq_triangleDatumLift :
@@ -650,7 +650,7 @@ lemma exists_isReversedPair (h_lt : i + n < D.m) :
 
 end Data
 
-end New
+end New.General
 
 end TriangleArrows
 

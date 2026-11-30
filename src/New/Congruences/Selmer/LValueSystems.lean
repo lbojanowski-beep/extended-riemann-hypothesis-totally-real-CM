@@ -37,11 +37,13 @@ See `New.Congruences.Selmer.TwistingTheorem` for related work.
 -/
 
 @[expose] public section
+open New
 
-open New Finset WeilData HeckeChar Data AlgHeckeChar AutChar HasWeight Unitary
+open New New.General Finset WeilData HeckeChar Data AlgHeckeChar AutChar HasWeight Unitary
 open scoped NumberField
 
-namespace New.Selmer
+namespace New.General.Selmer
+open New.Selmer
 
 variable {P : Parameters} {D : Data P} {ℓ : ℕ} [ThePrime ℓ] [PadicIso ℓ]
 
@@ -60,7 +62,7 @@ lemma not_isChosen_of_notMem_badPlaces {v : FinPlace D.E} (hv : v ∉ badPlaces 
 /-- A pair `p = (ν, z)` consists of a character `ν` of `U(1)(𝔸)` and an integer `z`. For such a pair
 and a sign `δ` this is `ϑ`: the `ℓ`-adic Galois character (avatar) that class field theory attaches
 to the algebraic Hecke character of `E` given by the base change of `ν ^ (-δ)`. -/
-noncomputable def _root_.New.Data.CriticalPair.stickelbergerChar (p : D.CriticalPair) (δ : ℤˣ) :
+noncomputable def _root_.New.General.Data.CriticalPair.stickelbergerChar (p : D.CriticalPair) (δ : ℤˣ) :
     AbsGal D →* (PadicAlgCl ℓ)ˣ :=
   ((p.hasWeight.zpow (-δ : ℤˣ)).toAlgebraic 0 0).avatar
 
@@ -154,7 +156,7 @@ lemma exists_finPart_baseChange_eq (x : unitary (𝔸 D.E)) :
 omit [PadicIso ℓ] in
 /-- The power `τ ^ δ` of a tame character `τ`, as a tame character of modulus `I`, where `I` is an
 auxiliary set outside which the residue characters of `τ` are trivial. -/
-noncomputable abbrev _root_.New.Data.TameChar.zpowOfAuxiliary (τ : D.TameChar) (δ : ℤˣ)
+noncomputable abbrev _root_.New.General.Data.TameChar.zpowOfAuxiliary (τ : D.TameChar) (δ : ℤˣ)
     {I : Finset (FinPlace D.E)} (hI : IsAuxiliary (badPlaces D ℓ) I)
     (hτ : ∀ v : FinPlace D.E, v ∉ I → τ.tamePart v = 1) : D.TameChar :=
   tameCharOfAuxiliary I hI (⟨(τ.toAutChar, τ.tamePart), τ.hasWeight, hτ⟩ ^ δ.val)
@@ -357,11 +359,8 @@ lemma ellVal_le_of_norm_eq_mul_pow {x x₀ r : PadicAlgCl ℓ} {i : ℕ} {c : EN
     (h_le : ellVal x ≤ ellVal x₀ + c) : ellVal r ≤ c := by
   obtain hr | hr := le_total ‖r‖ 1
   · have h_eq : ellVal x = ellVal x₀ + i * ellVal r := by
-      have hr_pow : ‖r ^ i‖ ≤ 1 := by
-        rw [norm_pow]
-        exact pow_le_one₀ (norm_nonneg r) hr
-      rw [ellVal_congr_norm (y := x₀ * r ^ i) (by simp [hx]),
-        ellVal_mul_eq_add_of_norm_le_one hx₀_int hr_pow, ellVal_pow]
+      rw [ellVal_congr_norm (y := x₀ * r ^ i) (by simp [hx]), ← ellVal_pow]
+      simpa using ellVal_val_mul (⟨x₀, hx₀_int⟩ : intQpBar ℓ) ((⟨r, hr⟩ : intQpBar ℓ) ^ i)
     rw [h_eq, ENNReal.add_le_add_iff_left (ellVal_eq_top_iff.not.2 hx₀)] at h_le
     calc ellVal r ≤ i * ellVal r :=
           le_mul_of_one_le_left zero_le (mod_cast Nat.one_le_iff_ne_zero.2 hi)
@@ -394,4 +393,4 @@ lemma exists_stickelbergerSystem_ellVal_ratio_le {w : FinPlace D.E} (hw : D.IsCh
     Y.one_element_empty_ne_zero (Y.norm_groupRingEval_one_element_le_one ∅) (hY ξ hξ hψ) ?_⟩
   exact h_le.trans (by grw [hβ, add_assoc])
 
-end New.Selmer
+end New.General.Selmer

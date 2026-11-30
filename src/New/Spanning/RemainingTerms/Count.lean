@@ -4,7 +4,7 @@ import Mathlib.Algebra.Order.Star.Int
 public import New.Spanning.RemainingTerms.Data
 import New.Spanning.RemainingTerms.FramesOverLattice
 import New.Spanning.RemainingTerms.Gain
-public import New.Spanning.RemainingTerms.LatticesOfCorank
+import New.Spanning.RemainingTerms.LatticesOfCorank
 
 /-!
 # The sum over pairs of near terms
@@ -32,7 +32,8 @@ The main result is `New.Filling.sum_pairDiscriminant_inv_le`.
 
 @[expose] public section
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 
 open NumberField Matrix Module Fintype ENNReal Pointwise
 
@@ -107,7 +108,8 @@ lemma exists_isLabelledPair_of_isNearPairOverAgreeingBlock {c c' : S.Classes}
 variable (S) in
 /-- The lattices `L ⊆ Λ ∩ X₀` of rank `r` with discriminant at most `S.discriminantBound`. -/
 abbrev ClassBoundedDiscLattice (c : S.Classes) (r : ℕ) : Type :=
-  S.BoundedDiscSublattice r (S.classLatticeX₀ c)
+  {L : Submodule (Ô E) (𝔰.κ → 𝔸f E) // IsLatticeOfRank r L ∧
+    L ≤ S.classLatticeX₀ c ∧ discriminant r L ≤ S.discriminantBound}
 
 variable (S) in
 /-- The near pairs over a block `(c, s, c')` with agreeing `s`
@@ -217,4 +219,4 @@ theorem sum_pairDiscriminant_inv_le [S.IsAdmissible] {l : ℕ} (hl_le : l ≤ �
         congr 1
         ring
 
-end New.Filling
+end New.Tower.Filling

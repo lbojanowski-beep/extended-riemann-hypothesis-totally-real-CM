@@ -1,7 +1,7 @@
 module
 
 import Mathlib.Algebra.Order.Star.Int
-public import New.Spanning.Unfolding.Setup
+public import New.Spanning.Unfolding.TowerSetup
 import New.Spanning.Unfolding.Climbing
 
 /-!
@@ -30,7 +30,7 @@ noncomputable section
 
 open Matrix Finset
 
-namespace New
+namespace New.Tower
 
 /-- A ring homomorphism maps the entries of the identity matrix to those of the identity matrix:
 the entrywise form of `Matrix.map_one`. -/
@@ -200,6 +200,7 @@ lemma exists_invAdjoint_unitriangular {A : Type} [CommRing A] [StarRing A] {𝔰
 end Unitary
 
 namespace Filling
+open New.Filling
 
 variable {E : Type} [Field E] [CMType E] {𝔰 : Shape} (S : Filling E 𝔰)
 
@@ -297,17 +298,18 @@ positions `(i, j)` above the block diagonal. -/
 lemma card_freeEntry_besselIndex (𝔰 : Shape) :
     Nat.card (FreeEntry (BesselIndex.level : 𝔰.BesselIndex → ℕ)) =
       𝔰.ϱ * (2 * 𝔰.k + 2 * 𝔰.ϱ + 1) := by
-  have h_choose : (2 * 𝔰.ϱ).choose 2 + 2 * 𝔰.ϱ = 𝔰.ϱ * (2 * 𝔰.ϱ + 1) := by
-    have h := Nat.add_one_mul_choose_eq (2 * 𝔰.ϱ) 1
-    rw [Nat.choose_succ_succ', Nat.choose_one_right, mul_comm (2 * 𝔰.ϱ + 1), mul_assoc] at h
-    linarith
+  have h_choose : (2 * 𝔰.ϱ).choose 2 = 𝔰.ϱ * (2 * 𝔰.ϱ - 1) := by
+    rw [Nat.choose_two_right, mul_assoc, Nat.mul_div_cancel_left _ two_pos]
   calc Nat.card (FreeEntry (BesselIndex.level : 𝔰.BesselIndex → ℕ))
       = (2 * 𝔰.ϱ).choose 2 + 2 * 𝔰.ϱ * (𝔰.k + 1) := by
         rw [card_freeEntry_level, show Fintype.card 𝔰.MiddleIndex = 𝔰.k + 1 by simp]
-    _ = (2 * 𝔰.ϱ).choose 2 + 2 * 𝔰.ϱ + 2 * 𝔰.ϱ * 𝔰.k := by ring
-    _ = 𝔰.ϱ * (2 * 𝔰.k + 2 * 𝔰.ϱ + 1) := by
+    _ = 𝔰.ϱ * (2 * 𝔰.ϱ - 1 + 2 * (𝔰.k + 1)) := by
       rw [h_choose]
       ring
+    _ = 𝔰.ϱ * (2 * 𝔰.k + 2 * 𝔰.ϱ + 1) := by
+      obtain h_zero | h_pos := Nat.eq_zero_or_pos 𝔰.ϱ
+      · simp [h_zero]
+      · rw [show 2 * 𝔰.ϱ - 1 + 2 * (𝔰.k + 1) = 2 * 𝔰.k + 2 * 𝔰.ϱ + 1 by omega]
 
 /-- The order of `Ū = S.reducedImage besselU`, the reduction of the integral points of the Bessel
 unipotent group, is `S.unipotentOrder = M ^ (f ϱ (2k + 2ϱ + 1))`. Here `M` is the product of the two
@@ -409,6 +411,6 @@ theorem card_reducedImage_besselS :
 
 end Filling
 
-end New
+end New.Tower
 
 end

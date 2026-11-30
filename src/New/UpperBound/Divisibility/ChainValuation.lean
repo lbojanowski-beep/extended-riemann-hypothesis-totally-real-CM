@@ -50,7 +50,8 @@ Notions from other files:
 
 noncomputable section
 
-namespace New.Data
+namespace New.General.Data
+open New
 
 /-!
 ## Standard data at p and the chain value as a sum over classes
@@ -62,7 +63,7 @@ that the combination is jointly invariant under the levels.
 
 section StandardData
 
-open Finset Parameters Space
+open Finset _root_.New.Parameters _root_.New.General.Parameters _root_.New.Space _root_.New.General.Space
 
 variable {P : Parameters} (D : Data P) {p : ℕ} [Fact p.Prime]
 
@@ -73,7 +74,7 @@ lemma natCast_notMem_and_star_notMem_piNPlaces_of_ne (hp : p ≠ D.N) {w : FinPl
   -- A place of `piNPlaces` contains `N`, and `N` is fixed by conjugation.
   suffices hN : ↑D.N ∉ w.asIdeal from
     ⟨hN, fun h ↦ hN (by simpa using D.isSplitLevel_piNPlaces.natCast_level_mem _ h)⟩
-  exact fun hN ↦ hp ((w.natCast_prime_mem_iff_eq hw).mp hN)
+  simp [w.natCast_mem_iff_dvd hw, Nat.prime_dvd_prime_iff_eq, Fact.out, hp]
 
 /-- Let x be an admissible tuple of translations for q (the `x_j` become integral at the places
 prime to q after multiplication by the image of `New.Data.piMBar`), and S a set of places such that
@@ -278,15 +279,16 @@ lemma norm_star_piMBar_le_one : ‖ιₚ (star D.piMBar)‖ ≤ 1 :=
 
 end ChainValuation
 
-end New.Data
+end New.General.Data
 
 /-! ## Gauge and norm bounds for the restriction of forms -/
 
 section RestrictionGauge
 
-open Matrix Finset Valued WithZero New IsSplitLevel Gf NeZero Fintype
+open Matrix Finset Valued WithZero New New.General IsSplitLevel Gf NeZero Fintype
 
-namespace New.Data
+namespace New.General.Data
+open New
 
 variable {P : Parameters} (D : Data P) {p : ℕ} [Fact p.Prime] [PadicPlace p]
 -- Keeps definitional checks from unfolding the finite sums.
@@ -399,7 +401,7 @@ lemma weylNormSq_restrictToY_le (σ : ℂ →+* ℂ) (φ : D.FormX D.m) (h : Gf 
       grw [← mul_assoc, Real.le_exp_of_log_le log_c.le, ← Real.exp_add, neg_add_eq_sub]
       exact weylNormSq_nonneg _
 
-end New.Data
+end New.General.Data
 
 end RestrictionGauge
 

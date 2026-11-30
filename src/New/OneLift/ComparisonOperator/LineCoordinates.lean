@@ -52,6 +52,7 @@ See `New.OneLift.ComparisonOperator.FirstFactors` for related work.
 -/
 
 @[expose] public section
+open New
 
 noncomputable section
 
@@ -63,18 +64,16 @@ variable {Φ n : Type} [Fintype Φ] [DecidableEq Φ] [Fintype n] [DecidableEq n]
 
 /-- `F` is the polynomial (`toPoly`) of a coordinate vector `ξ` of weight `κ` whose squared norm for
 the Gram matrix of `κ` (`weylNormSq`) is at most `b`. -/
-def New.HasWeightNormSqLe (κ : Φ → ℕ → ℕ) (F : MatrixPoly (Σ _ : Φ, n) ℂ) (b : ℝ) : Prop :=
+def New.General.HasWeightNormSqLe (κ : Φ → ℕ → ℕ) (F : MatrixPoly (Σ _ : Φ, n) ℂ) (b : ℝ) : Prop :=
   ∃ ξ : WeylIndex n κ → ℂ, toPoly (fun _ : Φ ↦ n) κ ξ = F ∧ weylNormSq ξ ≤ b
 
 /-- A bound on the squared norm of a coordinate vector is nonnegative. -/
-lemma New.HasWeightNormSqLe.nonneg {κ : Φ → ℕ → ℕ} {F : MatrixPoly (Σ _ : Φ, n) ℂ} {b : ℝ}
+lemma New.General.HasWeightNormSqLe.nonneg {κ : Φ → ℕ → ℕ} {F : MatrixPoly (Σ _ : Φ, n) ℂ} {b : ℝ}
     (hF : HasWeightNormSqLe κ F b) : 0 ≤ b := by
   obtain ⟨ξ, -, hξ_le⟩ := hF
   exact (weylNormSq_nonneg ξ).trans hξ_le
 
-/-- The constant polynomial `1` with zero weight satisfies `HasWeightNormSqLe` for
-bound `1`. -/
-lemma New.HasWeightNormSqLe.one :
+lemma New.General.HasWeightNormSqLe.one :
     HasWeightNormSqLe (0 : Φ → ℕ → ℕ) (1 : MatrixPoly (Σ _ : Φ, n) ℂ) 1 := by
   -- The coordinate vector is evaluation at `0`; its polynomial is an empty product of minors.
   have h_kernel : weylKernel (fun _ : Φ ↦ n) 0 (0 : (Σ _ : Φ, n) × ℕ → ℂ) = 1 := by
@@ -85,7 +84,7 @@ lemma New.HasWeightNormSqLe.one :
 /-- If `F` is the polynomial of a vector of the Weyl module of weight `κ` with squared norm for the
 Gram matrix at most `b` (`HasWeightNormSqLe`), and likewise `G` for `κ'` and `c`, then `F * G` has
 weight `κ + κ'` and squared norm at most `b * c`. -/
-lemma New.HasWeightNormSqLe.mul {κ κ' : Φ → ℕ → ℕ} {F G : MatrixPoly (Σ _ : Φ, n) ℂ} {b c : ℝ}
+lemma New.General.HasWeightNormSqLe.mul {κ κ' : Φ → ℕ → ℕ} {F G : MatrixPoly (Σ _ : Φ, n) ℂ} {b c : ℝ}
     (hF : HasWeightNormSqLe κ F b) (hG : HasWeightNormSqLe κ' G c) :
     HasWeightNormSqLe (κ + κ') (F * G) (b * c) := by
   obtain ⟨ξ, hξ, hξ_le⟩ := hF
@@ -101,7 +100,7 @@ lemma New.HasWeightNormSqLe.mul {κ κ' : Φ → ℕ → ℕ} {F G : MatrixPoly 
     (mul_le_mul hξ_le hη_le (weylNormSq_nonneg η) ((weylNormSq_nonneg ξ).trans hξ_le))⟩
 
 /-- Under a finite product the weights add and the bounds on the squared norm multiply. -/
-lemma New.HasWeightNormSqLe.prod {ι : Type*} {s : Finset ι} {κ : ι → Φ → ℕ → ℕ}
+lemma New.General.HasWeightNormSqLe.prod {ι : Type*} {s : Finset ι} {κ : ι → Φ → ℕ → ℕ}
     {F : ι → MatrixPoly (Σ _ : Φ, n) ℂ} {b : ι → ℝ}
     (hF : ∀ i ∈ s, HasWeightNormSqLe (κ i) (F i) (b i)) :
     HasWeightNormSqLe (∑ i ∈ s, κ i) (∏ i ∈ s, F i) (∏ i ∈ s, b i) := by
@@ -111,14 +110,13 @@ lemma New.HasWeightNormSqLe.prod {ι : Type*} {s : Finset ι} {κ : ι → Φ �
 
 /-- `F` is the polynomial of a coordinate vector `ξ` of weight `κ`, and if the condition `p` holds,
 the squared norm of `ξ` is at most `b`. -/
-def New.HasWeightNormSqLeIf (p : Prop) (κ : Φ → ℕ → ℕ) (F : MatrixPoly (Σ _ : Φ, n) ℂ) (b : ℝ) :
+def New.General.HasWeightNormSqLeIf (p : Prop) (κ : Φ → ℕ → ℕ) (F : MatrixPoly (Σ _ : Φ, n) ℂ) (b : ℝ) :
     Prop :=
   ∃ ξ : WeylIndex n κ → ℂ, toPoly (fun _ : Φ ↦ n) κ ξ = F ∧ (p → weylNormSq ξ ≤ b)
 
-omit [DecidableEq n] in
 /-- `F` has weight `κ` and, under `p`, squared norm at most `b` exactly when it has weight `κ` and
 squared norm at most some `c` with `c ≤ b` under `p`. -/
-lemma New.hasWeightNormSqLeIf_iff {p : Prop} {κ : Φ → ℕ → ℕ} {F : MatrixPoly (Σ _ : Φ, n) ℂ}
+lemma New.General.hasWeightNormSqLeIf_iff {p : Prop} {κ : Φ → ℕ → ℕ} {F : MatrixPoly (Σ _ : Φ, n) ℂ}
     {b : ℝ} :
     HasWeightNormSqLeIf p κ F b ↔ ∃ c : ℝ, HasWeightNormSqLe κ F c ∧ (p → c ≤ b) :=
   ⟨fun ⟨ξ, hξ, hξ_le⟩ ↦ ⟨weylNormSq ξ, ⟨ξ, hξ, le_rfl⟩, hξ_le⟩,
@@ -126,7 +124,7 @@ lemma New.hasWeightNormSqLeIf_iff {p : Prop} {κ : Φ → ℕ → ℕ} {F : Matr
 
 /-- If each `F i` has weight `κ i` and, under `p`, squared norm at most `b i`, then the product has
 weight `∑ κ i` and, under `p`, squared norm at most `∏ b i`. -/
-lemma New.HasWeightNormSqLeIf.prod {p : Prop} {ι : Type*} {s : Finset ι} {κ : ι → Φ → ℕ → ℕ}
+lemma New.General.HasWeightNormSqLeIf.prod {p : Prop} {ι : Type*} {s : Finset ι} {κ : ι → Φ → ℕ → ℕ}
     {F : ι → MatrixPoly (Σ _ : Φ, n) ℂ} {b : ι → ℝ}
     (hF : ∀ i ∈ s, HasWeightNormSqLeIf p (κ i) (F i) (b i)) :
     HasWeightNormSqLeIf p (∑ i ∈ s, κ i) (∏ i ∈ s, F i) (∏ i ∈ s, b i) := by
@@ -138,7 +136,7 @@ lemma New.HasWeightNormSqLeIf.prod {p : Prop} {ι : Type*} {s : Finset ι} {κ :
 open Matrix in
 /-- For the weight with one column of height `h < card N` at `τ`, the kernel `weylKernel` at `y`
 (the highest weight polynomial at `yᵀ x`) is the leading `h × h` minor of `yᵀ x` in block `τ`. -/
-lemma New.eval_weylKernel_single_eq_det {N : Type} [Fintype N] (τ : Φ) {h : ℕ}
+lemma New.General.eval_weylKernel_single_eq_det {N : Type} [Fintype N] (τ : Φ) {h : ℕ}
     (h_lt : h < Fintype.card N) (y x : (Σ _ : Φ, N) × ℕ → ℂ) :
     (weylKernel (fun _ : Φ ↦ N) (Pi.single τ (Pi.single h 1)) y).eval x =
       (of fun a b : Fin h ↦ ∑ u : N, y (⟨τ, u⟩, a) * x (⟨τ, u⟩, b)).det := by
@@ -153,7 +151,7 @@ of height `h < card N` at the place `τ` in `Φ` and is empty at the other place
 a basis of its Weyl module. Then `F` is the polynomial `toPoly ξ` = ∑ (G ξ)ᵢ bᵢ of a vector `ξ`,
 where G is the Gram matrix and the bᵢ are the basis products of minors, and the squared norm
 `weylNormSq ξ` = ξ* G ξ is the sum of the squared moduli of these values. -/
-lemma New.exists_toPoly_single_eq {N : Type} [Fintype N] [LinearOrder N] [DecidableEq N]
+lemma New.General.exists_toPoly_single_eq {N : Type} [Fintype N] [LinearOrder N] [DecidableEq N]
     (τ : Φ) {h : ℕ} (h_lt : h < Fintype.card N) (F : Matrix N (Fin h) ℂ → ℂ)
     (h_expand : ∀ X : Matrix N (Fin h) ℂ, F X = ∑ S : Set.powersetCard N h,
       (X.submatrix (enumSubset S) id).det * F ((1 : Matrix N N ℂ).submatrix id (enumSubset S))) :
@@ -201,7 +199,7 @@ matrix `((0; X) | Z)`, with variables `X` in `h` columns and with columns indexe
 the polynomial `toPoly ξ` = ∑ (G ξ)ᵢ bᵢ of a vector `ξ`, where G is the Gram matrix and the bᵢ are
 the basis products of minors. The squared norm `weylNormSq ξ` = ξ* G ξ is at most the product of the
 squared lengths of the columns of `Z`. -/
-lemma New.exists_toPoly_eq_det_and_weylNormSq_le {a N c : Type} [Fintype a] [DecidableEq a]
+lemma New.General.exists_toPoly_eq_det_and_weylNormSq_le {a N c : Type} [Fintype a] [DecidableEq a]
     [Fintype N] [DecidableEq N] [Fintype c] (τ : Φ) {h : ℕ} (h_lt : h < Fintype.card N)
     (e : a ⊕ N ≃ Fin h ⊕ c) (Z : Matrix (a ⊕ N) c ℂ) :
     ∃ ξ : WeylIndex N (Pi.single τ (Pi.single h 1) : Φ → ℕ → ℕ) → ℂ,
@@ -237,7 +235,7 @@ lemma New.exists_toPoly_eq_det_and_weylNormSq_le {a N c : Type} [Fintype a] [Dec
 
 end SemiInvariantNorm
 
-namespace New.Data
+namespace New.General.Data
 
 /-!
 ## Index sets, constant rows, datum and series
@@ -250,7 +248,7 @@ the matrix of a map of index sets.
 
 section LineDefs
 
-open Matrix Rows WeilData Fintype U Sum Equiv
+open Matrix _root_.New.Rows _root_.New.General.Rows _root_.New.WeilData Fintype _root_.New.U Sum Equiv
 
 variable {P : Parameters} {D : Data P} (ϑ : D.TameChar) (j : D.LiftIndex)
 
@@ -366,7 +364,7 @@ variables, one row for each index in `D.FirstFactorIndex j`.
 
 section LineCoordinates
 
-open Matrix MvPolynomial Rows Fintype «GL» ComplexOrder Norms.L2Operator Complex Matrix.Module
+open Matrix MvPolynomial _root_.New.Rows _root_.New.General.Rows Fintype _root_.New.«GL» ComplexOrder Norms.L2Operator Complex Matrix.Module
 open Finset hiding map
 
 variable {P : Parameters} {D : Data P}
@@ -550,7 +548,7 @@ lemma hasWeightNormSqLeIf_stackedDetProd (j : D.LiftIndex) (i : D.RowChoice)
       sum_add_distrib, Pi.single_apply]
     grind [descentPair, reducedHalfGap, targetParameter_eq]
   rw [h_weight] at h_factors
-  simpa [stackedDetProd, map_prod, ← prod_pow_eq_pow_sum, pow_mul] using h_factors
+  simpa [stackedDetProd, map_prod, mul_sum, ← prod_pow_eq_pow_sum, pow_mul] using h_factors
 
 /-- Take the product of the determinants of the constant rows `constantRows j i Y`, some of them
 rows of the matrix `Y` chosen by `i`, stacked over rows of variables. Its coordinates in the first
@@ -746,6 +744,6 @@ lemma exists_isHomogeneousOverEntries_smul_stackedDetProdCoords (j : D.LiftIndex
 
 end LineCoordinates
 
-end New.Data
+end New.General.Data
 
 end

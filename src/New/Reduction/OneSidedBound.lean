@@ -1,284 +1,436 @@
 module
 
-public import Statements
-public import New.Reduction.Data.AdmissibleData
+public import New.Analytic.Endgame
+public import New.Reduction.Data.GeneralAdmissibleData
+public import New.Reduction.PrimeSelection
+import Mathlib.Analysis.Complex.Exponential
 import New.Reduction.Data.Existence
-import New.Reduction.Data.Magnitudes
+import New.Reduction.Data.LevelPrimes
+import New.Reduction.Data.GeneralMagnitudes
 import New.Reduction.MainInequality
-import New.Reduction.Zeros.Criterion
-import New.Reduction.Zeros.PrimeNumberTheorem
-public import TauCeti.NumberTheory.DirichletCharacter.LFunction.ZeroReflection -- shake: keep (`New.Main` uses it)
+import New.Reduction.PrimeSums
 
 /-!
-# The one-sided bound, and the theorem in half-plane form
+# Uniform One-Sided Bound for Fixed `FieldData`
 
-For `0 < δ < 1/100` and all sufficiently large integers `x`, choose admissible data with
-`log b ≤ 2 x ^ δ` and `m ≥ √x`. The term `log⁶ b / m` from the main inequality
-then gives the exponent `-1/2 + 6 δ`. The prime number theorem bounds both remainders at the
-larger cut-off `x₁` by `x ^ (-2)` in absolute value. Together these estimates give
-`R_{q₀}(x) ≤ (64 φ(q₀) + 3) x ^ (-1/2 + 6 δ)`.
+Combines:
+1. `New.General.exists_good_prime_for_fieldData` (`New.Reduction.PrimeSelection`);
+2. `New.General.exists_data_of_goodPrime` (`New.Reduction.Data.Existence`, `d`-uniform data);
+3. `New.General.star_inequality` (`New.Reduction.MainInequality`, using the unconditional odd-class
+   theorem `New.General.exists_length_shaOdd_le_of_base_le`) and `New.General.Data.totalRemainder_eq`
+   (`New.Reduction.PrimeSums`);
+4. the exact remainder decompositions `Rhit = R_{ζ_{M''}} - S_{M'', d}` and
+   `Roff = R_{ζ_ℚ} - S_{ℚ, d}` plus fixed-field exponential-root decay
+   `exists_abs_dedekindZetaRieszRemainder_le_exp_neg_sqrt_log`
 
-Given `ε > 0`, choose `0 < δ < 1/100` with `6 δ ≤ ε`.
-For real `y ≥ 2`, compare `R_{q₀}(y)` with `R_{q₀}(⌊y⌋)`, allowing an error of `26 / y`
-and a factor of two in the bound for the power of the floor. This gives
-`R_{q₀}(y) ≤ (128 φ(q₀) + 32) y ^ (-1/2 + ε)` for all large real `y`. The one-sided criterion
-then gives non-vanishing of Dirichlet `L`-functions in `re s > 1/2`, with the pole of the
-principal character at `s = 1` excluded.
-
-Notions from other files:
-* `Parameters`: a multiple `q₀ = P.q₀` of `18480` and a prime `d = P.d ≡ q₀ / 2 - 1` modulo `q₀`.
-* `primeRemainder d q x`: the remainder `R_q(x) = ∑_{n ≤ x} λ(n) (1/n - 1/x) - log x / φ(q) - c_q`.
-  Here `λ(n) = Λ(n) (1 - chiK d n)` for `n ≡ 1` modulo `q` and `0` otherwise, with `chiK d` the
-  Legendre symbol modulo `d`; for odd `d` prime to `q`, `c_q` is the constant with `R_q(x) → 0`.
-* `Data P`: admissible data, among them the scales `x`, `x₁`, `b`, `a = x b`, the number of lifts
-  `m` and two finite sets of places of a number field, `Φ_a = D.aPlaces` and `Φ_b = D.bPlaces`.
+to prove:
+* `New.General.exists_data_uniform`: `d`-uniform admissible data at every sufficiently large `x : ℕ`
+  over a fixed `P₀ : New.General.FieldData`, bundled with the `GoodPrime` remainder estimates `(5)`/`(6)`
+  and `star_inequality`;
+* `New.General.natOSB_dedekindZetaRieszRemainder` (aliased as `New.General.natOSB_of_fieldData`):
+  `New.General.Analytic.NatOSB (New.General.Analytic.dedekindZetaRieszRemainder P₀.M'') (1 / 2)`.
 -/
 
 @[expose] public section
 
-open DirichletCharacter Filter Finset Real ZMod
+noncomputable section
 
-namespace New
+open Filter Finset Real
+open scoped NumberField
 
-/-- Let `q₀ = P.q₀` and `d = P.d` be the modulus and the prime of the parameters `P`. Let
-`R_q(y) = primeRemainder d q y = ∑_{n ≤ y} λ(n) (1/n - 1/y) - log y / φ(q) - c_q`. Admissible data
-`D` for `P` include scales `x = D.x`, `x₁ = D.x₁` and `b` (`D.logB = log b`) with
-`(log b) ^ 100 ≤ x`, `x ^ 10⁶ ≤ x₁`, `x₁ ^ 10⁶ ≤ b` and `log log b ≥ 10¹² P.constantBound`, and an
-integer `m = D.m` in `[√x, 2 √x]`. Then `R_{q₀}(x) ≤ φ(q₀) log⁶ b / m + |R_{q₀}(x₁)| + log
-b · |R₁(x₁)|`. -/
-lemma Data.primeRemainder_le {P : Parameters} (D : Data P) :
-    primeRemainder P.d P.q₀ D.x ≤ P.q₀.totient * D.logB ^ 6 / D.m +
-      |primeRemainder P.d P.q₀ D.x₁| + D.logB * |primeRemainder P.d 1 D.x₁| := by
-  -- Write `R_{q₀}(x)` through the total remainder, divide the main inequality by `m a #Φ_b`, and
-  -- use `f = φ(q₀) #Φ_a` and `#Φ_a ≤ #Φ_b log b`, where `Φ_a = D.aPlaces` and `Φ_b = D.bPlaces`.
-  have hm : (0 : ℝ) < D.m := Data.HasLogBound.pos D
-  have ha : (0 : ℝ) < D.a := Data.HasLogBound.pos D
-  have h_logB_pos : 0 < D.logB := Data.HasLogBound.pos D
-  have h_aPlaces_pos : (0 : ℝ) < #D.aPlaces := by
+namespace New.General
+
+/-! ### Section 1: `GoodPrime.toParameters` and `exists_data_uniform` -/
+
+/-- Build `New.General.Parameters` directly from a `GoodPrime`. -/
+def GoodPrime.toParameters {P₀ : FieldData} {η C_Q c_Q C_M c_M : ℝ} {x : ℕ}
+    (gp : GoodPrime P₀ η C_Q c_Q C_M c_M x) : Parameters :=
+  ⟨gp.toParametersCore⟩
+
+/-- **`d`-uniform existence of admissible data and good-prime estimates:**
+For any fixed `P₀ : FieldData`, `0 < ε < 1 / 100`, and `0 < η`, there exist `P₀, ε, η`-only
+constants `C_Q, c_Q, C_M, c_M` (`c_Q, c_M > 0`) and a threshold `X₀ : ℕ` such that for every
+`x ≥ X₀` there exist `gp : GoodPrime P₀ η C_Q c_Q C_M c_M x` and `D : Data gp.toParameters`
+satisfying `D.natX = x`, `x^(1/2) ≤ D.m`, `D.logB ≤ 2 x^ε`, `x^(ε/6) - 1 ≤ D.logX₁`,
+`64 (log x)³ ≤ D.logX₁`, and the main inequality `D.m * D.totalRemainder ≤ D.f * D.a * D.logB ^ 5`. -/
+theorem exists_data_uniform (P₀ : FieldData) {ε η : ℝ}
+    (hε : 0 < ε) (hε_lt : ε < 1 / 100) (hη : 0 < η) :
+    ∃ (C_Q c_Q C_M c_M : ℝ), 0 < c_Q ∧ 0 < c_M ∧ ∃ X₀ : ℕ,
+      ∀ x : ℕ, X₀ ≤ x →
+        ∃ (gp : GoodPrime P₀ η C_Q c_Q C_M c_M x) (D : Data gp.toParameters),
+          D.natX = x ∧
+          (x : ℝ) ^ (1 / 2 : ℝ) ≤ D.m ∧
+          D.logB ≤ 2 * (x : ℝ) ^ ε ∧
+          (x : ℝ) ^ (ε / 6) - 1 ≤ D.logX₁ ∧
+          64 * Real.log x ^ 3 ≤ D.logX₁ ∧
+          D.m * D.totalRemainder ≤ D.f * D.a * D.logB ^ 5 := by
+  obtain ⟨C_Q, c_Q, C_M, c_M, hc_Q, hc_M, X₁, hgp⟩ := exists_good_prime_for_fieldData P₀ hη
+  obtain ⟨X₂, hdata⟩ := exists_data_of_goodPrime P₀ hε hε_lt P₀.zeroFreeConst_pos
+  refine ⟨C_Q, c_Q, C_M, c_M, hc_Q, hc_M, max (max X₁ X₂) 2, fun x hx ↦ ?_⟩
+  have hx₁ : X₁ ≤ x := (le_max_left X₁ X₂).trans ((le_max_left _ 2).trans hx)
+  have hx₂ : X₂ ≤ x := (le_max_right X₁ X₂).trans ((le_max_left _ 2).trans hx)
+  have hx2 : (2 : ℝ) ≤ x := by exact_mod_cast (le_max_right _ 2).trans hx
+  have hx_pos : (0 : ℝ) < x := by linarith
+  have hx_ge1 : (1 : ℝ) ≤ x := by linarith
+  obtain ⟨gp⟩ := hgp x hx₁
+  let P : Parameters := gp.toParameters
+  have hexp4 : Real.exp (4 * Real.log (x : ℝ)) = (x : ℝ) ^ 4 := by
+    rw [show (4 : ℝ) = ((4 : ℕ) : ℝ) by norm_num, Real.exp_natCast_mul, Real.exp_log hx_pos]
+  have hd_le : (P.d : ℝ) ≤ Real.exp (4 * Real.log (x : ℝ)) := by
+    rw [hexp4]
+    exact gp.d_le
+  have hd_ge : Real.exp (4 * Real.log (x : ℝ)) / 2 ≤ (P.d : ℝ) := by
+    rw [hexp4]
+    exact gp.d_ge
+  have hcs : |New.chowlaSelbergConst P.d| ≤ 8 * Real.log (x : ℝ) :=
+    gp.abs_chowlaSelbergConst_le
+  have hzf : P₀.LevelPrimeZeroFree P.d P₀.zeroFreeConst := fun s z hz ↦
+    gp.regularLHecke_ne_zero_Q_lev s z hz
+  obtain ⟨D, hx_eq, -, -, -, -, hlogX₁_ge, hlogX₁_cube, hlogB_mem⟩ :=
+    hdata x hx₂ P rfl hd_le hd_ge hcs hzf
+  have hD_logX : D.logX = Real.log (x : ℝ) := by
+    rw [← hx_eq, ← D.exp_logX, Real.log_exp]
+  have hm_ge : (x : ℝ) ^ (1 / 2 : ℝ) ≤ D.m := by
+    have hrpow : (x : ℝ) ^ (1 / 2 : ℝ) = Real.exp (D.logX / 2) := by
+      rw [Real.rpow_def_of_pos hx_pos, hD_logX]
+      congr 1
+      ring
+    rw [hrpow]
+    exact D.m_mem.1
+  have hlogB_le : D.logB ≤ 2 * (x : ℝ) ^ ε := by
+    have h1 : (1 : ℝ) ≤ (x : ℝ) ^ ε := Real.one_le_rpow hx_ge1 hε.le
+    linarith [hlogB_mem.2]
+  exact ⟨gp, D, hx_eq, hm_ge, hlogB_le, hlogX₁_ge, hlogX₁_cube, New.General.star_inequality D⟩
+
+/-! ### Section 2: Algebraic reduction of `star_inequality` and elementary exponential decay -/
+
+/-- Algebraic consequence of `star_inequality D` and `D.totalRemainder_eq`:
+isolating `Rhit D.x` gives the main error `(degM'')² (log b)⁶ / m` plus the two far-cutoff terms
+`|Rhit D.x₁|` and `degM'' · (log b) · |Roff D.x₁|`. -/
+lemma Rhit_le_of_data {P : Parameters} (D : Data P) :
+    New.Tower.Rhit ℚ P.M'' (P.d : 𝓞 ℚ) D.x ≤
+      (P.degM'' : ℝ) ^ 2 * D.logB ^ 6 / D.m +
+        |New.Tower.Rhit ℚ P.M'' (P.d : 𝓞 ℚ) D.x₁| +
+        (P.degM'' : ℝ) * D.logB * |New.Tower.Roff ℚ (P.d : 𝓞 ℚ) D.x₁| := by
+  have hm_pos : (0 : ℝ) < D.m := Data.HasLogBound.pos D
+  have ha_pos : (0 : ℝ) < (D.a : ℝ) := Data.HasLogBound.pos D
+  have hlogB_pos : 0 < D.logB := Data.HasLogBound.pos D
+  have hdeg_pos : (0 : ℝ) < (P.degM'' : ℝ) := Nat.cast_pos.mpr (NeZero.pos P.degM'')
+  have hnA_pos : (0 : ℝ) < (D.aPlaces.card : ℝ) := by
     rw [D.card_aPlaces]
-    exact Data.HasLogBound.pos D
-  have h_card : (#D.aPlaces : ℝ) ≤ #D.bPlaces * D.logB := by
+    exact Nat.cast_pos.mpr (NeZero.pos _)
+  have hnA_le : (D.aPlaces.card : ℝ) ≤ (D.bPlaces.card : ℝ) * D.logB := by
     rw [D.card_aPlaces]
     exact D.towerDeg_le_card_bPlaces_mul
-  have h_bPlaces_pos : (0 : ℝ) < #D.bPlaces :=
-    (mul_pos_iff_of_pos_right h_logB_pos).1 (h_aPlaces_pos.trans_le h_card)
-  have h_ratio : (#D.aPlaces : ℝ) / #D.bPlaces ≤ D.logB := (div_le_iff₀' h_bPlaces_pos).2 h_card
-  have h_main : D.totalRemainder ≤ D.f * D.a * D.logB ^ 5 / D.m :=
-    (le_div_iff₀' hm).2 (star_inequality D)
-  calc primeRemainder P.d P.q₀ D.x
-      = D.totalRemainder / (D.a * #D.bPlaces) + primeRemainder P.d P.q₀ D.x₁ -
-          #D.aPlaces / #D.bPlaces * primeRemainder P.d 1 D.x₁ := by
-        rw [D.totalRemainder_eq]
-        field
-    _ ≤ D.f * D.a * D.logB ^ 5 / D.m / (D.a * #D.bPlaces) + |primeRemainder P.d P.q₀ D.x₁| +
-          #D.aPlaces / #D.bPlaces * |primeRemainder P.d 1 D.x₁| := by
-        grw [h_main, le_abs_self (primeRemainder P.d P.q₀ D.x₁), sub_eq_add_neg, ← mul_neg,
-          neg_le_abs]
-    _ = P.q₀.totient * (#D.aPlaces / #D.bPlaces * D.logB ^ 5) / D.m +
-          |primeRemainder P.d P.q₀ D.x₁| +
-          #D.aPlaces / #D.bPlaces * |primeRemainder P.d 1 D.x₁| := by
-        rw [D.f_eq_card_aPlaces_mul, Nat.cast_mul]
-        field
-    _ ≤ P.q₀.totient * D.logB ^ 6 / D.m + |primeRemainder P.d P.q₀ D.x₁| +
-          D.logB * |primeRemainder P.d 1 D.x₁| := by grw [h_ratio, ← pow_succ']
+  have hnB_pos : (0 : ℝ) < (D.bPlaces.card : ℝ) :=
+    (mul_pos_iff_of_pos_right hlogB_pos).mp (hnA_pos.trans_le hnA_le)
+  have hf_eq : (D.f : ℝ) = (D.aPlaces.card : ℝ) * (P.degM'' : ℝ) := by
+    have hnat : D.f = D.aPlaces.card * P.degM'' := by
+      rw [Data.f, P.numInfPlaces_E D.towerExp, D.card_aPlaces]
+    exact_mod_cast hnat
+  set r : ℝ := (D.aPlaces.card : ℝ) / (D.bPlaces.card : ℝ)
+  have hr_nonneg : 0 ≤ r := by positivity
+  have hr_le : r ≤ D.logB := (div_le_iff₀ hnB_pos).mpr (by rw [mul_comm]; exact hnA_le)
+  have hst : (D.m : ℝ) * D.totalRemainder ≤ (D.f : ℝ) * (D.a : ℝ) * D.logB ^ 5 :=
+    New.General.star_inequality D
+  rw [D.totalRemainder_eq, hf_eq] at hst
+  set scale : ℝ := (P.degM'' : ℝ) / ((D.m : ℝ) * (D.a : ℝ) * (D.bPlaces.card : ℝ))
+  have hscale_pos : 0 < scale := by positivity
+  have hscaled := mul_le_mul_of_nonneg_right hst hscale_pos.le
+  have hLHS :
+      (D.m : ℝ) * ((D.a : ℝ) *
+        ((D.bPlaces.card : ℝ) *
+            ((New.Tower.Rhit ℚ P.M'' (P.d : 𝓞 ℚ) D.x - New.Tower.Rhit ℚ P.M'' (P.d : 𝓞 ℚ) D.x₁) /
+              (P.degM'' : ℝ)) +
+          (D.aPlaces.card : ℝ) * New.Tower.Roff ℚ (P.d : 𝓞 ℚ) D.x₁)) * scale =
+      New.Tower.Rhit ℚ P.M'' (P.d : 𝓞 ℚ) D.x - New.Tower.Rhit ℚ P.M'' (P.d : 𝓞 ℚ) D.x₁ +
+        (P.degM'' : ℝ) * r * New.Tower.Roff ℚ (P.d : 𝓞 ℚ) D.x₁ := by
+    dsimp only [scale, r]
+    field_simp [hm_pos.ne', ha_pos.ne', hnB_pos.ne', hdeg_pos.ne']
+  have hRHS :
+      ((D.aPlaces.card : ℝ) * (P.degM'' : ℝ) * (D.a : ℝ) * D.logB ^ 5) * scale =
+      (P.degM'' : ℝ) ^ 2 * r * D.logB ^ 5 / (D.m : ℝ) := by
+    dsimp only [scale, r]
+    field_simp [hm_pos.ne', ha_pos.ne', hnB_pos.ne', hdeg_pos.ne']
+  rw [hLHS, hRHS] at hscaled
+  have hRHS_le :
+      (P.degM'' : ℝ) ^ 2 * r * D.logB ^ 5 / (D.m : ℝ) ≤
+        (P.degM'' : ℝ) ^ 2 * D.logB ^ 6 / (D.m : ℝ) := by
+    calc (P.degM'' : ℝ) ^ 2 * r * D.logB ^ 5 / (D.m : ℝ)
+        ≤ (P.degM'' : ℝ) ^ 2 * D.logB * D.logB ^ 5 / (D.m : ℝ) := by gcongr
+      _ = (P.degM'' : ℝ) ^ 2 * D.logB ^ 6 / (D.m : ℝ) := by ring
+  have h_roff :
+      -((P.degM'' : ℝ) * r * New.Tower.Roff ℚ (P.d : 𝓞 ℚ) D.x₁) ≤
+        (P.degM'' : ℝ) * D.logB * |New.Tower.Roff ℚ (P.d : 𝓞 ℚ) D.x₁| := by
+    calc -((P.degM'' : ℝ) * r * New.Tower.Roff ℚ (P.d : 𝓞 ℚ) D.x₁)
+        = (P.degM'' : ℝ) * r * (-New.Tower.Roff ℚ (P.d : 𝓞 ℚ) D.x₁) := by ring
+      _ ≤ (P.degM'' : ℝ) * r * |New.Tower.Roff ℚ (P.d : 𝓞 ℚ) D.x₁| := by
+          gcongr
+          exact neg_le_abs _
+      _ ≤ (P.degM'' : ℝ) * D.logB * |New.Tower.Roff ℚ (P.d : 𝓞 ℚ) D.x₁| := by gcongr
+  linarith [le_abs_self (New.Tower.Rhit ℚ P.M'' (P.d : 𝓞 ℚ) D.x₁)]
 
-/-- Let `0 < ε < 1/100`. A term `D : Data P` (admissible data) bundles all the choices that the main
-inequality needs, among them integer scales `x`, `x₁`, `b` with `x ^ 10⁶ ≤ x₁` and `x₁ ^ 10⁶ ≤ b`
-(`D.logX₁ = log x₁`, `D.logB = log b`) and a power of two `m = D.m` in `[√x, 2 √x]`. For every large
-integer `x` such data exist with `D.x = x`, `log b ≤ 2 x ^ ε`, `√x ≤ m` and
-`x ^ (ε / 12) ≤ log x₁`. -/
-lemma eventually_exists_data_scales (P : Parameters) {ε : ℝ} (hε : 0 < ε) (hε_lt : ε < 1 / 100) :
-    ∀ᶠ x : ℕ in atTop, ∃ D : Data P, D.x = x ∧ D.logB ≤ 2 * (x : ℝ) ^ ε ∧
-      (x : ℝ) ^ (1 / 2 : ℝ) ≤ D.m ∧ (x : ℝ) ^ (ε / 12) ≤ D.logX₁ := by
-  have h_two : ∀ᶠ x : ℕ in atTop, (2 : ℝ) ≤ (x : ℝ) ^ (ε / 12) :=
-    ((tendsto_rpow_atTop (by positivity)).comp tendsto_natCast_atTop_atTop).eventually_ge_atTop 2
-  filter_upwards [eventually_exists_data P hε hε_lt, h_two, eventually_ge_atTop 1]
-    with x ⟨D, hx, _, _, _, _, hx₁_ge, _, hb_le⟩ hx_two hx_one
-  have hx_ge : (1 : ℝ) ≤ x := mod_cast hx_one
-  have hx_eq : D.x = x := by rw [← hx, ← D.exp_logX]
-  refine ⟨D, hx_eq, by linarith [one_le_rpow hx_ge hε.le], ?_, ?_⟩
-  · rw [← hx_eq, Data.x, ← exp_mul, mul_one_div]
-    exact (Set.mem_Icc.1 D.m_mem).1
-  · have h_sq : (x : ℝ) ^ (ε / 6) = (x : ℝ) ^ (ε / 12) * (x : ℝ) ^ (ε / 12) := by
-      rw [← rpow_add (by positivity)]
-      ring_nf
-    nlinarith
+/-- Elementary stretched-exponential dominance: for `c > 0`, `β > 0`, and any `C, α, γ : ℝ`,
+`C * x ^ α * exp (-c * x ^ β) ≤ x ^ γ` for all sufficiently large `x : ℕ`. -/
+private lemma eventually_mul_rpow_exp_neg_le_rpow
+    {C c α β γ : ℝ} (hc : 0 < c) (hβ : 0 < β) :
+    ∀ᶠ x : ℕ in Filter.atTop,
+      C * (x : ℝ) ^ α * Real.exp (-c * (x : ℝ) ^ β) ≤ (x : ℝ) ^ γ := by
+  let C' : ℝ := max C 0
+  have hC'_nonneg : 0 ≤ C' := le_max_right C 0
+  obtain ⟨k, hk⟩ := exists_nat_gt ((max (α - γ) 0 + 1) / β)
+  have hk_mul : max (α - γ) 0 + 1 < (k : ℝ) * β := (div_lt_iff₀ hβ).mp hk
+  have hexp_le : α - (k : ℝ) * β ≤ γ - 1 := by
+    have := le_max_left (α - γ) 0
+    linarith
+  let K : ℝ := C' * (k.factorial : ℝ) / c ^ k
+  have hK_nonneg : 0 ≤ K := by positivity
+  filter_upwards [Filter.eventually_ge_atTop (max 2 ⌈K⌉₊)] with x hx
+  have hx2 : (2 : ℝ) ≤ x := by exact_mod_cast (le_max_left _ _).trans hx
+  have hxK : K ≤ x := (Nat.le_ceil K).trans (by exact_mod_cast (le_max_right _ _).trans hx)
+  have hx_pos : (0 : ℝ) < x := by linarith
+  have hx_ge1 : (1 : ℝ) ≤ x := by linarith
+  have ht_pos : 0 < c * (x : ℝ) ^ β := by positivity
+  have hexp_ge : (c * (x : ℝ) ^ β) ^ k / (k.factorial : ℝ) ≤ Real.exp (c * (x : ℝ) ^ β) :=
+    Real.pow_div_factorial_le_exp (c * (x : ℝ) ^ β) ht_pos.le k
+  have hinv : Real.exp (-c * (x : ℝ) ^ β) ≤ (k.factorial : ℝ) / (c * (x : ℝ) ^ β) ^ k := by
+    rw [show -c * (x : ℝ) ^ β = -(c * (x : ℝ) ^ β) by ring, Real.exp_neg]
+    have h1 : ((c * (x : ℝ) ^ β) ^ k / (k.factorial : ℝ))⁻¹ =
+        (k.factorial : ℝ) / (c * (x : ℝ) ^ β) ^ k := inv_div _ _
+    rw [← h1]
+    exact inv_anti₀ (by positivity) hexp_ge
+  have hpow_eq : (c * (x : ℝ) ^ β) ^ k = c ^ k * (x : ℝ) ^ ((k : ℝ) * β) := by
+    rw [mul_pow, ← Real.rpow_natCast ((x : ℝ) ^ β) k, ← Real.rpow_mul hx_pos.le, mul_comm β]
+  calc C * (x : ℝ) ^ α * Real.exp (-c * (x : ℝ) ^ β)
+      ≤ C' * (x : ℝ) ^ α * Real.exp (-c * (x : ℝ) ^ β) := by
+        gcongr
+        exact le_max_left C 0
+    _ ≤ C' * (x : ℝ) ^ α * ((k.factorial : ℝ) / (c * (x : ℝ) ^ β) ^ k) := by gcongr
+    _ = K * ((x : ℝ) ^ α / (x : ℝ) ^ ((k : ℝ) * β)) := by
+        rw [hpow_eq]
+        dsimp only [K]
+        ring
+    _ = K * (x : ℝ) ^ (α - (k : ℝ) * β) := by rw [← Real.rpow_sub hx_pos]
+    _ ≤ K * (x : ℝ) ^ (γ - 1) := by gcongr
+    _ ≤ (x : ℝ) * (x : ℝ) ^ (γ - 1) := by gcongr
+    _ = (x : ℝ) ^ (1 : ℝ) * (x : ℝ) ^ (γ - 1) := by rw [Real.rpow_one]
+    _ = (x : ℝ) ^ γ := by
+        rw [← Real.rpow_add hx_pos]
+        congr 1
+        ring
 
-/-- Let `q₀ = P.q₀` and `d = P.d` be the modulus and the prime of the parameters `P`, and let
-`ε > 0`. Let `R_q(y) = primeRemainder d q y = ∑_{n ≤ y} λ(n) (1/n - 1/y) - log y / φ(q) - c_q`. For
-all large integers `x` and all `l ≥ x ^ (ε / 12)`, the values `|R_{q₀}(exp l)|` and `|R₁(exp l)|`
-are at most `x ^ (-2)`, by the prime number theorem. -/
-lemma eventually_abs_primeRemainder_exp_le (P : Parameters) {ε : ℝ} (hε : 0 < ε) :
-    ∀ᶠ x : ℕ in atTop, ∀ l : ℝ, (x : ℝ) ^ (ε / 12) ≤ l →
-      |primeRemainder P.d P.q₀ (exp l)| ≤ (x : ℝ) ^ (-2 : ℝ) ∧
-      |primeRemainder P.d 1 (exp l)| ≤ (x : ℝ) ^ (-2 : ℝ) := by
-  obtain ⟨B, hB⟩ : ∃ B : ℕ, 24 / ε ≤ B := exists_nat_ge (24 / ε)
-  have hd : P.d ≠ 2 := by linarith [P.sixty_four_lt_d]
-  have h_cop : P.q₀.Coprime P.d := (P.coprime_q₁_d 0).coprime_mul_right
-  have h_cutoff : Tendsto (fun x : ℕ ↦ (x : ℝ) ^ (ε / 12)) atTop atTop :=
+/-! ### Section 3: The `ℕ`-only one-sided bound `NatOSB` for `P₀.M''` -/
+
+/-- **Uniform One-Sided Bound:**
+For any fixed `P₀ : New.General.FieldData`, the untwisted Dedekind zeta Riesz remainder
+`dedekindZetaRieszRemainder P₀.M''` satisfies `NatOSB _ (1 / 2)`. -/
+theorem natOSB_dedekindZetaRieszRemainder (P₀ : FieldData) :
+    New.General.Analytic.NatOSB (New.General.Analytic.dedekindZetaRieszRemainder (↥P₀.M'')) (1 / 2) := by
+  intro ε_tgt hε_tgt
+  let ε : ℝ := min (ε_tgt / 7) (1 / 200)
+  have hε : 0 < ε := lt_min (by positivity) (by norm_num)
+  have hε_lt : ε < 1 / 100 := (min_le_right _ _).trans_lt (by norm_num)
+  have h6ε_le : 6 * ε ≤ ε_tgt := by linarith [min_le_left (ε_tgt / 7) (1 / 200)]
+  obtain ⟨C_Q, c_Q, C_M, c_M, hc_Q, hc_M, X₀, hunif⟩ :=
+    exists_data_uniform P₀ hε hε_lt hε_tgt
+  obtain ⟨C₁, hC₁, c₁, hc₁, hR_M''⟩ :=
+    exists_abs_dedekindZetaRieszRemainder_le_exp_neg_sqrt_log (↥P₀.M'')
+  obtain ⟨C₂, hC₂, c₂, hc₂, hR_Q⟩ :=
+    exists_abs_dedekindZetaRieszRemainder_le_exp_neg_sqrt_log ℚ
+  obtain ⟨Y₁, hY₁⟩ := Filter.eventually_atTop.mp hR_M''
+  obtain ⟨Y₂, hY₂⟩ := Filter.eventually_atTop.mp hR_Q
+  let c_min : ℝ := min (min c₁ c_M) (min c₂ c_Q)
+  have hc_min : 0 < c_min := lt_min (lt_min hc₁ hc_M) (lt_min hc₂ hc_Q)
+  let c_far : ℝ := c_min / 2
+  have hc_far : 0 < c_far := by positivity
+  let C_far : ℝ :=
+    (C₁ + max C_M 0) + 2 * (P₀.degM'' : ℝ) * (C₂ + max C_Q 0)
+  let L_cut : ℝ := max (Real.log (max Y₁ 1)) (Real.log (max Y₂ 1)) + 1
+  have h_rpow_atTop : Tendsto (fun x : ℕ ↦ (x : ℝ) ^ (ε / 6)) atTop atTop :=
     (tendsto_rpow_atTop (by positivity)).comp tendsto_natCast_atTop_atTop
-  have h_pnt := (eventually_abs_primeRemainder_exp_le_inv_pow hd h_cop B).and
-    (eventually_abs_primeRemainder_exp_le_inv_pow hd P.d.coprime_one_left B)
-  filter_upwards [h_cutoff.eventually_forall_ge_atTop h_pnt, eventually_ge_atTop 1]
-    with x hx_bound hx_one l hl
-  have hx_ge : (1 : ℝ) ≤ x := mod_cast hx_one
-  have hx_pos : (0 : ℝ) < x := one_pos.trans_le hx_ge
-  have h_exp : -(ε / 12 * B) ≤ -2 := by linarith [(div_le_iff₀ hε).1 hB]
-  have h_small : 1 / l ^ B ≤ (x : ℝ) ^ (-2 : ℝ) :=
-    calc 1 / l ^ B ≤ 1 / ((x : ℝ) ^ (ε / 12)) ^ B := by grw [← hl]
-      _ = (x : ℝ) ^ (-(ε / 12 * B)) := by
-        rw [← rpow_mul_natCast hx_pos.le, rpow_neg hx_pos.le, one_div]
-      _ ≤ (x : ℝ) ^ (-2 : ℝ) := rpow_le_rpow_of_exponent_le hx_ge h_exp
-  exact (hx_bound l hl).imp h_small.trans' h_small.trans'
-
-/-- The one-sided bound at integers. Let `q₀ = P.q₀` and `d = P.d` be the modulus and the prime of
-the parameters `P`, and let `0 < ε < 1/100`. Let
-`R(y) = primeRemainder d q₀ y = ∑_{n ≤ y} λ(n) (1/n - 1/y) - log y / φ(q₀) - c`, where
-`λ(n) = Λ(n) (1 - (n/d))` for `n ≡ 1` modulo `q₀` and `0` otherwise, `(·/d)` is the Legendre symbol,
-and `c` is the constant with `R(y) → 0`. Then `R(x) ≤ (64 φ(q₀) + 3) x ^ (-1/2 + 6 ε)` for all large
-integers `x`. -/
-lemma eventually_primeRemainder_natCast_le (P : Parameters) {ε : ℝ} (hε : 0 < ε)
-    (hε_lt : ε < 1 / 100) :
-    ∀ᶠ x : ℕ in atTop,
-      primeRemainder P.d P.q₀ x ≤ (64 * P.q₀.totient + 3) * (x : ℝ) ^ (-1 / 2 + 6 * ε) := by
-  -- Insert the scales of the data and the bounds at `x₁` into `Data.primeRemainder_le`; each of the
-  -- three terms is at most a multiple of `x ^ (-1/2 + 6 ε)`.
-  filter_upwards [eventually_exists_data_scales P hε hε_lt,
-    eventually_abs_primeRemainder_exp_le P hε, eventually_ge_atTop 1]
-    with x ⟨D, hx_eq, h_logB, hm, h_logX₁⟩ h_at_x₁ hx_one
-  have hx_ge : (1 : ℝ) ≤ x := mod_cast hx_one
-  have hx_pos : (0 : ℝ) < x := one_pos.trans_le hx_ge
-  obtain ⟨h_rem_q₀, h_rem_one⟩ : |primeRemainder P.d P.q₀ D.x₁| ≤ (x : ℝ) ^ (-2 : ℝ) ∧
-      |primeRemainder P.d 1 D.x₁| ≤ (x : ℝ) ^ (-2 : ℝ) := h_at_x₁ D.logX₁ h_logX₁
-  have h_logB_pos : 0 < D.logB := Data.HasLogBound.pos D
-  have h_remainder_decay : (x : ℝ) ^ (-2 : ℝ) ≤ (x : ℝ) ^ (-1 / 2 + 6 * ε) :=
-    rpow_le_rpow_of_exponent_le hx_ge (by linarith)
-  have h_weighted_remainder_decay :
-      (x : ℝ) ^ ε * (x : ℝ) ^ (-2 : ℝ) ≤ (x : ℝ) ^ (-1 / 2 + 6 * ε) := by
-    rw [← rpow_add hx_pos]
-    exact rpow_le_rpow_of_exponent_le hx_ge (by linarith)
-  have h_main_exponent :
-      ((x : ℝ) ^ ε) ^ 6 / (x : ℝ) ^ (1 / 2 : ℝ) = (x : ℝ) ^ (-1 / 2 + 6 * ε) := by
-    rw [← rpow_mul_natCast hx_pos.le, ← rpow_sub hx_pos]
-    ring_nf
-  calc primeRemainder P.d P.q₀ x = primeRemainder P.d P.q₀ D.x := by rw [hx_eq]
-    _ ≤ P.q₀.totient * D.logB ^ 6 / D.m + |primeRemainder P.d P.q₀ D.x₁| +
-        D.logB * |primeRemainder P.d 1 D.x₁| := D.primeRemainder_le
-    _ ≤ P.q₀.totient * (2 * (x : ℝ) ^ ε) ^ 6 / (x : ℝ) ^ (1 / 2 : ℝ) + (x : ℝ) ^ (-2 : ℝ) +
-        2 * (x : ℝ) ^ ε * (x : ℝ) ^ (-2 : ℝ) := by
-      grw [h_rem_q₀, h_rem_one, h_logB, ← hm]
-    _ ≤ (64 * P.q₀.totient + 3) * (x : ℝ) ^ (-1 / 2 + 6 * ε) := by
-      rw [mul_pow, mul_div_assoc, mul_div_assoc, h_main_exponent]
+  refine ⟨64 * (P₀.degM'' : ℝ) ^ 2 + 2, ?_⟩
+  filter_upwards [Filter.eventually_ge_atTop (max X₀ 2),
+    h_rpow_atTop.eventually_ge_atTop (max 2 L_cut),
+    eventually_mul_rpow_exp_neg_le_rpow (C := C_far) (α := ε) (β := ε / 12)
+      (γ := -(1 / 2 : ℝ) + ε_tgt) hc_far (by positivity)]
+    with x hx h_rpow h_far_small
+  have hx_X₀ : X₀ ≤ x := (le_max_left X₀ 2).trans hx
+  have hx2 : (2 : ℝ) ≤ x := by exact_mod_cast (le_max_right X₀ 2).trans hx
+  have hx_pos : (0 : ℝ) < x := by linarith
+  have hx_ge1 : (1 : ℝ) ≤ x := by linarith
+  obtain ⟨gp, D, hx_eq, hm_ge, hlogB_le, hlogX₁_ge, hlogX₁_cube, -⟩ := hunif x hx_X₀
+  let _ : Fact gp.d.Prime := ⟨gp.d_prime⟩
+  have hDx : D.x = (x : ℝ) := by rw [Data.x, D.exp_logX, hx_eq]
+  have hlog_Dx₁ : Real.log D.x₁ = D.logX₁ := by rw [Data.x₁, Real.log_exp]
+  have hDx₁_far : Real.exp ((4 * Real.log (x : ℝ)) ^ 3) ≤ D.x₁ := by
+    rw [Data.x₁]
+    exact Real.exp_le_exp.mpr (by
+      have hcube : (4 * Real.log (x : ℝ)) ^ 3 = 64 * Real.log (x : ℝ) ^ 3 := by ring
+      linarith)
+  have h_rpow2 : (2 : ℝ) ≤ (x : ℝ) ^ (ε / 6) := (le_max_left 2 L_cut).trans h_rpow
+  have h_rpowL : L_cut ≤ (x : ℝ) ^ (ε / 6) := (le_max_right 2 L_cut).trans h_rpow
+  have hDx₁_Y₁ : Y₁ ≤ D.x₁ := by
+    have h1 : Real.log (max Y₁ 1) ≤ D.logX₁ := by
+      have := le_max_left (Real.log (max Y₁ 1)) (Real.log (max Y₂ 1))
       linarith
+    calc Y₁ ≤ max Y₁ 1 := le_max_left Y₁ 1
+      _ = Real.exp (Real.log (max Y₁ 1)) :=
+          (Real.exp_log (lt_of_lt_of_le zero_lt_one (le_max_right Y₁ 1))).symm
+      _ ≤ Real.exp D.logX₁ := Real.exp_le_exp.mpr h1
+      _ = D.x₁ := rfl
+  have hDx₁_Y₂ : Y₂ ≤ D.x₁ := by
+    have h2 : Real.log (max Y₂ 1) ≤ D.logX₁ := by
+      have := le_max_right (Real.log (max Y₁ 1)) (Real.log (max Y₂ 1))
+      linarith
+    calc Y₂ ≤ max Y₂ 1 := le_max_left Y₂ 1
+      _ = Real.exp (Real.log (max Y₂ 1)) :=
+          (Real.exp_log (lt_of_lt_of_le zero_lt_one (le_max_right Y₂ 1))).symm
+      _ ≤ Real.exp D.logX₁ := Real.exp_le_exp.mpr h2
+      _ = D.x₁ := rfl
+  have hsqrt_ge : (1 / 2 : ℝ) * (x : ℝ) ^ (ε / 12) ≤ Real.sqrt D.logX₁ := by
+    have hsq : ((1 / 2 : ℝ) * (x : ℝ) ^ (ε / 12)) ^ 2 ≤ D.logX₁ := by
+      have hr : ((x : ℝ) ^ (ε / 12)) ^ 2 = (x : ℝ) ^ (ε / 6) := by
+        rw [← Real.rpow_natCast ((x : ℝ) ^ (ε / 12)) 2, ← Real.rpow_mul hx_pos.le]
+        congr 1
+        norm_num
+        ring
+      have hsq_eq : ((1 / 2 : ℝ) * (x : ℝ) ^ (ε / 12)) ^ 2 = (1 / 4 : ℝ) * (x : ℝ) ^ (ε / 6) := by
+        rw [mul_pow, hr]
+        ring
+      rw [hsq_eq]
+      linarith
+    exact Real.le_sqrt_of_sq_le hsq
+  have hexp_le_far {c : ℝ} (hc_ge : c_min ≤ c) :
+      Real.exp (-c * Real.sqrt D.logX₁) ≤ Real.exp (-c_far * (x : ℝ) ^ (ε / 12)) := by
+    refine Real.exp_le_exp.mpr ?_
+    have h1 : c_min * ((1 / 2 : ℝ) * (x : ℝ) ^ (ε / 12)) ≤ c * Real.sqrt D.logX₁ :=
+      mul_le_mul hc_ge hsqrt_ge (by positivity) (by linarith)
+    dsimp only [c_far]
+    linarith
+  -- Step 1: Decompose `R_{ζ_{M''}}(x) = Rhit(x) + S_{M'', d}(x)` and apply `Rhit_le_of_data`.
+  have h_split_x :
+      New.General.Analytic.dedekindZetaRieszRemainder (↥P₀.M'') (x : ℝ) =
+        New.Tower.Rhit ℚ P₀.M'' (gp.d : 𝓞 ℚ) D.x +
+          New.General.twistRem ((New.General.numberFieldTwistFamily P₀.M'').c gp.d) (x : ℝ) := by
+    rw [hDx, Rhit_rat_eq_dedekindZetaRieszRemainder_sub_twistRem (↥P₀.M'') gp.d_mod_eight
+      gp.unram_M'' (x : ℝ)]
+    ring
+  have h_rhit_x :
+      New.Tower.Rhit ℚ P₀.M'' (gp.d : 𝓞 ℚ) D.x ≤
+        (P₀.degM'' : ℝ) ^ 2 * D.logB ^ 6 / D.m +
+          |New.Tower.Rhit ℚ P₀.M'' (gp.d : 𝓞 ℚ) D.x₁| +
+          (P₀.degM'' : ℝ) * D.logB * |New.Tower.Roff ℚ (gp.d : 𝓞 ℚ) D.x₁| :=
+    Rhit_le_of_data D
+  -- Step 2: Bound the main error `(degM'')² (log b)⁶ / m ≤ 64 (degM'')² x^(-1/2 + ε_tgt)`.
+  have hlogB_pow : D.logB ^ 6 ≤ 64 * (x : ℝ) ^ (6 * ε) := by
+    calc D.logB ^ 6
+        ≤ (2 * (x : ℝ) ^ ε) ^ 6 := pow_le_pow_left₀ (Data.HasLogBound.pos D).le hlogB_le 6
+      _ = 64 * ((x : ℝ) ^ ε) ^ 6 := by ring
+      _ = 64 * (x : ℝ) ^ (6 * ε) := by
+          rw [← Real.rpow_natCast ((x : ℝ) ^ ε) 6, ← Real.rpow_mul hx_pos.le]
+          congr 2
+          norm_num
+          ring
+  have h_main_err :
+      (P₀.degM'' : ℝ) ^ 2 * D.logB ^ 6 / D.m ≤
+        64 * (P₀.degM'' : ℝ) ^ 2 * (x : ℝ) ^ (-(1 / 2 : ℝ) + ε_tgt) := by
+    calc (P₀.degM'' : ℝ) ^ 2 * D.logB ^ 6 / D.m
+        ≤ (P₀.degM'' : ℝ) ^ 2 * (64 * (x : ℝ) ^ (6 * ε)) / (x : ℝ) ^ (1 / 2 : ℝ) := by gcongr
+      _ = 64 * (P₀.degM'' : ℝ) ^ 2 * ((x : ℝ) ^ (6 * ε) / (x : ℝ) ^ (1 / 2 : ℝ)) := by ring
+      _ = 64 * (P₀.degM'' : ℝ) ^ 2 * (x : ℝ) ^ (6 * ε - 1 / 2) := by rw [← Real.rpow_sub hx_pos]
+      _ ≤ 64 * (P₀.degM'' : ℝ) ^ 2 * (x : ℝ) ^ (-(1 / 2 : ℝ) + ε_tgt) := by
+          gcongr
+          linarith
+  -- Step 3: Bound the far-cutoff terms `|Rhit D.x₁|` and `degM'' * logB * |Roff D.x₁|`.
+  have h_rhit_x₁ :
+      |New.Tower.Rhit ℚ P₀.M'' (gp.d : 𝓞 ℚ) D.x₁| ≤
+        (C₁ + max C_M 0) * Real.exp (-c_far * (x : ℝ) ^ (ε / 12)) := by
+    rw [Rhit_rat_eq_dedekindZetaRieszRemainder_sub_twistRem (↥P₀.M'') gp.d_mod_eight
+      gp.unram_M'' D.x₁]
+    have h1 : |New.General.Analytic.dedekindZetaRieszRemainder (↥P₀.M'') D.x₁| ≤
+        C₁ * Real.exp (-c_far * (x : ℝ) ^ (ε / 12)) := by
+      have hraw := hY₁ D.x₁ hDx₁_Y₁
+      rw [hlog_Dx₁] at hraw
+      exact hraw.trans (mul_le_mul_of_nonneg_left
+        (hexp_le_far ((min_le_left _ _).trans (min_le_left _ _))) hC₁.le)
+    have h2 : |New.General.twistRem ((New.General.numberFieldTwistFamily P₀.M'').c gp.d) D.x₁| ≤
+        max C_M 0 * Real.exp (-c_far * (x : ℝ) ^ (ε / 12)) := by
+      have hraw := gp.twistRem_M''_far_le D.x₁ hDx₁_far
+      rw [hlog_Dx₁] at hraw
+      calc |New.General.twistRem ((New.General.numberFieldTwistFamily P₀.M'').c gp.d) D.x₁|
+          ≤ C_M * Real.exp (-c_M * Real.sqrt D.logX₁) := hraw
+        _ ≤ max C_M 0 * Real.exp (-c_M * Real.sqrt D.logX₁) :=
+            mul_le_mul_of_nonneg_right (le_max_left C_M 0) (Real.exp_pos _).le
+        _ ≤ max C_M 0 * Real.exp (-c_far * (x : ℝ) ^ (ε / 12)) :=
+            mul_le_mul_of_nonneg_left
+              (hexp_le_far ((min_le_left _ _).trans (min_le_right _ _))) (le_max_right C_M 0)
+    calc |New.General.Analytic.dedekindZetaRieszRemainder (↥P₀.M'') D.x₁ -
+            New.General.twistRem ((New.General.numberFieldTwistFamily P₀.M'').c gp.d) D.x₁|
+        ≤ |New.General.Analytic.dedekindZetaRieszRemainder (↥P₀.M'') D.x₁| +
+            |New.General.twistRem ((New.General.numberFieldTwistFamily P₀.M'').c gp.d) D.x₁| := abs_sub _ _
+      _ ≤ (C₁ + max C_M 0) * Real.exp (-c_far * (x : ℝ) ^ (ε / 12)) := by linarith
+  have h_roff_x₁ :
+      |New.Tower.Roff ℚ (gp.d : 𝓞 ℚ) D.x₁| ≤
+        (C₂ + max C_Q 0) * Real.exp (-c_far * (x : ℝ) ^ (ε / 12)) := by
+    rw [Roff_rat_eq_dedekindZetaRieszRemainder_sub_twistRem gp.d_mod_eight D.x₁]
+    have h1 : |New.General.Analytic.dedekindZetaRieszRemainder ℚ D.x₁| ≤
+        C₂ * Real.exp (-c_far * (x : ℝ) ^ (ε / 12)) := by
+      have hraw := hY₂ D.x₁ hDx₁_Y₂
+      rw [hlog_Dx₁] at hraw
+      exact hraw.trans (mul_le_mul_of_nonneg_left
+        (hexp_le_far ((min_le_right _ _).trans (min_le_left _ _))) hC₂.le)
+    have h2 : |New.General.twistRem ((New.General.numberFieldTwistFamily ℚ).c gp.d) D.x₁| ≤
+        max C_Q 0 * Real.exp (-c_far * (x : ℝ) ^ (ε / 12)) := by
+      have hraw := gp.twistRem_rat_far_le D.x₁ hDx₁_far
+      rw [hlog_Dx₁] at hraw
+      calc |New.General.twistRem ((New.General.numberFieldTwistFamily ℚ).c gp.d) D.x₁|
+          ≤ C_Q * Real.exp (-c_Q * Real.sqrt D.logX₁) := hraw
+        _ ≤ max C_Q 0 * Real.exp (-c_Q * Real.sqrt D.logX₁) :=
+            mul_le_mul_of_nonneg_right (le_max_left C_Q 0) (Real.exp_pos _).le
+        _ ≤ max C_Q 0 * Real.exp (-c_far * (x : ℝ) ^ (ε / 12)) :=
+            mul_le_mul_of_nonneg_left
+              (hexp_le_far ((min_le_right _ _).trans (min_le_right _ _))) (le_max_right C_Q 0)
+    calc |New.General.Analytic.dedekindZetaRieszRemainder ℚ D.x₁ -
+            New.General.twistRem ((New.General.numberFieldTwistFamily ℚ).c gp.d) D.x₁|
+        ≤ |New.General.Analytic.dedekindZetaRieszRemainder ℚ D.x₁| +
+            |New.General.twistRem ((New.General.numberFieldTwistFamily ℚ).c gp.d) D.x₁| := abs_sub _ _
+      _ ≤ (C₂ + max C_Q 0) * Real.exp (-c_far * (x : ℝ) ^ (ε / 12)) := by linarith
+  have h_far_combined :
+      |New.Tower.Rhit ℚ P₀.M'' (gp.d : 𝓞 ℚ) D.x₁| +
+        (P₀.degM'' : ℝ) * D.logB * |New.Tower.Roff ℚ (gp.d : 𝓞 ℚ) D.x₁| ≤
+      (x : ℝ) ^ (-(1 / 2 : ℝ) + ε_tgt) := by
+    have hxε : (1 : ℝ) ≤ (x : ℝ) ^ ε := Real.one_le_rpow hx_ge1 hε.le
+    have h1 : (C₁ + max C_M 0) * Real.exp (-c_far * (x : ℝ) ^ (ε / 12)) ≤
+        (C₁ + max C_M 0) * (x : ℝ) ^ ε * Real.exp (-c_far * (x : ℝ) ^ (ε / 12)) := by
+      have hnn : 0 ≤ C₁ + max C_M 0 := by linarith [le_max_right C_M 0]
+      exact mul_le_mul_of_nonneg_right (le_mul_of_one_le_right hnn hxε) (Real.exp_pos _).le
+    have h2 : (P₀.degM'' : ℝ) * D.logB * |New.Tower.Roff ℚ (gp.d : 𝓞 ℚ) D.x₁| ≤
+        (2 * (P₀.degM'' : ℝ) * (C₂ + max C_Q 0)) * (x : ℝ) ^ ε *
+          Real.exp (-c_far * (x : ℝ) ^ (ε / 12)) := by
+      calc (P₀.degM'' : ℝ) * D.logB * |New.Tower.Roff ℚ (gp.d : 𝓞 ℚ) D.x₁|
+          ≤ (P₀.degM'' : ℝ) * (2 * (x : ℝ) ^ ε) *
+              ((C₂ + max C_Q 0) * Real.exp (-c_far * (x : ℝ) ^ (ε / 12))) := by
+            gcongr
+        _ = (2 * (P₀.degM'' : ℝ) * (C₂ + max C_Q 0)) * (x : ℝ) ^ ε *
+              Real.exp (-c_far * (x : ℝ) ^ (ε / 12)) := by ring
+    calc |New.Tower.Rhit ℚ P₀.M'' (gp.d : 𝓞 ℚ) D.x₁| +
+          (P₀.degM'' : ℝ) * D.logB * |New.Tower.Roff ℚ (gp.d : 𝓞 ℚ) D.x₁|
+        ≤ C_far * (x : ℝ) ^ ε * Real.exp (-c_far * (x : ℝ) ^ (ε / 12)) := by
+          dsimp only [C_far]
+          linarith
+      _ ≤ (x : ℝ) ^ (-(1 / 2 : ℝ) + ε_tgt) := h_far_small
+  -- Step 4: Bound `S_{M'', d}(x) ≤ x ^ (-1/2 + ε_tgt)` and sum all three pieces.
+  have h_twist_x :
+      New.General.twistRem ((New.General.numberFieldTwistFamily P₀.M'').c gp.d) (x : ℝ) ≤
+        (x : ℝ) ^ (-(1 / 2 : ℝ) + ε_tgt) :=
+    (le_abs_self _).trans gp.twistRem_M''_x_le
+  have hexp_eq : (1 / 2 : ℝ) - 1 + ε_tgt = -(1 / 2 : ℝ) + ε_tgt := by ring
+  rw [h_split_x, hexp_eq]
+  linarith
 
-/-- Let `d` be a prime, `q > 0`, and `R_q(y) = primeRemainder d q y = ∑_{n ≤ y} λ(n) (1/n - 1/y) -
-log y / φ(q) - c_q`. Then `R_q(y) - R_q(⌊y⌋) ≤ 26 / y` for `y ≥ 2`. -/
-lemma primeRemainder_sub_primeRemainder_floor_le {d : ℕ} [Fact d.Prime] {q : ℕ} [NeZero q] {y : ℝ}
-    (hy : 2 ≤ y) : primeRemainder d q y - primeRemainder d q ⌊y⌋₊ ≤ 26 / y := by
-  have h_le : (⌊y⌋₊ : ℝ) ≤ y := Nat.floor_le (zero_le_two.trans hy)
-  have h_half := Nat.div_two_lt_floor (one_le_two.trans hy)
-  calc primeRemainder d q y - primeRemainder d q ⌊y⌋₊ ≤ 13 * ((y - ⌊y⌋₊) / ⌊y⌋₊) :=
-        (le_abs_self _).trans (abs_primeRemainder_sub_le (by linarith) h_le)
-    _ ≤ 13 * (1 / (y / 2)) := by gcongr; linarith [Nat.self_sub_floor_lt_one y]
-    _ = 26 / y := by field
+/-- Alias for `natOSB_dedekindZetaRieszRemainder`. -/
+abbrev natOSB_of_fieldData := @natOSB_dedekindZetaRieszRemainder
 
-/-- For `y ≥ 2` and `-1 ≤ t ≤ 0` we have `⌊y⌋ ^ t ≤ 2 y ^ t`, since `y / 2 ≤ ⌊y⌋`. -/
-lemma natFloor_rpow_le_two_mul_rpow {y t : ℝ} (hy : 2 ≤ y) (ht_ge : -1 ≤ t) (ht_le : t ≤ 0) :
-    (⌊y⌋₊ : ℝ) ^ t ≤ 2 * y ^ t := by
-  have hy_pos : 0 < y := two_pos.trans_le hy
-  calc (⌊y⌋₊ : ℝ) ^ t ≤ (y / 2) ^ t :=
-    rpow_le_rpow_of_nonpos (half_pos hy_pos) (Nat.div_two_lt_floor (one_le_two.trans hy)).le ht_le
-    _ = y ^ t / 2 ^ t := div_rpow hy_pos.le zero_le_two t
-    _ ≤ y ^ t / 2 ^ (-1 : ℝ) := by
-        gcongr
-        exact one_le_two
-    _ = 2 * y ^ t := by
-        rw [rpow_neg_one]
-        field
+end New.General
 
-/-- If `q₀ > 0` is even and `d ≡ q₀ / 2 - 1` modulo `q₀`, then `q₀` divides `2 (d + 1)` but not
-`d + 1`. This is the form of the congruence in `Parameters`. -/
-lemma dvd_two_mul_succ_and_not_dvd_succ {q₀ d : ℕ} (hq₀_pos : 0 < q₀) (hq₀_even : 2 ∣ q₀)
-    (hd : d ≡ q₀ / 2 - 1 [MOD q₀]) : q₀ ∣ 2 * (d + 1) ∧ ¬q₀ ∣ d + 1 := by
-  obtain ⟨q, rfl⟩ := hq₀_even
-  have h_half : 2 * q / 2 - 1 + 1 = q := by omega
-  have hd_succ : ((d + 1 : ℕ) : ZMod (2 * q)) = q := by
-    rw [natCast_eq_natCast_iff]
-    simpa only [h_half] using hd.add_right 1
-  constructor
-  · rw [← natCast_eq_zero_iff, Nat.cast_mul, hd_succ, ← Nat.cast_mul, natCast_self]
-  · rw [← natCast_eq_zero_iff, hd_succ, natCast_eq_zero_iff]
-    exact Nat.not_dvd_of_pos_of_lt (by omega) (by omega)
-
-/-- **One-sided bound.** Let `q₀ > 0` be a multiple of `18480`, let `d ≡ q₀ / 2 - 1` modulo `q₀` be
-a prime, and let `ε > 0`. Then `R = primeRemainder d q₀` satisfies
-`R(y) ≤ (128 φ(q₀) + 32) y ^ (-1/2 + ε)` for all large real `y`. -/
-theorem eventually_primeRemainder_le_mul_rpow {q₀ : ℕ} [NeZero q₀] (hq₀ : 18480 ∣ q₀) {d : ℕ}
-    [hd_prime : Fact d.Prime] (hd : d ≡ q₀ / 2 - 1 [MOD q₀]) {ε : ℝ} (hε : 0 < ε) :
-    ∀ᶠ y : ℝ in atTop, primeRemainder d q₀ y ≤ (128 * q₀.totient + 32) * y ^ (-1 / 2 + ε) := by
-  let P : Parameters :=
-    { q₀ := q₀
-      d := d
-      dvd_q₀ := hq₀
-      d_prime := hd_prime.out
-      q₀_dvd_and_not_dvd := dvd_two_mul_succ_and_not_dvd_succ (NeZero.pos q₀) (by omega) hd }
-  -- It suffices to prove the bound with `6 δ` in place of `ε`, for `0 < δ < 1/100`.
-  obtain ⟨δ, hδ, hδ_lt, h_exponent_slack⟩ : ∃ δ > (0 : ℝ), δ < 1 / 100 ∧ 6 * δ ≤ ε := by
-    refine ⟨min (1 / 200) (ε / 6), by positivity, ?_, ?_⟩
-    · linarith [min_le_left (1 / 200) (ε / 6)]
-    · linarith [min_le_right (1 / 200) (ε / 6)]
-  set C : ℝ := 64 * q₀.totient + 3
-  set t : ℝ := -1 / 2 + 6 * δ with ht
-  have ht_ge : -1 ≤ t := by linarith
-  have ht_le : t ≤ 0 := by linarith
-  have h_integer_bound : ∀ᶠ y : ℝ in atTop, primeRemainder d q₀ ⌊y⌋₊ ≤ C * (⌊y⌋₊ : ℝ) ^ t :=
-    tendsto_nat_floor_atTop.eventually (eventually_primeRemainder_natCast_le P hδ hδ_lt)
-  filter_upwards [h_integer_bound, eventually_ge_atTop 2] with y hy_floor hy
-  have hy_one : 1 ≤ y := one_le_two.trans hy
-  calc primeRemainder d q₀ y
-      ≤ primeRemainder d q₀ ⌊y⌋₊ + 26 / y :=
-        sub_le_iff_le_add'.1 (primeRemainder_sub_primeRemainder_floor_le hy)
-    _ ≤ C * (⌊y⌋₊ : ℝ) ^ t + 26 * y ^ (-1 : ℝ) := by grw [hy_floor, rpow_neg_one, div_eq_mul_inv]
-    _ ≤ C * (2 * y ^ t) + 26 * y ^ t := by
-        gcongr
-        exact natFloor_rpow_le_two_mul_rpow hy ht_ge ht_le
-    _ = (128 * q₀.totient + 32) * y ^ t := by dsimp [C]; ring
-    _ ≤ (128 * q₀.totient + 32) * y ^ (-1 / 2 + ε) :=
-      mul_le_mul_of_nonneg_left (rpow_le_rpow_of_exponent_le hy_one (by linarith [ht]))
-          (by positivity)
-
-/-- **Main theorem**, in half-plane form: no Dirichlet `L`-function vanishes in `re s > 1/2`
-(with `s ≠ 1` for a principal character). -/
-theorem grh : DirichletLNonvanishingRightOfHalf := by
-  -- Apply the one-sided criterion to the character modulo `q₀ = 18480 q` induced by `χ`, with
-  -- `d₀ = q₀ / 2 - 1 = 9240 q - 1` and an exponent `β` between `1 / 2` and `re ρ`.
-  intro q _ χ ρ hρ h_pole
-  -- The case `ρ = 1` is Dirichlet's theorem.
-  obtain rfl | hρ_ne := eq_or_ne ρ 1
-  · exact χ.LFunction_ne_zero_of_one_le_re h_pole le_rfl
-  obtain ⟨β, hβ, hβρ⟩ : ∃ β : ℝ, 1 / 2 < β ∧ β < ρ.re := exists_between hρ
-  have hq_pos : 0 < q := NeZero.pos q
-  obtain ⟨d₀, hd₀⟩ : ∃ d₀ : ℕ, d₀ + 1 = 9240 * q := ⟨9240 * q - 1, by omega⟩
-  -- `d₀` is odd and `q₀ = 2 (d₀ + 1)`.
-  have hd₀_cop : d₀.Coprime (18480 * q) := by
-    have h_two : d₀.Coprime 2 := (Nat.odd_iff.2 (by omega)).coprime_two_right
-    have h_eq : 18480 * q = 2 * (d₀ + 1) := by omega
-    rw [h_eq]
-    exact h_two.mul_right (by simp)
-  -- The one-sided bound is the hypothesis of the criterion.
-  have h_criterion_bound (d : Nat.Primes) (hd : (d : ℕ) ≡ d₀ [MOD 18480 * q]) :
-      ∃ A : ℝ, ∀ᶠ x : ℝ in atTop, primeRemainder d (18480 * q) x ≤ A * x ^ (β - 1) := by
-    refine ⟨128 * (18480 * q).totient + 32, ?_⟩
-    have hd₀_eq : d₀ = 18480 * q / 2 - 1 := by omega
-    have h_criterion_exponent : β - 1 = -1 / 2 + (β - 1 / 2) := by ring
-    rw [hd₀_eq] at hd
-    rw [h_criterion_exponent]
-    exact eventually_primeRemainder_le_mul_rpow (dvd_mul_right 18480 q) hd (sub_pos.2 hβ)
-  have h_induced_nonvanishing : (χ.changeLevel (dvd_mul_left q 18480)).LFunction ρ ≠ 0 :=
-    LFunction_ne_zero_of_primeRemainder_le (by omega) (by omega) hd₀_cop hβ
-      h_criterion_bound _ hρ_ne hβρ
-  -- Inducing multiplies `L(s, χ)` by finitely many factors `1 - χ(p) p ^ (-s)`.
-  rw [LFunction_changeLevel _ χ h_pole] at h_induced_nonvanishing
-  exact left_ne_zero_of_mul h_induced_nonvanishing
-
-end New
+end

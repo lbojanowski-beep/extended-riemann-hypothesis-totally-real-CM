@@ -48,7 +48,8 @@ Notions from other files:
 
 open Matrix Submodule Module Finset Fin Fintype Pointwise
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 
 variable {E : Type} [Field E] [CMType E] [HasPrimitiveRoot5040 E] {𝔰 : Shape} {τ : Type}
   {S : Filling E 𝔰}
@@ -69,8 +70,12 @@ lemma zRowBlockDiagonal_mul_linkMatrix_mul_classCoord {ρ : Type} [Fintype ρ] (
       finAdeleMatrix (zRowBlockDiagonal (S.ratMiddle E)) *
         (finAdeleMatrix (linkMatrix γ * t) * w) := by
   -- Both sides are the products with the last column of each of the two frames.
+  have h_diag : diagonal (fun i : Unit ⊕ Unit ↦
+      S.uFin.val ^ (𝔰.ϱ - Sum.elim Fin.val Fin.val (Sum.map (fun _ : Unit ↦ 𝔰.top)
+        (fun _ : Unit ↦ 𝔰.top) i))) = 1 := by
+    ext (i | i) (j | j) <;> simp
   rw [← framePair_last_eq_zRowBlockDiagonal_mul, ← Matrix.mul_assoc,
-    framePair_translateByClassReps_mul_classCoord,
+    framePair_translateByClassReps_mul_classCoord, h_diag, Matrix.one_mul,
     framePair_last_eq_zRowBlockDiagonal_mul]
   simp [Matrix.mul_assoc]
 
@@ -83,8 +88,14 @@ lemma isotropicFramePair_mul_classCoord_eq_zero {γ : S.G E} {ρ : Type} [Fintyp
     (h_orth : (isotropicFramePair γ)ᴴ * S.ratGram * t = 0) (w : Matrix ρ τ (𝔸f E)) :
     (isotropicFramePair (S.translateByClassReps c c' γ))ᴴ * (S.latticeMiddle (𝔸f E)).splitGram *
       (S.classCoord c * finAdeleMatrix t * w) = 0 := by
-  rw [← Matrix.mul_assoc, framePair_translateByClassReps_mul_classCoord, h_orth]
-  simp
+  rw [← Matrix.mul_assoc]
+  have h_left : (isotropicFramePair (S.translateByClassReps c c' γ))ᴴ *
+      (S.latticeMiddle (𝔸f E)).splitGram * (S.classCoord c * finAdeleMatrix t) = 0 := by
+    rw [framePair_translateByClassReps_mul_classCoord,
+      show ((framePair γ).submatrix id (Sum.map Fin.castSucc Fin.castSucc))ᴴ * S.ratGram * t =
+        (isotropicFramePair γ)ᴴ * S.ratGram * t from rfl, h_orth]
+    simp [finAdeleMatrix]
+  rw [h_left, Matrix.zero_mul]
 
 /-- If the first half of the images `linkMatrix γ * t * w` of adelic combinations `t w` of rational
 vectors is a matrix `p` in `X₀`, the middle part of the coordinates of `t w` in the basis of the
@@ -241,14 +252,20 @@ lemma HasCellRank.abs_norm_minor_gram_linkVectors_mul_le (h_cell : S.HasCellRank
     have h_ne (v : NumberField.InfinitePlace E) :
         ‖Φ v (leadingMinor (S.frameProducts γ) j)‖ ≠ 0 := by
       simpa using h_cell.leadingMinor_ne_zero
+    have h_sum : ∑ a ∈ Finset.range j.val, (𝔰.ϱ - a) = ∑ a ∈ Finset.range 𝔰.ϱ, (𝔰.ϱ - a) := by
+      have hj_eq : j.val = 𝔰.ϱ + 1 := by omega
+      rw [hj_eq, Finset.sum_range_succ, Nat.sub_self, add_zero]
     have h_norm : |(Algebra.norm ℚ ((linkVectors γ)ᴴ * S.positiveGram * linkVectors γ).det : ℝ)| *
         S.minorNorm j γ ^ 2 = S.termDiscNorm γ ^ 2 := by
-      simp only [termDiscNorm, minorNorm, h_top, abs_norm_eq_prod_norm_sq,
+      simp only [termDiscNorm, minorNorm, h_top, h_sum, abs_norm_eq_prod_norm_sq,
         h_cell.norm_det_gram_linkVectors]
       have h_prod := prod_ne_zero_iff.2 fun v (_ : v ∈ univ) ↦ h_ne v
       have hN : (S.N : ℝ) ≠ 0 := Nat.cast_ne_zero.2 S.N_prime.ne_zero
       simp [field, prod_pow, pow_mul, prod_mul_distrib, prod_div_distrib]
-    grw [h_det, h_norm, termDiscNorm, ← le_max_left]
+    grw [h_det, h_norm]
+    exact pow_le_pow_left₀
+      (mul_nonneg (pow_nonneg (genIndex_pos _).le _) (Finset.prod_nonneg fun v _ ↦ norm_nonneg _))
+      (le_max_left _ _) 2
 
 /-- **The part seen by the `z`-forms.** Let `γ` have cell rank `j` and be a term over the classes
 `c`, `c'` with reduction `s`, where `s` is compatible with the unipotent character (`S.Agrees s`).
@@ -361,59 +378,6 @@ lemma gram_linkMetric_eq_gram_toRows₁ {m : Matrix (𝔰.MiddleIndex ⊕ 𝔰.M
 
 end
 
-omit [HasPrimitiveRoot5040 E] in
-/-- If both `z`-forms vanish, level lifts of `m a` give columns in the term lattice after
-projection to `X₀`. The projections are integral, and orthogonality expresses their frame
-pairings using the lift's `A` coordinates, which are divisible by the level. -/
-private lemma HasLevelLifts.colLattice_le_termLattice {c : S.Classes} {γ : S.G E}
-    {r : ℕ} {m : Matrix (𝔰.MiddleIndex ⊕ 𝔰.MiddleIndex) (Fin r) E}
-    (hm_forms : zRowBlockDiagonal (S.ratMiddle E) * m = 0)
-    {a : GL (Fin r) (𝔸f E)} (h_lift : HasLevelLifts c γ (finAdeleMatrix m * a.val))
-    (c' : S.Classes) :
-    colLattice (Ô E) (finAdeleMatrix m.toRows₁.toRows₁ * a.val) ≤ S.termLattice c c' γ := by
-  let k : S.GFin := S.translateByClassReps c c' γ
-  let T : 𝔰.Form (𝔸f E) := S.latticeMiddle (𝔸f E)
-  let X := S.classCoordX₀ c * (finAdeleMatrix m.toRows₁.toRows₁ * a.val)
-  let Y := (frameMiddle (k : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E)))ᴴ * T
-  obtain ⟨ρ, _, t, w, h_orth, hn_int, hn_level, h_eq⟩ := h_lift
-  set n : Matrix 𝔰.BesselIndex (Fin r) (𝔸f E) := S.classCoord c * finAdeleMatrix t * w
-  have hn_z : zRowBlockDiagonal T * linkMatrix k * n =
-      finAdeleMatrix (zRowBlockDiagonal (S.ratMiddle E)) * (finAdeleMatrix m * a.val) := by
-    rw [← h_eq]
-    exact zRowBlockDiagonal_mul_linkMatrix_mul_classCoord c c' γ t w
-  have hn_orth : (isotropicFramePair k)ᴴ * T.splitGram * n = 0 :=
-    isotropicFramePair_mul_classCoord_eq_zero c c' h_orth w
-  have h_middle : n.toRows₂.toRows₁ = X := by
-    dsimp only [X]
-    apply toRows_classCoord_mul (γ := γ)
-    rw [h_eq]
-    exact toRows₁_mul_eq_fromRows_zero hm_forms a.val
-  have h_int : IsIntMatrix (Ô E) X := by
-    rw [← h_middle]
-    exact fun i ↦ hn_int (.inr (.inl i))
-  -- `n` is orthogonal to both frames, so the products of its middle part with the frame of `γ` are
-  -- those of its part in `A`, up to sign, and this part is divisible by `M`.
-  have hn_forms : zRowBlockDiagonal T * linkMatrix k * n = 0 := by
-    rw [hn_z]
-    simp [← Matrix.mul_assoc, ← Matrix.map_mul, hm_forms]
-  have h_products : (isotropicRows (T.frameGram k))ᴴ * -n.toRows₁ = Y * n.toRows₂.toRows₁ :=
-    isotropicRows_conjTranspose_mul_eq hn_orth hn_forms
-  refine le_inf (colLattice_le_preimageLattice_iff.mpr h_int) (colLattice_le fun i ↦ ?_)
-  change (Y * S.classCoordX₀ c) *ᵥ (finAdeleMatrix m.toRows₁.toRows₁ * a.val).col i ∈
-    S.ideleM • colLattice (Ô E) (isotropicRows (T.frameGram k))ᴴ
-  rw [← Matrix.col_mul_eq_mulVec_col, Matrix.mul_assoc]
-  change (Y * X).col i ∈ S.ideleM • colLattice (Ô E) (isotropicRows (T.frameGram k))ᴴ
-  let u : Fin 𝔰.ϱ → 𝔸f E := -(S.ideleM⁻¹ • n.toRows₁.col i)
-  have hu_mem : (isotropicRows (T.frameGram k))ᴴ *ᵥ u ∈ colLattice (Ô E)
-    (isotropicRows (T.frameGram k))ᴴ :=
-    ⟨u, fun b ↦ hn_level.neg b i, rfl⟩
-  have h_col : S.ideleM • ((isotropicRows (T.frameGram k))ᴴ *ᵥ u) =
-      ((isotropicRows (T.frameGram k))ᴴ * -n.toRows₁).col i := by
-    rw [← mulVec_smul, smul_neg, smul_inv_smul]
-    rfl
-  rw [← h_middle, ← h_products, ← h_col]
-  exact smul_mem_pointwise_smul _ _ _ hu_mem
-
 /-- **The part in `X₀`.** Let `m` have a left inverse. Let its columns span a subspace of `link γ`
 on which both `z`-forms vanish: `zRowBlockDiagonal (S.ratMiddle E) * m = 0`, the rows indexed by `z`
 in each copy. Let `p = m.toRows₁.toRows₁` be the parts in `X₀`. Let the lattice with basis `m a` lie
@@ -433,8 +397,8 @@ lemma HasLevelLifts.discriminant_sq_le {c : S.Classes} {γ : S.G E} {r : ℕ}
     r = finrank E V ∧
       IsLatticeOfRank (finrank E V) L ∧
       discriminant (finrank E V) L ^ 2 ≤ S.linkDiscSq m a := by
-  -- The projected columns of `m a` span a sublattice of the term lattice. Compare its
-  -- discriminant with that of the intersection `L` inside the saturated lattice of `V`.
+  -- The integral lifts `n` of `m a` show that the columns of `p a` lie in `L`. So `L` has finite
+  -- index in the saturated lattice of `V`, and its discriminant is at most that of `p a`.
   intro V L
   let p : Matrix 𝔰.κ (Fin r) E := m.toRows₁.toRows₁
   have h_gram : mᴴ * S.linkMetric * m = pᴴ * p := gram_linkMetric_eq_gram_toRows₁ hm_link hm_forms
@@ -442,23 +406,48 @@ lemma HasLevelLifts.discriminant_sq_le {c : S.Classes} {γ : S.G E} {r : ℕ}
     rw [← h_gram]
     exact det_gram_linkMetric_ne_zero hm
   have hp_inv : HasLeftInv p := ⟨(pᴴ * p)⁻¹ * pᴴ, by simp [h_det, Matrix.mul_assoc]⟩
-  have h_rank : r = finrank E V := by simpa using hp_inv.card_eq_finrank_colSpan
+  have h_rank : r = finrank E V := by simpa using card_eq_finrank_colSpan hp_inv
   have h_disc : S.linkDiscSq m a =
       genIndex (finAdeleMatrix (pᴴ * p)).det * genIndex a.val.det ^ 2 := by
     simp [← genIndex_algebraMap, RingHom.map_det, linkDiscSq, h_gram]
+  obtain ⟨ρ, _, t, w, h_orth, hn_int, hn_level, h_eq⟩ := h_lift
+  set n : Matrix 𝔰.BesselIndex (Fin r) (𝔸f E) := S.classCoord c * finAdeleMatrix t * w
   let k : S.GFin := S.translateByClassReps c c' γ
   let T : 𝔰.Form (𝔸f E) := S.latticeMiddle (𝔸f E)
+  have hn_z : zRowBlockDiagonal T * linkMatrix k * n =
+      finAdeleMatrix (zRowBlockDiagonal (S.ratMiddle E)) * (finAdeleMatrix m * a.val) := by
+    rw [← h_eq]
+    exact zRowBlockDiagonal_mul_linkMatrix_mul_classCoord c c' γ t w
+  have hn_orth : (isotropicFramePair k)ᴴ * T.splitGram * n = 0 :=
+    isotropicFramePair_mul_classCoord_eq_zero c c' h_orth w
   let Y : Matrix (Fin (𝔰.ϱ + 1)) 𝔰.MiddleIndex (𝔸f E) :=
     (frameMiddle (k : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E)))ᴴ * T
-  have h_columns : colLattice (Ô E) (finAdeleMatrix p * a.val) ≤ S.termLattice c c' γ :=
-    h_lift.colLattice_le_termLattice hm_forms c'
-  have h_int := colLattice_le_preimageLattice_iff.mp (h_columns.trans inf_le_left)
+  have h_middle : n.toRows₂.toRows₁ = S.classCoordX₀ c * (finAdeleMatrix p * a.val) := by
+    apply toRows_classCoord_mul (γ := γ)
+    rw [h_eq]
+    exact toRows₁_mul_eq_fromRows_zero hm_forms a.val
+  have h_int : IsIntMatrix (Ô E) (S.classCoordX₀ c * (finAdeleMatrix p * a.val)) := by
+    rw [← h_middle]
+    exact fun i ↦ hn_int (.inr (.inl i))
+  -- `n` is orthogonal to both frames, so the products of its middle part with the frame of `γ` are
+  -- those of its part in `A`, up to sign, and this part is divisible by `M`.
+  have hn_forms : zRowBlockDiagonal T * linkMatrix k * n = 0 := by
+    rw [hn_z]
+    simp [← Matrix.mul_assoc, ← Matrix.map_mul, hm_forms]
+  have h_products : (isotropicRows (T.frameGram k))ᴴ * -n.toRows₁ = Y * n.toRows₂.toRows₁ :=
+    isotropicRows_conjTranspose_mul_eq hn_orth hn_forms
   have h_mem (i : Fin r) : (Y * (S.classCoordX₀ c * (finAdeleMatrix p * a.val))).col i ∈
       S.ideleM • colLattice (Ô E) (isotropicRows (T.frameGram k))ᴴ := by
-    have h_col : (Y * S.classCoordX₀ c) *ᵥ (finAdeleMatrix p * a.val).col i ∈
-        S.ideleM • colLattice (Ô E) (isotropicRows (T.frameGram k))ᴴ :=
-      (h_columns (col_mem_colLattice i)).2
-    rwa [← Matrix.col_mul_eq_mulVec_col, Matrix.mul_assoc] at h_col
+    let u : Fin 𝔰.ϱ → 𝔸f E := -(S.ideleM⁻¹ • n.toRows₁.col i)
+    have hu_mem : (isotropicRows (T.frameGram k))ᴴ *ᵥ u ∈ colLattice (Ô E)
+      (isotropicRows (T.frameGram k))ᴴ :=
+      ⟨u, fun b ↦ hn_level.neg b i, rfl⟩
+    have h_col : S.ideleM • ((isotropicRows (T.frameGram k))ᴴ *ᵥ u) =
+        ((isotropicRows (T.frameGram k))ᴴ * -n.toRows₁).col i := by
+      rw [← mulVec_smul, smul_neg, smul_inv_smul]
+      rfl
+    rw [← h_middle, ← h_products, ← h_col]
+    exact smul_mem_pointwise_smul _ _ _ hu_mem
   -- `L` has finite index in the saturated lattice `Λ` of `V`.
   let Λ : Submodule (Ô E) (𝔰.κ → 𝔸f E) := saturatedLattice (S.gram_classCoordX₀ c) V
   have h_index : submoduleIndex L Λ = sublatticeIndex (S.gram_classCoordX₀ c) V Y
@@ -555,7 +544,7 @@ Then the numbers of columns of `x` and `y` add up to the dimension of `L`. -/
 lemma IsKernelExtension.card_add_eq_finrank [Fintype τ] {P : Type} [Fintype P] [DecidableEq τ]
     {A : Matrix τ P E} {x : Matrix P τ E} {L : Submodule E (P → E)} {r : ℕ} {y : Matrix P (Fin r) E}
     (h_ext : IsKernelExtension A x L y) : Fintype.card τ + r = finrank E L := by
-  rw [← h_ext.colSpan_fromCols, ← h_ext.hasLeftInv.card_eq_finrank_colSpan, card_sum,
+  rw [← h_ext.colSpan_fromCols, ← card_eq_finrank_colSpan h_ext.hasLeftInv, card_sum,
     Fintype.card_fin]
 
 end
@@ -739,4 +728,4 @@ lemma HasIntegralLifts.isIntMatrix_linkForm {c c' : S.Classes} {s : S.ResidueGL}
   rw [h_pairing]
   exact ((hn_int.conjTranspose.mul hJ_int).mul (hk_congr.mul hn'_int)).neg
 
-end New.Filling
+end New.Tower.Filling

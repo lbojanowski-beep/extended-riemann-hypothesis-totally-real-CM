@@ -3,11 +3,11 @@ module
 import Mathlib.Algebra.Order.Antidiag.FinsuppEquiv
 import Mathlib.Data.Rat.Cast.OfScientific
 public import New.Spanning.Unfolding.FrameMass
+import Lib.SiegelWeil.Mass
 public import New.Spanning.Unfolding.PoincareSeries
 public import New.UpperBound.Seesaw.EdgePairEvaluation
 public import New.UpperBound.Size.ShortColumns
 import Lib.General.Groups.IndexOfProduct
-import Lib.SiegelWeil.Mass
 import New.Spanning.Unfolding.Climbing
 import New.Spanning.Unfolding.ReducedGroups
 
@@ -49,53 +49,80 @@ Notions from other files:
 -/
 
 @[expose] public section
+open New.Shape
 
 noncomputable section
 
 /-! ## Fit to Y₀, source forms in coordinates and the projection to target forms -/
 
-namespace New.Data
+namespace New.General.Data
+open New
 
-open Matrix Shape Unitary Units
+open Matrix _root_.New.Shape Unitary Units _root_.New.Tower.Filling
 
 variable {P : Parameters} (D : Data P)
 
-/-- The graded basis for `Y₀` is the filling lattice basis scaled by `D.latticeScale 0` on the
-string. The Bessel factor cancels this scaling on `X₀`. -/
-private lemma gradedLatticeBasis_eq_scaled_filling :
-    gradedLatticeBasis D.shape.besselIndexEquiv D.ideleA D.piNIdele (D.latticeScale 0) =
-      (Unitary.toUnits (D.latticeScale 0) •
-          (toBesselH D.shape (D.N : 𝔸f D.E) (scalarFin D.shape.κ (D.latticeScale 0))⁻¹).val *
-        D.filling.latticeBasis).val := by
-  have h_embed (a : Gf D.E D.shape.κ) : (toBesselH D.shape (D.N : 𝔸f D.E) a).val.val =
-      fromBlocks 1 0 0 (fromBlocks (fromBlocks a.val.val 0 0 1) 0 0 1) := rfl
-  have h_unit (c : 𝔸f D.E) : (D.latticeScale 0).val * (star (D.latticeScale 0).val * c) = c := by
-    simp [← mul_assoc]
-  rw [Units.val_mul, Units.val_smul, smul_mul_assoc, h_embed, ← map_inv]
-  -- Compare the entries: equal indices give the scalars, by `h_unit`. Otherwise both are 0, as
-  -- the string indices `a`, `ϱ`, `2 ϱ - b` for `a, b < ϱ` are different.
-  simp [h_unit, ← ext_iff, filling, besselLatticeBasis, fromBlocks_multiply, scalarFin,
-    ← Unitary.star_eq_inv, besselIndexEquiv, gradedLatticeBasis, diagonal_apply, smul_def,
-    fromBlocks_smul, Matrix.one_apply, Fin.ext_iff, Fin.val_rev]
-  and_intros <;> grind
-
 /-- The filling data of D fit the hermitian space Y₀ = `D.spaceY 0` in the sense of
-`New.Filling.Fits`. -/
+`New.Tower.Filling.Fits`. -/
 lemma filling_fits :
     D.filling.Fits (D.spaceY 0) D.paramW D.columnCount (D.gradingY 0)
       (scalarFin D.shape.κ (D.latticeScale 0))⁻¹ := by
   -- The finite frame of `Y₀` is `gradedLatticeBasis` times an integral `γ` that is `≡ 1` at the
   -- chosen places, by the choice of `D.spaceY`.
   obtain ⟨γ, hγ_red, (hγ : (D.spaceY 0).xFin.val =
-      gradedLatticeBasis D.shape.besselIndexEquiv D.ideleA D.piNIdele (D.latticeScale 0) *
+      gradedLatticeBasis D.shape.generalBesselIndexEquiv D.ideleA D.piNIdele (D.latticeScale 0)
+          D.uFin *
         γ.val.val)⟩ :=
     D.exists_spaceY_xFin_eq 0 D.nat_le_of_hasLogBound
-  rw [D.gradedLatticeBasis_eq_scaled_filling] at hγ
+  -- `gradedLatticeBasis` scales only the string by `u = D.latticeScale 0` and `D.uFin`. So it is
+  -- the lattice basis of the filling data scaled by `u` on the whole space and then by `u⁻¹` on
+  -- `X₀`.
+  have h_lat :
+      gradedLatticeBasis D.shape.generalBesselIndexEquiv D.ideleA D.piNIdele (D.latticeScale 0)
+          D.uFin =
+        (Unitary.toUnits (D.latticeScale 0) •
+            (toBesselH D.shape (D.N : 𝔸f D.E) (scalarFin D.shape.κ (D.latticeScale 0))⁻¹).val *
+          D.filling.latticeBasis).val := by
+    have h_embed (a : Gf D.E D.shape.κ) : (toBesselH D.shape (D.N : 𝔸f D.E) a).val.val =
+        fromBlocks 1 0 0 (fromBlocks (fromBlocks a.val.val 0 0 1) 0 0 1) := rfl
+    have h_unit (c : 𝔸f D.E) : (D.latticeScale 0).val * (star (D.latticeScale 0).val * c) = c := by
+      simp [← mul_assoc]
+    have h_diagU : D.filling.diagU.val = Matrix.diagonal (fun k ↦ (D.filling.diagEntries k).val) :=
+      rfl
+    have h_odd : Odd (2 * D.ϱ + 1) := ⟨D.ϱ, rfl⟩
+    have h_str_inl (a : Fin D.ϱ) :
+        D.uFin ^ _root_.New.Tower.stringExponent (2 * D.ϱ + 1) a.val =
+          (D.uFin ^ (D.ϱ - a.val))⁻¹ := by
+      have := a.isLt
+      rw [show _root_.New.Tower.stringExponent (2 * D.ϱ + 1) a.val = -((D.ϱ - a.val : ℕ) : ℤ) by
+        simp only [_root_.New.Tower.stringExponent]; omega, _root_.zpow_neg, zpow_natCast]
+    have h_str_mid :
+        D.uFin ^ _root_.New.Tower.stringExponent (2 * D.ϱ + 1) D.ϱ = 1 := by
+      rw [show _root_.New.Tower.stringExponent (2 * D.ϱ + 1) D.ϱ = 0 by
+        simp only [_root_.New.Tower.stringExponent]; omega, zpow_zero]
+    have h_str_inr (a : Fin D.ϱ) :
+        D.uFin ^ _root_.New.Tower.stringExponent (2 * D.ϱ + 1) (2 * D.ϱ - a.val) =
+          D.uFin ^ (D.ϱ - a.val) := by
+      have := a.isLt
+      rw [show _root_.New.Tower.stringExponent (2 * D.ϱ + 1) (2 * D.ϱ - a.val) =
+          ((D.ϱ - a.val : ℕ) : ℤ) by
+        simp only [_root_.New.Tower.stringExponent]; omega, zpow_natCast]
+    rw [Units.val_mul, Units.val_smul, smul_mul_assoc, h_embed, ← map_inv,
+      _root_.New.Tower.Filling.latticeBasis, Units.val_mul, h_diagU, ← Matrix.mul_assoc]
+    -- Compare the entries: equal indices give the scalars, by `h_unit`. Otherwise both are 0, as
+    -- the string indices `a`, `ϱ`, `2 ϱ - b` for `a, b < ϱ` are different.
+    simp [h_unit, h_odd, ← ext_iff, filling, _root_.New.Tower.besselLatticeBasis, diagEntries,
+      _root_.New.Filling.scaleAt, fromBlocks_multiply, scalarFin, ← Unitary.star_eq_inv,
+      generalBesselIndexEquiv, gradedLatticeBasis, diagonal_apply, smul_def, Matrix.mul_diagonal,
+      Matrix.one_apply, Fin.ext_iff, Fin.val_rev, h_str_inl, h_str_mid, h_str_inr,
+      mul_comm D.piNIdele⁻¹.val (star D.piNIdele⁻¹.val)]
+    and_intros <;> grind
+  rw [h_lat] at hγ
   exact
     { isDiscreteSeriesBessel := D.isDiscreteSeriesBessel_filling_besselSystem
       index_eq := rfl
       isIdempotentKernel := D.isCuspKernel_typeKernel_paramW.toIsIdempotentKernel
-      exists_point_eq := ⟨γ, fun i w ↦ hγ_red ⟨i, w⟩, toUnits (D.latticeScale 0), ext hγ⟩
+      exists_point_eq := ⟨γ, fun i w ↦ hγ_red ⟨i, w⟩, toUnits (D.latticeScale 0), Units.ext hγ⟩
       central a := (Seesaw.commute_scalarFin a).inv_left }
 
 /-- The isomorphism that applies the central translation by `D.latticeScale 0` to a source form on
@@ -113,7 +140,7 @@ abbrev goodProjTranslate (s : D.chosenGL) :
   (Nat.card D.chosenGL : ℂ) •
     ((D.principalRep (D.spaceY 0)).asAlgebraHom D.e₀).rangeRestrict ∘ₗ D.principalRep (D.spaceY 0) s
 
-end New.Data
+end New.General.Data
 
 /-!
 ## Bessel systems: number of coordinates, target parameter and degree
@@ -125,7 +152,8 @@ section DegreeBounds
 
 open Nat Finset Real
 
-namespace New.Data
+namespace New.General.Data
+open New
 
 variable {P : Parameters} (D : Data P)
 
@@ -141,7 +169,7 @@ lemma card_besselSystem_le_add_pow (v : D.Φ) :
     v).exists_conj_rep_eq_schur
   have h_degree : D.columnCount v 1 ≤ D.a := by by_cases hv : v ∈ D.aPlaces <;>
                                                   simp [columnCount, hv]
-  have one_lt_k : 1 < D.k := (D.nat_le_of_hasLogBound : 2 ≤ D.k)
+  have one_lt_k : 1 < D.k := D.nat_le_of_hasLogBound
   have h_row (i : ℕ) (_ : 0 < i) (hi_lt : i < Fintype.card (D.X 0)) :
       D.columnCount v i = if i = 1 then D.columnCount v 1 else 0 := by
     rw [D.card_X₀] at hi_lt
@@ -218,7 +246,7 @@ parameters at `v` are read off, and `k = D.k`. -/
 lemma filling_besselDegree_eq_exp_sum :
     D.filling.besselDegree = exp (∑ v : D.Φ, ∑ l ∈ Ico (D.k - 1) D.r,
       (∑ i ∈ range l, log (D.targetParameter v i - D.targetParameter v l) - Real.log l !)) := by
-  push_cast [Filling.besselDegree, (D.filling_fits.isDiscreteSeriesBessel _).deg_eq, ↓card_rowIndex,
+  push_cast [_root_.New.Tower.Filling.besselDegree, (D.filling_fits.isDiscreteSeriesBessel _).deg_eq, ↓card_rowIndex,
     exp_sum, exp_sub, weylDimensionPoly, ↓paramW_lt_iff, paramW]
   congr! with v
   -- Index the pairs by their numbers under `basisNumber`.
@@ -238,38 +266,6 @@ lemma filling_besselDegree_eq_exp_sum :
     rw [exp_log (one_pos.trans_le (D.targetParameter_sub_mem_Icc v (mem_range.1 hi)).1)]
     ring
 
-/-- Lower bound in `log_filling_besselDegree_mem_Icc`. Let `v` be an infinite place and
-`k - 1 ≤ l < r`. With `ς = D.targetParameter v`, the sum of `log (ς_i - ς_l)` over `i < l` is at
-least `(k - 1) log W_v`, where `W_v` is `D.weight v`. -/
-private lemma le_sum_log_targetParameter_sub (v : D.Φ) (l : ℕ) (hl : l ∈ Ico (D.k - 1) D.r) :
-    (D.k - 1) * Real.log (D.weight v) ≤
-      ∑ i ∈ range l, log (D.targetParameter v i - D.targetParameter v l) := by
-  -- Keep only the terms `i < k - 1`; each of these differences is at least `weight v`.
-  have h_diff (i : ℕ) (hi : i ∈ range (D.k - 1)) :
-      (D.weight v : ℝ) ≤ D.targetParameter v i - D.targetParameter v l :=
-    (D.weight_le_liftWeight_sub 0 v).trans (by norm_cast; grind [targetParameter_eq])
-  calc
-    _ ≤ ∑ i ∈ range (D.k - 1), log (D.targetParameter v i - D.targetParameter v l) := by
-      simpa using sum_le_sum fun i hi ↦ log_le_log (HasLogBound.pos D) (h_diff i hi)
-    _ ≤ _ := sum_le_sum_of_subset_of_nonneg (range_mono (mem_Ico.1 hl).1) fun i hi _ ↦
-      log_nonneg (D.targetParameter_sub_mem_Icc v (mem_range.1 hi)).1
-
-/-- Upper bound in `log_filling_besselDegree_mem_Icc`. Let `v` be an infinite place and
-`k - 1 ≤ l < r`. With `ς = D.targetParameter v`, the sum of `log (ς_i - ς_l)` over `i < l` is at
-most `r (log W_v + 1/x)`, where `W_v` is `D.weight v` and `x` is `D.x`. -/
-private lemma sum_log_targetParameter_sub_le (v : D.Φ) (l : ℕ) (hl : l ∈ Ico (D.k - 1) D.r) :
-    ∑ i ∈ range l, log (D.targetParameter v i - D.targetParameter v l) ≤
-      D.r * (Real.log (D.weight v) + D.x⁻¹) := by
-  -- Each of the `l < r` differences is at most `liftWeight (l + 2 - k) v` by
-  -- `targetParameter_sub_mem_Icc`.
-  calc
-    _ ≤ ∑ i ∈ range l, Real.log (D.liftWeight (l + 2 - D.k) v) := sum_le_sum fun i hi ↦ by
-      obtain ⟨h_one_le, h_le_w⟩ := D.targetParameter_sub_mem_Icc v (mem_range.1 hi)
-      exact log_le_log (one_pos.trans_le h_one_le) h_le_w
-    _ = l * Real.log (D.liftWeight (l + 2 - D.k) v) := by simp
-    _ ≤ D.r * (Real.log (D.weight v) + D.x⁻¹) := by
-      grw [(mem_Ico.1 hl).2, D.log_liftWeight_le (by grind)]
-
 /-- The logarithm of the degree of the Bessel systems of `D`, plus `f` times the sum of `log l!`
 over `k − 1 ≤ l < r`, lies between `∑_v m (k − 1) log W_v` and `∑_v m r (log W_v + 1/x)`. Here `v`
 runs over the `f` infinite places, `k` is the rank of `X₀`, `r` is the number of entries of the
@@ -285,19 +281,35 @@ lemma log_filling_besselDegree_mem_Icc :
       (∑ i ∈ range l, log (D.targetParameter v i - D.targetParameter v l) - Real.log l !)) :=
     D.filling_besselDegree_eq_exp_sum
   have h_low (v : D.Φ) (l : ℕ) (hl : l ∈ Ico (D.k - 1) D.r) : (D.k - 1) * Real.log (D.weight v) ≤
-      ∑ i ∈ range l, log (D.targetParameter v i - D.targetParameter v l) :=
-    D.le_sum_log_targetParameter_sub v l hl
+      ∑ i ∈ range l, log (D.targetParameter v i - D.targetParameter v l) := by
+    -- Keep only the terms `i < k - 1`; each of these differences is at least `weight v`.
+    have h_diff (i : ℕ) (hi : i ∈ range (D.k - 1)) :
+        (D.weight v : ℝ) ≤ D.targetParameter v i - D.targetParameter v l :=
+      (D.weight_le_liftWeight_sub 0 v).trans (by norm_cast; grind [targetParameter_eq])
+    calc
+      _ ≤ ∑ i ∈ range (D.k - 1), log (D.targetParameter v i - D.targetParameter v l) := by
+        simpa using sum_le_sum fun i hi ↦ log_le_log (HasLogBound.pos D) (h_diff i hi)
+      _ ≤ _ := sum_le_sum_of_subset_of_nonneg (range_mono (mem_Ico.1 hl).1) fun i hi _ ↦
+        log_nonneg (D.targetParameter_sub_mem_Icc v (mem_range.1 hi)).1
   have h_up (v : D.Φ) (l : ℕ) (hl : l ∈ Ico (D.k - 1) D.r) :
       ∑ i ∈ range l, log (D.targetParameter v i - D.targetParameter v l) ≤
-        D.r * (Real.log (D.weight v) + D.x⁻¹) :=
-    D.sum_log_targetParameter_sub_le v l hl
+        D.r * (Real.log (D.weight v) + D.x⁻¹) := by
+    -- Each of the `l < r` differences is at most `liftWeight (l + 2 - k) v` by
+    -- `targetParameter_sub_mem_Icc`.
+    calc
+      _ ≤ ∑ i ∈ range l, Real.log (D.liftWeight (l + 2 - D.k) v) := sum_le_sum fun i hi ↦ by
+        obtain ⟨h_one_le, h_le_w⟩ := D.targetParameter_sub_mem_Icc v (mem_range.1 hi)
+        exact log_le_log (one_pos.trans_le h_one_le) h_le_w
+      _ = l * Real.log (D.liftWeight (l + 2 - D.k) v) := by simp
+      _ ≤ D.r * (Real.log (D.weight v) + D.x⁻¹) := by
+        grw [(mem_Ico.1 hl).2, D.log_liftWeight_le (by grind)]
   -- Sum both bounds over `v` and over the `m` values of `l`.
   have h_card : D.r - (D.k - 1) = D.m := by grind
   constructor
   · simpa [deg_eq, h_card] using sum_le_sum (s := univ) fun (v : D.Φ) _ ↦ sum_le_sum (h_low v)
   · simpa [deg_eq, h_card] using sum_le_sum (s := univ) fun (v : D.Φ) _ ↦ sum_le_sum (h_up v)
 
-end New.Data
+end New.General.Data
 
 end DegreeBounds
 
@@ -310,9 +322,10 @@ the masses and of `N` then give the range of this ratio
 (`New.Data.mainSecondMoment_div_identitySecondMoment_mem_Icc`).
 -/
 
-namespace New.Data
+namespace New.General.Data
+open New
 
-open Finset Real Filling Subgroup MulAction Fintype Shape NeZero NumberField
+open Finset Real _root_.New.Tower.Filling Subgroup MulAction Fintype _root_.New.Shape NeZero NumberField
 
 variable {P : Parameters} (D : Data P)
 
@@ -495,35 +508,40 @@ of the Bessel systems, and `mass_r` is the mass in the rank `r` of `Y₀`. Furth
 `c = openCellConst`, `f` is the number of infinite places, `vol` the volume of the integral finite
 adeles, `n` the number of frame vectors, `cov = unipotentCovolume` and `Λ = frameScaleProd`. -/
 lemma scaledSiegelConst_le : D.filling.scaledSiegelConst ≤
-    (1 + D.b⁻¹ ^ 9) * D.filling.mainSecondMoment * D.filling.besselDegree * D.shape.openCellConst ^
-      D.f /
-      volÔ D.E ^ D.shape.n * (D.filling.unipotentCovolume * D.filling.frameScaleProd /
+    (1 + D.b⁻¹ ^ 9) * D.filling.mainSecondMoment * D.filling.besselDegree *
+      D.shape.towerOpenCellConst ^ D.f /
+      volÔ D.E ^ D.shape.n * (D.filling.unipotentCovolume * D.filling.tildeFrameScaleProd /
         Fintype.card D.filling.BesselCoord) ^ 2 := by
   -- The scaled Siegel constant is the left side of `card_mul_card_classes_mul_prod_le` times
   -- `scale`.
-  let scale : ℝ := D.filling.besselDegree * D.shape.openCellConst ^ D.f / volÔ D.E ^ D.shape.n *
-    (D.filling.unipotentCovolume * D.filling.frameScaleProd / Fintype.card D.filling.BesselCoord) ^
-      2
+  let scale : ℝ := D.filling.besselDegree * D.shape.towerOpenCellConst ^ D.f /
+    volÔ D.E ^ D.shape.n *
+    (D.filling.unipotentCovolume * D.filling.tildeFrameScaleProd /
+      Fintype.card D.filling.BesselCoord) ^ 2
   have deg_pos : 0 < D.filling.besselDegree := D.filling.besselDegree_pos
-  have cell_pos : 0 < D.shape.openCellConst := D.shape.openCellConst_pos
+  have cell_pos : 0 < D.shape.towerOpenCellConst := D.shape.towerOpenCellConst_pos
   have vol_pos : (0 : ℝ) < volÔ D.E := by
     rw [volÔ_eq]
     positivity [rootDiscr_pos D.E]
   have N_pos : (0 : ℝ) < D.N := mod_cast D.N_prime.pos
-  have h_covolume : D.filling.unipotentCovolume * D.filling.frameScaleProd =
+  have h_rank : ∑ a ∈ range D.ϱ, (a + (D.k + 1) + a) = D.ϱ * (D.ϱ + D.k) := by
+    induction D.ϱ with
+    | zero => simp
+    | succ n ih => grind [sum_range_succ]
+  have h_covolume : D.filling.unipotentCovolume * D.filling.tildeFrameScaleProd =
       D.filling.unipotentOrder / (D.N ^ D.k) ^ D.f / volÔ D.E ^ (D.ϱ * (D.ϱ + D.k)) *
         √√|NumberField.discr D.E| ^ D.ϱ := by
     have h_order : ((D.filling.M : ℝ) ^ (2 * (D.ϱ * (D.ϱ + D.k)) + D.ϱ)) ^ D.f =
         D.filling.unipotentOrder := by
       rw [← pow_mul, unipotentOrder, Shape.k, card_X₀, Nat.cast_pow]
       ring
-    -- The factor `frameScaleProd` cancels from the definition of the covolume.
-    rw [Filling.unipotentCovolume, div_mul_cancel₀ _ D.filling.frameScaleProd_pos.ne', Shape.k,
-      card_X₀, sum_unipotent_row_exponents, div_pow]
-    rw [h_order]
+    -- The factor `tildeFrameScaleProd` cancels from the definition of the covolume.
+    rw [_root_.New.Tower.Filling.unipotentCovolume_eq_tilde,
+      div_mul_cancel₀ _ D.filling.tildeFrameScaleProd_pos.ne', Shape.k, card_X₀, h_rank, div_pow,
+      show numInfPlaces D.E = D.f from rfl, h_order]
     rfl
   have h_siegel : D.filling.siegelConst = (∏ v : D.Φ, D.frameMass v) *
-      (D.shape.openCellConst ^ D.f * (√√|NumberField.discr D.E| ^ D.ϱ) ^ 2) /
+      (D.shape.towerOpenCellConst ^ D.f * (√√|NumberField.discr D.E| ^ D.ϱ) ^ 2) /
         (((D.N ^ D.k) ^ D.f) ^ 2 * volÔ D.E ^ (D.ϱ + 1 + 2 * (D.ϱ * (D.ϱ + D.k)))) := by
     rw [D.prod_frameMass_mul_openCellConst_eq, mul_assoc, mul_div_cancel_right₀ _ (by positivity)]
   calc
@@ -625,11 +643,7 @@ lemma abs_log_mainSecondMoment_div_identitySecondMoment_sub_le :
       |D.f * (D.m - 1) * (D.ϱ * log (D.M * D.rootDisc / 2 / π) + log (√D.rootDisc / 2 / π)) -
       D.m * ∑ v : D.Φ, log (D.weight v)| ≤ D.f * D.k * D.logB / 4 - (log (1 + D.b⁻¹ ^ 9) +
         D.m * (D.m * ∑ v : D.Φ, log (D.weight v) + D.f * D.r * D.x⁻¹) + D.f * D.k * √D.logB) :=
-    -- The default `h_exp` tactic (`scale_arith`) splits all the `max` cases and times out here.
-    le_sub_iff_add_le.mpr (D.le_of_hasLogBound (h_exp := by
-      clear_aux_decl
-      clear * - D
-      scale_grind D))
+    le_sub_iff_add_le.mpr D.le_of_hasLogBound
   rw [mainSecondMoment_div_identitySecondMoment_eq, h_order]
   simp only [eq_tsub_of_add_eq D.r_add_one] at *
   -- Expand the logarithms and the sums: `sum_range_sub` telescopes the mass terms, and
@@ -637,7 +651,7 @@ lemma abs_log_mainSecondMoment_div_identitySecondMoment_sub_le :
   -- the sums of `log i!` and in `log b`.
   simp (disch := intros; first | positivity | omega) only [log_div, log_mul, log_pow, log_sqrt,
     sum_add_distrib, sum_const, Finset.card_range, nsmul_eq_mul, sum_range_id,
-    ← Nat.choose_two_right, card_univ, logLevelTarget, New.Parameters.logLevelMin,
+    ← Nat.choose_two_right, card_univ, logLevelTarget, New.General.Parameters.logLevelMin,
     abs_le, ↓sum_Ico_eq_sub, Set.mem_Icc, sum_sub_distrib, ← mul_sum,
     sum_singleton, ← sum_mul, ← Nat.cast_sum _ (·), ↓sum_range_sub (log <| mass D.E ·)] at *
   push_cast (disch := apply D.nat_le_of_hasLogBound) [Nat.cast_choose_two, ← add_assoc,
@@ -695,48 +709,57 @@ lemma pow_div_le_pow_sub_one : (D.N : ℝ) ^ D.k / D.b ≤ D.N ^ D.k - 1 := by
   calc (D.N : ℝ) ^ D.k / D.b ≤ D.N ^ D.k / 2 := by gcongr
     _ ≤ D.N ^ D.k - 1 := by linarith
 
-/-- The filling data of `D` satisfy the standing hypotheses `New.Filling.IsAdmissible`: the level
-is the preimage of the principal level, reduction is onto, and the size inequalities hold. -/
+/-- The filling data of `D` satisfy the standing hypotheses `New.Tower.Filling.IsAdmissible`:
+the level is the preimage of the principal level, reduction is onto, and the size inequalities
+hold. -/
 instance : D.filling.IsAdmissible := by
   have h_energy : 0 < D.filling.identitySecondMoment :=
     mul_pos (Nat.cast_pos.2 Nat.card_pos)
       (Nat.cast_pos.2 (Nat.mul_pos Fintype.card_pos Fintype.card_pos))
   have h_rank : D.shape.k = D.k := D.card_X₀
   have h_b : D.filling.b = D.b := rfl
-  have h_varpi (v : InfinitePlace D.E) : ‖Φ v D.filling.deltaE.val‖ = v
-    (P.deltaE D.towerExp).val := by
+  have h_varpi (v : InfinitePlace D.E) : ‖Φ v D.filling.deltaE.val‖ = v D.deltaE.val := by
     rw [← InfinitePlace.apply, mk_Φ]
-    rfl
-  have h_kappa (v : InfinitePlace D.E) :
-      |D.filling.realM v| = D.M * v (P.deltaE D.towerExp).val / (2 * π) := by
-    rw [abs_realM_eq, ← h_varpi v]
     rfl
   exact
     { sourceLevel_eq := D.levelX_zero_eq_comap
       reduction_surjective := D.filling_reduction_surjective
       norm_deltaE_le := fun v ↦ by
-                  rw [h_varpi v, h_b]
-                  exact (D.apply_deltaE_mem_Icc v).2
-      one_le_abs_realM := fun v ↦ D.le_of_hasLogBound.trans_eq (h_kappa v).symm
+        rw [h_varpi v, h_b]
+        exact (D.apply_deltaE_mem_Icc v).2
+      one_le_abs_realM := fun v ↦
+        (Nat.one_le_cast.2 D.cW_pos).trans (by rw [abs_realM_eq]; exact D.cW_le_abs_realM v)
       abs_realM_le := fun v ↦ by
-        rw [h_kappa v, h_b]
-        exact D.le_of_hasLogBound
+        rw [abs_realM_eq, h_b]
+        have hM : (D.M : ℝ) ≤ D.b ^ 22 := D.M_mem_Icc.2
+        have hv : ‖Φ v D.filling.deltaE.val‖ ≤ D.b := by
+          rw [h_varpi v]
+          exact (D.apply_deltaE_mem_Icc v).2
+        have hpi : (1 : ℝ) ≤ 2 * π := by linarith [Real.two_le_pi]
+        calc (D.filling.M : ℝ) * ‖Φ v D.filling.deltaE.val‖ / (2 * π)
+            ≤ D.M * ‖Φ v D.filling.deltaE.val‖ := div_le_self (by positivity) hpi
+          _ ≤ D.b ^ 22 * D.b := by gcongr
+          _ = D.b ^ 23 := by ring
       N_le := D.N_le_pow
       mul_identitySecondMoment_le := by
-                    rw [h_rank]
-                    exact (le_div_iff₀ h_energy).1
-                      D.mainSecondMoment_div_identitySecondMoment_mem_Icc.1
+        rw [h_rank]
+        exact (le_div_iff₀ h_energy).1
+          D.mainSecondMoment_div_identitySecondMoment_mem_Icc.1
       mainSecondMoment_le := by
-              rw [h_rank]
-              exact (div_le_iff₀ h_energy).1 D.mainSecondMoment_div_identitySecondMoment_mem_Icc.2
+        rw [h_rank]
+        exact (div_le_iff₀ h_energy).1 D.mainSecondMoment_div_identitySecondMoment_mem_Icc.2
       card_besselCoord_le := by
         rw [h_rank]
         exact D.card_besselCoord_le_pow
       le_relIndex := by
         rw [D.relIndex_latticeStabilizer, h_rank]
         exact pow_le_pow_left₀ (by positivity) D.pow_div_le_pow_sub_one _
+      cW_le_b := D.cW_le_b
+      cW_le_abs_realM := fun v ↦ by
+        rw [abs_realM_eq]
+        exact D.cW_le_abs_realM v
       scaledSiegelConst_le := D.scaledSiegelConst_le }
 
-end New.Data
+end New.General.Data
 
 end

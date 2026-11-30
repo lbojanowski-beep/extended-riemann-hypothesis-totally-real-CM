@@ -11,6 +11,7 @@ import Lib.General.LinearAlgebra.MatrixNormBounds
 import New.OneLift.HeckeValues.TwistedRatio
 import New.UpperBound.Kernels.ThetaLiftGauge
 import New.UpperBound.Size.Estimates
+public import New.UpperBound.Kernels.JetConjugatesAndBounds
 
 /-!
 # Archimedean bounds and heights of squared norms of rank-one theta lifts
@@ -22,7 +23,7 @@ also bounds the conjugates of `New.Data.CriticalPair.integralAlgebraicPart` for 
 squared norm of the lift for the conjugate character, and this is an `L`-value times explicit
 factors. The file shows that flat pairs exist over a given character of weight zero and bounds the
 range of the jet degrees of a main pair (`New.Data.CriticalPair.IsMainPair`). It bounds the height
-(`TauCeti.PrimePadicIso.HeightLe`) of the squared norm of the untwisted lift of a main pair.
+(`New.HeightLe`) of the squared norm of the untwisted lift of a main pair.
 
 ## Main definitions and results
 
@@ -30,7 +31,7 @@ range of the jet degrees of a main pair (`New.Data.CriticalPair.IsMainPair`). It
   norm of the untwisted lift.
 * `New.Data.CriticalPair.norm_map_integralAlgebraicPart_le`: for a flat pair, every conjugate under
   `Aut ℂ` of `integralAlgebraicPart` at the trivial twist has absolute value at most
-  `exp (x ^ 34)`.
+  `exp (x ^ 35)`.
 
 Notions from other files:
 * `New.Data.CriticalPair`: An integer 1 ≤ z ≤ t and a character ν of U(1)(𝔸) of weight −c, z ≤ c(v)
@@ -47,6 +48,7 @@ Critical Hecke L-values of CM fields as squared norms of theta lifts from U(1). 
 -/
 
 @[expose] public section
+open New New.Parameters
 
 noncomputable section
 
@@ -54,18 +56,18 @@ noncomputable section
 
 section AlgebraicPartSize
 
-open New Fintype Real LValueData Ideal LevelPlaces «GL» DescentPair
+open New New.General Fintype Real LValueData Ideal LevelPlaces «GL» DescentPair
 
 /-- Archimedean bound for one value of the theta kernel of a flat pair `p = (ν, z)`. For
 `σ ∈ Aut ℂ`, the Gram norm of the conjugate under `σ` of `pointKernel` at the trivial twist and any
 point of `U(1) × U(n)` has a bound that depends on `D` and `card n` only. -/
-lemma New.Data.CriticalPair.sqrt_weylNormSq_pointKernel_le {P : Parameters} {D : Data P}
+lemma New.General.Data.CriticalPair.sqrt_weylNormSq_pointKernel_le {P : Parameters} {D : Data P}
     {p : D.CriticalPair}
     {n : Type} [Fintype n] [DecidableEq n] (hp : p.HasEmptyRow n) (σ : ℂ ≃+* ℂ) (u : Gf D.E Unit)
     (g : Gf D.E n) :
     √(weylNormSq (σ ∘ pointKernel hp.2 TameChar.one u g)) ≤
       (D.M ^ D.f : ℝ) ^ card n *
-        exp (P.constantBound * (P.q₁ D.towerExp * card n + 1) ^ 2 + D.f * card n * log 4) := by
+        exp (P.jetExpConst * (P.q₁ D.towerExp * card n + 1) ^ 2 + D.f * card n * log 4) := by
   -- The weight is `0`, the test vector has norm `1`, and the datum is that of
   -- `identityBlockIndicator`, a function modulo an ideal of norm `M ^ f` with values `0` and `1`.
   let L : LValueData D.E n := lValueData hp.2 .one
@@ -95,7 +97,7 @@ lemma New.Data.CriticalPair.sqrt_weylNormSq_pointKernel_le {P : Parameters} {D :
 the sum over the classes of `U(n)` at the level of `φ` of the squared norms of the `σ`-conjugates of
 the values of `φ`, each divided by the order of its stabiliser, is at most
 `exp (x ^ 30) * (exp (x ^ 30) * C) ^ 2`, where `x = D.x` is the length of the prime sum. -/
-lemma New.Data.CriticalPair.normSqAt_trivialLift_le {P : Parameters} {D : Data P}
+lemma New.General.Data.CriticalPair.normSqAt_trivialLift_le {P : Parameters} {D : Data P}
     {p : D.CriticalPair} {n : Type}
     [Fintype n] [DecidableEq n] (h_rank : p.HasLiftRank n) (σ : ℂ ≃+* ℂ) {C : ℝ}
     (h_ker : ∀ (u : Gf D.E Unit) (g : Gf D.E n),
@@ -132,7 +134,7 @@ lemma New.Data.CriticalPair.normSqAt_trivialLift_le {P : Parameters} {D : Data P
 integer `D.chosenGroupOrder * p.denomBound ^ 2`, by which `integralAlgebraicPart` multiplies the
 algebraic part `algPart`, is at most `exp (x ^ 33)`, where `x = D.x` is the length of the prime sum.
 -/
-lemma New.Data.CriticalPair.chosenGroupOrder_mul_denomBound_sq_le {P : Parameters} {D : Data P}
+lemma New.General.Data.CriticalPair.chosenGroupOrder_mul_denomBound_sq_le {P : Parameters} {D : Data P}
     {p : D.CriticalPair} {n : Type} [Fintype n] (hp : p.HasEmptyRow n) :
     (D.chosenGroupOrder * p.denomBound ^ 2 : ℝ) ≤ exp (D.x ^ 33) := by
   -- The rows are empty, so `p.denomBound = D.M ^ (4 f z)`.
@@ -146,30 +148,30 @@ lemma New.Data.CriticalPair.chosenGroupOrder_mul_denomBound_sq_le {P : Parameter
 place, let `n` have `2 z ≥ 4` elements (`HasEmptyRow`), and let `φ` be the normalised lift of `ν` to
 `U(n)`. At the trivial twist `integralAlgebraicPart` is `‖φ‖²` times the integer
 `chosenGroupOrder * denomBound ^ 2`, which clears the orders of stabilisers and the denominators of
-`φ`. Every conjugate of it under `Aut ℂ` has absolute value at most `exp (x ^ 34)`, where `x = D.x`
+`φ`. Every conjugate of it under `Aut ℂ` has absolute value at most `exp (x ^ 35)`, where `x = D.x`
 is the length of the prime sum. -/
-lemma New.Data.CriticalPair.norm_map_integralAlgebraicPart_le {P : Parameters} {D : Data P}
+lemma New.General.Data.CriticalPair.norm_map_integralAlgebraicPart_le {P : Parameters} {D : Data P}
     {p : D.CriticalPair} {n : Type}
     [Fintype n] [DecidableEq n] (hp : p.HasEmptyRow n) (σ : ℂ ≃+* ℂ) :
-    ‖σ (integralAlgebraicPart hp.2 TameChar.one)‖ ≤ exp (D.x ^ 34) := by
+    ‖σ (integralAlgebraicPart hp.2 TameChar.one)‖ ≤ exp (D.x ^ 35) := by
   -- Cauchy–Schwarz bounds the conjugates of `‖φ‖²` by the class sums `φ.normSqAt`, and these are
   -- bounded through the bound `C` for one kernel value.
   let φ : (lValueData hp.2 .one).descentPair.FormV := trivialLift hp.2 .one
   let C : ℝ := (D.M ^ D.f : ℝ) ^ card n *
-    exp (P.constantBound * (P.q₁ D.towerExp * card n + 1) ^ 2 + D.f * card n * log 4)
+    exp (P.jetExpConst * (P.q₁ D.towerExp * card n + 1) ^ 2 + D.f * card n * log 4)
   have h_normSq (σ : ℂ ≃+* ℂ) : φ.normSqAt σ ≤ exp (D.x ^ 30) * (exp (D.x ^ 30) * C) ^ 2 :=
     normSqAt_trivialLift_le hp.2 σ (sqrt_weylNormSq_pointKernel_le hp σ)
   have h_inner : ‖σ (inner ℂ φ φ)‖ ≤ exp (D.x ^ 30) * (exp (D.x ^ 30) * C) ^ 2 := by
     grw [φ.norm_map_inner_le φ, h_normSq, h_normSq, mul_self_sqrt (by positivity)]
-  -- Every term of the logarithm is small against `x ^ 34`.
-  have h_log : log (exp (D.x ^ 33) * (exp (D.x ^ 30) * (exp (D.x ^ 30) * C) ^ 2)) ≤ D.x ^ 34 := by
-    simpa [C, hp, log_mul, NeZero.ne] using D.le_of_hasLogBound (by scale_grind D)
+  -- Every term of the logarithm is small against `x ^ 35`.
+  have h_log : log (exp (D.x ^ 33) * (exp (D.x ^ 30) * (exp (D.x ^ 30) * C) ^ 2)) ≤ D.x ^ 35 := by
+    simpa [C, hp, log_mul, NeZero.ne] using D.le_of_hasLogBound
   calc ‖σ (integralAlgebraicPart hp.2 .one)‖
       = D.chosenGroupOrder * p.denomBound ^ 2 * ‖σ (inner ℂ φ φ)‖ := by
         simp [integralAlgebraicPart, toAutChar_one_and_toTwist_one_and_Q_one, φ]
     _ ≤ exp (D.x ^ 33) * (exp (D.x ^ 30) * (exp (D.x ^ 30) * C) ^ 2) := by
         grw [h_inner, chosenGroupOrder_mul_denomBound_sq_le hp]
-    _ ≤ exp (D.x ^ 34) := le_exp_of_log_le h_log
+    _ ≤ exp (D.x ^ 35) := le_exp_of_log_le h_log
 
 end AlgebraicPartSize
 
@@ -184,26 +186,29 @@ conjugate character, and this is an `L`-value times explicit factors.
 
 section AlgebraicPartConjugates
 
-open Real Fintype New Parameters LValueData
+open Real Fintype New New.General Parameters LValueData
 
 /-- For `σ ∈ Aut(ℂ/K)` the map `star ∘ σ ∘ star` lies in `Aut(ℂ/K)`, and it permutes the infinite
 places of `P.E s`, the CM field of index `s` in the tower over `K`, as `σ` does (`placePerm`). -/
-lemma New.Parameters.exists_eq_star_map_star_and_placePerm_eq {P : Parameters} (s : ℕ)
+lemma New.General.Parameters.exists_eq_star_map_star_and_placePerm_eq {P : Parameters} (s : ℕ)
     (σ : Gal(ℂ/K P)) :
     ∃ σ' : Gal(ℂ/K P), (∀ x : ℂ, σ' x = star (σ (star x))) ∧ placePerm s σ' = placePerm s σ := by
   have h_comm (x : K P) : star (σ (star (x : ℂ))) = x := by
     simpa using congrArg star (σ.commutes (star x))
   let σ' : Gal(ℂ/K P) := { starRingAut * σ.toRingEquiv * starRingAut with commutes' := h_comm }
-  have h_emb : (σ' : ℂ →+* ℂ).comp (Φ (1 : P.Φ s)) = (σ : ℂ →+* ℂ).comp (Φ (1 : P.Φ s)) :=
-    RingHom.ext fun x ↦ by simp [σ', ← map_star_complex, apply_Phi_eq_Phi_placePerm]
-  exact ⟨σ', fun _ ↦ rfl, by rw [placePerm, placePerm, h_emb]⟩
+  refine ⟨σ', fun _ ↦ rfl, Equiv.ext fun v ↦ (P.equivKAlgHom s).injective (AlgHom.ext fun x ↦ ?_)⟩
+  change Φ (placePerm s σ' v) x = Φ (placePerm s σ v) x
+  rw [← apply_Phi_eq_Phi_placePerm, ← apply_Phi_eq_Phi_placePerm]
+  change star (σ (star (Φ v x))) = σ (Φ v x)
+  rw [← map_star_complex (Φ v), apply_Phi_eq_Phi_placePerm, map_star_complex, star_star,
+    ← apply_Phi_eq_Phi_placePerm]
 
 /-- Let `p = (ν, z)` be a critical pair with `card n = 2 z ≥ 4` and `ν` of weight `-p.negWeight`,
 let `ϑ` be a tame character and `J = p.rowLengthSum = ∑ τ, (p.negWeight τ - z)`. Let `A` be
 `jetScale ^ J` times the lift of `ν ϑ` to `U(n)` without scaling. The normalised lift
 `φ = trivialLift H ϑ` is `vacuumScale ^ card n * (star piMBar) ^ J` times `A`, where `piMBar` is an
 integer of `K` of norm `M = D.M`. Hence `‖φ‖² = ‖vacuumScale ^ card n‖² * M ^ J * ⟪A, A⟫`. -/
-lemma New.Data.CriticalPair.norm_trivialLift_sq_eq_mul_inner {P : Parameters} {D : Data P}
+lemma New.General.Data.CriticalPair.norm_trivialLift_sq_eq_mul_inner {P : Parameters} {D : Data P}
     {p : D.CriticalPair}
     {n : Type} [Fintype n] [DecidableEq n] (H : p.HasLiftRank n) (ϑ : D.TameChar) :
     let A : (lValueData H ϑ).descentPair.FormV :=
@@ -230,7 +235,7 @@ data of `p` at the trivial twist. Then there are lift data `Y` on the same place
 lengths `p.negWeight τ - z` permuted by `σ` (`placePerm`), such that `‖σ ⟪A, A⟫‖` is `Ω ^ (-J) * a`
 times the squared norm of the lift for `Y`. Here `Ω = P.bigOmega D.towerExp = exp (γ - Re L'/L(1,
 χ_K)) 2π / rd_E`, with Euler's constant `γ` and the root discriminant `rd_E` of `D.E`. -/
-lemma New.Data.CriticalPair.exists_norm_map_inner_trivialLift_eq_mul {P : Parameters} (D : Data P)
+lemma New.General.Data.CriticalPair.exists_norm_map_inner_trivialLift_eq_mul {P : Parameters} (D : Data P)
     (n : Type) [Fintype n] [DecidableEq n] (σ : Gal(ℂ/K P)) :
     ∃ a : ℝ, 0 < a ∧ ∀ (p : D.CriticalPair) (H : p.HasLiftRank n),
       let A : (lValueData H TameChar.one).descentPair.FormV :=
@@ -294,7 +299,7 @@ places. There is a constant `c` such that for all data `Y` on `S` of a theta lif
 `U(n)`, with `card n = 2 k ≥ 4`, the lift `φ = Y.trivialLift` has `⟪φ, φ⟫ ≠ 0` and
 `log ‖⟪φ, φ⟫‖ = c + r + ∑ τ, log (Y.rowLength τ)!` with `-4 f ≤ r`, and `r ≤ 4 f` if all row lengths
 vanish. Here `f` is the number of infinite places `τ`. -/
-lemma New.Data.exists_log_norm_inner_trivialLift_eq {P : Parameters} (D : Data P) (n : Type)
+lemma New.General.Data.exists_log_norm_inner_trivialLift_eq {P : Parameters} (D : Data P) (n : Type)
     [Fintype n] [DecidableEq n] (S : LevelPlaces D.E) (hS : IsEmpty S.TwistIndex) :
     ∃ c : ℝ, ∀ (Y : LValueData D.E n) (k : ℕ), Y.toLevelPlaces = S → card n = 2 * k → 2 ≤ k →
       inner ℂ Y.trivialLift Y.trivialLift ≠ 0 ∧
@@ -348,7 +353,7 @@ real `r` with (a) `-4 f ≤ r`, (b) `r ≤ 4 f` if `p.negWeight τ = z` for all 
 (c) `log ‖σ ‖φ‖²‖ = c + r + ∑ τ, jetSize (p.negWeight τ - z)`. Here
 `jetSize j = log j! + j log (M / Ω)` with `M = D.M` and `Ω = P.bigOmega D.towerExp`, and `f` is the
 number of infinite places `τ`. -/
-lemma New.Data.CriticalPair.exists_log_norm_map_norm_sq_trivialLift_eq_add_sum_jetSize
+lemma New.General.Data.CriticalPair.exists_log_norm_map_norm_sq_trivialLift_eq_add_sum_jetSize
     {P : Parameters} (D : Data P) (n : Type)
     [Fintype n] [DecidableEq n] (σ : Gal(ℂ/K P)) :
     ∃ c : ℝ, ∀ (p : D.CriticalPair) (H : p.HasLiftRank n), ∃ r : ℝ,
@@ -406,18 +411,18 @@ end AlgebraicPartConjugates
   pair.
 -/
 
-namespace New.Data
+namespace New.General.Data
 
 variable {P : Parameters} {D : Data P}
 
-open Fintype Real WeilData CriticalPair AutChar
+open Fintype Real _root_.New.WeilData CriticalPair _root_.New.AutChar
 
-/-- Let `card n` be even and between `4` and twice the number `D.t = 5 * D.r` of the data `D`.
-Let `χ = (μ, ψ)` be a character `μ` of `U(1)(𝔸)` of weight zero with its tame part `ψ`, which is
-trivial off the chosen places. Then some critical pair `p = (ν, z)` has an empty row on `n`, has
-tame part `ψ`, and has `ν υ ^ (card n / 2) = μ`, where `υ` is the splitting character on the
-norm-one ideles (`New.rankTwist`). -/
-lemma exists_hasEmptyRow (n : Type) [Fintype n] (h_four_le : 4 ≤ card n) (h_le_t : card n ≤ 2 * D.t)
+/-- Let `card n` be even and between `4` and the number `D.t = 5 * D.r` of the data `D`. Let
+`χ = (μ, ψ)` be a character `μ` of `U(1)(𝔸)` of weight zero with its tame part `ψ`, which is trivial
+off the chosen places. Then some critical pair `p = (ν, z)` has an empty row on `n`, has tame part
+`ψ`, and has `ν υ ^ (card n / 2) = μ`, where `υ` is the splitting character on the norm-one ideles
+(`New.rankTwist`). -/
+lemma exists_hasEmptyRow (n : Type) [Fintype n] (h_four_le : 4 ≤ card n) (h_le_t : card n ≤ D.t)
     (h_even : 2 ∣ card n) (χ : tameChars D.finite_isChosen.toFinset) :
     ∃ p : D.CriticalPair, (rankTwist p.character n = χ.val.1 ∧ p.tamePart = χ.val.2) ∧ p.HasEmptyRow
       n := by
@@ -473,7 +478,7 @@ lemma CriticalPair.IsMainPair.negWeight_sub_z_mem_Icc {p : D.CriticalPair} {j : 
 /-- Let `p = (ν, z)` be a main pair for `j`, with `m = D.m` the number of lifts, `r = D.r` the rank
 of the target and `t = 5 r`. Take the squared norm `‖φ‖²` of the untwisted lift of `ν` to `U(2 z)`
 as a constant family, indexed by the primes `l` with an isomorphism `ℂ ≃ ℚ̄_l`. Then it has height
-(`TauCeti.PrimePadicIso.HeightLe`) at most `denominatorBudget - ∑ τ, jetSize (κ τ)`. Here
+(`New.HeightLe`) at most `denominatorBudget - ∑ τ, jetSize (κ τ)`. Here
 `denominatorBudget = f a log³ b / (m k)`, with `f` the number of infinite places `τ`, `b = D.b` the
 weight scale, `a = x b` for the length `x` of the prime sum and `k = r + 1 - m`; further
 `κ τ = D.weight τ`, and `jetSize i = log i! + i log (M / Ω)` is the size of a derivative of order
@@ -486,7 +491,7 @@ lemma heightLe_norm_trivialLift_sq {j : ℕ} {p : D.CriticalPair} (hp : p.IsMain
   -- `q.integralAlgebraicPart`, integral at every prime, and in its conjugates the unknown constant
   -- of `exists_log_norm_map_norm_sq_trivialLift_eq_add_sum_jetSize` cancels.
   obtain ⟨h_card : card (RankOneIndex p.z) = 2 * p.z, hz_two : 2 ≤ p.z⟩ := hp.hasLiftRank
-  have h_card_le : card (RankOneIndex p.z) ≤ 2 * D.t := by
+  have h_card_le : card (RankOneIndex p.z) ≤ D.t := by
     have hz_le : p.z ≤ D.r := hp.z_mem.2
     rw [h_card, Data.t]
     lia
@@ -532,6 +537,6 @@ lemma heightLe_norm_trivialLift_sq {j : ℕ} {p : D.CriticalPair} (hp : p.IsMain
     change ‖ι.iso (mult * normSqP)‖ ≤ exp 0
     simp [h_prod, norm_integralAlgebraicPart_one_le_one]
 
-end New.Data
+end New.General.Data
 
 end

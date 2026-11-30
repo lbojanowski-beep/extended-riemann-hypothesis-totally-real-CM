@@ -1,5 +1,6 @@
 module
 
+public meta import Lean.Meta.Tactic.Simp.Simproc
 public import Mathlib.Algebra.AffineMonoid.Basic
 public import Mathlib.RingTheory.DedekindDomain.Different
 public import Lib.ClassField.HeckeCharacter.Basic
@@ -76,6 +77,13 @@ class SplittingChar where
   /-- Complex conjugation inverts υ: υ(x̄) = υ(x)⁻¹. -/
   υ_star (x : (𝔸 E)ˣ) : υ.val (star x) = (υ.val x)⁻¹
 
+/-- Default proof of `traceOne + star traceOne = 1` when `traceOne = (1 - j⁻¹) / 2`. -/
+lemma default_traceOne_add_star {E : Type*} [Field E] [CharZero E] [StarRing E]
+    (j : E) (hstar : star j = -j) :
+    (1 - j⁻¹) / 2 + star ((1 - j⁻¹) / 2) = 1 := by
+  simp only [star_div₀, star_sub, star_one, star_inv₀, hstar, inv_neg, sub_neg_eq_add, star_ofNat]
+  ring
+
 /-- Weil data on E, which contains a primitive 5040th root of unity (`New.HasPrimitiveRoot5040`;
 then E/E⁺ is unramified at the finite places): ȷ = −ȷ̄ in E with Im τȷ > 0 and (1 − ȷ⁻¹)/2 integral,
 a finite idele α making Ô self-dual for the pairing (z, u) ↦ ψ_f(ȷαᾱzu) of finite adeles z, u, and a
@@ -93,8 +101,12 @@ class WeilData extends HasPrimitiveRoot5040 E, SplittingChar E where
   self_dual (w : IsDedekindDomain.HeightOneSpectrum (𝓞 E)) :
       v ((algebraMap E (𝔸f E) j * α.val * star α.val) w) =
         .exp (multiplicity w.asIdeal (differentIdeal ℤ (𝓞 E)))
-  /-- c₀ = (1 − ȷ⁻¹) / 2 is an algebraic integer. -/
-  isIntegral_traceOne : IsIntegral ℤ ((1 - j⁻¹) / 2)
+  /-- Optional decoupled trace-one integer `c₀ ∈ E` (`c₀ + c̄₀ = 1`); defaults to `none`, in which
+  case `WeilData.traceOne` is the canonical `(1 − ȷ⁻¹) / 2`. -/
+  traceOneOverride : Option { c : E // IsIntegral ℤ c ∧ c + star c = 1 } := none
+  /-- `traceOne` is an algebraic integer (`(1 − ȷ⁻¹) / 2` when `traceOneOverride = none`). -/
+  isIntegral_traceOne :
+      IsIntegral ℤ (traceOneOverride.elim ((1 - j⁻¹) / 2) Subtype.val)
   /-- At a finite place w fixed by conjugation, υ is −1 on the chosen uniformiser. -/
   υ_inert (w : FinPlace E) : star w = w → υ.atUniformizer w = -1
 
@@ -115,9 +127,29 @@ noncomputable def scaleIdele [WeilData E] : (𝔸 E)ˣ :=
 
 variable {E} [WeilData E]
 
-/-- The element c₀ = (1 − ȷ⁻¹)/2 of E, ȷ from the Weil data; it is an algebraic integer with
-c₀ + c̄₀ = 1. -/
-def traceOne : E := (1 - j⁻¹) / 2
+/-- The trace-one algebraic integer `c₀ ∈ E` (`c₀ + c̄₀ = 1`); equals `(1 − ȷ⁻¹) / 2` whenever
+`traceOneOverride = none`. -/
+def traceOne : E :=
+  traceOneOverride.elim ((1 - j⁻¹) / 2) Subtype.val
+
+dsimproc [simp] reduceTraceOneOverride (Option.elim _ _ _) := fun e => do
+  let args := e.getAppArgs
+  if args.size = 5 then
+    let opt := args[2]!
+    if opt.isAppOf ``WeilData.traceOneOverride then
+      let d := args[3]!
+      let optTy ← Lean.Meta.inferType opt
+      let some α := optTy.app1? ``Option | return .continue
+      let noneExpr ← Lean.Meta.mkAppOptM ``Option.none #[some α]
+      if ← Lean.Meta.withTransparency .default <| Lean.Meta.isDefEq opt noneExpr then
+        return .visit d
+  return .continue
+
+lemma traceOne_add_star : (traceOne : E) + star traceOne = 1 := by
+  unfold traceOne
+  cases h : (traceOneOverride : Option { c : E // IsIntegral ℤ c ∧ c + star c = 1 }) with
+  | none => exact default_traceOne_add_star j star_j
+  | some c => exact c.2.2
 
 /-- The element ȷ of the Weil data is nonzero, since Im τȷ > 0 at every infinite place τ. -/
 @[grind .]

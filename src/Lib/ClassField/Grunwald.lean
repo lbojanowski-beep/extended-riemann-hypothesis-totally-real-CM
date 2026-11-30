@@ -714,11 +714,14 @@ lemma New.nonempty_weilData_of_not_dvd_differentIdeal {E L : Type} [Field E] [CM
   have h_star_j : star (algebraMap E L j) = -algebraMap E L j := by simp [← map_star_CM]
   have h_im_pos (u : InfinitePlace L) : 0 < (Φ u (algebraMap E L j)).im := by
     simp [Φ_algebraMap_eq_Φ_comap, im_pos]
-  have h_integral : IsIntegral ℤ ((1 - (algebraMap E L j)⁻¹) / 2) := by
-    simpa [map_ofNat] using map_isIntegral_int (algebraMap E L) isIntegral_traceOne
+  have h_integral : IsIntegral ℤ (algebraMap E L traceOne) :=
+    map_isIntegral_int (algebraMap E L) isIntegral_traceOne
+  have h_traceOne_add : algebraMap E L traceOne + star (algebraMap E L traceOne) = 1 := by
+    rw [← map_star_CM, ← map_add, traceOne_add_star, map_one]
   refine ⟨{ j := algebraMap E L j, α := β, self_dual u := ?_
             star_j := h_star_j
             im_pos := h_im_pos
+            traceOneOverride := some ⟨algebraMap E L traceOne, h_integral, h_traceOne_add⟩
             isIntegral_traceOne := h_integral
             υ_inert := Cohomology.upsilon_atUniformizer_eq_neg_one }⟩
   rw [← exp_log (x := v ((algebraMap L (𝔸f L) (algebraMap E L j) * β.val * star β.val) u))

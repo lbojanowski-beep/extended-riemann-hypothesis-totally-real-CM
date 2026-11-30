@@ -8,6 +8,7 @@ import Lib.DiscreteSeries.Bessel.SchurBound
 import Lib.DiscreteSeries.Bessel.UnipotentHaarMeasure
 import Lib.DiscreteSeries.FlenstedJensen.PsiKTypes
 import Lib.DiscreteSeries.Rigidity.HighestVectorsAndFiltration
+import Lib.Shimura.ComplexTheta.AppellHumbertData
 
 /-!
 # Schur's bound for a Bessel function and its derivatives
@@ -44,8 +45,9 @@ representation (Harish-Chandra).
 -/
 
 @[expose] public section
+open New.DiscreteSeries
 
-namespace New
+namespace New.Tower
 
 open Matrix MeasureTheory ENNReal Norms.L2Operator Fintype CStarRing Set DiscreteSeries
   InnerProductSpace
@@ -70,7 +72,9 @@ lemma isBoundedMeasurable_formalDegree_mul_dsCoeffInFrame (h_gap : l.HasLargeGap
 `p.matrix⁻¹ * Matrix.single i j 1 * p.matrix`, has norm one. -/
 lemma norm_frame_conj_single (i j : 𝔰.BesselIndex) :
     ‖p.matrix⁻¹.val * Matrix.single i j (1 : ℂ) * p.matrix.val‖ = 1 := by
-  rw [p.norm_conj]
+  rw [Units.inv_eq_of_mul_eq_one_left (Unitary.star_mul_self_of_mem p.mem_unitary),
+    norm_mul_mem_unitary _ p.mem_unitary,
+    norm_mem_unitary_mul _ (Unitary.star_mem p.mem_unitary)]
   simp [l2_opNorm_single]
 
 /-- Let `l = 2λ` be a doubled Harish-Chandra parameter with `l.HasLargeGap A` (gap `500 r³ + A`) and
@@ -135,14 +139,14 @@ lemma convolve_formalDegree_mul_dsCoeffInFrame_comp_frameEquiv (l : HCParam ε) 
         ∫ a : 𝔰.G₁, (β : USign ε → ℂ) (π a)⁻¹ • l.dsCoeff (π y * π a : USign ε) := by
       simp only [← integral_const_mul, map_mul, map_inv, mul_smul_comm]
     _ = l.formalDegree * (smear l.dsCoeffSmooth.val) β (π y) := by
-      simp [π, ← integral_comp_frameEquiv (J := 𝔰.J₁)]
+      simp [smear_apply, π, ← integral_comp_frameEquiv (J := 𝔰.J₁)]
 
 omit [UnitarySignFrame 𝔰 ε] in
 /-- Let `l = 2λ` be a doubled Harish-Chandra parameter of large gap, `c_λ` the coefficient on
 `U(diag ε)` of its discrete series and `deg = l.formalDegree` the formal degree. The squared norm
 of a vector `x` of `U(𝔤) c_λ = l.DsModule`, a space of smooth functions on `U(diag ε)`, is `deg`
 times the integral of `|x| ^ 2`. -/
-lemma HCParam.HasLargeGap.norm_sq_eq_formalDegree_mul_integral (h_gap : l.HasLargeGap A)
+lemma _root_.New.HCParam.HasLargeGap.norm_sq_eq_formalDegree_mul_integral (h_gap : l.HasLargeGap A)
     (x : l.DsModule) :
     ‖x‖ ^ 2 = l.formalDegree * ∫ g : USign ε, ‖(x : USign ε → ℂ) g‖ ^ 2 := by
   have h_inner : ⟪h_gap.toL2 x, rightRegularL2 1 (h_gap.toL2 x)⟫_ℂ = l.formalDegree *
@@ -239,7 +243,7 @@ function for `rep`, integrable over `𝖴 ∖ G₁` (`besselQuotMeasure`) and fi
 `deg · c_λ`. The squared norm in `L²(G₁)` of the matrix coefficient `g ↦ ∫ ⟪F y, F (y g)⟫` is
 `‖F‖₂ ^ 4 / deg`, as this coefficient is `c_λ` times `‖F‖₂ ^ 2`. The integral in `y` and the norm
 `‖F‖₂` are taken over `𝖴 ∖ G₁`. -/
-theorem IsBesselFunction.lintegral_enorm_sq_integral_inner_translate
+theorem _root_.New.IsBesselFunction.lintegral_enorm_sq_integral_inner_translate
     {rep : U (1 : Matrix 𝔰.κ 𝔰.κ ℂ) →* unitaryGroup I ℂ} {l : HCParam ε} {A : ℕ}
     (h_gap : l.HasLargeGap A) {F : 𝔰.G₁ → EuclideanSpace ℂ I} (hF : IsBesselFunction rep F)
     (F_int : Integrable F besselQuotMeasure)
@@ -272,7 +276,7 @@ theorem IsBesselFunction.lintegral_enorm_sq_integral_inner_translate
 /-- Let `F` be a Bessel function on `G₁` for the unitary representation `rep` of `U(κ)`: bounded,
 measurable, and transforming on the left by a character under `besselU` and by `rep` under `U(κ)`.
 Its convolution with an integrable kernel `k` on `G₁` is again a Bessel function for `rep`. -/
-lemma IsBesselFunction.convolve_of_integrable
+lemma _root_.New.IsBesselFunction.convolve_of_integrable
     {rep : U (1 : Matrix 𝔰.κ 𝔰.κ ℂ) →* unitaryGroup I ℂ} {F : 𝔰.G₁ → EuclideanSpace ℂ I}
     (hF : IsBesselFunction rep F) {k : 𝔰.G₁ → ℂ} (k_int : Integrable k) :
     IsBesselFunction rep (convolve F k) := by
@@ -292,7 +296,7 @@ the words `w` in the matrix units, which are again Bessel functions for `rep`. T
 `s = |w| ≤ 2 n ^ 2` and `φ` integrable on `G₁`. Then the function `g ↦ ∫ φ y • V w (g y)` has
 squared norm at most `B ^ (2 s) ‖F‖₂ ^ 2 ‖φ‖₂ ^ 2 / deg` in `L²(𝖴 ∖ G₁)`, with `‖F‖₂` taken over
 `𝖴 ∖ G₁`. -/
-theorem IsBesselFunction.hasSchurBound_of_convolve_eq
+theorem _root_.New.IsBesselFunction.hasSchurBound_of_convolve_eq
     {rep : U (1 : Matrix 𝔰.κ 𝔰.κ ℂ) →* unitaryGroup I ℂ} {l : HCParam ε} {A L : ℕ}
     (h_gap : l.HasLargeGap A) (hL : ∀ a : 𝔰.BesselIndex, |l a| ≤ L)
     {F : 𝔰.G₁ → EuclideanSpace ℂ I} (hF : IsBesselFunction rep F)
@@ -325,4 +329,4 @@ theorem IsBesselFunction.hasSchurBound_of_convolve_eq
           (isBoundedMeasurable_formalDegree_mul_dsCoeffInFrame h_gap) idem_conv φ_int
       _ ≤ _ := by grw [norm_le]
 
-end New
+end New.Tower

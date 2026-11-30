@@ -3,7 +3,6 @@ module
 import Mathlib.Algebra.Ring.IsFormallyReal
 public import New.Spanning.Unfolding.Link
 import Lib.Adelic.Adeles.StrongApproximation
-import TauCeti.Analysis.Matrix.PosSemidef.Determinant
 
 /-!
 # Links, lifts and gauges of a term
@@ -48,6 +47,7 @@ Notions from other files:
 -/
 
 @[expose] public section
+open New.Filling
 
 noncomputable section
 
@@ -69,7 +69,7 @@ section LinkLifts
 
 open Matrix Module ComplexOrder Fintype RingHom Finset Algebra
 
-namespace New.Filling
+namespace New.Tower.Filling
 
 variable {E : Type} [Field E] [CMType E] {𝔰 : Shape} {σ τ : Type}
 
@@ -94,8 +94,9 @@ lemma liouville_gram [Fintype σ] [Fintype τ]
   -- the product of the ‖Φ w z‖².
   have h_place (w : NumberField.InfinitePlace E) :
       ‖Φ w (aᴴ * Q * b).det‖ ^ 2 ≤ ‖Φ w (aᴴ * Q * a).det‖ * ‖Φ w (bᴴ * Q * b).det‖ := by
-    simpa [map_conjTranspose, map_det] using
-      (hQ w).posSemidef.norm_det_conjTranspose_mul_mul_sq_le (a.map (Φ w)) (b.map (Φ w))
+    have h_gram := (hQ w).posSemidef.conjTranspose_mul_mul_same ((a.fromCols b).map (Φ w))
+    rw [← fromBlocks_toBlocks (_ * _)] at h_gram
+    simpa [map_conjTranspose, map_det] using! norm_det_sq_le_of_posSemidef h_gram
   have h_norm : |↑(norm ℚ (aᴴ * Q * b).det)| ^ 2 ≤
       |(norm ℚ (aᴴ * Q * a).det : ℝ)| * |↑(norm ℚ (bᴴ * Q * b).det)| := by
     simp only [abs_norm_eq_prod_norm_sq, ← prod_pow, ← prod_mul_distrib, ← mul_pow]
@@ -194,13 +195,32 @@ lemma framePair_last_eq_zRowBlockDiagonal_mul :
     rw [U.form_mul_inv_eq k] at h_inv
     simpa [Matrix.mul_apply, linkMatrix] using h_inv
 
-/-- The change to lattice coordinates `S.classCoord c` fixes the isotropic coordinates, and on the
-middle ones its columns are those of `S.classCoordX₀ c` and the vector `z`. -/
+/-- The change to lattice coordinates `S.classCoord c` scales `e_a` by `u_f⁻¹^(ϱ - a)`, `e*_a` by
+`u_f^(ϱ - a)`, and on the middle block its columns are `S.classCoordX₀ c` and `z`. -/
 lemma classCoord_eq_fromBlocks :
     S.classCoord c =
-      fromBlocks 1 0 0 (((S.classCoordX₀ c).fromCols (fromRows 0 1)).fromBlocks 0 0 1) := by
-  simp [classCoordX₀, classCoord, classBasis, toBesselH, besselLatticeBasis, fromBlocks_multiply,
-    fromCols_mul_fromBlocks]
+      fromBlocks (diagonal fun a : Fin 𝔰.ϱ ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - a.val)) 0 0
+        (((S.classCoordX₀ c).fromCols (fromRows 0 1)).fromBlocks 0 0
+          (diagonal fun a : Fin 𝔰.ϱ ↦ S.uFin.val ^ (𝔰.ϱ - a.val))) := by
+  have h_diagU_inv : S.diagU⁻¹.val = diagonal fun i ↦ (S.diagEntries i)⁻¹.val :=
+    congrArg Units.val (inv_eq_of_mul_eq_one_left
+      (a := diagGL fun i ↦ (S.diagEntries i)⁻¹) (b := S.diagU) (Units.ext (by
+        change diagonal (fun i ↦ (S.diagEntries i)⁻¹.val) *
+            diagonal (fun i ↦ (S.diagEntries i).val) = 1
+        simp [Matrix.diagonal_mul_diagonal])))
+  have h_cc : S.classCoord c =
+      S.diagU⁻¹.val * (besselLatticeBasis 𝔰 S.piN)⁻¹.val *
+        (toBesselH 𝔰 (S.N : 𝔸f E) c.out⁻¹).val.val := by
+    have h_basis : S.classBasis c =
+        (toBesselH 𝔰 (S.N : 𝔸f E) c.out).val * (besselLatticeBasis 𝔰 S.piN * S.diagU) := rfl
+    rw [classCoord, h_basis, _root_.mul_inv_rev, _root_.mul_inv_rev]
+    simp [map_inv, Matrix.mul_assoc]
+  rw [h_cc, h_diagU_inv, Matrix.mul_assoc]
+  refine Matrix.ext fun i j ↦ ?_
+  rw [Matrix.diagonal_mul]
+  rcases i with a | (i | ⟨⟩) | a <;> rcases j with b | (j | ⟨⟩) | b <;>
+    simp [classCoordX₀, diagEntries, val_toBesselH_apply_coe, besselLatticeBasis, Matrix.mul_apply,
+      Matrix.one_apply, Matrix.diagonal_apply, Fintype.sum_sum_type, -map_inv]
 
 /-- The columns of `m` are the images under `linkMatrix γ` of vectors of the lattice `h_c Λ₀`
 (the vectors with integral `S.classCoord c`-coordinates) that are adelic combinations of rational
@@ -213,40 +233,12 @@ def HasIntegralLifts (m : Matrix (𝔰.MiddleIndex ⊕ 𝔰.MiddleIndex) τ (�
 
 /-! ### Products in the coordinates of the lattice -/
 
-/-- The middle part of the class coordinate matrix carries the rational middle form to the
-middle form in lattice coordinates. -/
-lemma gram_classCoordMiddle :
-    ((S.classCoordX₀ c).fromCols (fromRows 0 (1 : Matrix Unit Unit (𝔸f E))))ᴴ *
-        S.latticeMiddle (𝔸f E) * ((S.classCoordX₀ c).fromCols (fromRows 0 1)) =
-      S.ratMiddle (𝔸f E) := by
-  simpa [classCoord_eq_fromBlocks, splitGram, fromBlocks_conjTranspose, fromBlocks_multiply] using!
-    congrArg (fun A : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E) ↦ A.toBlocks₂₂.toBlocks₁₁)
-      (classCoord_conj_splitGram c)
-
 /-- The basis `x_i` of `X₀`, written in the lattice coordinates of `c` (the columns of
 `S.classCoordX₀ c`), is orthonormal for the middle Gram matrix `S.latticeMiddle` of the lattice. -/
 lemma gram_classCoordX₀ : (S.classCoordX₀ c)ᴴ * S.latticeMiddle (𝔸f E) * S.classCoordX₀ c = 1 := by
-  have h := congrArg Matrix.toBlocks₁₁ (gram_classCoordMiddle c)
-  rw [conjTranspose_fromCols_eq_fromRows_conjTranspose, fromRows_mul, fromRows_mul_fromCols] at h
-  simpa only [middleGram, toBlocks_fromBlocks₁₁] using h
-
-variable {c} in
-/-- Vectors of `Λ ∩ X₀`, for the lattice `Λ` of the class `c` in the definite space `X₀`, have
-integral products. Here `S.classCoordX₀ c` changes from an orthonormal basis of `X₀` to the
-coordinates of `Λ`, and integral means with entries in the ring `Ô E` of integral elements of the
-finite adeles `𝔸f E`. -/
-lemma isIntMatrix_conjTranspose_mul_of_classCoordX₀ {σ τ : Type} {m : Matrix 𝔰.κ σ (𝔸f E)}
-    {m' : Matrix 𝔰.κ τ (𝔸f E)} (hm : IsIntMatrix (Ô E) (S.classCoordX₀ c * m))
-    (hm' : IsIntMatrix (Ô E) (S.classCoordX₀ c * m')) : IsIntMatrix (Ô E) (mᴴ * m') := by
-  -- The basis is orthonormal for the integral Gram matrix of the lattice.
-  have h_gram : mᴴ * m' =
-      (S.classCoordX₀ c * m)ᴴ * S.latticeMiddle (𝔸f E) * (S.classCoordX₀ c * m') :=
-    calc mᴴ * m'
-      _ = mᴴ * ((S.classCoordX₀ c)ᴴ * S.latticeMiddle (𝔸f E) * S.classCoordX₀ c) * m' := by
-        rw [gram_classCoordX₀, Matrix.mul_one]
-      _ = _ := by simp only [conjTranspose_mul, Matrix.mul_assoc]
-  rw [h_gram]
-  exact (hm.conjTranspose.mul S.isUnimodular_latticeMiddle.isIntMatrix).mul hm'
+  -- the block of `classCoord_conj_splitGram` with rows and columns `𝔰.indexX₀`
+  simpa [classCoord_eq_fromBlocks, splitGram, fromBlocks_conjTranspose, fromBlocks_multiply] using!
+    congrArg (submatrix · 𝔰.indexX₀ 𝔰.indexX₀) (classCoord_conj_splitGram c)
 
 omit [Fintype τ] [DecidableEq τ] in
 /-- The products of rational vectors `t`, `t'` for the form `S.ratGram` can be computed in the
@@ -317,51 +309,114 @@ lemma det_gram_linkMetric_ne_zero (h : HasLeftInv v) : (vᴴ * S.linkMetric * v)
   simpa [map_det, map_conjTranspose] using
     ((linkMetric_posDef w).conjTranspose_mul_mul_same (h.map (Φ w)).injective_mulVec).det_pos.ne'
 
-/-- In the lattice coordinates `S.classCoord c`, the frame pair `framePair γ` (entries embedded in
-the finite adeles) is `framePair` of `S.translateByClassReps c c' γ`, namely h_c⁻¹ γ h_c'. -/
-lemma classCoord_mul_framePair :
-    S.classCoord c * finAdeleMatrix (framePair γ) = framePair (S.translateByClassReps c c' γ) := by
-  rw [framePair, framePair, frameImage_translateByClassReps]
-  simp [← ext_iff, classCoord_eq_fromBlocks, Fin.forall_fin_succ', Matrix.mul_apply,
-    Matrix.one_apply]
+omit [CMType E] in
+/-- If `v` has a left inverse, the number of its columns is the dimension of their span. -/
+lemma card_eq_finrank_colSpan {v : Matrix σ τ E} (h : HasLeftInv v) :
+    Fintype.card τ = Module.finrank E (colSpan v) := by
+  simp [v.mulVecLin.finrank_range_of_inj h.injective_mulVec]
 
-/-- In the lattice coordinates `S.classCoord c`, the pair `isotropicFramePair γ` = (A | γ A) of
-isotropic frames (entries embedded in the finite adeles) is `isotropicFramePair` of
-`S.translateByClassReps c c' γ`, namely h_c⁻¹ γ h_c'. -/
+/-- In the lattice coordinates `S.classCoord c`, the frame pair `framePair γ` is `framePair` of
+`S.translateByClassReps c c' γ` multiplied on the right by `diag(D_F⁻¹, D_F⁻¹)`. -/
+lemma classCoord_mul_framePair :
+    S.classCoord c * finAdeleMatrix (framePair γ) =
+      framePair (S.translateByClassReps c c' γ) *
+        fromBlocks (diagonal fun b : Fin (𝔰.ϱ + 1) ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - b.val)) 0 0
+          (diagonal fun b : Fin (𝔰.ϱ + 1) ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - b.val)) := by
+  have h_one : S.classCoord c * finAdeleMatrix (frameImage (1 : Matrix 𝔰.BesselIndex 𝔰.BesselIndex E)) =
+      frameImage (1 : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E)) *
+        diagonal fun b : Fin (𝔰.ϱ + 1) ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - b.val) := by
+    refine Matrix.ext fun i b ↦ ?_
+    rw [Matrix.mul_diagonal, Matrix.mul_apply]
+    induction b using Fin.lastCases <;> rcases i with a | (k | ⟨⟩) | a <;>
+      simp [frameImage, classCoord_eq_fromBlocks, Matrix.one_apply, Matrix.diagonal_apply]
+    split_ifs with h <;> simp [h]
+  have h_right :
+      frameImage (S.translateByClassReps c c' γ).val.val *
+          diagonal (fun b : Fin (𝔰.ϱ + 1) ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - b.val)) =
+        S.classCoord c * finAdeleMatrix (frameImage γ.val.val) := by
+    rw [frameImage_translateByClassReps, Matrix.mul_assoc, Matrix.diagonal_mul_diagonal]
+    simp [← mul_pow, Matrix.mul_one]
+  calc
+    S.classCoord c * finAdeleMatrix (framePair γ)
+      = fromCols (S.classCoord c * finAdeleMatrix (frameImage 1))
+          (S.classCoord c * finAdeleMatrix (frameImage γ.val.val)) := by
+        refine Matrix.ext fun i j ↦ ?_
+        rcases j with b | b <;> simp [framePair, finAdeleMatrix, Matrix.mul_apply]
+    _ = fromCols
+          (frameImage (1 : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E)) *
+            diagonal fun b : Fin (𝔰.ϱ + 1) ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - b.val))
+          (frameImage (S.translateByClassReps c c' γ).val.val *
+            diagonal fun b : Fin (𝔰.ϱ + 1) ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - b.val)) := by
+        rw [h_one, h_right]
+    _ = framePair (S.translateByClassReps c c' γ) *
+          fromBlocks (diagonal fun b : Fin (𝔰.ϱ + 1) ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - b.val)) 0 0
+            (diagonal fun b : Fin (𝔰.ϱ + 1) ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - b.val)) := by
+        refine Matrix.ext fun i j ↦ ?_
+        rcases j with b | b <;>
+          simp [framePair, Matrix.mul_apply, Matrix.diagonal_apply]
+
+/-- In the lattice coordinates `S.classCoord c`, `isotropicFramePair γ` is `isotropicFramePair` of
+`S.translateByClassReps c c' γ` multiplied on the right by `diag(D_A⁻¹, D_A⁻¹)`. -/
 lemma classCoord_mul_isotropicFramePair :
     S.classCoord c * finAdeleMatrix (isotropicFramePair γ) =
-      isotropicFramePair (S.translateByClassReps c c' γ) :=
-  -- both sides are the columns of index `castSucc a` of `classCoord_mul_framePair`
-  congrArg (submatrix · id (Sum.map Fin.castSucc Fin.castSucc)) classCoord_mul_framePair
+      isotropicFramePair (S.translateByClassReps c c' γ) *
+        fromBlocks (diagonal fun a : Fin 𝔰.ϱ ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - a.val)) 0 0
+          (diagonal fun a : Fin 𝔰.ϱ ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - a.val)) := by
+  have h_sub := congrArg (submatrix · id (Sum.map Fin.castSucc Fin.castSucc))
+    (classCoord_mul_framePair (c := c) (c' := c') (γ := γ))
+  refine h_sub.trans ?_
+  refine Matrix.ext fun i j ↦ ?_
+  rcases j with a | a <;>
+    simp [isotropicFramePair, Matrix.mul_apply, Matrix.diagonal_apply]
 
-/-- Let `k = S.translateByClassReps c c' γ = h_c⁻¹ γ h_c'` be the matrix of the rational element `γ`
-in the bases of the lattices of the classes `c` and `c'`, and let `C = S.classCoord c` take rational
-coordinates to those of the lattice of `c`. In these the form has the Gram matrix
-`J = (S.latticeMiddle (𝔸f E)).splitGram`, made of `ϱ` hyperbolic pairs around the middle block
-`S.latticeMiddle`; in rational coordinates it has the Gram matrix `J₀ = S.ratGram`. Write `F_g(k)`
-for the columns with the indices `g` of `framePair k = (f | k f)`. Then
-`F_g(k)ᴴ J (C t) = F_g(γ)ᴴ J₀ t` as finite adelic matrices, for every rational matrix `t` with rows
-indexed by the basis `e₁, …, e_ϱ, x_i, z, e*₁, …, e*_ϱ`. -/
+/-- Let `k = S.translateByClassReps c c' γ = h_c⁻¹ γ h_c'` and let `C = S.classCoord c`.
+For columns indexed by `g`, `F_g(k)ᴴ J (C t)` equals the diagonal scaling
+`diag(u_f^(ϱ - (g i).val))` times `F_g(γ)ᴴ J₀ t`. -/
 lemma framePair_translateByClassReps_mul_classCoord {S : Filling E 𝔰} {ι ρ : Type}
+    [Fintype ι] [DecidableEq ι]
     (c c' : S.Classes) (γ : S.G E) (g : ι → Fin (𝔰.ϱ + 1) ⊕ Fin (𝔰.ϱ + 1))
     (t : Matrix 𝔰.BesselIndex ρ E) :
     ((framePair (S.translateByClassReps c c' γ)).submatrix id g)ᴴ *
       (S.latticeMiddle (𝔸f E)).splitGram *
         (S.classCoord c * finAdeleMatrix t) =
-      finAdeleMatrix (((framePair γ).submatrix id g)ᴴ * S.ratGram * t) := by
-  classical
-  -- selecting columns commutes with the change of coordinates
-  have h_select : (framePair (S.translateByClassReps c c' γ)).submatrix id g =
-      S.classCoord c * finAdeleMatrix ((framePair γ).submatrix id g) :=
-    congrArg (submatrix · id g) classCoord_mul_framePair.symm
-  rw [h_select, classCoord_gram]
+      diagonal (fun i ↦ S.uFin.val ^ (𝔰.ϱ - Sum.elim Fin.val Fin.val (g i))) *
+        finAdeleMatrix (((framePair γ).submatrix id g)ᴴ * S.ratGram * t) := by
+  let D : Matrix (Fin (𝔰.ϱ + 1) ⊕ Fin (𝔰.ϱ + 1)) (Fin (𝔰.ϱ + 1) ⊕ Fin (𝔰.ϱ + 1)) (𝔸f E) :=
+    fromBlocks (diagonal fun b : Fin (𝔰.ϱ + 1) ↦ S.uFin.val ^ (𝔰.ϱ - b.val)) 0 0
+      (diagonal fun b : Fin (𝔰.ϱ + 1) ↦ S.uFin.val ^ (𝔰.ϱ - b.val))
+  have h_pair : framePair (S.translateByClassReps c c' γ) =
+      S.classCoord c * finAdeleMatrix (framePair γ) * D := by
+    rw [classCoord_mul_framePair (c' := c'), Matrix.mul_assoc]
+    dsimp only [D]
+    rw [fromBlocks_multiply]
+    simp [Matrix.diagonal_mul_diagonal, ← mul_pow, S.uFin.inv_mul, fromBlocks_one]
+  have h_sub : (framePair (S.translateByClassReps c c' γ)).submatrix id g =
+      S.classCoord c * finAdeleMatrix ((framePair γ).submatrix id g) *
+        diagonal (fun i ↦ S.uFin.val ^ (𝔰.ϱ - Sum.elim Fin.val Fin.val (g i))) := by
+    refine Matrix.ext fun i j ↦ ?_
+    rw [submatrix_apply, id_eq, h_pair, Matrix.mul_diagonal]
+    dsimp only [D]
+    simp only [Matrix.mul_apply, Fintype.sum_sum_type, finAdeleMatrix, Matrix.map_apply,
+      submatrix_apply, id_eq]
+    rcases hj : g j with b | b <;>
+      simp [Matrix.diagonal_apply, mul_ite, mul_zero, Finset.sum_ite_eq']
+  have h_herm :
+      (diagonal (fun i ↦ S.uFin.val ^ (𝔰.ϱ - Sum.elim Fin.val Fin.val (g i))))ᴴ =
+        diagonal (fun i ↦ S.uFin.val ^ (𝔰.ϱ - Sum.elim Fin.val Fin.val (g i))) := by
+    refine Matrix.ext fun x y ↦ ?_
+    by_cases hxy : x = y
+    · subst hxy; simp [star_pow, S.star_uFin]
+    · simp [Ne.symm hxy, hxy]
+  rw [h_sub, conjTranspose_mul, h_herm, Matrix.mul_assoc _ _ (S.classCoord c * finAdeleMatrix t),
+    Matrix.mul_assoc (diagonal _) _ ((S.latticeMiddle (𝔸f E)).splitGram * _),
+    ← Matrix.mul_assoc _ (S.latticeMiddle (𝔸f E)).splitGram, classCoord_gram]
 
 /-- If the matrix of `k` has entries in a subring `O`, so has the pair `(f | k f)` of frames. -/
 lemma isIntMatrix_framePair {O : Subring R} (hk : IsIntMatrix O k.val.val) :
     IsIntMatrix O (framePair k) := by
   simp [IsIntMatrix, ite_mem, hk _, Matrix.one_apply]
 
-end New.Filling
+end New.Tower.Filling
 
 end LinkLifts
 
@@ -376,7 +431,7 @@ section GaugeDefs
 
 open NumberField Matrix Fin Pointwise
 
-namespace New.Filling
+namespace New.Tower.Filling
 
 variable {E : Type} [Field E] [CMType E] [HasPrimitiveRoot5040 E] {𝔰 : Shape}
 
@@ -436,12 +491,12 @@ def torsionIndex : ℕ :=
   submoduleIndex (colLattice (Ô E) (isotropicFramePair k))
     (intVectors (Ô E) 𝔰.BesselIndex ⊓ (colSpan (isotropicFramePair k)).restrictScalars (Ô E))
 
-/-- The absolute norm of the leading minor of order `j` of the matrix of products of the frame with
-its image under `γ`, divided by `N ^ (2 r)` at the top rank `j = ϱ + 1`, with `r` the number of
-infinite places. -/
+/-- The rescaled absolute norm of the leading minor of order `j` of `S.frameProducts γ`,
+multiplied by `genIndex S.uFin.val ^ (2 * ∑ a ∈ Finset.range j.val, (𝔰.ϱ - a))`. -/
 def minorNorm (j : Fin (𝔰.ϱ + 2)) (γ : S.G E) : ℝ :=
-  |(Algebra.norm ℚ (leadingMinor (S.frameProducts γ) j) : ℝ)| /
-    S.N ^ (2 * (j - 𝔰.ϱ) * numInfPlaces E)
+  (genIndex S.uFin.val : ℝ) ^ (2 * ∑ a ∈ Finset.range j.val, (𝔰.ϱ - a)) *
+    |(Algebra.norm ℚ (leadingMinor (S.frameProducts γ) j) : ℝ)| /
+      S.N ^ (2 * (j - 𝔰.ϱ) * numInfPlaces E)
 
 /-- The indices of the subframe made of the first `j` vectors of the frame `(e₁, …, e_ϱ, z)` and its
 last vector `z`. For `j = ϱ` and `j = ϱ + 1` the subframe is the whole frame. -/
@@ -455,14 +510,13 @@ def subframeMinor (j : Fin (𝔰.ϱ + 2)) (γ : S.G E) : E :=
   ((S.frameProducts γ).submatrix ((↑) : subframeIndices j → Fin (𝔰.ϱ + 1))
     ((↑) : subframeIndices j → Fin (𝔰.ϱ + 1))).det
 
-/-- The gauge `𝗀♯ = Nm δ_*(γ) / (i_γ i'_γ N ^ r)` of the term `γ` from `c'` to `c`. Here `Nm` is the
-absolute norm, `δ_*(γ) = S.subframeMinor j γ`, `i_γ` and `i'_γ` are the indices `isotropicRowsIndex`
-at `h_c⁻¹ γ h_c'` and at its inverse, and `r` is the number of infinite places. -/
+/-- The rescaled gauge `𝗀♯`. -/
 def minorGauge (j : Fin (𝔰.ϱ + 2)) (c c' : S.Classes) (γ : S.G E) : ℝ :=
-  |(Algebra.norm ℚ (S.subframeMinor j γ) : ℝ)| /
-    (S.isotropicRowsIndex j (S.translateByClassReps c c' γ) * S.isotropicRowsIndex j
-      (S.translateByClassReps c c' γ)⁻¹ *
-      S.N ^ numInfPlaces E)
+  (genIndex S.uFin.val : ℝ) ^ (2 * ∑ a ∈ Finset.range j.val, (𝔰.ϱ - a)) *
+    |(Algebra.norm ℚ (S.subframeMinor j γ) : ℝ)| /
+      (S.isotropicRowsIndex j (S.translateByClassReps c c' γ) * S.isotropicRowsIndex j
+        (S.translateByClassReps c c' γ)⁻¹ *
+        S.N ^ numInfPlaces E)
 
 /-- The larger of `𝗀♯ = minorGauge` and `termDiscNorm`, the product of the absolute values of
 `𝗀(γ) = S.termDisc γ` at the infinite places. The gauge `𝗀*` is this number times a power of the
@@ -507,7 +561,11 @@ leading minor of order `j` of `S.frameProducts γ` (divided by a power of `N` wh
 positive. -/
 lemma HasCellRank.minorNorm_pos {S : Filling E 𝔰} {j : Fin (𝔰.ϱ + 2)} {γ : S.G E}
     (h : S.HasCellRank j γ) : 0 < S.minorNorm j γ := by
-  simp [minorNorm, h.leadingMinor_ne_zero, _root_.pos_iff_ne_zero, Nat.Prime.ne_zero]
+  have h_norm : (0 : ℝ) < |↑(Algebra.norm ℚ (leadingMinor (S.frameProducts γ) j))| := by
+    rw [abs_pos, Rat.cast_ne_zero]
+    exact Algebra.norm_ne_zero_iff.2 h.leadingMinor_ne_zero
+  exact div_pos (mul_pos (pow_pos (genIndex_pos S.uFin) _) h_norm)
+    (pow_pos (Nat.cast_pos.2 S.N_prime.pos) _)
 
 /-- If `γ` has cell rank `j` for `S`, then so does `γ⁻¹`. That is, `New.NormOnePairOccursFrom j`
 holds, the leading minor `D_j` of `S.frameProducts` is nonzero, and `S.termDisc` is nonzero exactly
@@ -630,7 +688,7 @@ lemma HasCellRank.unique {S : Filling E 𝔰} {j : Fin (𝔰.ϱ + 2)} {γ : S.G 
 
 end
 
-end New.Filling
+end New.Tower.Filling
 
 end GaugeDefs
 
@@ -653,7 +711,7 @@ both frames `f` and `k f`: to `A` and `k A`, and to `z` and `k z`. Then the adjo
 rows of the matrix `T.frameGram k` of products of `f` with `k f`, times minus the `e_a`-coordinates
 `n.toRows₁` of `n`, is the matrix of `T`-products of the middle coordinates `frameMiddle k` of `k f`
 with the middle coordinates `n.toRows₂.toRows₁` of `n`. -/
-lemma New.Filling.isotropicRows_conjTranspose_mul_eq {R σ : Type*} [CommRing R] [StarRing R]
+lemma New.Tower.Filling.isotropicRows_conjTranspose_mul_eq {R σ : Type*} [CommRing R] [StarRing R]
     {𝔰 : Shape} {T : 𝔰.Form R} {k : T.G} {n : Matrix 𝔰.BesselIndex σ R}
     (h_isotropic : (isotropicFramePair k)ᴴ * T.splitGram * n = 0)
     (h_z : zRowBlockDiagonal T * linkMatrix k * n = 0) :
@@ -690,7 +748,7 @@ open Matrix Fin
 
 /-- If `B y` is the `i`-th basis vector, then putting `r` for the `i`-th row of `B` multiplies the
 determinant by `r ⬝ᵥ y`. -/
-lemma New.det_updateRow_of_mulVec_eq_single {R n : Type*} [CommRing R] [Fintype n] [DecidableEq n]
+lemma New.Tower.det_updateRow_of_mulVec_eq_single {R n : Type*} [CommRing R] [Fintype n] [DecidableEq n]
     {B : Matrix n n R} {i : n} {y : n → R} (hy : B *ᵥ y = Pi.single i 1) (r : n → R) :
     (B.updateRow i r).det = r ⬝ᵥ y * B.det := by
   have h_col : B.adjugate *ᵥ Pi.single i 1 = B.det • y := by
@@ -701,7 +759,7 @@ lemma New.det_updateRow_of_mulVec_eq_single {R n : Type*} [CommRing R] [Fintype 
     _ = r ⬝ᵥ y * B.det := by
         rw [← dotProduct_mulVec, h_col, dotProduct_smul, smul_eq_mul, mul_comm]
 
-namespace New.Filling
+namespace New.Tower.Filling
 
 variable {E : Type} [Field E] [CMType E] {𝔰 : Shape}
 
@@ -719,8 +777,9 @@ matrix for the others. The absolute value of the norm to `ℚ` of the determinan
 `N ^ (2 r) * S.minorNorm j γ`. -/
 lemma HasCellRank.abs_norm_det_updateRow_paddedLeading {S : Filling E 𝔰} {j : Fin (𝔰.ϱ + 2)}
     {γ : S.G E} (h : S.HasCellRank j γ) :
-    |(Algebra.norm ℚ ((paddedLeading j (S.frameProducts γ)).updateRow 𝔰.top
-        (S.frameProducts γ 𝔰.top)).det : ℝ)| =
+    (genIndex S.uFin.val : ℝ) ^ (2 * ∑ a ∈ Finset.range j.val, (𝔰.ϱ - a)) *
+        |(Algebra.norm ℚ ((paddedLeading j (S.frameProducts γ)).updateRow 𝔰.top
+          (S.frameProducts γ 𝔰.top)).det : ℝ)| =
       S.N ^ (2 * numInfPlaces E) * S.minorNorm j γ := by
   by_cases hj : 𝔰.ϱ < j.val
   · have h_row : S.frameProducts γ 𝔰.top = paddedLeading j (S.frameProducts γ) 𝔰.top := by
@@ -728,8 +787,6 @@ lemma HasCellRank.abs_norm_det_updateRow_paddedLeading {S : Filling E 𝔰} {j :
       simp [paddedLeading, hj]
     rw [h_row, updateRow_eq_self, det_paddedLeading, minorNorm, show j.val - 𝔰.ϱ = 1 by omega,
       mul_one, mul_div_cancel₀ _ (by simp [S.N_prime.ne_zero])]
-  -- Below the top rank, the last column `y` of the inverse of the padded matrix gives a shared
-  -- vector `γ z + … = ζ z + …` with `ζ ζ̄ = 1`, and the last row of `Z` sends `y` to `-N ζ`.
   let y : Fin (𝔰.ϱ + 1) → E := col (paddedLeading j (S.frameProducts γ))⁻¹ 𝔰.top
   obtain ⟨x, hxy⟩ : ∃ x : Fin (𝔰.ϱ + 1) → E, frameImage 1 *ᵥ x = frameImage γ.val.val *ᵥ y :=
     h.exists_shared_frame_vector (not_lt.1 hj)
@@ -745,20 +802,13 @@ lemma HasCellRank.abs_norm_det_updateRow_paddedLeading {S : Filling E 𝔰} {j :
   rw [det_updateRow_of_mulVec_eq_single h_padded, det_paddedLeading, h_last, minorNorm,
     show j.val - 𝔰.ϱ = 0 by omega, abs_norm_eq_prod_norm_sq, abs_norm_eq_prod_norm_sq]
   simp [mul_pow, h_unit, Finset.prod_mul_distrib, ← pow_mul]
+  ring
 
-/-- Let the CM field `E` have `r` infinite places and contain a primitive `5040`-th root of unity.
-Let `Z = S.frameProducts γ` be the matrix of products of the frame `f = (e₁, …, e_ϱ, z)` with `γ f`,
-and let `γ` have the cell rank `j`: at every index `l ≥ j` (counted from `0`) the flags of `f` and
-`γ f` share a vector with leading coefficients `ζ` and `1` (one `ζ` with `ζ ζ̄ = 1`), the leading
-minor `D_j` of order `j` of `Z` is nonzero, and `j = ϱ + 1` exactly when `S.termDisc γ ≠ 0`. Then
-the absolute norm of `S.subframeMinor j γ`, the minor of `Z` on the first `j` rows and columns and
-the last one, is `N ^ (2 r) * S.minorNorm j γ`. Here `N = S.N` is the prime of the data `S`, and
-`S.minorNorm j γ` is the absolute norm of `D_j`, divided by `N ^ (2 r)` when `j = ϱ + 1`. -/
 lemma HasCellRank.abs_norm_subframeMinor {S : Filling E 𝔰} {j : Fin (𝔰.ϱ + 2)} {γ : S.G E}
     (hγ : S.HasCellRank j γ) :
-    |(Algebra.norm ℚ (S.subframeMinor j γ) : ℝ)| = S.N ^ (2 * numInfPlaces E) * S.minorNorm j
-      γ := by
-  -- Completing the rows of the subframe by rows of the identity matrix keeps the determinant.
+    (genIndex S.uFin.val : ℝ) ^ (2 * ∑ a ∈ Finset.range j.val, (𝔰.ϱ - a)) *
+        |(Algebra.norm ℚ (S.subframeMinor j γ) : ℝ)| =
+      S.N ^ (2 * numInfPlaces E) * S.minorNorm j γ := by
   have h_rows : of ((subframeIndices j).piecewise (S.frameProducts γ).row
       (1 : Matrix (Fin (𝔰.ϱ + 1)) (Fin (𝔰.ϱ + 1)) E).row) =
       (paddedLeading j (S.frameProducts γ)).updateRow 𝔰.top (S.frameProducts γ 𝔰.top) := by
@@ -768,34 +818,20 @@ lemma HasCellRank.abs_norm_subframeMinor {S : Filling E 𝔰} {j : Fin (𝔰.ϱ 
   rw [subframeMinor, ← det_piecewise_one_eq_submatrix_det, h_rows,
     hγ.abs_norm_det_updateRow_paddedLeading]
 
-/-- Let the CM field `E` have `r` infinite places. Let
-`N = S.N` be the prime of the data `S`, and let `γ` have the cell rank `j`. Put
-`k = S.translateByClassReps c c' γ = h_c⁻¹ γ h_c'`. Take the rows `a = 1, …, ϱ` of the matrix of
-products of the frame `f = (e₁, …, e_ϱ, z)` with `k f`; `S.isotropicRowsIndex j k` is the index, in
-the lattice that they span, of the lattice spanned by the first `j` of them. Then the gauge
-`𝗀♯ = S.minorGauge j c c' γ` is `N ^ r * S.minorNorm j γ` divided by the product of these indices at
-`k` and at `k⁻¹`. -/
 lemma HasCellRank.minorGauge_eq {S : Filling E 𝔰} {j : Fin (𝔰.ϱ + 2)} {γ : S.G E}
     (hγ : S.HasCellRank j γ) (c c' : S.Classes) :
     S.minorGauge j c c' γ = S.N ^ numInfPlaces E * S.minorNorm j γ /
       (S.isotropicRowsIndex j (S.translateByClassReps c c' γ) *
         S.isotropicRowsIndex j (S.translateByClassReps c c' γ)⁻¹) := by
   have hN : (S.N : ℝ) ^ numInfPlaces E ≠ 0 := pow_ne_zero _ (Nat.cast_ne_zero.2 S.N_prime.ne_zero)
-  -- The norm of the minor has the factor `N ^ (2 r)`, and one `N ^ r` cancels.
-  have h_norm : |(Algebra.norm ℚ (S.subframeMinor j γ) : ℝ)| =
-      S.N ^ numInfPlaces E * S.minorNorm j γ * S.N ^ numInfPlaces E := by
+  have h_norm :
+      (genIndex S.uFin.val : ℝ) ^ (2 * ∑ a ∈ Finset.range j.val, (𝔰.ϱ - a)) *
+          |(Algebra.norm ℚ (S.subframeMinor j γ) : ℝ)| =
+        S.N ^ numInfPlaces E * S.minorNorm j γ * S.N ^ numInfPlaces E := by
     rw [hγ.abs_norm_subframeMinor]
     ring
   rw [minorGauge, h_norm, mul_div_mul_right _ _ hN]
 
-/-- Let the CM field `E` have `r` infinite places. Let
-`N = S.N` be the prime of the data `S`, and let `γ` have the cell rank `j`. Let `m` be the
-larger of `N ^ r * S.minorNorm j γ` and `S.termDiscNorm γ`, the product of the absolute values of
-`𝗀(γ) = S.termDisc γ` at the infinite places. Put
-`k = S.translateByClassReps c c' γ = h_c⁻¹ γ h_c'`. Take the rows `a = 1, …, ϱ` of the matrix of
-products of the frame `f = (e₁, …, e_ϱ, z)` with `k f`; `S.isotropicRowsIndex j k` is the index, in
-the lattice that they span, of the lattice spanned by the first `j` of them. Then
-`S.maxGauge j c c' γ` is `m` divided by the product of these indices at `k` and at `k⁻¹`. -/
 lemma HasCellRank.maxGauge_eq {S : Filling E 𝔰} {j : Fin (𝔰.ϱ + 2)} {γ : S.G E}
     (hγ : S.HasCellRank j γ) (c c' : S.Classes) :
     S.maxGauge j c c' γ = (S.termDiscNorm γ ⊔ S.N ^ numInfPlaces E * S.minorNorm j γ) /
@@ -804,11 +840,11 @@ lemma HasCellRank.maxGauge_eq {S : Filling E 𝔰} {j : Fin (𝔰.ϱ + 2)} {γ :
   rw [maxGauge, hγ.minorGauge_eq, ← max_div_div_right (by positivity), max_comm]
   by_cases h_disc : S.termDisc γ = 0
   · simp [termDiscNorm, h_disc]
-  · -- At the top rank both indices are `1`.
-    obtain rfl : j = ⊤ := hγ.unique (hasCellRank_last h_disc)
-    simp [isotropicRowsIndex_top]
+  · obtain rfl : j = ⊤ := hγ.unique (hasCellRank_last h_disc)
+    rw [termDiscNorm, isotropicRowsIndex_top, isotropicRowsIndex_top, Nat.cast_one, mul_one,
+      div_one, div_one]
 
-end New.Filling
+end New.Tower.Filling
 
 end LastRow
 

@@ -46,42 +46,20 @@ Langlands' functoriality and the Weil representation, 1982.
 -/
 
 @[expose] public section
+open New.IsSplitLevel New.Kernel
 
-namespace New.Data
+namespace New.General.Data
+open New
 
 /-! ## Values of the lift characters, and the direct datum on the standard lattices -/
 
 section DirectDatum
 
-open NumberField Finset Parameters Seesaw Ideal Quotient Space Kernel QuadField Real Matrix
-  IsSplitLevel
+open NumberField Finset _root_.New.General.Parameters _root_.New.General.Seesaw Ideal Quotient _root_.New.Space
+  _root_.New.General.Space _root_.New.Kernel _root_.New.QuadField Real Matrix
+  _root_.New.IsSplitLevel _root_.New.General.IsSplitLevel
 
 variable {P : Parameters} (D : Data P) (ϑ : D.TameChar) [PadicPlace D.N]
-
-open scoped Classical in
-/-- Let `N` be the level prime, `b` the weight and `m` the number of lifts of `D`, let
-`g = diagPoint j S` and let `i ≤ 2 m`. At an infinite place `τ`, the component `(det g)_τ` (the
-finite part of `det (1, g)` sent to `ℂ_[N]` by `adeleExtension (ιₚ.comp (Φ τ))`) is `N⁻¹` if the
-conjugate induced prime `star (D.inducedPlace τ)` lies in `S` and `1` otherwise. As
-`D.liftWeight i τ ≤ 2 b`, the norm of `(det g)_τ` raised to `D.liftWeight i τ` is at most
-`N ^ (2 b)` in the first case and at most `1` in the second. -/
-lemma norm_adeleExtension_det_diagPoint_zpow_le {i : ℕ} (hi : i ≤ 2 * D.m) (j : ℕ)
-    (S : Finset (FinPlace D.E)) (τ : D.Φ) :
-    ‖adeleExtension (ιₚ.comp (Φ τ)) (G.det (s := 1) (1, D.diagPoint j S)).val.2‖ ^
-      (D.liftWeight i τ : ℤ) ≤
-      if star (D.inducedPlace τ) ∈ S then (D.N : ℝ) ^ (2 * D.b) else 1 := by
-  have h_det : adeleExtension (ιₚ.comp (Φ τ)) (G.det (s := 1) (1, D.diagPoint j S)).val.2 =
-      ((diagGL fun l : D.X j ↦ if l.isLeft then 1
-        else if star (D.inducedPlace τ) ∈ S then .mk0 ↑D.N NeZero.out else 1)⁻¹).val.det := by
-    -- `g` is unitary, so `det g` at `τ` is `det g⁻¹` at the conjugate embedding. The rewriting is
-    -- using the determinant formula for the unitary group.
-    rw [G.det_snd, ← star_star (det _), adeleExtension_star, ← det_conjTranspose,
-      ← U.inv_val_eq_conjTranspose, RingHom.map_det]
-    exact congrArg (fun g : GL (D.X j) ℂ_[D.N] ↦ g⁻¹.1.det) (D.map_adeleExtension_diagPoint j S τ)
-  rw [h_det]
-  split
-  · grw [← D.liftWeight_le_two_mul_b hi τ] <;> simp [norm_p_eq_inv, NeZero.one_le]
-  · simp
 
 -- Keeps definitional checks from unfolding the finite sums.
 seal Finset.univ in
@@ -99,10 +77,28 @@ lemma norm_detCharAt_diagN_le {i : ℕ} (hi : i ≤ 2 * D.m) (k j : ℕ) (S : Fi
     ‖ιₚ (detCharAt (D.chainChar ϑ i).baseChange k
       (diagN (P := D.nonInducedPlaces) (N := D.N) (D.InitIndex j) S))‖ ≤
       ∏ τ : D.Φ, if star (D.inducedPlace τ) ∈ S then (D.N : ℝ) ^ (2 * D.b) else 1 := by
+  -- For `k = 0` the norm is a product over the infinite places `τ` of
+  -- `‖(det g)_τ‖ ^ D.liftWeight i τ`, where `g = diagPoint j S`, `(det g)_τ` is `N⁻¹` or `1`, and
+  -- `D.liftWeight i τ ≤ 2 b`.
+  have h_place (τ : D.Φ) :
+      ‖adeleExtension (ιₚ.comp (Φ τ)) (G.det (s := 1) (1, D.diagPoint j S)).val.2‖ ^
+        (D.liftWeight i τ : ℤ) ≤
+        if star (D.inducedPlace τ) ∈ S then (D.N : ℝ) ^ (2 * D.b) else 1 := by
+    have h_det : adeleExtension (ιₚ.comp (Φ τ)) (G.det (s := 1) (1, D.diagPoint j S)).val.2 =
+        ((diagGL fun l : D.X j ↦ if l.isLeft then 1
+          else if star (D.inducedPlace τ) ∈ S then .mk0 ↑D.N NeZero.out else 1)⁻¹).val.det := by
+      -- `g` is unitary, so `det g` at `τ` is `det g⁻¹` at the conjugate embedding. The rewriting is
+      -- using the determinant formula for the unitary group.
+      rw [G.det_snd, ← star_star (det _), adeleExtension_star, ← det_conjTranspose,
+        ← U.inv_val_eq_conjTranspose, RingHom.map_det]
+      exact congrArg (fun g : GL (D.X j) ℂ_[D.N] ↦ g⁻¹.1.det) (D.map_adeleExtension_diagPoint j S τ)
+    rw [h_det]
+    split
+    · grw [← D.liftWeight_le_two_mul_b hi τ] <;> simp [norm_p_eq_inv, NeZero.one_le]
+    · simp
   -- It suffices to take `k = 0`, where the character is `χ` at the determinant of the finite point.
-  -- As `χ` has weight `D.liftWeight i`, its norm there is the product over the infinite places `τ`
-  -- of `‖(det g)_τ‖ ^ D.liftWeight i τ`, where `g = diagPoint j S`; each factor is bounded in
-  -- `norm_adeleExtension_det_diagPoint_zpow_le`.
+  -- As `χ` has weight `D.liftWeight i`, its norm there is the product of the factors bounded in
+  -- `h_place`.
   grw [norm_detCharAt_diagN_anti (n' := D.InitIndex j) bot_le,
       ← atPlaces_embedGL (diagN (N := D.N) ..)]
   suffices ‖ιₚ ((D.chainChar ϑ i).baseChange.1 (detOn D.nonInducedPlaces (D.diagPoint j S).1))‖ ≤
@@ -119,8 +115,7 @@ lemma norm_detCharAt_diagN_le {i : ℕ} (hi : i ≤ 2 * D.m) (k j : ℕ) (S : Fi
     ext w
     simp [det_fst]
   refine (D.hasWeight_liftChar.norm_padic_eq_prod ιₚ _ h_arch).le.trans ?_
-  exact prod_le_prod₀ (by simp) fun τ _ ↦ by
-    simpa using D.norm_adeleExtension_det_diagPoint_zpow_le hi j S τ
+  exact prod_le_prod₀ (by simp) fun τ _ ↦ by simpa using h_place τ
 
 /-- Let `K = ℚ(√(-d))` with `d = P.d`, let `E ⊇ K` be the CM field and `N` the level prime of the
 admissible data `D` for `P`, and let `ιₚ : ℂ →+* ℂ_[N]` be the chosen embedding. There is an
@@ -130,18 +125,18 @@ lemma exists_mem_inducedPlace_one_le_norm : ∃ δ : 𝓞 P.K, 1 ≤ ‖ιₚ (s
     ∀ σ : D.Φ, algebraMap (𝓞 P.K) (𝓞 D.E) δ ∈ (D.inducedPlace σ).asIdeal := by
   -- Let `q` be the reduction of the integers of `K` at the prime induced by `ιₚ`.
   -- It maps into the residue field of `E` at that prime.
-  let q : 𝓞 P.K →+* 𝓞 D.E ⧸ (D.inducedPlace 1).asIdeal := algebraMap _ _
+  let q : 𝓞 P.K →+* 𝓞 D.E ⧸ (D.inducedPlace (P.tautPlace D.towerExp)).asIdeal := algebraMap _ _
   have h_mem (σ : D.Φ) (x : 𝓞 P.K) :
       algebraMap (𝓞 P.K) (𝓞 D.E) x ∈ (D.inducedPlace σ).asIdeal ↔ ‖ιₚ x‖ < 1 := by
     change _ ∈ (placeOfEmb (ιₚ.comp (Φ σ))).asIdeal ↔ _
     exact (mem_placeOfEmb _ _).trans
       (congrArg (fun z : ℂ ↦ ‖ιₚ z‖ < 1) (phi_algebraMap P _ σ (x : P.K))).to_iff
   have h_ker (x : 𝓞 P.K) : q x = 0 ↔ ‖ιₚ x‖ < 1 :=
-    Ideal.Quotient.eq_zero_iff_mem.trans (h_mem 1 x)
+    Ideal.Quotient.eq_zero_iff_mem.trans (h_mem (P.tautPlace D.towerExp) x)
   -- The residue field has prime order `N`, so the generator `betaK P.d` reduces to some `c : ℕ`.
-  have h_card : Nat.card (𝓞 D.E ⧸ (D.inducedPlace 1).asIdeal) = D.N :=
+  have h_card : Nat.card (𝓞 D.E ⧸ (D.inducedPlace (P.tautPlace D.towerExp)).asIdeal) = D.N :=
     (Ideal.absNorm_eq_natCard _).symm.trans
-      (q_eq_of_modEq_one D.N_modEq_one (p_mem_inducedPlace ..))
+      (D.N_splits _ (D.p_mem_inducedPlace (P.tautPlace D.towerExp))).1
   obtain ⟨c, hc⟩ : ∃ c : ℕ, c • 1 = q (betaK P.d) := mem_multiples_of_prime_card h_card one_ne_zero
   let δ : 𝓞 P.K := betaK P.d - c
   refine ⟨δ, ?_, fun σ ↦ ?_⟩
@@ -149,11 +144,11 @@ lemma exists_mem_inducedPlace_one_le_norm : ∃ δ : 𝓞 P.K, 1 ≤ ‖ιₚ (s
     -- `N` does not divide `d`, neither this nor the image of `d` is zero.
     have h_ne : q (star δ * P.d) ≠ 0 := by
       suffices 1 - q (betaK P.d) - c ≠ 0 ∧ q P.d ≠ 0 by simpa [δ] using this
-      have hc' : (c : 𝓞 D.E ⧸ (D.inducedPlace 1).asIdeal) = q (betaK P.d) := by
+      have hc' : (c : 𝓞 D.E ⧸ (D.inducedPlace (P.tautPlace D.towerExp)).asIdeal) = q (betaK P.d) := by
         simpa using hc
       have h_qd : q P.d ≠ 0 := by
         rw [map_natCast, Ne,
-          (FinPlace.charP_quotient _ (D.p_mem_inducedPlace 1)).cast_eq_zero_iff]
+          (FinPlace.charP_quotient _ (D.p_mem_inducedPlace (P.tautPlace D.towerExp))).cast_eq_zero_iff]
         exact fun h ↦ not_dvd_q₁_mul_d_of_modEq_one D.N_modEq_one (dvd_mul_of_dvd_right h _)
       refine ⟨fun h ↦ h_qd ?_, h_qd⟩
       have hsq : (-q (sqrtNegDInt P.d)) ^ 2 = (1 - q (betaK P.d) - c) ^ 2 := by
@@ -263,7 +258,7 @@ end DirectDatum
 
 section ChainAtLevel
 
-open Finset Real IsSplitLevel SemilocalField
+open Finset Real _root_.New.IsSplitLevel _root_.New.General.IsSplitLevel SemilocalField
 
 variable {P : Parameters} (D : Data P) (ϑ : D.TameChar) [PadicPlace D.N]
 
@@ -394,6 +389,8 @@ lemma norm_gluedFactor_le {i : ℕ} (hi : i ≤ D.ϱ) :
     _ ≤ (D.N : ℝ) ^ (2 * D.f * D.b) := by
       rw [mul_right_comm, rpow_mul_natCast (Nat.cast_nonneg _), prod_const, card_univ]
 
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.univ in
 open scoped Classical in
 /-- Let `D.liftKernel ϑ j` be the theta kernel from `X_j` to `X_{j+1}` for the tame character `ϑ`,
 and let `v j` be in the finite part of the Weil representation of `Hom (X_j, X_{j+1})`. Let `π` be
@@ -426,12 +423,7 @@ lemma liftInPairs_gluedDoubleLiftDatum (v : ∀ j : ℕ, (D.homX j).finitePart) 
         D.liftCharAtN ϑ (2 * i + 1) (D.n (2 * i + 1))
           (diagN (N := D.N) (D.InitIndex (2 * i)) D.piNPlaces) •
           ρ (D.diagPointN (2 * i + 1))⁻¹ (D.liftAtN ϑ (2 * i) (v (2 * i)) (liftFn f) φ) := by
-    have h := D.lift_schrodingerOpAt_comp ϑ (2 * i) (v (2 * i)) f
-      (diagN (N := D.N) _ D.piNPlaces) 1 φ
-    simp only [inv_one, Units.val_one, Matrix.one_mul, map_one, div_one, one_apply_eq_self] at h
-    -- Rewriting with `h` matches its two sides argument by argument; `exact h` would compare the
-    -- two scalar multiples of forms through their values.
-    rw [h, liftAtN_apply, ρ.inv_self_apply]
+    simpa [ρ, liftAtN_apply] using D.lift_schrodingerOpAt_comp ϑ _ _ f (diagN (N := D.N) _ D.piNPlaces) 1 φ
   let k₂ : GL (D.X (2 * i + 1 + 1)) (LocProd D.nonInducedPlaces) :=
     diagN (N := D.N) (D.InitIndex (2 * i + 1 + 1)) (D.nonInducedPlaces \ D.piNPlaces)
   have h_second
@@ -444,14 +436,13 @@ lemma liftInPairs_gluedDoubleLiftDatum (v : ∀ j : ℕ, (D.homX j).finitePart) 
             (D.liftAtN ϑ (2 * i + 1) (v (2 * i + 1))
               (liftFn f) (ρ (D.diagPointN (2 * i + 1)) ψ)) := by
     -- The matrix `diagN` for all of `Σ_N` is the one moved here times the one of `δ_{2i+2}`.
-    have h := D.lift_schrodingerOpAt_comp ϑ (2 * i + 1) (v (2 * i + 1)) f 1 k₂⁻¹ ψ
-    simp only [ρ, conjEmbedGL, MulEquiv.toMonoidHom_eq_coe, MonoidHom.coe_comp,
+    simpa only [ρ, conjEmbedGL, MulEquiv.toMonoidHom_eq_coe, MonoidHom.coe_comp,
       MonoidHom.coe_ofClass, Function.comp_apply, map_inv,
       diagN_eq_sdiff_mul (N := D.N) (P := D.nonInducedPlaces) D.piNPlaces, map_mul,
       mul_inv_rev, MulAut.conj_apply, mul_inv_cancel_left, liftAtN_apply,
       Representation.inv_self_apply, mul_apply_eq_comp, inv_inv, Units.val_one, Matrix.mul_one,
-      map_one, div_inv_eq_mul, one_mul, inv_one, one_apply_eq_self, k₂] at h ⊢
-    rw [h]
+      map_one, div_inv_eq_mul, one_mul, inv_one, one_apply_eq_self, k₂]
+      using D.lift_schrodingerOpAt_comp ϑ (2 * i + 1) (v (2 * i + 1)) f 1 k₂⁻¹ ψ
   -- The glued datum is a sum over `y` of tensors of the two kinds of data treated above.
   refine LinearMap.ext fun φ ↦ ?_
   rw [gluedDoubleLiftDatum,
@@ -464,6 +455,8 @@ lemma liftInPairs_gluedDoubleLiftDatum (v : ∀ j : ℕ, (D.homX j).finitePart) 
   simp only [ρ.self_inv_apply, smul_smul, Units.smul_def, map_smul, gluedFactor,
     Units.val_mul, MonoidHom.coe_comp, Function.comp_apply, map_inv, k₂]
 
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.univ in
 /-- **All lifts become direct.** Let `m = 2 (ϱ + 1)` be the number of lifts, `f` the number of
 infinite places of `E` and `b` the weight of the data `D`. There is a scalar `c` with
 `‖ιₚ c‖ ≤ N ^ (m f b)` such that the following holds for all finite data `v j` of
@@ -497,17 +490,16 @@ lemma doubleLiftChain_gluedDoubleLiftDatum_eq_smul_chain : ∃ c : ℂ,
     grw [h_gluedFactor_le _ (by assumption), IsUltrametricDist.norm_natCast_le_one,
       h_upCommutationFactor_le]
     simp [h_exp, ← rpow_mul_natCast]
-  · simp only [doubleLiftChain, D.liftInPairs_gluedDoubleLiftDatum ϑ v]
-    rw [compUpTo_gluedLift_eq_smul D.formRepAtN (fun j ↦ D.liftLaw_liftAtN ϑ j (v j))
-      (D.mem_ramified_of_mem_ramifiedSourceForms h_ram) (D.ϱ + 1)]
+  · rw [doubleLiftChain, funext (D.liftInPairs_gluedDoubleLiftDatum ϑ v)]
     -- The direct lifts are the lifts `D.liftAtN ϑ j (v j) directDatum` by definition.
-    rfl
+    exact compUpTo_gluedLift_eq_smul D.formRepAtN (fun j ↦ D.liftLaw_liftAtN ϑ j (v j))
+      (D.mem_ramified_of_mem_ramifiedSourceForms h_ram) (D.ϱ + 1)
 
 end ChainAtLevel
 
 section ValuationAtLevel
 
-open Real Matrix GeneralLinearGroup IsSplitLevel Function
+open Real Matrix GeneralLinearGroup _root_.New.IsSplitLevel _root_.New.General.IsSplitLevel Function
 
 variable {P : Parameters} (D : Data P) [PadicPlace D.N]
 
@@ -568,6 +560,8 @@ lemma schrodingerOpAtN_directDatum_mem_raises (ϑ : D.TameChar) (x : D.Translati
     Kernel.omega_mem_raises_iff]
   exact D.schrodingerOpAt_directDatum_mem_raises ϑ x hj
 
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.univ in
 /-- **The prime `N`, valuation.** Let `m` be the number of lifts, `f` the number of infinite places
 of `E`, `b` the weight and `M` the principal level of the data `D`. Let `ϑ` be a twist, a character
 of `U(1)` of weight `0` whose tame part is non-trivial exactly on the finite set `ϑ.Q` of places,
@@ -595,9 +589,8 @@ lemma gaugeLe_compositeLift_at_N {ϑ : D.Twist} {Ψ : D.Translations →₀ ℂ}
       chainOfTensor ϑ φ (D.gluedVacuum x) =
         c • chain (D.liftKernel ϑ) (direct x) (2 * (D.ϱ + 1)) ψ := by
     rw [← h_chain (D.translateDatum x) φ hφ_ramified,
-      funext (D.vacuumProjFinPart_translateDatum ϑ (hΨ.mem_admissibleTranslations hx)),
-      gluedVacuum, TensorChain.lift_pure]
-    dsimp only [doubleLiftChain]
+      funext (D.vacuumProjFinPart_translateDatum ϑ (hΨ.mem_admissibleTranslations hx))]
+    exact TensorChain.lift_pure ..
   have h_sum : chainOfTensor ϑ φ (gluedTensor Ψ) =
       c • chainCombination ϑ Ψ direct (2 * (D.ϱ + 1)) ψ := by
     simp +contextual only [gluedTensor, Finsupp.sum, map_sum, map_smul, LinearMap.sum_apply,
@@ -613,12 +606,11 @@ lemma gaugeLe_compositeLift_at_N {ϑ : D.Twist} {Ψ : D.Translations →₀ ℂ}
       (fun j ↦ D.schrodingerOpAtN ϑ j directDatum)
       (fun j _ _ a b hb ↦ D.omega_schrodingerOpAtN_directDatum ϑ j _ a ⟨b, hb⟩) D.diagPointN
       (fun x _ _ hj ↦ D.schrodingerOpAtN_directDatum_mem_raises ϑ x hj) h_integral
-  -- A bound at `D.diagPointN D.m`, which is `D.diagPoint D.m D.piNPlaces` as the `calc` writes it,
-  -- gives the same bound for the restriction at `1`: the change of lattice cancels the normalising
-  -- division in the restriction map.
+  -- A bound at `D.diagPointN D.m` gives the same bound for the restriction at `1`: the change of
+  -- lattice cancels the normalising division in the restriction map.
   rw [h_compositeLift_eq]
   refine GaugeLe.restrictToY_of_diag D (D.map_adeleExtension_diagPoint _ _) fun g ↦ ?_
-  calc _ = ‖ιₚ c‖ * weylGauge _ (D.lastEntry D.m) (g * D.diagPoint D.m D.piNPlaces)
+  calc _ = ‖ιₚ c‖ * weylGauge _ (D.lastEntry D.m) (g * D.diagPointN D.m)
           ((chainCombination ϑ Ψ direct D.m ψ).val g) := weylGauge_smul ..
     _ ≤ D.N ^ (D.m * D.f * D.b) * D.N ^ ∑ _ ∈ Finset.range D.m, D.f * D.b := by
       grw [h_direct g, hc]
@@ -627,4 +619,4 @@ lemma gaugeLe_compositeLift_at_N {ϑ : D.Twist} {Ψ : D.Translations →₀ ℂ}
 
 end ValuationAtLevel
 
-end New.Data
+end New.General.Data

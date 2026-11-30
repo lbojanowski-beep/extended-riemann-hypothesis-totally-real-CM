@@ -1,12 +1,12 @@
 module
 
+import TauCeti.Analysis.Matrix.OstrowskiTaussky
 import Mathlib.Algebra.Order.Star.Int
 import Mathlib.Algebra.Order.Star.Real
 import Mathlib.RingTheory.PicardGroup
 import TauCeti.LinearAlgebra.Matrix.Range
 public import New.Spanning.RemainingTerms.Cut
 import Lib.Base
-import Lib.General.LinearAlgebra.HermitianMatrices
 
 /-!
 # The gain: a discriminant bound for the common lattice of two terms over one block
@@ -47,7 +47,8 @@ Notions from other files:
 
 @[expose] public section
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 
 open NumberField Matrix Module Pointwise ComplexOrder
 
@@ -79,7 +80,9 @@ vectors that both links send to one vector of `X₀`, is at most `c⁺ + (j - ϱ
 the natural number `j - ϱ` is `1` at the top rank and `0` below. -/
 lemma le_finrank_commonLink_add (h_cell : S.HasCellRank j γ) (γ' : S.G E) :
     𝔰.k ≤ finrank E (commonLink γ γ') + S.linkCorank γ γ' + (j - 𝔰.ϱ) := by
-  have h_inf := h_cell.finrank_link_inf_le γ'
+  have h_linked : finrank E (linkedX₀ γ) + (j - 𝔰.ϱ) = 𝔰.k := h_cell.finrank_linkedX₀_add_sub
+  have h_inf : finrank E (linkedX₀ γ) + finrank E ↥(link γ ⊓ link γ') ≤
+      finrank E (commonLink γ γ') + (𝔰.k + 1) := finrank_linkedX₀_add_finrank_inf_le γ γ'
   rw [linkCorank]
   omega
 
@@ -124,34 +127,37 @@ lemma abs_norm_det_gram_sub_le {i : ℕ} {b b' : Matrix 𝔰.MiddleIndex (Fin i)
     |(Algebra.norm ℚ ((b - b')ᴴ * S.positiveGram * (b - b')).det : ℝ)| ≤
       (2 ^ 2) ^ (2 * i * numInfPlaces E) *
         |(Algebra.norm ℚ (bᴴ * S.positiveGram * b).det : ℝ)| := by
-  -- The Gram matrix of the sum is positive, so that of the difference is bounded
-  -- by four times the common Gram matrix.
-  let C : Matrix (Fin i) (Fin i) E := (4 : E) • (bᴴ * S.positiveGram * b)
-  have h_sum : C - (b - b')ᴴ * S.positiveGram * (b - b') =
+  -- The Gram matrices of `b - b'` and `b + b'` are positive and add up to `4` times that of `b`,
+  -- which is `Θ + Θᴴ`. Ostrowski–Taussky bounds the first determinant by `2 ^ i ‖det Θ‖`.
+  let Θ : Matrix (Fin i) (Fin i) E := (2 : E) • (bᴴ * S.positiveGram * b)
+  have h_herm : S.positiveGramᴴ = S.positiveGram := by
+    ext (a | a) (a' | a') <;> simp [positiveGram, diagonal_apply, eq_comm, apply_ite star]
+  have h_sum : Θ + Θᴴ - (b - b')ᴴ * S.positiveGram * (b - b') =
       (b + b')ᴴ * S.positiveGram * (b + b') := by
-    have h_four : (4 : E) = 2 + 2 := by norm_num
-    simp only [C, h_four, add_smul, two_smul, conjTranspose_sub, conjTranspose_add,
-      Matrix.sub_mul, Matrix.mul_sub, Matrix.add_mul, Matrix.mul_add, h_gram]
+    simp only [Θ, conjTranspose_mul, conjTranspose_conjTranspose, h_herm,
+      conjTranspose_sub, conjTranspose_add, Matrix.sub_mul, Matrix.mul_sub, Matrix.add_mul,
+      Matrix.mul_add, ← Matrix.mul_assoc, h_gram, two_smul]
     abel
   have h_pos (w : InfinitePlace E) (a : Matrix 𝔰.MiddleIndex (Fin i) E) :
       ((aᴴ * S.positiveGram * a).map (Φ w)).PosSemidef := by
     simpa [map_conjTranspose] using
       (positiveGram_posDef w).posSemidef.conjTranspose_mul_mul_same (a.map (Φ w))
   have h_place (w : InfinitePlace E) :
-      ‖Φ w ((b - b')ᴴ * S.positiveGram * (b - b')).det‖ ≤ ‖Φ w C.det‖ := by
-    have h_rest : ((C - (b - b')ᴴ * S.positiveGram * (b - b')).map (Φ w)).PosSemidef := by
+      ‖Φ w ((b - b')ᴴ * S.positiveGram * (b - b')).det‖ ≤ 2 ^ i * ‖Φ w Θ.det‖ := by
+    have h_rest : ((Θ + Θᴴ - (b - b')ᴴ * S.positiveGram * (b - b')).map (Φ w)).PosSemidef := by
       rw [h_sum]
       exact h_pos w (b + b')
-    rw [Matrix.map_sub _ (map_sub _)] at h_rest
-    simpa [RingHom.map_det] using norm_det_le_norm_det_of_posSemidef (h_pos w (b - b')) h_rest
-  have h_four (w : InfinitePlace E) : ‖Φ w (4 : E)‖ = 4 := by simp [map_ofNat]
+    rw [Matrix.map_sub _ (map_sub _), Matrix.map_add _ (map_add _), map_conjTranspose] at h_rest
+    simpa [RingHom.map_det] using (h_pos w (b - b')).norm_det_le_two_pow_mul h_rest
+  have h_two (w : InfinitePlace E) : ‖Φ w (2 : E)‖ = 2 := by simp [map_ofNat]
   calc
-    _ ≤ |(Algebra.norm ℚ C.det : ℝ)| := by
+    _ ≤ 2 ^ (2 * i * numInfPlaces E) * |(Algebra.norm ℚ Θ.det : ℝ)| := by
       rw [abs_norm_eq_prod_norm_sq, abs_norm_eq_prod_norm_sq]
       grw [h_place]
-    _ = _ := by
-      simpa only [C, show (2 : ℝ) ^ 2 = 4 by norm_num] using
-        abs_norm_det_smul h_four (bᴴ * S.positiveGram * b)
+      simp [mul_pow, Finset.prod_mul_distrib, ← pow_mul, mul_comm]
+    _ = (2 ^ 2) ^ (2 * i * numInfPlaces E) *
+        |(Algebra.norm ℚ (bᴴ * S.positiveGram * b).det : ℝ)| := by
+      rw [abs_norm_det_smul h_two, ← mul_assoc, ← mul_pow, sq]
 
 /-- The matrix whose columns are the vectors `y₀ + λ z⁺` of `X₀ ⊥ E z⁺` attached to the columns
 `(y₀ + λ' z, y₀' + λ z)` of `y`. -/
@@ -554,37 +560,6 @@ lemma translateByClassReps_mul_classCoord (δ : S.G E) :
     Units.mul_inv, Matrix.mul_one]
   rfl
 
-/-- Let `y` be orthogonal to the frame of `γ` for the split Gram matrix. Then `m y`, with
-`m = S.translateByClassReps c c (γ' * γ⁻¹)`, is orthogonal to the frame of `γ'`, since `m` is an
-isometry that takes the frame of `γ` to that of `γ'`. -/
-private lemma frameImage_mulVec_translateByClassReps_eq_zero {y : 𝔰.BesselIndex → 𝔸f E}
-    (hy : ((frameImage (S.translateByClassReps c c' γ :
-      Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E)))ᴴ *
-      (S.latticeMiddle (𝔸f E)).splitGram) *ᵥ y = 0) :
-    ((frameImage (S.translateByClassReps c c' γ' :
-      Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E)))ᴴ *
-      (S.latticeMiddle (𝔸f E)).splitGram) *ᵥ
-        (S.translateByClassReps c c (γ' * γ⁻¹) : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E)) *ᵥ
-          y = 0 := by
-  set g : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E) :=
-    (S.translateByClassReps c c' γ : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E))
-  set g' : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E) :=
-    (S.translateByClassReps c c' γ' : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E))
-  set m : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E) :=
-    (S.translateByClassReps c c (γ' * γ⁻¹) : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E))
-  set J : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E) := (S.latticeMiddle (𝔸f E)).splitGram
-  have h_frame : frameImage g' = m * frameImage g := by
-    have h_mul : S.translateByClassReps c c (γ' * γ⁻¹) * S.translateByClassReps c c' γ =
-        S.translateByClassReps c c' γ' := by
-      simp [translateByClassReps, mul_assoc]
-    unfold g g' m
-    rw [← frameImage_mul, h_mul]
-  have hm_isometry : mᴴ * J * m = J :=
-    mem_unitaryGroupOf_iff.1 (S.translateByClassReps c c (γ' * γ⁻¹)).property
-  rw [h_frame, mulVec_mulVec, conjTranspose_mul, Matrix.mul_assoc, Matrix.mul_assoc,
-    ← Matrix.mul_assoc mᴴ, hm_isometry]
-  exact hy
-
 variable [HasPrimitiveRoot5040 E]
 
 /-- The adelic form of `mulVec_sub_mem_colSpan_isotropicFramePair`, in the coordinates of the
@@ -612,14 +587,50 @@ lemma sub_one_mulVec_mem_colSpan_isotropicFramePair {a : Fin 𝔰.ϱ → 𝔸f E
     (frameImage (γ : Matrix 𝔰.BesselIndex 𝔰.BesselIndex E))ᴴ * S.ratGram * P
   obtain ⟨W, Z, h_split : (m - 1) * P = isotropicFramePair γ' * W + Z * Q⟩ :=
     exists_sub_one_mul_eq_isotropicFramePair_mul_add hp.le hP
-  set ξ : Fin 𝔰.ϱ ⊕ Fin (finrank E (commonLink γ γ')) → 𝔸f E := a ⊕ᵥ e.val *ᵥ r with hξ
+  set ξ : Fin 𝔰.ϱ ⊕ Fin (finrank E (commonLink γ γ')) → 𝔸f E :=
+    ((fun b : Fin 𝔰.ϱ ↦ S.uFin.val ^ (𝔰.ϱ - b.val) * a b) ⊕ᵥ e.val *ᵥ r) with hξ
   have hy_eq : y = (S.classCoord c * finAdeleMatrix P) *ᵥ ξ := by
     rw [hy, hv_eq, hP, hξ, classCoord_eq_fromBlocks, ← mulVec_mulVec]
     simp [fromBlocks_map, fromRows_map, fromBlocks_mulVec, fromRows_mulVec, fromCols_mulVec]
+    rw [show ((Matrix.diagonal fun a : Fin 𝔰.ϱ ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - a.val)) *ᵥ
+          fun b ↦ S.uFin.val ^ (𝔰.ϱ - b.val) * a b) = a by
+      funext b
+      simp [mulVec, dotProduct, Matrix.diagonal_apply]
+      rw [← mul_assoc, ← mul_pow, Units.inv_mul, one_pow, one_mul]]
   have hξ_orth : finAdeleMatrix Q *ᵥ ξ = 0 := by
+    let D_F : Matrix (Fin (𝔰.ϱ + 1)) (Fin (𝔰.ϱ + 1)) (𝔸f E) :=
+      diagonal fun b : Fin (𝔰.ϱ + 1) ↦ S.uFin.val ^ (𝔰.ϱ - b.val)
+    let D_F_inv : Matrix (Fin (𝔰.ϱ + 1)) (Fin (𝔰.ϱ + 1)) (𝔸f E) :=
+      diagonal fun b : Fin (𝔰.ϱ + 1) ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - b.val)
+    have hD_F_herm : D_F_invᴴ = D_F_inv := by
+      refine Matrix.ext fun x y ↦ ?_
+      have h_star_inv : star S.uFin⁻¹.val = S.uFin⁻¹.val := by
+        refine S.uFin.isUnit.mul_left_cancel ?_
+        calc S.uFin.val * star S.uFin⁻¹.val = star S.uFin.val * star S.uFin⁻¹.val := by
+              rw [S.star_uFin]
+          _ = star (S.uFin.val * S.uFin⁻¹.val) := (star_mul' _ _).symm
+          _ = 1 := by rw [S.uFin.mul_inv, star_one]
+          _ = S.uFin.val * S.uFin⁻¹.val := S.uFin.mul_inv.symm
+      by_cases hxy : x = y
+      · subst hxy
+        simp [D_F_inv, star_pow, h_star_inv]
+      · simp [D_F_inv, hxy, Ne.symm hxy]
+    have h_fi : S.classCoord c * finAdeleMatrix (frameImage γ.val.val) =
+        frameImage (S.translateByClassReps c c' γ).val.val * D_F_inv := by
+      rw [frameImage_translateByClassReps, Matrix.mul_assoc, Matrix.diagonal_mul_diagonal]
+      simp [← mul_pow, Matrix.mul_one]
     unfold Q
-    rw [← classCoord_gram c, ← frameImage_translateByClassReps (c' := c'), ← mulVec_mulVec, ← hy_eq,
-      h_orth]
+    rw [← classCoord_gram c, h_fi, conjTranspose_mul, hD_F_herm]
+    calc (D_F_inv * (frameImage (S.translateByClassReps c c' γ).val.val)ᴴ *
+            (S.latticeMiddle (𝔸f E)).splitGram * (S.classCoord c * finAdeleMatrix P)) *ᵥ ξ
+        = (D_F_inv * ((frameImage (S.translateByClassReps c c' γ).val.val)ᴴ *
+            (S.latticeMiddle (𝔸f E)).splitGram) * (S.classCoord c * finAdeleMatrix P)) *ᵥ ξ := by
+          simp only [Matrix.mul_assoc]
+      _ = D_F_inv *ᵥ (((frameImage (S.translateByClassReps c c' γ).val.val)ᴴ *
+            (S.latticeMiddle (𝔸f E)).splitGram) *ᵥ ((S.classCoord c * finAdeleMatrix P) *ᵥ ξ)) := by
+          simp only [← mulVec_mulVec]
+      _ = D_F_inv *ᵥ 0 := by rw [← hy_eq, h_orth]
+      _ = 0 := mulVec_zero D_F_inv
   have h_moved :
       ((S.translateByClassReps c c (γ' * γ⁻¹) : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E)) - 1) *
           (S.classCoord c * finAdeleMatrix P) =
@@ -638,7 +649,7 @@ lemma sub_one_mulVec_mem_colSpan_isotropicFramePair {a : Fin 𝔰.ϱ → 𝔸f E
     rw [hy_eq, mulVec_mulVec, h_moved, h_split, h_map, ← mulVec_mulVec ξ (S.classCoord c),
       add_mulVec, ← mulVec_mulVec ξ (finAdeleMatrix Z), hξ_orth, mulVec_zero, add_zero,
       ← mulVec_mulVec ξ, mulVec_mulVec (finAdeleMatrix W *ᵥ ξ)]
-  rw [h_image, classCoord_mul_isotropicFramePair]
+  rw [h_image, classCoord_mul_isotropicFramePair, ← mulVec_mulVec]
   exact LinearMap.mem_range_self (isotropicFramePair (S.translateByClassReps c c' γ')).mulVecLin _
 
 /-- Let `γ` and `γ'` lie in `S.termsOver c s c'`: rational elements with `h_c⁻¹ γ h_c'` in `K` that
@@ -694,8 +705,17 @@ lemma map_commonPart_le (h_over : γ ∈ S.termsOver c s c') (h_over' : γ' ∈ 
     (S.principalLevel_eq_unitaryLevel.le h_one).2
   have h_span : (m - 1) *ᵥ y ∈ colSpan (isotropicFramePair (S.translateByClassReps c c' γ')) :=
     sub_one_mulVec_mem_colSpan_isotropicFramePair hv hy hy_orth
-  have hmy_orth : ((frameImage g')ᴴ * J) *ᵥ m *ᵥ y = 0 :=
-    frameImage_mulVec_translateByClassReps_eq_zero hy_orth
+  have h_frame : frameImage g' = m * frameImage g := by
+    have h_mul : S.translateByClassReps c c (γ' * γ⁻¹) * S.translateByClassReps c c' γ =
+        S.translateByClassReps c c' γ' := by
+      simp [translateByClassReps, mul_assoc]
+    unfold g g' m
+    rw [← frameImage_mul, h_mul]
+  have hm_isometry : mᴴ * J * m = J :=
+    mem_unitaryGroupOf_iff.1 (S.translateByClassReps c c (γ' * γ⁻¹)).property
+  have hmy_orth : ((frameImage g')ᴴ * J) *ᵥ m *ᵥ y = 0 := by
+    rw [h_frame, mulVec_mulVec, conjTranspose_mul, Matrix.mul_assoc, Matrix.mul_assoc,
+      ← Matrix.mul_assoc mᴴ, hm_isometry, hy_orth]
   set w : 𝔰.BesselIndex → 𝔸f E := -((S.ideleM⁻¹ • (m - 1)) *ᵥ y) with hw
   have hw_int : w ∈ intVectors (Ô E) 𝔰.BesselIndex := neg_mem (h_cong.mulVec hy_int)
   have hw_span : w ∈ colSpan (isotropicFramePair (S.translateByClassReps c c' γ')) := by
@@ -884,18 +904,46 @@ lemma IsNear.levelGauge_le [S.IsAdmissible] (h_near : S.IsNear γ) (h_over : γ 
   -- The squares of the minors of the matrix of products are at most `b ^ (270 n²)` at every place;
   -- the powers of `M` and `N` are of lower order.
   have hb : 1 ≤ S.b := S.one_le_b
-  have h_prod (l : Fin (𝔰.ϱ + 2)) :
-      ∏ v, ‖Φ v (leadingMinor (S.frameProducts γ) l)‖ ^ 2 ≤
-        S.b ^ (270 * 𝔰.n ^ 2 * numInfPlaces E) := by
-    rw [pow_mul]
-    refine (Finset.prod_le_prod₀ (fun _ _ ↦ by positivity)
-      fun v _ ↦ h_near.norm_map_leadingMinor_sq_le l v).trans_eq ?_
-    rw [Finset.prod_const, Finset.card_univ]
   have h_disc : S.termDiscNorm γ ≤ S.b ^ (270 * 𝔰.n ^ 2 * numInfPlaces E) := h_near.termDiscNorm_le
   have hN : (1 : ℝ) ≤ S.N := Nat.one_le_cast.2 S.N_prime.one_le
   have h_minor : S.minorNorm j γ ≤ S.b ^ (270 * 𝔰.n ^ 2 * numInfPlaces E) := by
-    rw [minorNorm, abs_norm_eq_prod_norm_sq]
-    exact (div_le_self (by positivity) (one_le_pow₀ hN)).trans (h_prod j)
+    have h_place (v : InfinitePlace E) :
+        S.mu ^ (4 * ∑ a ∈ Finset.range j.val, (𝔰.ϱ - a)) *
+            ‖Φ v (leadingMinor (S.frameProducts γ) j)‖ ^ 2 ≤
+          S.b ^ (270 * 𝔰.n ^ 2) := by
+      have h_mu_le : S.mu ^ (2 * ∑ a ∈ Finset.range j.val, (𝔰.ϱ - a)) ≤
+          (S.cW : ℝ) ^ (2 * ∑ a ∈ Finset.range j.val, (𝔰.ϱ - a)) :=
+        pow_le_pow_left₀ S.mu_pos.le S.mu_le_cW _
+      have h_base : S.mu ^ (2 * ∑ a ∈ Finset.range j.val, (𝔰.ϱ - a)) *
+            ‖Φ v (leadingMinor (S.frameProducts γ) j)‖ ≤
+          (S.cW : ℝ) ^ (2 * ∑ a ∈ Finset.range j.val, (𝔰.ϱ - a)) *
+            ‖Φ v (leadingMinor (S.frameProducts γ) j)‖ :=
+        mul_le_mul_of_nonneg_right h_mu_le (norm_nonneg _)
+      calc S.mu ^ (4 * ∑ a ∈ Finset.range j.val, (𝔰.ϱ - a)) *
+              ‖Φ v (leadingMinor (S.frameProducts γ) j)‖ ^ 2
+          = (S.mu ^ (2 * ∑ a ∈ Finset.range j.val, (𝔰.ϱ - a)) *
+              ‖Φ v (leadingMinor (S.frameProducts γ) j)‖) ^ 2 := by ring
+        _ ≤ ((S.cW : ℝ) ^ (2 * ∑ a ∈ Finset.range j.val, (𝔰.ϱ - a)) *
+              ‖Φ v (leadingMinor (S.frameProducts γ) j)‖) ^ 2 :=
+            pow_le_pow_left₀ (mul_nonneg (pow_nonneg S.mu_pos.le _) (norm_nonneg _)) h_base 2
+        _ ≤ S.b ^ (270 * 𝔰.n ^ 2) := h_near.cW_pow_mul_norm_map_leadingMinor_sq_le j v
+    have h_uFin :
+        (genIndex S.uFin.val : ℝ) ^ (2 * ∑ a ∈ Finset.range j.val, (𝔰.ϱ - a)) =
+          ∏ _v : InfinitePlace E, S.mu ^ (4 * ∑ a ∈ Finset.range j.val, (𝔰.ϱ - a)) := by
+      rw [← S.mu_pow_two_mul, Finset.prod_const, Finset.card_univ,
+        show Fintype.card (InfinitePlace E) = numInfPlaces E from rfl, ← pow_mul, ← pow_mul]
+      congr 1
+      ring
+    have h_num : (genIndex S.uFin.val : ℝ) ^ (2 * ∑ a ∈ Finset.range j.val, (𝔰.ϱ - a)) *
+          |(Algebra.norm ℚ (leadingMinor (S.frameProducts γ) j) : ℝ)| ≤
+        S.b ^ (270 * 𝔰.n ^ 2 * numInfPlaces E) := by
+      rw [h_uFin, abs_norm_eq_prod_norm_sq, ← Finset.prod_mul_distrib]
+      grw [Finset.prod_le_prod₀ (fun _ _ ↦ mul_nonneg (pow_nonneg S.mu_pos.le _) (sq_nonneg _))
+        fun v _ ↦ h_place v]
+      rw [Finset.prod_const, Finset.card_univ, ← pow_mul]
+    rw [minorNorm]
+    exact (div_le_self (mul_nonneg (pow_nonneg (genIndex_pos _).le _) (abs_nonneg _))
+      (one_le_pow₀ hN)).trans h_num
   have h_index : (1 : ℝ) ≤ S.isotropicRowsIndex j (S.translateByClassReps c c' γ) :=
     Nat.one_le_cast.2 (isotropicRowsIndex_pos h_over h_cell)
   have h_index_inv : (1 : ℝ) ≤ S.isotropicRowsIndex j (S.translateByClassReps c c' γ)⁻¹ :=
@@ -933,4 +981,4 @@ lemma IsNear.levelGauge_le [S.IsAdmissible] (h_near : S.IsNear γ) (h_over : γ 
       rw [← pow_mul, ← pow_mul, ← pow_add, ← pow_add]
       exact pow_le_pow_right₀ hb h_exponent
 
-end New.Filling
+end New.Tower.Filling

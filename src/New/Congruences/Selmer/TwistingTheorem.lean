@@ -52,8 +52,9 @@ Horizontal p-adic L-functions, 2023; Hida, Non-vanishing modulo p of Hecke L-val
 -/
 
 @[expose] public section
+open New New.Selmer New.Selmer.IsSmallTwist New.Selmer.SelmerDatum New.Selmer.SelmerDatum.TwistedLengthLe
 
-namespace New.Selmer
+namespace New.General.Selmer
 
 open Filter Real
 
@@ -61,17 +62,18 @@ open scoped NNReal ENNReal
 
 section Lemmas
 
-open Matrix Module Finsupp Finset CoeffRing Subalgebra RingHom
+open Matrix Module Finsupp Finset _root_.New.CoeffRing Subalgebra RingHom
 
 /-- If the image of a complex number `x` under `ιℓ : ℂ ≃ ℚ̄_ℓ` has `ℓ`-adic valuation at most `c`,
 then the image of `x⁻¹` has norm at most `ℓ ^ c`. -/
 lemma norm_inv_le_exp_of_ellVal_le {ℓ : ℕ} [ThePrime ℓ] {ι : PadicIso ℓ} {x : ℂ} {c : ℝ≥0}
     (h_val : ellVal (ιℓ x : PadicAlgCl ℓ) ≤ c) :
     ‖(ιℓ x⁻¹ : PadicAlgCl ℓ)‖ ≤ exp (c * log ℓ) := by
-  have h_norm := exp_neg_mul_log_le_norm_of_ellVal_le h_val
-  rw [exp_neg] at h_norm
-  rw [map_inv₀, norm_inv]
-  exact inv_le_of_inv_le₀ (exp_pos _) h_norm
+  have hℓ : (0 : ℝ) < ℓ := Nat.cast_pos.2 (NeZero.pos ℓ)
+  have h_norm : (ℓ : ℝ) ^ (-(c : ℝ)) ≤ ‖(ιℓ x : PadicAlgCl ℓ)‖ := ellVal_le_iff.1 h_val
+  rw [rpow_neg hℓ.le] at h_norm
+  rw [map_inv₀, norm_inv, mul_comm, ← rpow_def_of_pos hℓ]
+  exact inv_le_of_inv_le₀ (rpow_pos_of_pos hℓ c) h_norm
 
 section General
 
@@ -123,21 +125,27 @@ lemma mapRel_crysRelations_subset [DecidableEq n] {O' : CoeffRing ℓ} (hO : O �
       exact sum_congr rfl fun g _ ↦ h_mulVec (f g) (z g) i
     _ = 0 := congrFun (hf lz h_mem) i
 
-/-- Let `Q` be auxiliary for a finite set `S₀` of places of `E`, and let `ψ` satisfy
-`IsSmallTwist T Y ε Q ψ`. The character is ramified at every place in `Q` and trivial on the
-decomposition groups above `ℓ`, so `Q` is prime to `ℓ`. The conclusion `IsAuxTwist S₀ Q ψ ε`
-records this auxiliary set, the same idele description of `ψ`, and a tame-generator sum over
-`Q` of at most `ε`, obtained by restricting the sum over `Q ∪ Q̄`. -/
-lemma IsSmallTwist.isAuxTwist {S₀ Q : Finset (FinPlace E)} {g₀ : Gal(Ω/E)} {ι κ : Type}
+/-- Let `S₀` be a finite set of places of `E` containing those above `ℓ`, and let `Q` be auxiliary
+for `S₀`: its places have prime norm, and `Q`, its conjugate `Q̄` and `S₀` are pairwise disjoint.
+Let `ψ` satisfy `IsSmallTwist T Y ε Q ψ`, the list of conclusions of `exists_anticyclotomic_twist`
+for Galois lattices with local conditions `T i` and families `Y k` of group ring elements, both
+attached to `S₀` and `g₀ ∈ Gal(Ω/E)`. Only two clauses are used, which involve neither `T` nor `Y`:
+`ψ` comes by `x ↦ x / x̄` from an idele class character of modulus `Q` trivial above `ℓ`, and the
+valuations of `ψ γ_w - 1` for tame inertia generators `γ_w`, `w ∈ Q ∪ Q̄`, have sum at most `ε`.
+Then `IsAuxTwist S₀ Q ψ ε` holds: `Q` is auxiliary for `S₀` and prime to `ℓ`, `ψ` has the form
+above, and the sum of these valuations over `w ∈ Q` is at most `ε`. -/
+lemma _root_.New.Selmer.IsSmallTwist.isAuxTwist {S₀ Q : Finset (FinPlace E)} {g₀ : Gal(Ω/E)} {ι κ : Type}
     {r : ι → Type} [∀ i : ι, Fintype (r i)] [∀ i : ι, DecidableEq (r i)]
     {T : ∀ i : ι, SelmerDatum ℓ S₀ g₀ O (r i)} {Y : κ → StickelbergerSystem ℓ S₀ g₀} {ε : ℝ≥0}
-    {ψ : Gal(Ω/E) →* PadicAlgCl ℓ} (hψ : IsSmallTwist T Y ε Q ψ)
+    {ψ : Gal(Ω/E) →* PadicAlgCl ℓ} (hψ : IsSmallTwist T Y ε Q ψ) (hS₀ : placesDividing E ℓ ⊆ S₀)
     (hQ : IsAuxiliary S₀ Q) :
     IsAuxTwist S₀ Q ψ ε := by
   classical
   let γ (w : FinPlace E) : Gal(Ω/E) := w.isPlaceOver_placeOver.tameGenerator
   refine ⟨hQ, hψ.isFromU1, fun v ↦ γ v, fun v ↦ ?_, ?_⟩
-  · have hvℓ := hψ.isFromU1.notMem_of_ramified (hψ.ramified v v.property)
+  · have hvℓ : v.val ∉ placesDividing E ℓ := fun hv ↦ by
+      obtain ⟨hvS, -⟩ := hQ v v.property
+      exact hvS (hS₀ hv)
     exact ⟨hvℓ, map_one _, placeOver v.val, v.val.isPlaceOver_placeOver, rfl⟩
   · calc
       ∑ v : Q, ellVal (ψ (γ v) - 1) = ∑ w ∈ Q, ellVal (ψ (γ w) - 1) :=
@@ -173,7 +181,7 @@ lemma divisibleSelmerLength_le_divisibleLength {ℓ : ℕ} [ThePrime ℓ] {E O n
 conditions above `ℓ` and an element `T.γ`, inertial at a place of `S₀`, that acts by a scalar. Let
 `Q` be auxiliary for `S₀`, so that neither `Q` nor `Q̄` meets `S₀`. A character `ψ` that comes by
 `x ↦ x / x̄` from an idele class character of modulus `Q` trivial above `ℓ` is trivial at `T.γ`. -/
-lemma SelmerDatum.apply_γ_eq_one {ℓ : ℕ} [ThePrime ℓ] {E O n : Type} [Field E]
+lemma _root_.New.Selmer.SelmerDatum.apply_γ_eq_one {ℓ : ℕ} [ThePrime ℓ] {E O n : Type} [Field E]
     [CMFieldWithRoot5040 E] [CommRing O] [PadicIntegerRing O ℓ] [Fintype n] [DecidableEq n]
     {S₀ Q : Finset (FinPlace E)} {g₀ : Gal(Ω/E)} (T : SelmerDatum ℓ S₀ g₀ O n)
     {ψ : Gal(Ω/E) →* PadicAlgCl ℓ} (hQ : IsAuxiliary S₀ Q)
@@ -199,7 +207,7 @@ large coefficient rings `O' ⊇ O` the character `ψ` has values in `O'` and `Se
 most `b`, where `O' / ℓ` has length `1`. Then for all large `O'` there is a lattice in `ψ R` on
 which `T.γ` acts by `T.ζ` and whose crystalline Selmer group for `Q` and `T.γ` has length at most
 `b`. -/
-lemma SelmerDatum.TwistedLengthLe.hasDivisibleSelmerLengthLe {ℓ : ℕ} [ThePrime ℓ] {P : Parameters}
+lemma _root_.New.Selmer.SelmerDatum.TwistedLengthLe.hasDivisibleSelmerLengthLe {ℓ : ℕ} [ThePrime ℓ] {P : Parameters}
     {D : Data P} {n : Type} [Fintype n] [DecidableEq n]
     {O : CoeffRing ℓ} {g₀ : AbsGal D} {T : SelmerDatum ℓ (badPlaces D ℓ) g₀ O n}
     {Q : Finset (FinPlace D.E)} {ψ : AbsGal D →* PadicAlgCl ℓ} {b : ℝ≥0∞}
@@ -234,7 +242,7 @@ lemma SelmerDatum.TwistedLengthLe.hasDivisibleSelmerLengthLe {ℓ : ℕ} [ThePri
     { isLatticeIn := h_lattice
       twist_eq := hψ'
       apply_eq_smul := h_scalar
-      isUnit_sub_one := T.isUnit_ζ_sub_one.map e
+      isUnit_sub_one := by simpa using T.isUnit_ζ_sub_one.map e
       mem_inertiaAbove := ⟨v, hvℓ, hγ⟩ }
   have h_length :
       crystallineSelmerLength (twistRep (.id O') ψ' u) Q T.γ ≤ T.divisibleLength Q e ψ' :=
@@ -380,6 +388,8 @@ theorem exists_mFoldTwist_hasDivisibleSelmerLengthLe {P : Parameters} (D : Data 
       w₀ ∈ placesAboveM D \ placesDividing D.E ℓ ∧ w₀.q = D.levelPrime i₀ :=
     exists_chosen_notMem_placesDividing D ℓ
   obtain ⟨hw₀_above, hw₀_notMem⟩ := hw₀ℓ
+  have hS₀ : placesDividing D.E ℓ ⊆ badPlaces D ℓ :=
+    Set.subset_union_left.trans (placesDividing_union_subset_badPlaces D ℓ)
   let g₀ : AbsGal D := w₀.isPlaceOver_placeOver.tameGenerator
   have hg₀ : g₀ ∈ inertiaAbove (badPlaces D ℓ \ placesDividing D.E ℓ) :=
     ⟨w₀, ⟨placesDividing_union_subset_badPlaces D ℓ (.inr hw₀_above), hw₀_notMem⟩,
@@ -425,7 +435,7 @@ theorem exists_mFoldTwist_hasDivisibleSelmerLengthLe {P : Parameters} (D : Data 
   have h_small : IsSmallTwist T Y ε τ.Q (τ.pow j).invAvatar := h_pow j hj
   refine ⟨?_, fun i ↦ ?_, fun p s hp ↦ ?_⟩
   · have hε : ε ≤ twistError ℓ D := le_add_self
-    exact (h_small.mono T Y hε).isAuxTwist hQ
+    exact (h_small.mono T Y hε).isAuxTwist hS₀ hQ
   · have h_length : (T i).TwistedLengthLe τ.Q (τ.pow j).invAvatar (twistError ℓ D) := by
       refine (h_small.length_le i).mono ?_
       grw [h_error, hβ_le i]
@@ -439,4 +449,4 @@ theorem exists_mFoldTwist_hasDivisibleSelmerLengthLe {P : Parameters} (D : Data 
         rw [hq]
         exact four_mul_ellVal_levelPrime_sub_one_add_le_twistError i₀
 
-end New.Selmer
+end New.General.Selmer

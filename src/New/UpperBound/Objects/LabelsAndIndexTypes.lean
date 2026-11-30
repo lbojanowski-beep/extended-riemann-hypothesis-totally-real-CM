@@ -45,7 +45,8 @@ noncomputable section
 
 /-! ## Primitive polynomials and good tuples at one prime -/
 
-namespace New
+namespace New.General
+open New
 
 open Polynomial Finset Nat
 
@@ -160,7 +161,7 @@ lemma mem_goodTuples {M r : ℕ} {c : ∀ w : ι, (k w)[X]} :
 
 end
 
-end New
+end New.General
 
 /-!
 ## Basis indices and signs of the hermitian spaces, the group 𝖦 and the idempotent e₀
@@ -172,7 +173,8 @@ section IndexTypes
 
 open Fintype
 
-namespace New
+namespace New.General
+open New
 
 variable {S T α : Type}
 
@@ -377,13 +379,14 @@ def e₀ :
 
 end Data
 
-end New
+end New.General
 
 end IndexTypes
 
 /-! ## Centrality of e₀ and hyperplane sums -/
 
-namespace New.Data
+namespace New.General.Data
+open New
 
 open Finset
 
@@ -419,6 +422,6 @@ lemma hyperplaneSum_mul_e₀
   obtain ⟨h_allowed, -⟩ := mem_goodTuples.1 (D.mem_goodTupleFamilies.1 hc i)
   rw [hx]
   exact hyperplaneSum_mul_labelIdem ((h_allowed w).not_isRoot (charName_pow_eq_one hχ)) hl
-end New.Data
+end New.General.Data
 
 end

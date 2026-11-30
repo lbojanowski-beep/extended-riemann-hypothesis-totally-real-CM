@@ -1,6 +1,6 @@
 module
 
-public import New.UpperBound.Seesaw.AdmissibleCombinations
+public import New.UpperBound.Seesaw.TowerAdmissibleCombinations
 
 /-!
 # Congruence levels inside the stabilizer of a glued lattice
@@ -35,7 +35,7 @@ preserve the gluing.
 
 @[expose] public section
 
-namespace New
+namespace New.Tower
 
 open Filling Matrix Seesaw Space
 variable {E X ι : Type _} [Field E] [CMType E] [Fintype ι] [DecidableEq ι] [Fintype X]
@@ -53,7 +53,8 @@ Then there is an integral matrix `R` such that the image of every `h` is the mat
 Here `M = h - 1` if `s` is even; if `s` is odd, the last row (index `Sum.inr ()`) of `h - 1` is
 divided by `π` and its last column by `star π` (`scaleAt p o` is the diagonal matrix with `p` at
 `o` and `1` elsewhere). -/
-lemma Grading.exists_inclXFin_sub_one_eq {u : unitary (𝔸f E)} (hL : Y.SpansLattice a π u) :
+lemma _root_.New.Grading.exists_inclXFin_sub_one_eq {u : unitary (𝔸f E)} {u_f : (𝔸f E)ˣ}
+    (hL : Y.TowerSpansLattice a π u u_f) :
     ∃ R : Matrix (X ⊕ Unit) ι (𝔸f E), IsIntMatrix (Ô E) R ∧ ∀ h : Gf E (X ⊕ Unit),
       (Y.inclXFin h).val.val - 1 = Rᴴ * ((if Odd s then
         scaleAt π⁻¹.val (Sum.inr ()) * ((h.val.val - 1) * scaleAt (star π⁻¹.val) (Sum.inr ()))
@@ -100,8 +101,9 @@ elsewhere (`IsSplitSquarefree`).
 If a unitary `h` on `X ⊕ Unit` is integral and its last row (index `Sum.inr ()`) is that of `1`
 modulo `π` (`congruenceGL`), then its image `Y.inclXFin h` in `Gf E ι` stabilizes the glued lattice:
 in the coordinates of `V.xFin` this is `Ô^ι`, with stabilizer `stdLevel E ι`. -/
-lemma Grading.inclXFin_mem_stdLevel {P : Finset (FinPlace E)} {u : unitary (𝔸f E)}
-    {h : Gf E (X ⊕ Unit)} (hL : Y.SpansLattice a π u) (hπ : IsSplitSquarefree P N π)
+lemma _root_.New.Grading.inclXFin_mem_stdLevel {P : Finset (FinPlace E)} {u : unitary (𝔸f E)}
+    {u_f : (𝔸f E)ˣ}
+    {h : Gf E (X ⊕ Unit)} (hL : Y.TowerSpansLattice a π u u_f) (hπ : IsSplitSquarefree P N π)
     (h_cong : h.val ∈ congruenceGL (Ô E ∙ π.val) Sum.inr) :
     Y.inclXFin h ∈ stdLevel E ι := by
   obtain ⟨R, R_int, h_eq⟩ := Y.exists_inclXFin_sub_one_eq hL
@@ -139,8 +141,9 @@ uniformizer at the places of `P` and a unit elsewhere, `P` being without conjuga
 If a unitary `h` on `X ⊕ Unit` is integral, its last row (index `Sum.inr ()`) is that of `1` modulo
 `π` (`congruenceGL`) and it is congruent to `1` at every `w i`, then so is its image `Y.inclXFin h`
 in the coordinates of `V.xFin`: it is integral and congruent to `1` at every `w i`. -/
-lemma Grading.inclXFin_mem_levelOf {P : Finset (FinPlace E)} {u : unitary (𝔸f E)}
-    {h : Gf E (X ⊕ Unit)} {I : Type} {w : I → FinPlace E} (hL : Y.SpansLattice a π u)
+lemma _root_.New.Grading.inclXFin_mem_levelOf {P : Finset (FinPlace E)} {u : unitary (𝔸f E)}
+    {u_f : (𝔸f E)ˣ}
+    {h : Gf E (X ⊕ Unit)} {I : Type} {w : I → FinPlace E} (hL : Y.TowerSpansLattice a π u u_f)
     (hπ : IsSplitSquarefree P N π) (h_cong : h.val ∈ congruenceGL (Ô E ∙ π.val) Sum.inr)
     (hw : ∀ i : I, w i ∉ P) (hw_star : ∀ i : I, star (w i) ∉ P) (h_level : h ∈ levelOf w ⊥) :
     Y.inclXFin h ∈ levelOf w ⊥ := by
@@ -166,4 +169,4 @@ lemma Grading.inclXFin_mem_levelOf {P : Finset (FinPlace E)} {u : unitary (𝔸f
   exact (mul_le_of_le_one_left' (mem_Ô.1 (R_int.conjTranspose b x) (w i))).trans_lt
     ((mul_le_of_le_one_right' (mem_Ô.1 (R_int x' c) (w i))).trans_lt (M_small x x'))
 
-end New
+end New.Tower

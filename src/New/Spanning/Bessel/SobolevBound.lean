@@ -58,6 +58,7 @@ See `New.Spanning.Bessel.FillingData` for related work.
 -/
 
 @[expose] public section
+open New New.RealPlace
 
 /-!
 ## An unfolding bound over G₁ for suitable weights
@@ -68,79 +69,25 @@ diagonal are coordinates on 𝖴⁰∖𝖴.
 
 section BoxVolume
 
-open MeasureTheory New.RealPlace Subgroup
+open MeasureTheory New.RealPlace New.Tower.RealPlace Subgroup
 
 /-- For `1 ≤ R`, the box of families of entries above the diagonal of a `j × j` complex matrix, all
 of norm at most `R`, has volume at most `(2 R) ^ (2 j ^ 2)`. -/
-lemma New.volume_upperEntries_closedBall_le {j : ℕ} {R : ℝ} (hR : 1 ≤ R) :
+lemma New.Tower.volume_upperEntries_closedBall_le {j : ℕ} {R : ℝ} (hR : 1 ≤ R) :
     volume (Set.pi ⊤ fun _ : {p : Fin j × Fin j // p.1 < p.2} ↦ Metric.closedBall (0 : ℂ) R) ≤
       ENNReal.ofReal ((2 * R) ^ (2 * j ^ 2)) := by
   -- The box is a product of at most `j ^ 2` discs of area `π R ^ 2 ≤ (2 * R) ^ 2`.
-  have hR_nonneg : 0 ≤ R := zero_le_one.trans hR
-  have h_disc : Real.pi * R ^ 2 ≤ (2 * R) ^ 2 := by nlinarith [Real.pi_le_four, sq_nonneg R]
+  have h_disc : R ^ 2 * Real.pi ≤ (2 * R) ^ 2 := by nlinarith [Real.pi_le_four, sq_nonneg R]
   have h_card : Fintype.card {p : Fin j × Fin j // p.1 < p.2} ≤ j ^ 2 :=
     (Fintype.card_subtype_le _).trans (by simp [sq])
-  have h_volume := New.volume_closedBall_pi_complex
-    (ι := {p : Fin j × Fin j // p.1 < p.2}) hR_nonneg
-  simp only [closedBall_pi _ hR_nonneg, Pi.zero_apply] at h_volume
-  rw [Set.top_eq_univ, h_volume]
-  apply ENNReal.ofReal_le_ofReal
-  rw [pow_mul]
+  suffices h_pow : (R ^ 2 * Real.pi) ^ Fintype.card {p : Fin j × Fin j // p.1 < p.2} ≤
+      ((2 * R) ^ 2) ^ j ^ 2 by
+    rw [volume_pi, Set.top_eq_univ, Measure.pi_pi, Finset.prod_const, Finset.card_univ,
+      Complex.volume_closedBall, ← ENNReal.ofReal_coe_nnreal, NNReal.coe_real_pi,
+      ← ENNReal.ofReal_pow (by linarith), ← ENNReal.ofReal_mul (sq_nonneg R),
+      ← ENNReal.ofReal_pow (by positivity), pow_mul]
+    exact ENNReal.ofReal_le_ofReal h_pow
   grw [h_disc, pow_le_pow_right₀ (by nlinarith) h_card]
-
-/-- For `1 ≤ R` and a measurable `φ` of integral at most `K` on each orbit of `𝖴⁰`, the integral of
-`φ (u * y)` over `u ∈ 𝖴` is at most `K (2 R) ^ (2 n ^ 2)`, provided that for every point `x` and
-every `s ∈ 𝖴` with `φ x ≠ 0` and `φ (s * x) ≠ 0`, the entries of `frameMatrix s` have norm at most
-`R`. -/
-lemma New.lintegral_besselU_le_of_frameMatrix_le {𝔰 : Shape} {φ : 𝔰.G₁ → ENNReal} {K : ENNReal}
-    {R : ℝ} (hφ : Measurable φ)
-    (hK : ∀ y : 𝔰.G₁, ∫⁻ u : (𝔰.middleGram (1 : ℂ)).besselU0, φ (u * y) ∂𝔰.besselHaar₀ ≤ K)
-    (hR : ∀ y : 𝔰.G₁, φ y ≠ 0 → ∀ s ∈ besselU, φ (s * y) ≠ 0 → ∀ a b : Fin (𝔰.ϱ + 1),
-      ‖frameMatrix s a b‖ ≤ R) (h_one_le : 1 ≤ R) (y : 𝔰.G₁) :
-    ∫⁻ u : (𝔰.middleGram (1 : ℂ)).besselU, φ (u * y) ∂𝔰.besselHaar ≤
-      K * ENNReal.ofReal ((2 * R) ^ (2 * 𝔰.n ^ 2)) := by
-  -- Write `s = u * liftUnitriangular x * u₀` with `u ∈ besselU0` and `φ (u₀ * y) ≠ 0`: the integral
-  -- over `u` is at most `K`, and it vanishes unless all coordinates of `x` have norm at most `R`.
-  let box : Set (UpperEntries 𝔰.n) := .pi ⊤ fun _ ↦ Metric.closedBall 0 R
-  by_cases! hφy : ∀ u : (𝔰.middleGram (1 : ℂ)).besselU, φ (u * y) = 0
-  · rw [lintegral_congr hφy, lintegral_zero]
-    exact zero_le
-  obtain ⟨u₀, hu₀⟩ := hφy
-  -- Outside the box the integrand vanishes, by `hR` at `u₀ * y`.
-  have h_zero (x : UpperEntries 𝔰.n) (hx : x ∉ box) (u : (𝔰.middleGram (1 : ℂ)).besselU0) :
-      φ (u * (liftUnitriangular x * (u₀ * y))) = 0 := by
-    refine by_contra fun hu ↦ hx fun ⟨(a, b), hab⟩ _ ↦ ?_
-    obtain ⟨hu_mem, hu_frame⟩ := mem_besselU0_iff.1 u.prop
-    have h_entry : ‖frameMatrix (u * liftUnitriangular x : 𝔰.G₁) a b‖ ≤ R :=
-      hR _ hu₀ _ (mul_mem hu_mem (liftUnitriangular_mem_besselU x)) (by rwa [mul_assoc]) a b
-    have h_frame : frameMatrix (u * liftUnitriangular x : 𝔰.G₁) = unitriangularMatrix x := by
-      simp [frameMatrix_mul, liftUnitriangular_mem_besselU, hu_frame]
-    simpa [h_frame, unitriangularMatrix, hab] using h_entry
-  calc
-    _ = ∫⁻ x, ∫⁻ u, φ (u.val * (liftUnitriangular x * (u₀.val * y))) ∂𝔰.besselHaar₀ := by
-      -- Translate by u₀, then integrate in the coordinates defining the Haar measure.
-      let coords (p : UpperEntries 𝔰.n × (𝔰.middleGram (1 : ℂ)).besselU0) :
-          (𝔰.middleGram (1 : ℂ)).besselU :=
-        ⟨p.2.val * liftUnitriangular p.1,
-          mul_mem p.2.property.1 (liftUnitriangular_mem_besselU p.1)⟩
-      have h_map : Continuous coords :=
-        ((continuous_subtypeVal.comp continuous_snd).mul
-          (continuous_liftUnitriangular.comp continuous_fst)).subtype_mk _
-      have h_fn : Measurable fun u : (𝔰.middleGram (1 : ℂ)).besselU ↦
-          φ ((u * u₀ : (𝔰.middleGram (1 : ℂ)).besselU).val * y) :=
-        hφ.comp ((continuous_subtypeVal.mul continuous_const).mul continuous_const).measurable
-      have h_comp : AEMeasurable (fun p ↦ φ ((coords p * u₀).val * y))
-          (volume.prod 𝔰.besselHaar₀) :=
-        (h_fn.comp h_map.measurable).aemeasurable
-      rw [← lintegral_mul_right_eq_self _ u₀, Shape.besselHaar,
-        lintegral_map h_fn h_map.measurable, lintegral_prod _ h_comp]
-      simp only [coords, Subgroup.coe_mul, mul_assoc]
-    _ = ∫⁻ x in box, ∫⁻ u, φ (u.val * (liftUnitriangular x * (u₀.val * y))) ∂𝔰.besselHaar₀ :=
-      (setLIntegral_eq_of_support_subset <|
-        Function.support_subset_iff'.2 fun x hx ↦
-          (lintegral_congr (h_zero x hx)).trans lintegral_zero).symm
-    _ ≤ K * volume box := by grw [hK, setLIntegral_const]
-    _ ≤ _ := mul_le_mul' le_rfl (volume_upperEntries_closedBall_le h_one_le)
 
 /-- The frame is e₁, …, e_ϱ, z and `frameMatrix s` is the block of `s` on its rows and columns. Let
 `w, φ ≥ 0` be measurable functions on `G₁`, `w` left invariant under the Bessel subgroup `besselS`
@@ -148,7 +95,7 @@ and `φ` of integral at most `K` on each orbit of `𝖴⁰ = besselU0`, the subg
 group `𝖴 = besselU` fixing the frame. Suppose that every `s ∈ 𝖴` with `φ y ≠ 0` and `φ (s y) ≠ 0`
 for some `y` has `frameMatrix s` with entries of norm at most `R`, where `1 ≤ R`. Then `∫ φ w` over
 `G₁` is at most `K (2 R) ^ (2 n ^ 2)`, `n = ϱ + 1`, times the integral of `w` over 𝖴∖G₁. -/
-lemma New.lintegral_mul_le_of_frameMatrix_le {𝔰 : Shape} {w φ : 𝔰.G₁ → ENNReal} {K : ENNReal}
+lemma New.Tower.lintegral_mul_le_of_frameMatrix_le {𝔰 : Shape} {w φ : 𝔰.G₁ → ENNReal} {K : ENNReal}
     {R : ℝ} (hw : Measurable w) (hφ : Measurable φ) (hw_inv : besselS.FixesLeft w)
     (hK : ∀ y : 𝔰.G₁, ∫⁻ u : (𝔰.middleGram (1 : ℂ)).besselU0, φ (u * y) ∂𝔰.besselHaar₀ ≤ K)
     (hR : ∀ y : 𝔰.G₁, φ y ≠ 0 → ∀ s ∈ besselU, φ (s * y) ≠ 0 → ∀ a b : Fin (𝔰.ϱ + 1),
@@ -156,6 +103,53 @@ lemma New.lintegral_mul_le_of_frameMatrix_le {𝔰 : Shape} {w φ : 𝔰.G₁ �
     ∫⁻ y : 𝔰.G₁, φ y * w y ≤
       K * ENNReal.ofReal ((2 * R) ^ (2 * 𝔰.n ^ 2)) * ∫⁻ y : 𝔰.G₁, w y ∂besselQuotMeasure := by
   -- Unfold along `besselU`; it suffices to bound the integral of `φ (s * y)` over `s ∈ besselU`.
+  -- Write `s = u * liftUnitriangular x * u₀` with `u ∈ besselU0` and `φ (u₀ * y) ≠ 0`: the integral
+  -- over `u` is at most `K`, and it vanishes unless all coordinates of `x` have norm at most `R`.
+  let box : Set (UpperEntries 𝔰.n) := .pi ⊤ fun _ ↦ Metric.closedBall 0 R
+  have inner_le (y : 𝔰.G₁) : ∫⁻ u : (𝔰.middleGram (1 : ℂ)).besselU, φ (u * y) ∂𝔰.besselHaar ≤
+      K * .ofReal ((2 * R) ^ (2 * 𝔰.n ^ 2)) := by
+    by_cases! hφy : ∀ u : (𝔰.middleGram (1 : ℂ)).besselU, φ (u * y) = 0
+    · rw [lintegral_congr hφy, lintegral_zero]
+      exact zero_le
+    obtain ⟨u₀, hu₀⟩ := hφy
+    -- Outside the box the integrand vanishes, by `hR` at `u₀ * y`.
+    have h_zero (x : UpperEntries 𝔰.n) (hx : x ∉ box) (u : (𝔰.middleGram (1 : ℂ)).besselU0) :
+        φ (u * (liftUnitriangular x * (u₀ * y))) = 0 := by
+      refine by_contra fun hu ↦ hx fun ⟨(a, b), hab⟩ _ ↦ ?_
+      obtain ⟨hu_mem, hu_frame⟩ := mem_besselU0_iff.1 u.prop
+      have h_entry : ‖frameMatrix (u * liftUnitriangular x : 𝔰.G₁) a b‖ ≤ R :=
+        hR _ hu₀ _ (mul_mem hu_mem (liftUnitriangular_mem_besselU x)) (by rwa [mul_assoc]) a b
+      have h_frame : frameMatrix (u * liftUnitriangular x : 𝔰.G₁) = unitriangularMatrix x := by
+        simp [frameMatrix_mul, liftUnitriangular_mem_besselU, hu_frame]
+      simpa [h_frame, unitriangularMatrix, hab] using h_entry
+    calc
+      _ = ∫⁻ x, ∫⁻ u, φ (u.val * (liftUnitriangular x * (u₀.val * y))) ∂𝔰.besselHaar₀ := by
+        have h_map : Continuous fun p : UpperEntries 𝔰.n × (𝔰.middleGram (1 : ℂ)).besselU0 ↦
+            (⟨p.2.val * liftUnitriangular p.1,
+              mul_mem (mem_besselU0_iff.1 p.2.prop).1 (liftUnitriangular_mem_besselU p.1)⟩ :
+              (𝔰.middleGram (1 : ℂ)).besselU) :=
+          ((continuous_subtypeVal.comp continuous_snd).mul
+            (continuous_liftUnitriangular.comp continuous_fst)).subtype_mk _
+        have h_fn : Measurable fun u : (𝔰.middleGram (1 : ℂ)).besselU ↦
+            φ ((u * u₀ : (𝔰.middleGram (1 : ℂ)).besselU).val * y) :=
+          hφ.comp ((continuous_subtypeVal.mul continuous_const).mul continuous_const).measurable
+        have h_comp : AEMeasurable
+            (fun a : UpperEntries 𝔰.n × (𝔰.middleGram (1 : ℂ)).besselU0 ↦
+              φ ((⟨a.2.val * liftUnitriangular a.1,
+                mul_mem (mem_besselU0_iff.1 a.2.prop).1 (liftUnitriangular_mem_besselU a.1)⟩ *
+                u₀ : (𝔰.middleGram (1 : ℂ)).besselU).val * y))
+            (volume.prod 𝔰.besselHaar₀) :=
+          (h_fn.comp h_map.measurable).aemeasurable
+        rw [← lintegral_mul_right_eq_self _ u₀, Shape.besselHaar,
+          lintegral_map h_fn h_map.measurable, lintegral_prod _ h_comp]
+        refine lintegral_congr fun x ↦ lintegral_congr fun u ↦ congrArg φ ?_
+        simp only [Subgroup.coe_mul, mul_assoc]
+      _ = ∫⁻ x in box, ∫⁻ u, φ (u.val * (liftUnitriangular x * (u₀.val * y))) ∂𝔰.besselHaar₀ :=
+        (setLIntegral_eq_of_support_subset <|
+          Function.support_subset_iff'.2 fun x hx ↦
+            (lintegral_congr (h_zero x hx)).trans lintegral_zero).symm
+      _ ≤ K * volume box := by grw [hK, setLIntegral_const]
+      _ ≤ _ := mul_le_mul' le_rfl (volume_upperEntries_closedBall_le h_one_le)
   have : MeasurableSMul₂ (𝔰.middleGram (1 : ℂ)).besselU 𝔰.G₁ :=
     ⟨((continuous_subtypeVal.comp continuous_fst).mul continuous_snd).measurable⟩
   have : SMulInvariantMeasure (𝔰.middleGram (1 : ℂ)).besselU 𝔰.G₁ volume :=
@@ -171,8 +165,7 @@ lemma New.lintegral_mul_le_of_frameMatrix_le {𝔰 : Shape} {w φ : 𝔰.G₁ �
       refine lintegral_congr fun u ↦ ?_
       rw [smul_def, smul_eq_mul,
         hw_inv u.val (mem_besselS.2 ⟨u.val, u.prop, 1, one_mem _, (mul_one _).symm⟩)]
-    _ ≤ _ := by
-      grw [New.lintegral_besselU_le_of_frameMatrix_le hφ hK hR h_one_le, lintegral_const_mul _ hw]
+    _ ≤ _ := by grw [inner_le, lintegral_const_mul _ hw]
 
 end BoxVolume
 
@@ -184,34 +177,34 @@ open Complex ComplexOrder Set Metric Function Fintype Matrix MeasureTheory Subgr
 /-- The index set of the real coordinates on the complex matrices of size `ϱ + 1`: the index
 `(0, a, b)` stands for the real part of the entry `(a, b)`, and `(1, a, b)` for its imaginary
 part. -/
-abbrev New.Shape.FrameCoord (𝔰 : Shape) : Type := Fin 2 × Fin (𝔰.ϱ + 1) × Fin (𝔰.ϱ + 1)
+abbrev _root_.New.Shape.FrameCoord (𝔰 : Shape) : Type := Fin 2 × Fin (𝔰.ϱ + 1) × Fin (𝔰.ϱ + 1)
 
 /-- The positions `(a, b)` of the entries of a matrix in `G₁`; they index the matrix units. -/
-abbrev New.Shape.EntryIndex (𝔰 : Shape) : Type := 𝔰.BesselIndex × 𝔰.BesselIndex
+abbrev _root_.New.Shape.EntryIndex (𝔰 : Shape) : Type := 𝔰.BesselIndex × 𝔰.BesselIndex
 
 /-- The product of the Haar measures of `U(κ)` and `𝖴⁰ = besselU0`, times the constant
 `openCellConst * c ^ (|κ| - 1)`. The constant is the lower bound of `lintegral_gramSection_le` for
 the density of Haar measure of `G₁`, in the coordinates of the open cell, at a matrix `Z` with
 `gramDiscReal Z = c`. -/
-noncomputable def New.Shape.fixerMeasure (𝔰 : Shape) (c : ℝ) :
+noncomputable def _root_.New.Shape.fixerMeasure (𝔰 : Shape) (c : ℝ) :
     Measure (U (1 : Matrix 𝔰.κ 𝔰.κ ℂ) × (𝔰.middleGram (1 : ℂ)).besselU0) :=
-  ENNReal.ofReal (𝔰.openCellConst * c ^ (𝔰.k - 1)) • volume.prod 𝔰.besselHaar₀
+  ENNReal.ofReal (𝔰.towerOpenCellConst * c ^ (𝔰.k - 1)) • volume.prod 𝔰.besselHaar₀
 
 instance (𝔰 : New.Shape) (c : ℝ) : SFinite (𝔰.fixerMeasure c) :=
   inferInstanceAs (SFinite (_ • _))
 
 /-- The pairs `(h, u)` in `U(κ) × 𝖴⁰`, `𝖴⁰ = besselU0`, such that `u` has operator norm at most
 `R`. -/
-def New.Shape.fixerBall (𝔰 : Shape) (R : ℝ) :
+def _root_.New.Shape.fixerBall (𝔰 : Shape) (R : ℝ) :
     Set (U (1 : Matrix 𝔰.κ 𝔰.κ ℂ) × (𝔰.middleGram (1 : ℂ)).besselU0) :=
   {ω | ‖(ω.2 : Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ)‖ ≤ R}
 
-lemma New.Shape.mem_fixerBall {𝔰 : Shape} {R : ℝ}
+lemma _root_.New.Shape.mem_fixerBall {𝔰 : Shape} {R : ℝ}
     {ω : U (1 : Matrix 𝔰.κ 𝔰.κ ℂ) × (𝔰.middleGram (1 : ℂ)).besselU0} :
     ω ∈ 𝔰.fixerBall R ↔ ‖(ω.2 : Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ)‖ ≤ R :=
   Iff.rfl
 
-lemma New.Shape.measurableSet_fixerBall (𝔰 : Shape) (R : ℝ) : MeasurableSet (𝔰.fixerBall R) :=
+lemma _root_.New.Shape.measurableSet_fixerBall (𝔰 : Shape) (R : ℝ) : MeasurableSet (𝔰.fixerBall R) :=
   measurableSet_le
     ((Units.continuous_val.comp
       (continuous_subtypeVal.comp (continuous_subtypeVal.comp continuous_snd))).norm.measurable)
@@ -220,7 +213,7 @@ lemma New.Shape.measurableSet_fixerBall (𝔰 : Shape) (R : ℝ) : MeasurableSet
 /-- The complex matrices of size `ϱ + 1` have real linear coordinates `e` such that `x ↦ Z + e x`
 preserves Lebesgue measure and the operator norm of `e x` is at most `2 (ϱ + 1) ^ 2` times the
 supremum norm of `x`. -/
-lemma New.RealPlace.exists_real_coordinates {𝔰 : Shape} (Z : 𝔰.FrameMatrix) :
+lemma New.Tower.RealPlace.exists_real_coordinates {𝔰 : Shape} (Z : 𝔰.FrameMatrix) :
     ∃ e : (𝔰.FrameCoord → ℝ) ≃L[ℝ] 𝔰.FrameMatrix,
       MeasurePreserving (fun x : 𝔰.FrameCoord → ℝ ↦ Z + e x) ∧
       ∀ x : 𝔰.FrameCoord → ℝ, ‖e x‖ ≤ 2 * (𝔰.ϱ + 1) ^ 2 * ‖x‖ := by
@@ -246,7 +239,7 @@ has operator norm at most `P ^ 2 / 4`. Let `Y = p t` be invertible with |ξ| < 1
 entry of `Y⁻¹` (the open cell), and with ‖Y‖, ‖Y⁻¹‖ and (1 − |ξ|²)^{−1/2} at most `P`
 (`IsBoundedInCell`). If `‖k‖ ≤ P ^ 20`, then `g s = gramSection (p s) * k` is differentiable at `t`
 and its logarithmic derivative `A = g⁻¹ g'` has norm at most `P ^ 85`. -/
-lemma New.RealPlace.exists_hasDerivAt_gramSection_mul_norm_le {𝔰 : Shape} {P t : ℝ}
+lemma New.Tower.RealPlace.exists_hasDerivAt_gramSection_mul_norm_le {𝔰 : Shape} {P t : ℝ}
     {p : ℝ → 𝔰.FrameMatrix} {p' : 𝔰.FrameMatrix} (hP : 8 ≤ P) (hp : HasDerivAt p p' t)
     (hp' : 4 * ‖p'‖ ≤ P ^ 2) (h_cell : IsBoundedInCell (p t) P)
     {k : 𝔰.G₁} (hk : ‖(k : Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ)‖ ≤ P ^ 20) :
@@ -279,7 +272,7 @@ lemma New.RealPlace.exists_hasDerivAt_gramSection_mul_norm_le {𝔰 : Shape} {P 
 `realFrameGram (s * y)` are invertible matrices `Z` with |ξ| < 1 and with ‖Z‖, ‖Z⁻¹‖ and
 (1 − |ξ|²)^{−1/2} at most `P`, ξ the last diagonal entry of `Z⁻¹` (`IsBoundedInCell`), then the
 entries of `frameMatrix s` have norm at most `P ^ 2`. -/
-lemma New.RealPlace.norm_frameMatrix_le_of_isBoundedInCell {𝔰 : Shape} {P : ℝ} {s y : 𝔰.G₁}
+lemma New.Tower.RealPlace.norm_frameMatrix_le_of_isBoundedInCell {𝔰 : Shape} {P : ℝ} {s y : 𝔰.G₁}
     (hs : s ∈ besselU) (hy : IsBoundedInCell (realFrameGram y) P)
     (hsy : IsBoundedInCell (realFrameGram (s * y)) P) (a b : Fin (𝔰.ϱ + 1)) :
     ‖frameMatrix s a b‖ ≤ P ^ 2 := by
@@ -291,39 +284,6 @@ lemma New.RealPlace.norm_frameMatrix_le_of_isBoundedInCell {𝔰 : Shape} {P : �
     _ ≤ P * P := norm_mul_le_of_le hy.norm_le hsy.norm_inv_le
     _ = P ^ 2 := (sq P).symm
 
-/-- Let `χ ≥ 0` be measurable with integral `1` over every `𝖴⁰`-orbit, let `w` be measurable and
-left invariant under `besselS`, and let `Z ∈ Q` lie in the open cell. Then for `r` in the fixer,
-the integral over the fixer of `χ · w` restricted to `realFrameGram ⁻¹' Q`, along `s ↦ s γ_Z r`,
-is `w (γ_Z r)`. -/
-private lemma New.RealPlace.lintegral_fixerHaar_indicator_mul {𝔰 : Shape}
-    {Q : Set 𝔰.FrameMatrix} {χ : 𝔰.G₁ → ENNReal} (χ_meas : Measurable χ)
-    (hχQ : Measurable ((realFrameGram ⁻¹' Q).indicator χ))
-    (χ_orbit : ∀ γ, ∫⁻ u, χ (u.val * γ) ∂𝔰.besselHaar₀ = 1) {w : 𝔰.G₁ → ENNReal}
-    (hw : Measurable w) (hw_inv : besselS.FixesLeft w) {Z : 𝔰.FrameMatrix} (hZ : Z ∈ Q)
-    (hZ_cell : Z ∈ 𝔰.openCell) {r : 𝔰.G₁} (hr : r ∈ besselFixer) :
-    ∫⁻ s, (realFrameGram ⁻¹' Q).indicator χ (s * gramSection Z * r) *
-        w (s * gramSection Z * r) ∂fixerHaar 𝔰 = w (gramSection Z * r) := by
-  classical
-  have h_fiber {s : 𝔰.G₁} (hs : s ∈ besselFixer) :
-      (realFrameGram ⁻¹' Q).indicator χ (s * gramSection Z * r) * w (s * gramSection Z * r) =
-        χ (s * gramSection Z * r) * w (gramSection Z * r) := by
-    have h_gram : realFrameGram (s * gramSection Z * r) = Z := by
-      simp [(realFrameGram_mul_of_mem_besselFixer _ hr).2,
-        (realFrameGram_mul_of_mem_besselFixer _ hs).1, realFrameGram_gramSection hZ_cell]
-    simp only [indicator, mem_preimage, h_gram, ite_eq_left hZ]
-    rw [mul_assoc s, hw_inv _ (mem_besselS_of_mem_besselFixer hs)]
-  have h_f : Measurable fun s : 𝔰.G₁ ↦
-      (realFrameGram ⁻¹' Q).indicator χ (s * gramSection Z * r) * w (s * gramSection Z * r) :=
-    (hχQ.mul hw).comp ((measurable_id.mul_const _).mul_const _)
-  rw [lintegral_fixerHaar h_f]
-  simp_rw [h_fiber (mul_embedH_mem_besselFixer (Subtype.prop _) _)]
-  refine (lintegral_congr fun h ↦ ?_).trans (by rw [lintegral_const, measure_univ, mul_one])
-  have h_χ : Measurable fun u : (𝔰.middleGram (1 : ℂ)).besselU0 ↦
-      χ (u.val * (embedH h * (gramSection Z * r))) :=
-    χ_meas.comp (continuous_subtypeVal.mul continuous_const).measurable
-  simp_rw [mul_assoc]
-  rw [lintegral_mul_const _ h_χ, χ_orbit, one_mul]
-
 /-- Let `1 ≤ P` and let `Q` be a measurable set of invertible complex matrices `Z` of size
 `n = ϱ + 1` with |ξ| < 1 and with ‖Z‖, ‖Z⁻¹‖ and (1 − |ξ|²)^{−1/2} at most `P`, ξ the last diagonal
 entry of `Z⁻¹` (`IsBoundedInCell`), and with `0 < c ≤ gramDiscReal Z` = |det Z|² − |det Z₀|², Z₀ the
@@ -331,7 +291,7 @@ upper left `ϱ × ϱ` block. Let `w ≥ 0` be measurable and left invariant unde
 `besselS`. Then the integral of `w (γ_Z (u h)⁻¹)` over `Z ∈ Q`, `h ∈ U(κ)` and `u ∈ 𝖴⁰ = besselU0`,
 with the density `openCellConst * c ^ (|κ| - 1)`, is at most `(2 P ^ 2) ^ (2 n ^ 2)` times the
 integral of `w` over 𝖴∖G₁ (`besselQuotMeasure`). -/
-lemma New.RealPlace.lintegral_lintegral_gramSection_le {𝔰 : Shape} {P c : ℝ} (hP : 1 ≤ P)
+lemma New.Tower.RealPlace.lintegral_lintegral_gramSection_le {𝔰 : Shape} {P c : ℝ} (hP : 1 ≤ P)
     (hc : 0 < c) {Q : Set 𝔰.FrameMatrix} (hQ : MeasurableSet Q)
     (h_disc : ∀ Z ∈ Q, c ≤ gramDiscReal Z) (h_cell : ∀ Z ∈ Q, IsBoundedInCell Z P)
     {w : 𝔰.G₁ → ENNReal} (hw : Measurable w) (hw_inv : besselS.FixesLeft w) :
@@ -358,7 +318,7 @@ lemma New.RealPlace.lintegral_lintegral_gramSection_le {𝔰 : Shape} {P c : ℝ
     lintegral_mul_le_of_frameMatrix_le hw χQ_meas hw_inv χQ_orbit (fun y hy s hs hsy ↦
       norm_frameMatrix_le_of_isBoundedInCell hs (χQ_cell y hy) (χQ_cell _ hsy)) (one_le_pow₀ hP)
   -- The integrand of `∫ χQ w` in the coordinates `γ_Z` of the open cell.
-  let J (Z : 𝔰.FrameMatrix) : ENNReal := .ofReal (𝔰.openCellConst * gramDiscReal Z ^ (𝔰.k - 1)) *
+  let J (Z : 𝔰.FrameMatrix) : ENNReal := .ofReal (𝔰.towerOpenCellConst * gramDiscReal Z ^ (𝔰.k - 1)) *
     ∫⁻ s', ∫⁻ s, χQ (s' * gramSection Z * s) * w (s' * gramSection Z * s)
       ∂fixerHaar 𝔰 ∂fixerHaar 𝔰
   have h_xw : Measurable fun γ : 𝔰.G₁ ↦ χQ γ * w γ := χQ_meas.mul hw
@@ -367,8 +327,26 @@ lemma New.RealPlace.lintegral_lintegral_gramSection_le {𝔰 : Shape} {P c : ℝ
     -- Along an orbit of the fixer only `χ` changes, and its integral over `𝖴⁰` is `1`.
     have h_orbit {r : 𝔰.G₁} (hr : r ∈ besselFixer) :
         ∫⁻ s, χQ (s * gramSection Z * r) * w (s * gramSection Z * r) ∂fixerHaar 𝔰 =
-          w (gramSection Z * r) :=
-      lintegral_fixerHaar_indicator_mul χ_meas χQ_meas χ_orbit hw hw_inv hZ (Q_subset hZ) hr
+          w (gramSection Z * r) := by
+      have h_fiber {s : 𝔰.G₁} (hs : s ∈ besselFixer) :
+          χQ (s * gramSection Z * r) * w (s * gramSection Z * r) =
+            χ (s * gramSection Z * r) * w (gramSection Z * r) := by
+        have h_gram : realFrameGram (s * gramSection Z * r) = Z := by
+          simp [(realFrameGram_mul_of_mem_besselFixer _ hr).2,
+            (realFrameGram_mul_of_mem_besselFixer _ hs).1,
+            realFrameGram_gramSection (Q_subset hZ)]
+        simp only [χQ, indicator, mem_preimage, h_gram, ite_eq_left hZ]
+        rw [mul_assoc s, hw_inv _ (mem_besselS_of_mem_besselFixer hs)]
+      have h_f : Measurable fun s : 𝔰.G₁ ↦ χQ (s * gramSection Z * r) * w (s * gramSection Z * r) :=
+        h_xw.comp ((measurable_id.mul_const _).mul_const _)
+      rw [lintegral_fixerHaar h_f]
+      simp_rw [h_fiber (mul_embedH_mem_besselFixer (Subtype.prop _) _)]
+      refine (lintegral_congr fun h ↦ ?_).trans (by rw [lintegral_const, measure_univ, mul_one])
+      have h_χ : Measurable fun u : (𝔰.middleGram (1 : ℂ)).besselU0 ↦
+          χ (u.val * (embedH h * (gramSection Z * r))) :=
+        χ_meas.comp (continuous_subtypeVal.mul continuous_const).measurable
+      simp_rw [mul_assoc]
+      rw [lintegral_mul_const _ h_χ, χ_orbit, one_mul]
     unfold J
     have h_prod_meas : Measurable fun p : 𝔰.G₁ × 𝔰.G₁ ↦
         χQ (p.1 * gramSection Z * p.2) * w (p.1 * gramSection Z * p.2) :=
@@ -380,7 +358,7 @@ lemma New.RealPlace.lintegral_lintegral_gramSection_le {𝔰 : Shape} {P c : ℝ
     simp_rw [h_orbit (inv_mem (mul_embedH_mem_besselFixer (Subtype.prop _) _))]
     -- On `Q` the density of the open cell is at least the one of `fixerMeasure c`.
     grw [Shape.fixerMeasure, lintegral_smul_measure, smul_eq_mul, ← h_disc Z hZ, lintegral_prod_le]
-    exact 𝔰.openCellConst_pos.le
+    exact 𝔰.towerOpenCellConst_pos.le
   calc _ ≤ ∫⁻ Z in Q, J Z := setLIntegral_mono' hQ le_J
     _ ≤ ∫⁻ Z in 𝔰.openCell, J Z := lintegral_mono_set Q_subset
     _ ≤ ∫⁻ γ, χQ γ * w γ := lintegral_gramSection_le (f := fun γ ↦ χQ γ * w γ) h_xw
@@ -390,7 +368,7 @@ lemma New.RealPlace.lintegral_lintegral_gramSection_le {𝔰 : Shape} {P c : ℝ
 iterated right derivatives of `V []`: along a curve `γ` in `G₁` with `γ' = γ X` and `‖X‖ ≤ C` near
 `t`, the function `V w ∘ γ` is differentiable at `t`, with derivative of norm at most `Λ C` times
 the sum over the letters `l` of the norms of `V (l :: w) (γ t)`. -/
-def New.RealPlace.HasDerivWords {𝔰 : Shape} {I L : Type} [Fintype I] [Fintype L]
+def New.Tower.RealPlace.HasDerivWords {𝔰 : Shape} {I L : Type} [Fintype I] [Fintype L]
     (V : List L → 𝔰.G₁ → EuclideanSpace ℂ I) (Λ : ℝ) : Prop :=
   ∀ (w : List L) (γ : ℝ → 𝔰.G₁) (X : ℝ → Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ) (C t : ℝ),
     (∀ᶠ s : ℝ in nhds t,
@@ -408,7 +386,7 @@ with their images. Along a curve `p` of matrices with constant derivative of ope
 most `P ^ 2 / 4`, at a time `t₀` with `p t₀` within `P⁻⁶` of `Z`, the function
 `t ↦ V w (gramSection (p t) * k)` with `‖k‖ ≤ P ^ 20` is differentiable, with derivative of norm
 at most `Λ P ^ 85` times the sum of the norms of the `V (l :: w)` at `gramSection (p t₀) * k`. -/
-lemma New.RealPlace.HasDerivWords.exists_hasDerivAt_gramSection_mul {𝔰 : Shape} {I L : Type}
+lemma New.Tower.RealPlace.HasDerivWords.exists_hasDerivAt_gramSection_mul {𝔰 : Shape} {I L : Type}
     [Fintype I] [Fintype L] {P Λ t₀ : ℝ} {V : List L → 𝔰.G₁ → EuclideanSpace ℂ I}
     (hV : HasDerivWords V Λ) (hP : 8 ≤ P) {Z : 𝔰.FrameMatrix}
     (h_cell : ∀ Y ∈ ball Z (P ^ 6)⁻¹, IsBoundedInCell Y P)
@@ -430,7 +408,7 @@ lemma New.RealPlace.HasDerivWords.exists_hasDerivAt_gramSection_mul {𝔰 : Shap
 /-- The cost of one real coordinate: if `8 ≤ P` and `0 ≤ N Λ ≤ P ^ 44`, the factor
 `2 (1 + (N Λ') ^ 2) / ε` of `sobolev_trace_cube` at `ε = P⁻⁸` and `Λ' = Λ P ^ 85`, times `2 P ^ 2`,
 is at most `P ^ 275`. -/
-lemma New.RealPlace.sobolev_const_mul_le_pow {P N Λ : ℝ} (hP : 8 ≤ P) (h_nonneg : 0 ≤ N * Λ)
+lemma New.Tower.RealPlace.sobolev_const_mul_le_pow {P N Λ : ℝ} (hP : 8 ≤ P) (h_nonneg : 0 ≤ N * Λ)
     (h_le : N * Λ ≤ P ^ 44) :
     2 / (P ^ 8)⁻¹ * (1 + (N * (Λ * P ^ 85)) ^ 2) * (2 * P ^ 2) ≤ P ^ 275 := by
   have one_le : 1 ≤ P := by linarith
@@ -442,27 +420,11 @@ lemma New.RealPlace.sobolev_const_mul_le_pow {P N Λ : ℝ} (hP : 8 ≤ P) (h_no
     _ = 8 * P ^ 268 := by ring
     _ ≤ P ^ 275 := by grw [hP, ← pow_succ', pow_le_pow_right₀ one_le (by norm_num : 268 + 1 ≤ 275)]
 
-/-- Bound the norm of `e x` strictly below `(P ^ 6)⁻¹` for `x` in the cube
-`[0, (P ^ 8)⁻¹] ^ FrameCoord` when `‖e x‖ ≤ P ^ 2 * ‖x‖ / 8` and `0 < P`. -/
-private lemma New.RealPlace.norm_apply_lt_inv_pow_six_of_mem_cube {𝔰 : Shape} {P : ℝ}
-    (hP : 0 < P) {e : (𝔰.FrameCoord → ℝ) ≃L[ℝ] 𝔰.FrameMatrix}
-    (he : ∀ x : 𝔰.FrameCoord → ℝ, ‖e x‖ ≤ P ^ 2 * ‖x‖ / 8)
-    {x : 𝔰.FrameCoord → ℝ}
-    (hx : x ∈ Set.Icc (0 : 𝔰.FrameCoord → ℝ) fun _ ↦ (P ^ 8)⁻¹) :
-    ‖e x‖ < (P ^ 6)⁻¹ := by
-  have norm_x_le : ‖x‖ ≤ (P ^ 8)⁻¹ := by
-    simpa [abs_of_pos hP] using dist_le_of_mem_pi_Icc hx (Set.left_mem_Icc.2 (hx.1.trans hx.2))
-  calc ‖e x‖ ≤ P ^ 2 * (P ^ 8)⁻¹ / 8 := by grw [he x, norm_x_le]
-    _ = (P ^ 6)⁻¹ / 8 := by
-      rw [show P ^ 8 = P ^ 2 * P ^ 6 by ring, mul_inv, ← mul_assoc,
-        mul_inv_cancel₀ (pow_ne_zero 2 hP.ne'), one_mul]
-    _ < (P ^ 6)⁻¹ := div_lt_self (by positivity) (by norm_num)
-
 /-- For `P ≥ 8 r`, where `r = 𝔰.r` is the size of the matrices in `G₁`, there are real coordinates
 `x ↦ Z + e x` on the complex matrices of size `ϱ + 1`, preserving Lebesgue measure, in which the
 coordinate vectors have operator norm at most `P ^ 2 / 4` and the cube of the `x` with all
 coordinates in `[0, P⁻⁸]` lies within `P⁻⁶` of `Z`. -/
-lemma New.RealPlace.exists_real_coordinates_mapsTo_ball {𝔰 : Shape} {P : ℝ} (hP : 8 * 𝔰.r ≤ P)
+lemma New.Tower.RealPlace.exists_real_coordinates_mapsTo_ball {𝔰 : Shape} {P : ℝ} (hP : 8 * 𝔰.r ≤ P)
     (Z : 𝔰.FrameMatrix) :
     ∃ e : (𝔰.FrameCoord → ℝ) ≃L[ℝ] 𝔰.FrameMatrix,
       MeasurePreserving (fun x : 𝔰.FrameCoord → ℝ ↦ Z + e x) ∧
@@ -482,55 +444,13 @@ lemma New.RealPlace.exists_real_coordinates_mapsTo_ball {𝔰 : Shape} {P : ℝ}
   refine ⟨e, e_preserving, fun j ↦ ?_, fun x hx ↦ add_mem_ball_iff_norm.2 ?_⟩
   · grw [norm_e_le, Pi.norm_single, norm_one]
     linarith [sq_nonneg P]
-  · exact New.RealPlace.norm_apply_lt_inv_pow_six_of_mem_cube P_pos norm_e_le hx
-
-namespace New.RealPlace
-
-/-- For a measurable `v : 𝔰.G₁ → EuclideanSpace ℂ I` with norm left-invariant
-under `besselS`, bound the iterated integral of
-`‖v (gramSection (Z + e x) * ((ω.2 : 𝔰.G₁) * embedH ω.1)⁻¹)‖ₑ ^ 2` over the
-cube of side `(P ^ 8)⁻¹` and the fixer ball of radius `P ^ 20` by
-`(2 * P ^ 2) ^ (2 * 𝔰.n ^ 2) * K` whenever `∫⁻ g, ‖v g‖ₑ ^ 2 ∂besselQuotMeasure ≤ K`. -/
-private lemma lintegral_cube_fixerBall_sq_le {𝔰 : Shape} {I : Type}
-    [Fintype I] {P c : ℝ} {Z : 𝔰.FrameMatrix} (h_one : 1 ≤ P) (hc : 0 < c)
-    (h_disc : ∀ Y ∈ ball Z (P ^ 6)⁻¹, c ≤ gramDiscReal Y)
-    (h_cell : ∀ Y ∈ ball Z (P ^ 6)⁻¹, IsBoundedInCell Y P)
-    {e : (𝔰.FrameCoord → ℝ) ≃L[ℝ] 𝔰.FrameMatrix}
-    (e_map_preserving :
-      MeasurePreserving (fun x : 𝔰.FrameCoord → ℝ ↦ Z + e x) volume volume)
-    (cube_subset : (Icc 0 fun _ : 𝔰.FrameCoord ↦ (P ^ 8)⁻¹ : Set (𝔰.FrameCoord → ℝ)) ⊆
-      (fun x ↦ Z + e x) ⁻¹' ball Z (P ^ 6)⁻¹)
-    {v : 𝔰.G₁ → EuclideanSpace ℂ I} (hv_meas : Measurable v)
-    (hv_inv : besselS.FixesLeft fun g : 𝔰.G₁ ↦ ‖v g‖ₑ)
-    {K : ENNReal} (hv_le : ∫⁻ g : 𝔰.G₁, ‖v g‖ₑ ^ 2 ∂besselQuotMeasure ≤ K) :
-    ∫⁻ x in (Icc 0 fun _ : 𝔰.FrameCoord ↦ (P ^ 8)⁻¹ : Set (𝔰.FrameCoord → ℝ)),
-        ∫⁻ ω in 𝔰.fixerBall (P ^ 20),
-          ‖v (gramSection (Z + e x) * ((ω.2 : 𝔰.G₁) * embedH ω.1)⁻¹)‖ₑ ^ 2
-            ∂𝔰.fixerMeasure c ≤
-      .ofReal ((2 * P ^ 2) ^ (2 * 𝔰.n ^ 2)) * K := by
-  have hv_sq_inv : besselS.FixesLeft fun g : 𝔰.G₁ ↦ ‖v g‖ₑ ^ 2 :=
-    fun s hs g ↦ congrArg (· ^ 2) (hv_inv s hs g)
-  calc
-    _ ≤ ∫⁻ x in (fun x ↦ Z + e x) ⁻¹' ball Z (P ^ 6)⁻¹,
-          ∫⁻ ω,
-            ‖v (gramSection (Z + e x) * ((ω.2 : 𝔰.G₁) * embedH ω.1)⁻¹)‖ₑ ^ 2
-              ∂𝔰.fixerMeasure c := by
-      grw [← cube_subset, setLIntegral_le_lintegral (𝔰.fixerBall (P ^ 20))]
-    _ = ∫⁻ Y in ball Z (P ^ 6)⁻¹,
-          ∫⁻ ω,
-            ‖v (gramSection Y * ((ω.2 : 𝔰.G₁) * embedH ω.1)⁻¹)‖ₑ ^ 2
-              ∂𝔰.fixerMeasure c :=
-      e_map_preserving.setLIntegral_comp_preimage_emb
-        (e.toHomeomorph.trans (Homeomorph.addLeft Z)).measurableEmbedding
-        (fun Y ↦ ∫⁻ ω, ‖v (gramSection Y * ((ω.2 : 𝔰.G₁) * embedH ω.1)⁻¹)‖ₑ ^ 2
-          ∂𝔰.fixerMeasure c) (ball Z (P ^ 6)⁻¹)
-    _ ≤ .ofReal ((2 * P ^ 2) ^ (2 * 𝔰.n ^ 2)) *
-          ∫⁻ g, ‖v g‖ₑ ^ 2 ∂besselQuotMeasure :=
-      lintegral_lintegral_gramSection_le h_one hc measurableSet_ball h_disc h_cell
-        (hv_meas.eNorm.pow_const 2) hv_sq_inv
-    _ ≤ _ := by grw [hv_le]
-
-end New.RealPlace
+  · have norm_x_le : ‖x‖ ≤ (P ^ 8)⁻¹ := by
+      simpa [abs_of_pos P_pos] using dist_le_of_mem_pi_Icc hx (left_mem_Icc.2 (hx.1.trans hx.2))
+    calc ‖e x‖ ≤ P ^ 2 * (P ^ 8)⁻¹ / 8 := by grw [norm_e_le, norm_x_le]
+      _ = (P ^ 6)⁻¹ / 8 := by
+        rw [show P ^ 8 = P ^ 2 * P ^ 6 by ring, mul_inv, ← mul_assoc,
+          mul_inv_cancel₀ (pow_ne_zero 2 P_pos.ne'), one_mul]
+      _ < (P ^ 6)⁻¹ := div_lt_self (by positivity) (by norm_num)
 
 /-- Let `P ≥ 8 r`, where `r = 𝔰.r` is the size of the matrices in `G₁`, and let `n = ϱ + 1`. Let `Z`
 be a complex `n × n` matrix (`FrameMatrix`) such that every `Y` within `P⁻⁶` of `Z` is invertible
@@ -543,7 +463,7 @@ Bessel subgroup `besselS`, and let `K` bound their squared norms in `L²(𝖴∖
 for the words `w` of length at most `2 n ^ 2`. Then the integral of `‖V [] (γ_Z (u h)⁻¹)‖ ^ 2` over
 the `ω = (h, u)` in `U(κ) × 𝖴⁰` with `‖u‖ ≤ P ^ 20` (`fixerBall`), for Haar measure times
 `openCellConst * c ^ (|κ| - 1)` (`fixerMeasure`), is at most `P ^ (550 n ^ 2) K`. -/
-theorem New.RealPlace.lintegral_gramSection_le_of_hasDerivWords {𝔰 : Shape} {I L : Type}
+theorem New.Tower.RealPlace.lintegral_gramSection_le_of_hasDerivWords {𝔰 : Shape} {I L : Type}
     [Fintype I] [Fintype L] {P c Λ : ℝ} {Z : 𝔰.FrameMatrix} (hP : 8 * 𝔰.r ≤ P) (hc : 0 < c)
     (h_disc : ∀ Y ∈ ball Z (P ^ 6)⁻¹, c ≤ gramDiscReal Y)
     (h_cell : ∀ Y ∈ ball Z (P ^ 6)⁻¹, IsBoundedInCell Y P)
@@ -570,20 +490,17 @@ theorem New.RealPlace.lintegral_gramSection_le_of_hasDerivWords {𝔰 : Shape} {
     V w (gramSection (Z + e x) * shift ω)
   set μ := 𝔰.fixerMeasure c
   set B := 𝔰.fixerBall (P ^ 20)
-  have h_shift_norm : ∀ {ω : U (1 : Matrix 𝔰.κ 𝔰.κ ℂ) × (𝔰.middleGram (1 : ℂ)).besselU0},
-      ω ∈ B → ‖(shift ω : Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ)‖ ≤ P ^ 20 := by
-    intro ω hω
-    simp only [shift, _root_.mul_inv_rev, ← map_inv, norm_embedH_mul, U.norm_inv]
-    exact Shape.mem_fixerBall.1 hω
-  have deriv_bound (ω : U (1 : Matrix 𝔰.κ 𝔰.κ ℂ) × (𝔰.middleGram (1 : ℂ)).besselU0)
-      (hω : ω ∈ B) (w : List L) (j : 𝔰.FrameCoord) (x : 𝔰.FrameCoord → ℝ)
-      (t₀ : ℝ) (ht₀ : update x j t₀ ∈ cube) :
+  have deriv_bound (ω : U (1 : Matrix 𝔰.κ 𝔰.κ ℂ) × (𝔰.middleGram (1 : ℂ)).besselU0) (hω : ω ∈ B)
+      (w : List L) (j : 𝔰.FrameCoord) (x : 𝔰.FrameCoord → ℝ) (t₀ : ℝ) (ht₀ : update x j t₀ ∈ cube) :
       ∃ f' : EuclideanSpace ℂ I, HasDerivAt (fun t ↦ f w (update x j t) ω) f' t₀ ∧
         ‖f'‖ ≤ ∑ l, Λ * P ^ 85 * ‖f (l :: w) (update x j t₀) ω‖ := by
     have deriv_line (t : ℝ) : HasDerivAt (fun t ↦ Z + e (update x j t)) (e (Pi.single j 1)) t :=
       (e.hasFDerivAt.comp_hasDerivAt t (hasDerivAt_update x j t)).const_add Z
+    have norm_shift : ‖(shift ω : Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ)‖ ≤ P ^ 20 := by
+      simp only [shift, _root_.mul_inv_rev, ← map_inv, norm_embedH_mul, U.norm_inv]
+      exact Shape.mem_fixerBall.1 hω
     exact hV.exists_hasDerivAt_gramSection_mul eight_le h_cell deriv_line (speed_le j)
-      (cube_subset ht₀) (h_shift_norm hω) w
+      (cube_subset ht₀) norm_shift w
   have h_shift_meas : Measurable shift :=
     ((continuous_subtypeVal.comp continuous_snd).mul
       (continuous_embedH.comp continuous_fst)).inv.measurable
@@ -592,9 +509,21 @@ theorem New.RealPlace.lintegral_gramSection_le_of_hasDerivWords {𝔰 : Shape} {
       (((measurable_gramSection.comp (measurable_const.add e.continuous.measurable)).comp
         measurable_fst).mul (h_shift_meas.comp measurable_snd))
   have cube_bound (w : List L) (hw : w.length ≤ 2 * 𝔰.n ^ 2) :
-      ∫⁻ x in cube, ∫⁻ ω in B, ‖f w x ω‖ₑ ^ 2 ∂μ ≤ .ofReal ((2 * P ^ 2) ^ (2 * 𝔰.n ^ 2)) * K :=
-    lintegral_cube_fixerBall_sq_le one_le hc h_disc h_cell e_preserving cube_subset
-      (hV_meas w) (hV_inv w) (hK w hw)
+      ∫⁻ x in cube, ∫⁻ ω in B, ‖f w x ω‖ₑ ^ 2 ∂μ ≤ .ofReal ((2 * P ^ 2) ^ (2 * 𝔰.n ^ 2)) * K := by
+    have hw_inv : besselS.FixesLeft fun g : 𝔰.G₁ ↦ ‖V w g‖ₑ ^ 2 :=
+      fun s hs g ↦ congrArg (· ^ 2) (hV_inv w s hs g)
+    calc
+      _ ≤ ∫⁻ x in (fun x ↦ Z + e x) ⁻¹' Q, ∫⁻ ω, ‖f w x ω‖ₑ ^ 2 ∂μ := by
+        grw [← cube_subset, setLIntegral_le_lintegral B]
+      _ = ∫⁻ Y in Q, ∫⁻ ω, ‖V w (gramSection Y * shift ω)‖ₑ ^ 2 ∂μ :=
+        e_preserving.setLIntegral_comp_preimage measurableSet_ball
+          (f := fun Y ↦ ∫⁻ ω, ‖V w (gramSection Y * shift ω)‖ₑ ^ 2 ∂μ)
+          ((((hV_meas w).comp ((measurable_gramSection.comp measurable_fst).mul
+            (h_shift_meas.comp measurable_snd))).eNorm.pow_const 2).lintegral_prod_right')
+      _ ≤ .ofReal ((2 * P ^ 2) ^ (2 * 𝔰.n ^ 2)) * ∫⁻ g, ‖V w g‖ₑ ^ 2 ∂besselQuotMeasure :=
+        lintegral_lintegral_gramSection_le one_le hc measurableSet_ball h_disc h_cell
+          ((hV_meas w).eNorm.pow_const 2) hw_inv
+      _ ≤ _ := by grw [hK w hw]
   -- Each of the `2 n ^ 2` coordinates costs `a` in Sobolev's inequality and `2 P ^ 2` on the cube.
   have hcard : card 𝔰.FrameCoord = 2 * 𝔰.n ^ 2 := by
     simp only [Shape.FrameCoord, Shape.n, card_prod, Fintype.card_fin, sq]
@@ -615,28 +544,28 @@ theorem New.RealPlace.lintegral_gramSection_le_of_hasDerivWords {𝔰 : Shape} {
 /-- The letters `((a, b), c, d)` that index the derivatives of a convolution on `G₁`: `(a, b)` is
 the matrix unit along which the function is differentiated, and `c`, `d` select the entries of `y`
 and `y⁻¹` that the weight gains. -/
-abbrev New.Shape.ConvolutionDerivIndex (𝔰 : Shape) : Type :=
+abbrev _root_.New.Shape.ConvolutionDerivIndex (𝔰 : Shape) : Type :=
   (𝔰.BesselIndex × 𝔰.BesselIndex) × 𝔰.BesselIndex × 𝔰.BesselIndex
 
 /-- The weight on `G₁` attached to a word, starting from `φ` at the empty word: the letter
 `((a, b), c, d)` multiplies the weight at `y` by the entry `(a, d)` of `y⁻¹` and the entry `(c, b)`
 of `y`, over `R ^ 2`. -/
-noncomputable def New.RealPlace.convolutionWeight {𝔰 : Shape} (R : ℝ) (φ : 𝔰.G₁ → ℂ) :
+noncomputable def New.Tower.RealPlace.convolutionWeight {𝔰 : Shape} (R : ℝ) (φ : 𝔰.G₁ → ℂ) :
     List 𝔰.ConvolutionDerivIndex → 𝔰.G₁ → ℂ
   | [] => φ
   | ((a, b), c, d) :: i => fun y ↦ convolutionWeight R φ i y * (y⁻¹.val a d * y.val c b / R ^ 2)
 
-lemma New.RealPlace.convolutionWeight_nil {𝔰 : Shape} (R : ℝ) (φ : 𝔰.G₁ → ℂ) :
+lemma New.Tower.RealPlace.convolutionWeight_nil {𝔰 : Shape} (R : ℝ) (φ : 𝔰.G₁ → ℂ) :
     convolutionWeight R φ [] = φ :=
   rfl
 
-lemma New.RealPlace.convolutionWeight_cons {𝔰 : Shape} (R : ℝ) (φ : 𝔰.G₁ → ℂ)
+lemma New.Tower.RealPlace.convolutionWeight_cons {𝔰 : Shape} (R : ℝ) (φ : 𝔰.G₁ → ℂ)
     (a b c d : 𝔰.BesselIndex) (i : List 𝔰.ConvolutionDerivIndex) (y : 𝔰.G₁) :
     convolutionWeight R φ (((a, b), c, d) :: i) y =
       convolutionWeight R φ i y * (y⁻¹.val a d * y.val c b / R ^ 2) :=
   rfl
 
-lemma New.RealPlace.measurable_convolutionWeight {𝔰 : Shape} (R : ℝ) {φ : 𝔰.G₁ → ℂ}
+lemma New.Tower.RealPlace.measurable_convolutionWeight {𝔰 : Shape} (R : ℝ) {φ : 𝔰.G₁ → ℂ}
     (hφ : Measurable φ) (i : List 𝔰.ConvolutionDerivIndex) :
       Measurable (convolutionWeight R φ i) := by
   induction i with
@@ -654,7 +583,7 @@ lemma New.RealPlace.measurable_convolutionWeight {𝔰 : Shape} (R : ℝ) {φ : 
 `R`. The weight `convolutionWeight R φ i` at `y` is `φ y` times one factor for each letter of the
 word `i`: an entry of `y⁻¹` times an entry of `y`, divided by `R ^ 2`. Its norm at `y` is at most
 `‖φ y‖`. -/
-lemma New.RealPlace.norm_convolutionWeight_le {𝔰 : Shape} {R : ℝ} (hR : 0 < R) {φ : 𝔰.G₁ → ℂ}
+lemma New.Tower.RealPlace.norm_convolutionWeight_le {𝔰 : Shape} {R : ℝ} (hR : 0 < R) {φ : 𝔰.G₁ → ℂ}
     (hφ_supp : ∀ y : 𝔰.G₁, φ y ≠ 0 → ‖(y : Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ)‖ ≤ R)
     (i : List 𝔰.ConvolutionDerivIndex) (y : 𝔰.G₁) : ‖convolutionWeight R φ i y‖ ≤ ‖φ y‖ := by
   induction i with
@@ -678,7 +607,7 @@ which the weight gains an entry of `y⁻¹` and an entry of `y`. If the integrab
 these factors divided by `R ^ 2`, the integrals `W i g = ∫ ψ i y • V (i.map Prod.fst) (g y)` satisfy
 `HasDerivWords W (R ^ 2)`: along a curve with `γ' = γ X` and `‖X‖ ≤ C` the derivative of `W i ∘ γ`
 exists and has norm at most `R ^ 2 C ∑ l, ‖W (l :: i) γ‖`, over the letters `l = ((a, b), c, d)`. -/
-lemma New.RealPlace.hasDerivWords_integral {𝔰 : Shape} {I : Type} [Fintype I] {R : ℝ} (hR : 0 < R)
+lemma New.Tower.RealPlace.hasDerivWords_integral {𝔰 : Shape} {I : Type} [Fintype I] {R : ℝ} (hR : 0 < R)
     {V : List 𝔰.EntryIndex → C(𝔰.G₁, EuclideanSpace ℂ I)}
     (V_bounded : ∀ w : List 𝔰.EntryIndex, IsBoundedMeasurable (V w))
     (V_deriv : ∀ (w : List 𝔰.EntryIndex) (γ : ℝ → 𝔰.G₁)
@@ -759,7 +688,7 @@ complex `n × n` matrix (`FrameMatrix`) such that every `Y` within `P⁻⁶` of 
 exceeds `P ^ 20`. Then the integral of `‖∫ φ y • F (γ_Z (u h)⁻¹ y)‖ ^ 2` over the `ω = (h, u)` in
 `U(κ) × 𝖴⁰` with `‖u‖ ≤ P ^ 20` (`fixerBall`), for Haar measure times
 `openCellConst * c ^ (|κ| - 1)` (`fixerMeasure`), is at most `P ^ (2000 n ^ 2) D ∫ ‖φ‖ ^ 2`. -/
-theorem New.RealPlace.lintegral_gramSection_integral_le {𝔰 : Shape} {I : Type} [Fintype I]
+theorem New.Tower.RealPlace.lintegral_gramSection_integral_le {𝔰 : Shape} {I : Type} [Fintype I]
     [DecidableEq I] {P c : ℝ} {D : ENNReal} {rep : U (1 : Matrix 𝔰.κ 𝔰.κ ℂ) →* unitaryGroup I ℂ}
     {F : 𝔰.G₁ → EuclideanSpace ℂ I} {Z : 𝔰.FrameMatrix} (hP : 8 * 𝔰.r ≤ P)
     (hF_schur : HasSchurBound F rep P D) (hc : 0 < c)

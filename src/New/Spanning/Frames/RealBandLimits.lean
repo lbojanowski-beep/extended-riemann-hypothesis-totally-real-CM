@@ -13,6 +13,7 @@ import Lib.DiscreteSeries.Bessel.SchurBound
 import Lib.DiscreteSeries.Bessel.UnipotentHaarMeasure
 import Lib.DiscreteSeries.Haar.TotalMass
 import Lib.General.Analysis.GaussianIntegral
+import Lib.Shimura.ComplexTheta.AppellHumbertData
 import New.Spanning.Frames.Gains
 
 /-!
@@ -66,8 +67,10 @@ The estimates supply the local bounds of the Bessel systems built in
 @[expose] public section
 
 noncomputable section
+open New.RealPlace
 
-namespace New.Floors
+namespace New.Tower.Floors
+open New.Floors
 
 /-!
 ## The normalized cell integral Ξ and the top floor
@@ -241,7 +244,7 @@ lemma IsCutBessel.descent_last_entry_of_norm_le_one [Nonempty I] (hF : IsCutBess
     simp only [σ, hF.partialCorrelationProduct_top_eq p q cellChart_mem_floorGroup, comp_def]
   -- The constants agree: `haarRatio` cancels against `formConst`, and `Shape.openCellConst` is
   -- the constant of `cellDensity` times the ratio of volumes in `formConst`.
-  let N (r : ℕ → ℂˣ) : ℝ := √𝔰.openCellConst * √(‖z.val‖ ^ 2 - 1) ^ (𝔰.k - 1) / card I *
+  let N (r : ℕ → ℂˣ) : ℝ := √𝔰.towerOpenCellConst * √(‖z.val‖ ^ 2 - 1) ^ (𝔰.k - 1) / card I *
     ∏ a ∈ range 𝔰.ϱ, ‖(update r 𝔰.ϱ z a).val‖ ^ (𝔰.k + 1 + 2 * (𝔰.ϱ - (a + 1)))
   have const_eq : N q * N p = hF.formConst * ((hF.complexData.headDensity 𝔰.ϱ p q).toReal *
       (cellDensity 𝔰 𝔰.ϱ z).toReal * (hF.haarRatio.toReal * hF.haarRatio.toReal)) := by
@@ -251,7 +254,7 @@ lemma IsCutBessel.descent_last_entry_of_norm_le_one [Nonempty I] (hF : IsCutBess
     rw [density_eq]
     simp [N, headDensity, prod_range, ne_of_lt, ← toReal_rpow, ← one_div, ← sqrt_eq_rpow, mul_pow,
       prod_mul_distrib]
-    grind [formConst, toReal_ne_zero, Shape.openCellConst, 𝔰.openCellConst_pos, pow_right_comm]
+    grind [formConst, toReal_ne_zero, Shape.towerOpenCellConst, 𝔰.towerOpenCellConst_pos, pow_right_comm]
   -- Both sides are φ z times the constant times the integral.
   simp [normalizedCellIntegral, inner_besselOrbitalIntegral _ hF.isCut_complexData
     F.continuous_toFun head_p
@@ -291,11 +294,13 @@ lemma sq_lintegral_enorm_inner_le {A B : 𝔰.G₁ → EuclideanSpace ℂ I} (hA
     (∫⁻ y, ‖⟪A y, B (y * x)⟫_ℂ‖ₑ ∂besselQuotMeasure) ^ 2 ≤
       (∫⁻ y, ‖A y‖ₑ ^ 2 ∂besselQuotMeasure) * ∫⁻ y, ‖B y‖ₑ ^ 2 ∂besselQuotMeasure := by
   have hB_meas : StronglyMeasurable B := hB.stronglyMeasurable
+  have h_inv (u : (𝔰.middleGram (1 : ℂ)).besselU) (y : 𝔰.G₁) :
+      ‖B (u • y)‖ₑ ^ 2 = ‖B y‖ₑ ^ 2 := by
+    rw [Subgroup.smul_def, smul_eq_mul,
+      hB.enorm_besselS_mul (mem_partialUnitriangularGroup_of_mem_besselU u.property)]
   have h_translate : ∫⁻ y, ‖B (y * x)‖ₑ ^ 2 ∂besselQuotMeasure =
-      ∫⁻ y, ‖B y‖ₑ ^ 2 ∂besselQuotMeasure := by
-    simpa only [Function.comp_apply, ofReal_norm] using
-      ((hB.identDistrib_norm_translate rfl (by simp) hB.map_unipotent_mul x).comp
-        (u := fun r : ℝ ↦ ENNReal.ofReal r ^ 2) (by fun_prop)).lintegral_eq
+      ∫⁻ y, ‖B y‖ₑ ^ 2 ∂besselQuotMeasure :=
+    (identDistrib_orbitMeasure_mul_right (F := fun y ↦ ‖B y‖ₑ ^ 2) x h_inv).lintegral_eq
   rw [← h_translate]
   refine sq_lintegral_le (by fun_prop) (by fun_prop) fun y ↦ ?_
   rw [← mul_pow]
@@ -529,8 +534,8 @@ the local bounds, `deg * Θ ≤ b ^ (4 r²)` and `t = b ^ (6 r)`. Then
 `Θ ρ ^ (10⁹ n⁴) ρ ^ (24 k) t ^ (10⁸ n⁴) / t ^ s`, which bounds the contribution of the remote
 positions, is at most `b⁻¹ ^ 12 / deg`. -/
 lemma IsCutBessel.scaledVolumeRatio_mul_pow_div_pow_le (hF : IsCutBessel F rep ρ s b W f) {deg : ℝ}
-    (deg_pos : 0 < deg) (deg_le : deg * 𝔰.scaledVolumeRatio ≤ b ^ (4 * 𝔰.r ^ 2)) :
-    𝔰.scaledVolumeRatio * ρ ^ (10 ^ 9 * 𝔰.n ^ 4) * ρ ^ (24 * 𝔰.k) *
+    (deg_pos : 0 < deg) (deg_le : deg * 𝔰.towerScaledVolumeRatio ≤ b ^ (4 * 𝔰.r ^ 2)) :
+    𝔰.towerScaledVolumeRatio * ρ ^ (10 ^ 9 * 𝔰.n ^ 4) * ρ ^ (24 * 𝔰.k) *
       (b ^ (6 * 𝔰.r)) ^ (10 ^ 8 * 𝔰.n ^ 4) / (b ^ (6 * 𝔰.r)) ^ s ≤ b⁻¹ ^ 12 / deg := by
   have hb : 1 ≤ b := one_le_two.trans hF.two_le_b
   have hρ : 0 ≤ ρ := by linarith [hF.four_le]
@@ -563,42 +568,11 @@ lemma one_add_inv_pow_twelve_sq_add_le (hb : 2 ≤ b) :
 measures is at most `1`. -/
 lemma IsCutBessel.enorm_formConst_mul_le_one (hF : IsCutBessel F rep ρ s b W f) :
     ‖(hF.formConst : ℂ)‖ₑ * hF.haarRatio * (hF.haarRatio * card I) ^ 2 ≤ 1 := by
-  obtain ⟨-, -, -, ratio_le⟩ := hF.haarRatio_ne_zero_and_groupMeasure_eq_smul
-  simpa only [mul_right_comm _ hF.haarRatio _, hF.enorm_formConst_mul_sq] using ratio_le
-
-/-- Suppose the matrix coefficient `quotientPairing W W` has squared `L²` norm at most
-`(card I) ^ 2 / deg`, and that, for `T ≥ 1`, `deg` times the volume of the ball `‖g‖ ≤ T` in `G₁`
-is at most `T ^ (9 r²) b ^ (99 r²)`. Then `‖formConst‖ₑ` times the integral of
-`formIntegrandL1Norm 0 p q F · 1` over `positionBall` at the scale `b ^ (6 r) * ρ ^ (11 n)` is at
-most `(1 + b⁻¹ ^ 12) ^ 2 / deg`. -/
-private lemma IsCutBessel.formConst_mul_setLIntegral_positionBall_le
-    (hF : IsCutBessel F rep ρ s b W f) {deg : ℝ} (deg_pos : 0 < deg)
-    (h_coeff : ∫⁻ x : 𝔰.G₁, ‖quotientPairing W W x‖ₑ ^ 2 ≤ .ofReal deg⁻¹ * card I ^ 2)
-    (h_ball : ∀ T : ℝ, T ≥ 1 →
-      .ofReal deg * volume {g : 𝔰.G₁ | ‖(g : Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ)‖ ≤ T} ≤
-        ENNReal.ofReal (T ^ (9 * 𝔰.r ^ 2) * b ^ (99 * 𝔰.r ^ 2)))
-    (h_degree : 4000 * 𝔰.n ≤ f) (p q : ℕ → ℂˣ) :
-    ‖(hF.formConst : ℂ)‖ₑ * ∫⁻ x in positionBall 𝔰 (b ^ (6 * 𝔰.r) * ρ ^ (11 * 𝔰.n)),
-        hF.complexData.formIntegrandL1Norm 0 p q F x 1 ∂hF.complexData.groupMeasure ≤
-      .ofReal ((1 + b⁻¹ ^ 12) ^ 2 / deg) := by
-  let C : Set 𝔰.G₁ := positionBall 𝔰 (b ^ (6 * 𝔰.r) * ρ ^ (11 * 𝔰.n))
-  let μ : Measure 𝔰.G₁ := hF.complexData.groupMeasure
-  let c : ℝ≥0∞ := ‖(hF.formConst : ℂ)‖ₑ
-  let Φ (x : 𝔰.G₁) : ℝ≥0∞ := hF.complexData.formIntegrandL1Norm 0 p q F x 1
-  show c * ∫⁻ x in C, Φ x ∂μ ≤ .ofReal ((1 + b⁻¹ ^ 12) ^ 2 / deg)
-  obtain ⟨⟨-, ratio_ne_top : hF.haarRatio ≠ ∞⟩, μ_eq : μ = hF.haarRatio • volume, -⟩ :=
-    hF.haarRatio_ne_zero_and_groupMeasure_eq_smul
-  calc
-    _ = c * (hF.haarRatio * (hF.haarRatio ^ 2 * ∫⁻ x in C, ‖quotientPairing F F x‖ₑ ^ 2)) := by
-        simp only [Φ, hF.formIntegrandL1Norm_zero_eq]
-        rw [μ_eq, setLIntegral_smul_measure, lintegral_const_mul' _ _ (pow_ne_top ratio_ne_top),
-          smul_eq_mul]
-    _ ≤ c * (hF.haarRatio * (hF.haarRatio ^ 2 *
-          (.ofReal ((1 + b⁻¹ ^ 12) ^ 2 / deg) * card I ^ 2))) := by
-        grw [hF.setLIntegral_quotientPairing_sq_le deg_pos h_coeff h_ball h_degree]
-    _ = c * hF.haarRatio * (hF.haarRatio * card I) ^ 2 *
-          .ofReal ((1 + b⁻¹ ^ 12) ^ 2 / deg) := by ring
-    _ ≤ .ofReal ((1 + b⁻¹ ^ 12) ^ 2 / deg) := by grw [hF.enorm_formConst_mul_le_one, one_mul]
+  obtain ⟨⟨ratio_ne_zero : hF.haarRatio ≠ 0, ratio_ne_top : hF.haarRatio ≠ ∞⟩, -, -,
+    ratio_le : .ofReal (volU 𝔰.k / volU 𝔰.r) * hF.haarRatio ≤ 1⟩ :=
+      hF.haarRatio_ne_zero_and_groupMeasure_eq_smul
+  simpa [← toReal_le_toReal, field, formConst, mul_eq_top, le_of_lt, ratio_ne_zero,
+    ratio_ne_top, abs_of_pos] using ratio_le
 
 /-- The mass at a real place. Let `F` be the cut of `W` in degree `f ≥ 4000 n`, and `deg > 0`.
 Suppose that the matrix coefficient `quotientPairing W W` has squared `L²` norm at most
@@ -609,7 +583,7 @@ floor `0` with weight `1`, times the normalising constant `formConst`, has modul
 lemma IsCutBessel.norm_floorForm_zero_le (hF : IsCutBessel F rep ρ s b W f) {deg : ℝ}
     (deg_pos : 0 < deg)
     (h_coeff : ∫⁻ x : 𝔰.G₁, ‖quotientPairing W W x‖ₑ ^ 2 ≤ .ofReal deg⁻¹ * card I ^ 2)
-    (deg_le : deg * 𝔰.scaledVolumeRatio ≤ b ^ (4 * 𝔰.r ^ 2))
+    (deg_le : deg * 𝔰.towerScaledVolumeRatio ≤ b ^ (4 * 𝔰.r ^ 2))
     (h_ball : ∀ T : ℝ, T ≥ 1 →
       .ofReal deg * volume {g : 𝔰.G₁ | ‖(g : Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ)‖ ≤ T} ≤
         ENNReal.ofReal (T ^ (9 * 𝔰.r ^ 2) * b ^ (99 * 𝔰.r ^ 2)))
@@ -622,8 +596,20 @@ lemma IsCutBessel.norm_floorForm_zero_le (hF : IsCutBessel F rep ρ s b W f) {de
   let μ : Measure 𝔰.G₁ := hF.complexData.groupMeasure
   let c : ℝ≥0∞ := ‖(hF.formConst : ℂ)‖ₑ
   let Φ (x : 𝔰.G₁) : ℝ≥0∞ := hF.complexData.formIntegrandL1Norm 0 p q F x 1
-  have close_le : c * ∫⁻ x in C, Φ x ∂μ ≤ .ofReal ((1 + b⁻¹ ^ 12) ^ 2 / deg) :=
-    hF.formConst_mul_setLIntegral_positionBall_le deg_pos h_coeff h_ball h_degree p q
+  have close_le : c * ∫⁻ x in C, Φ x ∂μ ≤ .ofReal ((1 + b⁻¹ ^ 12) ^ 2 / deg) := by
+    obtain ⟨⟨-, ratio_ne_top : hF.haarRatio ≠ ∞⟩, μ_eq : μ = hF.haarRatio • volume, -⟩ :=
+      hF.haarRatio_ne_zero_and_groupMeasure_eq_smul
+    calc
+      _ = c * (hF.haarRatio * (hF.haarRatio ^ 2 * ∫⁻ x in C, ‖quotientPairing F F x‖ₑ ^ 2)) := by
+          simp only [Φ, hF.formIntegrandL1Norm_zero_eq]
+          rw [μ_eq, setLIntegral_smul_measure, lintegral_const_mul' _ _ (pow_ne_top ratio_ne_top),
+            smul_eq_mul]
+      _ ≤ c * (hF.haarRatio * (hF.haarRatio ^ 2 *
+            (.ofReal ((1 + b⁻¹ ^ 12) ^ 2 / deg) * card I ^ 2))) := by
+          grw [hF.setLIntegral_quotientPairing_sq_le deg_pos h_coeff h_ball h_degree]
+      _ = c * hF.haarRatio * (hF.haarRatio * card I) ^ 2 *
+            .ofReal ((1 + b⁻¹ ^ 12) ^ 2 / deg) := by ring
+      _ ≤ .ofReal ((1 + b⁻¹ ^ 12) ^ 2 / deg) := by grw [hF.enorm_formConst_mul_le_one, one_mul]
   -- At floor `0` every list is a head, and `headDensity` is an empty product.
   have density_eq : hF.complexData.headDensity 0 p q = 1 := by rw [headDensity, prod_range_zero]
   have remote_le : c * ∫⁻ x in Cᶜ, Φ x ∂μ ≤ .ofReal (b⁻¹ ^ 12 / deg) := by
@@ -660,7 +646,7 @@ theorem IsCutBessel.norm_floorForm_wave_le (hF : IsCutBessel F rep ρ s b W f) {
     (hi : i ≤ 𝔰.ϱ) (p q : ℕ → ℂˣ) (ν : ℂˣ) :
     card I * ‖hF.formConst * hF.complexData.floorForm i p q F
         fun x : 𝔰.G₁ ↦ wave (ν * (realFrameGram x).diag ⟨i, Nat.lt_succ_of_le hi⟩)‖ ≤
-      𝔰.scaledVolumeRatio * b ^ (2000 * 𝔰.n ^ 9) * dampedPower (𝔰.k - 𝔰.n ^ 7) ‖(ν : ℂ)‖⁻¹ *
+      𝔰.towerScaledVolumeRatio * b ^ (2000 * 𝔰.n ^ 9) * dampedPower (𝔰.k - 𝔰.n ^ 7) ‖(ν : ℂ)‖⁻¹ *
         (headWeight (b ^ (60 * 𝔰.n ^ 2)) (𝔰.n ^ 6) i p *
           headWeight (b ^ (60 * 𝔰.n ^ 2)) (𝔰.n ^ 6) i q) :=
   hF.norm_floorForm_le hi ν (fun _ ↦ (norm_wave _).le) fun Γ hp ↦
@@ -674,7 +660,7 @@ theorem IsCutBessel.norm_floorForm_heads_le (hF : IsCutBessel F rep ρ s b W f) 
     (hi : i + 1 ≤ 𝔰.ϱ) (p q : ℕ → ℂˣ) (ν : ℂˣ)
     (hν : (ν : ℂ) = ((p i)⁻¹ : ℂˣ) - ((q i)⁻¹ : ℂˣ)) :
     card I * ‖hF.formConst * hF.complexData.floorForm (i + 1) p q F 1‖ ≤
-      𝔰.scaledVolumeRatio * b ^ (2000 * 𝔰.n ^ 9) * dampedPower (𝔰.k - 𝔰.n ^ 7) ‖(ν : ℂ)‖⁻¹ *
+      𝔰.towerScaledVolumeRatio * b ^ (2000 * 𝔰.n ^ 9) * dampedPower (𝔰.k - 𝔰.n ^ 7) ‖(ν : ℂ)‖⁻¹ *
         (headWeight (b ^ (60 * 𝔰.n ^ 2)) (𝔰.n ^ 6) (i + 1) p *
           headWeight (b ^ (60 * 𝔰.n ^ 2)) (𝔰.n ^ 6) (i + 1) q) :=
   hF.norm_floorForm_le hi ν (by simp) fun Γ hp ↦
@@ -707,7 +693,7 @@ top form `J (ϱ + 1)` is continuous, and positive semidefinite on lists with a c
 lemma exists_hasLocalBounds_of_isCutBessel (hF : IsCutBessel F rep ρ s b W f) {deg : ℝ}
     (deg_pos : 0 < deg)
     (h_coeff : ∫⁻ x : 𝔰.G₁, ‖quotientPairing W W x‖ₑ ^ 2 ≤ .ofReal deg⁻¹ * card I ^ 2)
-    (deg_le : deg * 𝔰.scaledVolumeRatio ≤ b ^ (4 * 𝔰.r ^ 2))
+    (deg_le : deg * 𝔰.towerScaledVolumeRatio ≤ b ^ (4 * 𝔰.r ^ 2))
     (h_ball : ∀ T : ℝ, T ≥ 1 →
       .ofReal deg * volume {g : 𝔰.G₁ | ‖(g : Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ)‖ ≤ T} ≤
         ENNReal.ofReal (T ^ (9 * 𝔰.r ^ 2) * b ^ (99 * 𝔰.r ^ 2)))
@@ -764,6 +750,6 @@ lemma exists_hasLocalBounds_of_isCutBessel (hF : IsCutBessel F rep ρ s b W f) {
 
 end BandLimits
 
-end New.Floors
+end New.Tower.Floors
 
 end

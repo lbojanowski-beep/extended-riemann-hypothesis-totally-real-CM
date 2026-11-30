@@ -7,6 +7,7 @@ import TauCeti.NumberTheory.NumberField.Countable
 public import Lib.SiegelWeil.OneVector.SiegelClassSum
 public import New.Spanning.Frames.TopFloor
 public import New.Spanning.MainTerm.FillingLevel
+import Lib.Shimura.ComplexTheta.AppellHumbertData
 import New.Spanning.MainTerm.GlobalToLocal
 import New.Spanning.Unfolding.Climbing
 import New.Spanning.Unfolding.ReducedGroups
@@ -57,12 +58,15 @@ See `New.Spanning.MainTerm.EnergyEstimate` for related work.
 -/
 
 @[expose] public section
+open New.Floors.IntegralPlace New.Floors.IntegralPlace.IsLargeLatticeData
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 
 
-open NumberField MeasureTheory Matrix ENNReal NNReal Fintype Filter Topology Floors FloorGroups Set
-  OpenAddSubgroup Finset Complex IntegralPlace CoordChange IsLargeLatticeData ComplexOrder
+open NumberField MeasureTheory Matrix ENNReal NNReal Fintype Filter Topology _root_.New.Tower.Floors
+  _root_.New.Floors _root_.New.Floors.FloorGroups Set OpenAddSubgroup Finset Complex IntegralPlace
+  CoordChange IsLargeLatticeData ComplexOrder
 
 section
 
@@ -73,18 +77,20 @@ section Factorisation
 
 variable (S T) in
 /-- A skew frequency `b` at the places of `T`, as a self-adjoint finite adele: extend by zero and
-multiply by `-ϖ⁻¹`, where `ϖ = S.deltaE` generates the different. -/
+multiply by `-δ_f⁻¹`, where `δ_f = S.deltaFin` generates the different. -/
 noncomputable def adelicFrequency (b : skewAdjoint (LocProd T)) : selfAdjoint (𝔸f E) :=
-  ⟨(-S.deltaE.val⁻¹ : E) * adeleOfLocal T b.val, by
-    simp [selfAdjoint.mem_iff, ← adeleOfLocal_star, skewAdjoint.star_val_eq,
-      ← coe_star_ringOfIntegers, S.star_deltaE]⟩
+  ⟨-S.deltaFin⁻¹.val * adeleOfLocal T b.val, by
+    have h_star : star S.deltaFin⁻¹.val = -S.deltaFin⁻¹.val :=
+      neg_eq_iff_eq_neg.1 (by simpa using S.star_neg_inv_deltaFin)
+    simp [selfAdjoint.mem_iff, ← adeleOfLocal_star, skewAdjoint.star_val_eq, h_star]⟩
 
 variable (S T) in
-/-- The part at the places of `T` of a self-adjoint finite adele, multiplied by `-ϖ`, where `ϖ =
-S.deltaE` generates the different. -/
+/-- The part at the places of `T` of a self-adjoint finite adele, multiplied by `-δ_f`, where
+`δ_f = S.deltaFin` generates the different. -/
 noncomputable def localFrequency (z : selfAdjoint (𝔸f E)) : skewAdjoint (LocProd T) :=
-  ⟨evalPlaces T ((-S.deltaE.val : E) * z.val), by
-    simp [skewAdjoint.mem_iff, star_evalPlaces, ← coe_star_ringOfIntegers, S.star_deltaE]⟩
+  ⟨evalPlaces T (-S.deltaFin.val * z.val), by
+    have h_star : star S.deltaFin.val = -S.deltaFin.val := S.star_deltaFin
+    simp [skewAdjoint.mem_iff, star_evalPlaces, h_star]⟩
 
 @[fun_prop] lemma continuous_adelicFrequency : Continuous (S.adelicFrequency T) :=
   .subtype_mk (by fun_prop) _
@@ -100,36 +106,40 @@ lemma adelicFrequency_add (b b' : skewAdjoint (LocProd T)) :
 lemma localFrequency_adelicFrequency_add (b : skewAdjoint (LocProd T)) (z : selfAdjoint (𝔸f E)) :
     S.localFrequency T (S.adelicFrequency T b + z) = b + S.localFrequency T z := by
   ext1
-  simp [localFrequency, adelicFrequency, mul_add, ← mul_assoc, ← map_mul (algebraMap E (𝔸f E))]
+  have h_inv : (-S.deltaFin.val) * (-S.deltaFin⁻¹.val) = 1 := by
+    rw [neg_mul_neg, S.deltaFin.mul_inv]
+  simp only [localFrequency, adelicFrequency, AddSubgroup.coe_add, mul_add,
+    map_add, ← mul_assoc, h_inv, one_mul, map_mul (evalPlaces T), evalPlaces_adeleOfLocal]
 
 /-- The difference of a self-adjoint adele `z` and `adelicFrequency (localFrequency z)` vanishes at
 `T`, so it kills the adeles that vanish off `T`. -/
 lemma sub_adelicFrequency_mul_adeleOfLocal (z : selfAdjoint (𝔸f E)) (a : LocProd T) :
     (z.val - S.adelicFrequency T (S.localFrequency T z)) * adeleOfLocal T a = 0 := by
-  have h_inv : ((-S.deltaE.val⁻¹ : E) : 𝔸f E) * (-S.deltaE.val : E) = 1 := by simp [← map_mul]
+  have h_inv : -S.deltaFin⁻¹.val * (-S.deltaFin.val) = 1 := by
+    rw [neg_mul_neg, S.deltaFin.inv_mul]
   have h_eval : evalPlaces T (z.val - S.adelicFrequency T (S.localFrequency T z)) = 0 := by
     simp only [adelicFrequency, localFrequency, map_sub, map_mul (evalPlaces T),
       evalPlaces_adeleOfLocal, ← mul_assoc]
-    rw [← map_mul, h_inv, map_one, one_mul, sub_self]
+    rw [← map_mul (evalPlaces T), h_inv, map_one, one_mul, sub_self]
   rw [← adeleOfLocal_evalPlaces_mul, h_eval, zero_mul, map_zero]
 
 variable [P : IntegralPlace (LocProd T)]
 
-/-- Let `b` be skew in `LocProd T`, let `b̃ = S.adelicFrequency T b` be `-ϖ⁻¹ b` extended by zero,
+/-- Let `b` be skew in `LocProd T`, let `b̃ = S.adelicFrequency T b` be `-δ_f⁻¹ b` extended by zero,
 and let `y` be a self-adjoint finite adele. Then `ψf E (b̃ y / 2) = P.ψ (τ b y_T)`, where `y_T` is
 the part of `y` at `T` and `τ = P.element` has `τ + τ̄ = 1`. `P` is a place structure on `LocProd T`
-whose character `P.ψ` is `x ↦ ψf E (-x / ϖ)` (`S.charOnPlaces T`). -/
+whose character `P.ψ` is `x ↦ ψf E (-x / δ_f)` (`S.charOnPlaces T`). -/
 lemma ψf_adelicFrequency_mul (hψ : P.ψ = S.charOnPlaces T) (b : skewAdjoint (LocProd T)) {y : 𝔸f E}
     (hy : star y = y) :
     (ψf E ((2⁻¹ : E) * (S.adelicFrequency T b * y)) : ℂ) = P.ψ
       (P.element * b * evalPlaces T y) := by
-  let x : 𝔸f E := (-S.deltaE.val⁻¹ : E) * adeleOfLocal T (P.element * b * evalPlaces T y)
+  let x : 𝔸f E := -S.deltaFin⁻¹.val * adeleOfLocal T (P.element * b * evalPlaces T y)
   have h_local : P.element * b * evalPlaces T y - star (P.element * b * evalPlaces T y) =
       evalPlaces T y * b := by
     rw [star_mul', star_mul', star_evalPlaces, hy, skewAdjoint.star_val_eq]
     linear_combination (evalPlaces T y * b) * P.element_add_star
   have h_trace : x + star x = S.adelicFrequency T b * y := by
-    rw [star_mul', star_neg_inv_deltaE, ← adeleOfLocal_star, neg_mul, ← sub_eq_add_neg, ← mul_sub,
+    rw [star_mul', star_neg_inv_deltaFin, ← adeleOfLocal_star, neg_mul, ← sub_eq_add_neg, ← mul_sub,
       ← map_sub, h_local, adeleOfLocal_evalPlaces_mul, adelicFrequency, mul_assoc, mul_comm y]
   rw [← h_trace, ψf_inv_two_mul_add_star, hψ, charOnPlaces_apply_eq_ψf]
 
@@ -409,12 +419,68 @@ lemma IsFillingData.testFunction_mulVec (hF : S.IsFillingData T F)
       (hF.mem_principalLevel_iff.mp (ok.sourceLevel_eq.le hk)).2⟩
   let tail (x : 𝔰.κ → 𝔸f E) : 𝔰.BesselIndex → LocProd T :=
     vectorOfLastEntry (S.piN.map (evalPlaces T)) (evalPlaces T t) (evalPlaces T ∘ x)
+  have h_diag_vec :
+      S.diagU.val *ᵥ vectorOfLastEntry S.piN (algebraMap E (𝔸f E) t) y =
+        vectorOfLastEntry S.piN (algebraMap E (𝔸f E) t) y := by
+    have hD : S.diagU.val = Matrix.diagonal fun l ↦ (S.diagEntries l).val := rfl
+    rw [hD]
+    funext l
+    rcases l with a | (l | ⟨⟩) | a <;>
+      simp [diagEntries, vectorOfLastEntry, besselLatticeBasis, Matrix.diagonal_apply, ite_mul,
+        zero_mul, Finset.sum_ite_eq, Finset.mem_univ, mulVec, dotProduct, Matrix.one_apply,
+        Fintype.sum_sum_type]
+  have h_diag_inv_vec (v : 𝔰.MiddleIndex → 𝔸f E) :
+      S.diagU⁻¹.val *ᵥ ((besselLatticeBasis 𝔰 S.piN)⁻¹.val *ᵥ
+          ((0 : Fin 𝔰.ϱ → 𝔸f E) ⊕ᵥ (v ⊕ᵥ (0 : Fin 𝔰.ϱ → 𝔸f E)))) =
+        (besselLatticeBasis 𝔰 S.piN)⁻¹.val *ᵥ
+          ((0 : Fin 𝔰.ϱ → 𝔸f E) ⊕ᵥ (v ⊕ᵥ (0 : Fin 𝔰.ϱ → 𝔸f E))) := by
+    have hD_inv : S.diagU⁻¹.val = Matrix.diagonal fun i ↦ (S.diagEntries i)⁻¹.val := rfl
+    rw [hD_inv]
+    funext i
+    rcases i with a | (i | ⟨⟩) | a <;>
+      simp [diagEntries, besselLatticeBasis, Matrix.diagonal_apply, ite_mul, zero_mul,
+        Finset.sum_ite_eq, Finset.mem_univ, mulVec, dotProduct, Matrix.one_apply,
+        Fintype.sum_sum_type]
   have h_tail : tail (k.val.val *ᵥ y) = k'.val.val *ᵥ tail y := by
     have h_map : k'.val.val = (S.inclHFin k).val.val.map (evalPlaces T) := rfl
+    have h_adelic : (S.inclHFin k).val.val *ᵥ vectorOfLastEntry S.piN (algebraMap E (𝔸f E) t) y =
+        vectorOfLastEntry S.piN (algebraMap E (𝔸f E) t) (k.val.val *ᵥ y) := by
+      have h_lhs : S.latticeBasis.val *ᵥ vectorOfLastEntry S.piN (algebraMap E (𝔸f E) t) y =
+          (0 : Fin 𝔰.ϱ → 𝔸f E) ⊕ᵥ
+            ((y ⊕ᵥ fun _ ↦ -(S.piN * star S.piN)⁻¹.val * algebraMap E (𝔸f E) t) ⊕ᵥ
+              (0 : Fin 𝔰.ϱ → 𝔸f E)) := by
+        rw [latticeBasis, Units.val_mul, ← mulVec_mulVec, h_diag_vec, vectorOfLastEntry,
+          mulVec_mulVec, Units.mul_inv, one_mulVec]
+      have h_mid : (toBesselH 𝔰 (S.N : 𝔸f E) k).val.val *ᵥ
+          ((0 : Fin 𝔰.ϱ → 𝔸f E) ⊕ᵥ
+            ((y ⊕ᵥ fun _ ↦ -(S.piN * star S.piN)⁻¹.val * algebraMap E (𝔸f E) t) ⊕ᵥ
+              (0 : Fin 𝔰.ϱ → 𝔸f E))) =
+          (0 : Fin 𝔰.ϱ → 𝔸f E) ⊕ᵥ
+            (((k.val.val *ᵥ y) ⊕ᵥ
+              fun _ ↦ -(S.piN * star S.piN)⁻¹.val * algebraMap E (𝔸f E) t) ⊕ᵥ
+              (0 : Fin 𝔰.ϱ → 𝔸f E)) := by
+        simp [toBesselH, fromBlocks_mulVec]
+      have h_incl_eq : (S.inclHFin k).val.val =
+          S.diagU⁻¹.val * ((besselLatticeBasis 𝔰 S.piN)⁻¹.val *
+            ((toBesselH 𝔰 (S.N : 𝔸f E) k).val.val * S.latticeBasis.val)) := by
+        simp [inclHFin, toLatticeBasis, latticeBasis, Units.val_mul, _root_.mul_inv_rev,
+          Matrix.mul_assoc]
+      calc (S.inclHFin k).val.val *ᵥ vectorOfLastEntry S.piN (algebraMap E (𝔸f E) t) y
+          = S.diagU⁻¹.val *ᵥ ((besselLatticeBasis 𝔰 S.piN)⁻¹.val *ᵥ
+              ((toBesselH 𝔰 (S.N : 𝔸f E) k).val.val *ᵥ
+                (S.latticeBasis.val *ᵥ vectorOfLastEntry S.piN (algebraMap E (𝔸f E) t) y))) := by
+            simp only [h_incl_eq, ← mulVec_mulVec]
+        _ = S.diagU⁻¹.val *ᵥ ((besselLatticeBasis 𝔰 S.piN)⁻¹.val *ᵥ
+              ((0 : Fin 𝔰.ϱ → 𝔸f E) ⊕ᵥ
+                (((k.val.val *ᵥ y) ⊕ᵥ
+                  fun _ ↦ -(S.piN * star S.piN)⁻¹.val * algebraMap E (𝔸f E) t) ⊕ᵥ
+                  (0 : Fin 𝔰.ϱ → 𝔸f E)))) := by
+            rw [h_lhs, h_mid]
+        _ = vectorOfLastEntry S.piN (algebraMap E (𝔸f E) t) (k.val.val *ᵥ y) := by
+            rw [h_diag_inv_vec, vectorOfLastEntry]
     ext1
-    simp only [tail, vectorOfLastEntry_evalPlaces, h_map, ← RingHom.map_mulVec]
-    simp [vectorOfLastEntry, inclHFin, toLatticeBasis, ← mulVec_mulVec,
-      mulVec_mulVec _ (besselLatticeBasis ..).val, toBesselH, fromBlocks_mulVec]
+    simp only [tail, vectorOfLastEntry_evalPlaces, h_map, ← RingHom.map_mulVec, h_adelic]
+    rfl
   exact if_congr (mulVec_mem_intVectors_iff h_int) ((congrArg Ψ h_tail).trans (hΨ k' hk' _)) rfl
 
 omit [S.IsAdmissible] [Fact (↑S.ideleM⁻¹ ∈ integralOff T)] in
@@ -543,29 +609,6 @@ lemma IsFillingData.exists_step_sum_fiberPairing (hF : S.IsFillingData T F)
   · simp only [pair_inv _ _ k hk]
   · simp only [pair_eq _ _ e he, ENNReal.ofReal]
 
-omit ok in
-/-- There is a choice `A i b` of the coset of `(S.toPlaces T (n i))⁻¹ * b.out.val` in `Z` such that,
-when the reductions of the `n i` are distinct, the pairs `(b, A i b)` are distinct. -/
-private lemma IsFillingData.exists_injective_cosetPairs (hF : S.IsFillingData T F)
-    {Z : F.IntermediateGroup} {ι : Type} {n : ι → S.latticeStabilizer}
-    (h_inj : (fun i : ι ↦ S.reduction (n i)).Injective)
-    (hn : ∀ i : ι, S.toPlaces T (n i) ∈ Z.val) :
-    ∃ A : ι → Z.Cosets → Z.Cosets,
-      (∀ i b, (S.toPlaces T (n i))⁻¹ * b.out.val * (A i b).out.val⁻¹ ∈ F.congruenceSubgroup) ∧
-      (fun θ : ι × Z.Cosets ↦ (θ.2, A θ.1 θ.2)).Injective := by
-  classical
-  have h_coset (i : ι) (b : Z.Cosets) : ∃ b' : Z.Cosets,
-      (S.toPlaces T (n i))⁻¹ * b.out.val * b'.out.val⁻¹ ∈ F.congruenceSubgroup :=
-    (Z.exists_forall_mul_inv_mem_congruenceSubgroup_iff_eq (mul_mem (inv_mem (hn i)) b.out.2)).imp
-      fun b' hb' ↦ (hb' b').2 rfl
-  choose A hA using h_coset
-  refine ⟨A, hA, ?_⟩
-  rintro ⟨i, b⟩ ⟨k, _⟩ h_eq
-  obtain ⟨rfl, hAb⟩ := Prod.mk.inj h_eq
-  have h_red : S.reduction (n i) = S.reduction (n k) :=
-    (hF.reduction_eq_iff ..).2 (by simpa [hAb] using div_mem (hA i b) (hA k b))
-  rw [h_inj h_red]
-
 /-- Let the inverse of the level `M = S.ideleM` be integral off `T`, and let `F` be a filling datum
 at `T`. Let `Z` be a group between the congruence group `F.congruenceSubgroup` and the integral
 isometries at `T`. The heads `a p` (`p : J`) are sequences in `Eˣ`, with Weyl elements
@@ -581,12 +624,14 @@ density be the same number `w` for all `p`. Let the integral elements `n i` (`i 
 `γ ∈ floorGroup 𝔰.ϱ` whose translate is integral off `T`: the pairings of the orbital integrals
 `F.scaledOrbitalIntegral` at `T` of two heads, summed against `R`. -/
 lemma IsFillingData.sum_sq_norm_sum_cosetAmplitude_le_headSumNormSq [WeilData E]
-    (hF : S.IsFillingData T F) {side : FullOrCut} {Z : F.IntermediateGroup}
+    (hF : S.IsFillingData T F) (hT_cW : (S.cW : E)⁻¹ ∈ ratIntegralOff T)
+    {side : FullOrCut} {Z : F.IntermediateGroup}
     {ι J : Type} [Fintype ι] [Fintype J] {c c' : S.Classes} {γ : S.G E} (hγ : γ ∈ floorGroup 𝔰.ϱ)
     {n : ι → S.latticeStabilizer} (h_inj : (fun i : ι ↦ S.reduction (n i)).Injective)
     (hn : ∀ i : ι, S.toPlaces T (n i) ∈ Z.val) {a : J → ℕ → Eˣ} {ρ : J → ℝ} {w : ℝ}
-    (h_weight : ∀ p : J,
-      ρ p * (F.headDensity 𝔰.ϱ (Units.map (ratToPlaces T) ∘ a p) 1).toReal = w)
+    (h_weight : ∀ p : J, ρ p * (F.headDensity 𝔰.ϱ (fun l ↦
+      Units.map (evalPlaces T) (S.uFin ^ (2 * (𝔰.ϱ - l))) * Units.map (ratToPlaces T) (a p l))
+      1).toReal = w)
     (h_off : S.IsIntegralOff T (S.translateByClassReps c c' γ))
     (h_head : ∀ p : J, ∀ l < 𝔰.ϱ,
       (a p l : E) ∈ ratIntegralOff T ∧ ((a p l)⁻¹ : Eˣ).val ∈ ratIntegralOff T) :
@@ -596,16 +641,22 @@ lemma IsFillingData.sum_sq_norm_sum_cosetAmplitude_le_headSumNormSq [WeilData E]
     F.groupMeasure F.congruenceSubgroup ^ 2 * card Z.Cosets *
         ∑ i : ι, ENNReal.ofReal (w ^ 2 * ‖∑ p : J, S.cosetAmplitude side c (S.reduction (n i)) c'
           (weylElem 𝔰.ϱ (a p) * γ)‖ ^ 2) ≤
-      ENNReal.ofReal (F.headSumNormSq Z R (fun p : J ↦ Units.map (ratToPlaces T) ∘ a p)
+      ENNReal.ofReal (F.headSumNormSq Z R (fun p l ↦
+        Units.map (evalPlaces T) (S.uFin ^ (2 * (𝔰.ϱ - l))) * Units.map (ratToPlaces T) (a p l))
         (S.toPlaces T (S.translateByClassReps c c' γ))⁻¹).re := by
   classical
   -- The entry `(b, A i b)` of the sum over the heads, with `A i b` the coset of `(n i)⁻¹ * b`, is,
   -- up to a constant, the squared norm of the class sum at the reduction of `n i`; these entries
   -- are distinct.
   intro R
-  obtain ⟨A, hA, h_distinct⟩ := hF.exists_injective_cosetPairs h_inj hn
+  have h_coset (i : ι) (b : Z.Cosets) : ∃ b' : Z.Cosets,
+      (S.toPlaces T (n i))⁻¹ * b.out.val * b'.out.val⁻¹ ∈ F.congruenceSubgroup :=
+    (Z.exists_forall_mul_inv_mem_congruenceSubgroup_iff_eq (mul_mem (inv_mem (hn i)) b.out.2)).imp
+      fun b' hb' ↦ (hb' b').2 rfl
+  choose A hA using h_coset
   let v (x : Z.Cosets × Z.Cosets) (p : J) : ℂ :=
-    F.scaledOrbitalIntegral Z (Units.map (ratToPlaces T) ∘ a p)
+    F.scaledOrbitalIntegral Z (fun l ↦
+      Units.map (evalPlaces T) (S.uFin ^ (2 * (𝔰.ϱ - l))) * Units.map (ratToPlaces T) (a p l))
     (S.toPlaces T (S.translateByClassReps c c' γ))⁻¹ x
   have h_nonneg (x : Z.Cosets × Z.Cosets) : 0 ≤ (star (v x) ⬝ᵥ R *ᵥ v x).re :=
     (Complex.nonneg_iff.1 (PosSemidef.dotProduct_mulVec_nonneg (posSemidef_gram ..) (v x))).1
@@ -619,13 +670,19 @@ lemma IsFillingData.sum_sq_norm_sum_cosetAmplitude_le_headSumNormSq [WeilData E]
         w • F.groupMeasure.real F.congruenceSubgroup • ∑ p, S.cosetAmplitude side c
           (S.reduction (n i)) c' (weylElem 𝔰.ϱ (a p) * γ) := by
       simp only [v, smul_comm (M := ℂ) (N := ℝ),
-        hF.scaledOrbitalIntegral_smul_eq_cosetAmplitude hγ (fun l ↦ (h_head _ l l.isLt).2)
-          (isIntegralOff_weylElem_mul (h_head _) h_off) (hA i b),
+        hF.scaledOrbitalIntegral_smul_eq_cosetAmplitude hT_cW hγ (fun l ↦ (h_head _ l l.isLt).2)
+          (isIntegralOff_weylElem_mul hT_cW (h_head _) h_off) (hA i b),
         smul_smul (ρ _), h_weight, ← smul_sum]
     simp only [R, star_dotProduct_gram_mulVec, h_tensor]
     simp (disch := positivity) [norm_smul, ← Complex.ofReal_pow, mul_pow, Measure.real,
       ofReal_toReal (hF.groupMeasure_ne_top unitaryLevel_le_unitaryLevel_one)]
     ring
+  have h_distinct : (fun θ : ι × Z.Cosets ↦ (θ.2, A θ.1 θ.2)).Injective := by
+    rintro ⟨i, b⟩ ⟨k, _⟩ h_eq
+    obtain ⟨rfl, hAb⟩ := Prod.mk.inj h_eq
+    have h_red : S.reduction (n i) = S.reduction (n k) :=
+      (hF.reduction_eq_iff ..).2 (by simpa [hAb] using div_mem (hA i b) (hA k b))
+    rw [h_inj h_red]
   calc
     _ = ∑ θ : ι × Z.Cosets, .ofReal (star (v (θ.2, A θ.1 θ.2)) ⬝ᵥ R *ᵥ v (θ.2, A θ.1 θ.2)).re := by
       simp only [sum_prod_type, h_entry, sum_const, card_univ, nsmul_eq_mul, mul_sum]
@@ -657,7 +714,7 @@ most the real part of `∑ p q, R p q * F.fiberPairing Z (ω p) (ω q) e`. Here 
 `u γ u'⁻¹`, with `u`, `u'` unipotent, whose translate by the class representatives is integral with
 reduction `s`. -/
 lemma IsFillingData.mul_sum_norm_sum_cosetAmplitude_sq_le_fiberPairing [WeilData E]
-    (hF : S.IsFillingData T F) {side : FullOrCut}
+    (hF : S.IsFillingData T F) (hT_cW : (S.cW : E)⁻¹ ∈ ratIntegralOff T) {side : FullOrCut}
     {Z : F.IntermediateGroup} {ι J : Type} [Fintype ι] [Fintype J] {c c' : ι → S.Classes}
     {γ : ι → S.G E} {n : ι → S.latticeStabilizer}
     (h_inj : (fun i : ι ↦ (c' i, S.reduction (n i), γ i)).Injective)
@@ -675,10 +732,13 @@ lemma IsFillingData.mul_sum_norm_sum_cosetAmplitude_sq_le_fiberPairing [WeilData
     (hR : ∀ i : ι, R = .gram ℂ fun p : J ↦ ρ p • besselOrbitalIntegral volume
       (fun g : InfinitePlace E → 𝔰.G₁ ↦ .toLp 2 (S.besselFn side g))
       (S.ratToInf (weylElem 𝔰.ϱ (a p) * γ i)))
-    (h_weight : ∀ p : J, ρ p * (F.headDensity 𝔰.ϱ (Units.map (ratToPlaces T) ∘ a p) 1).toReal = w)
+    (h_weight : ∀ p : J, ρ p * (F.headDensity 𝔰.ϱ (fun l ↦
+      Units.map (evalPlaces T) (S.uFin ^ (2 * (𝔰.ϱ - l))) * Units.map (ratToPlaces T) (a p l))
+      1).toReal = w)
     (h_head : ∀ p : J, ∀ l < 𝔰.ϱ,
       (a p l : E) ∈ ratIntegralOff T ∧ ((a p l)⁻¹ : Eˣ).val ∈ ratIntegralOff T) :
-    let ω (p : J) : ℕ → (LocProd T)ˣ := Units.map (ratToPlaces T) ∘ a p
+    let ω (p : J) (l : ℕ) : (LocProd T)ˣ :=
+      Units.map (evalPlaces T) (S.uFin ^ (2 * (𝔰.ϱ - l))) * Units.map (ratToPlaces T) (a p l)
     F.measureH F.congruenceSubgroup * (F.groupMeasure F.congruenceSubgroup ^ 2 * card Z.Cosets) *
         ∑ i : ι, .ofReal (w ^ 2 * ‖∑ p : J, S.cosetAmplitude side (c i) (S.reduction (n i)) (c' i)
           (weylElem 𝔰.ϱ (a p) * γ i)‖ ^ 2) ≤
@@ -714,7 +774,7 @@ lemma IsFillingData.mul_sum_norm_sum_cosetAmplitude_sq_le_fiberPairing [WeilData
   have h_inj_fiber : (fun i : {i // pair i = pair k} ↦ S.reduction (n i)).Injective :=
     fun i i' h ↦ Subtype.ext (h_inj (by simp [h_same i, h_same i', h]))
   rw [hR k]
-  refine .trans (le_of_eq ?_) (hF.sum_sq_norm_sum_cosetAmplitude_le_headSumNormSq (hγ k)
+  refine .trans (le_of_eq ?_) (hF.sum_sq_norm_sum_cosetAmplitude_le_headSumNormSq hT_cW (hγ k)
     h_inj_fiber (fun i ↦ hn i) h_weight (h_off k) h_head)
   rw [sum_subtype (F := inferInstance) (p := (pair · = pair k)) _ (by simp [Subtype.ext_iff])]
   simp only [h_same, pair]
@@ -846,7 +906,34 @@ lemma x₀Part_mem_integralOff (hT_basis : S.latticeBasis ∈ intGL 𝔰.BesselI
       intVectors (integralOff T) 𝔰.BesselIndex :=
     fun l ↦ by simpa [orbitPoint] using h_off.isIntMatrix l 𝔰.z
   rw [orbitPoint_top_translateByClassReps_inv hγ] at column
-  exact (mulVec_mem_intVectors_iff (inv_mem hT_basis)).1 column (𝔰.indexX₀ i)
+  have h_diag_vec :
+      S.diagU.val *ᵥ vectorOfLastEntry S.piN
+          (algebraMap E (𝔸f E) (S.frameProducts γ 𝔰.top 𝔰.top))
+          (c.out⁻¹.val.val *ᵥ algebraMap E (𝔸f E) ∘ fun j : 𝔰.κ ↦ γ.val.val (𝔰.indexX₀ j) 𝔰.z) =
+        vectorOfLastEntry S.piN
+          (algebraMap E (𝔸f E) (S.frameProducts γ 𝔰.top 𝔰.top))
+          (c.out⁻¹.val.val *ᵥ algebraMap E (𝔸f E) ∘ fun j : 𝔰.κ ↦ γ.val.val (𝔰.indexX₀ j) 𝔰.z) := by
+    have hD : S.diagU.val = Matrix.diagonal fun l ↦ (S.diagEntries l).val := rfl
+    rw [hD]
+    funext l
+    rcases l with a | (l | ⟨⟩) | a <;>
+      simp [diagEntries, vectorOfLastEntry, besselLatticeBasis, Matrix.diagonal_apply, ite_mul,
+        zero_mul, Finset.sum_ite_eq, Finset.mem_univ, mulVec, dotProduct, Matrix.one_apply,
+        Fintype.sum_sum_type]
+  have h_mul :
+      S.latticeBasis.val *ᵥ vectorOfLastEntry S.piN
+          (algebraMap E (𝔸f E) (S.frameProducts γ 𝔰.top 𝔰.top))
+          (c.out⁻¹.val.val *ᵥ algebraMap E (𝔸f E) ∘ fun j : 𝔰.κ ↦ γ.val.val (𝔰.indexX₀ j) 𝔰.z) =
+        (0 : Fin 𝔰.ϱ → 𝔸f E) ⊕ᵥ
+          (((c.out⁻¹.val.val *ᵥ algebraMap E (𝔸f E) ∘ fun j : 𝔰.κ ↦ γ.val.val (𝔰.indexX₀ j) 𝔰.z) ⊕ᵥ
+            fun _ : Unit ↦ -(S.piN * star S.piN)⁻¹.val *
+              algebraMap E (𝔸f E) (S.frameProducts γ 𝔰.top 𝔰.top)) ⊕ᵥ
+          (0 : Fin 𝔰.ϱ → 𝔸f E)) := by
+    rw [latticeBasis, Units.val_mul, ← mulVec_mulVec, h_diag_vec, vectorOfLastEntry, mulVec_mulVec,
+      Units.mul_inv, one_mulVec]
+  have h_vec := (mulVec_mem_intVectors_iff hT_basis).2 column
+  rw [h_mul] at h_vec
+  exact h_vec (𝔰.indexX₀ i)
 
 /-- Siegel's step, for one last entry `t`. Let `S` be admissible, with the inverse of the level
 `M = S.ideleM` integral off `T`, let `N⁻¹` and the lattice basis be integral off `T`, and let `F` be
@@ -868,6 +955,7 @@ every `i`, the Gram matrix of the tensors `ρ p • ∫ W(y) ⊗ W((w_p γ i)⁻
 theorem IsFillingData.sum_mul_norm_sum_cosetAmplitude_sq_le_lastEntryDensity
     (hT_basis : S.latticeBasis ∈ intGL 𝔰.BesselIndex (integralOff T))
     (hT_N : (S.N : E)⁻¹ ∈ ratIntegralOff T)
+    (hT_cW : (S.cW : E)⁻¹ ∈ ratIntegralOff T)
     [P : IntegralPlace (LocProd T)]
     {F : PlaceData (Fin (𝔰.k - (6 * 𝔰.ϱ + 13))) (S.latticeMiddle (LocProd T)) (𝔰.ϱ + 1 + 2 * 𝔰.ϱ +
       5)}
@@ -886,19 +974,22 @@ theorem IsFillingData.sum_mul_norm_sum_cosetAmplitude_sq_le_lastEntryDensity
     (hR : ∀ i : j, R = .gram ℂ fun p : J ↦ ρ p • besselOrbitalIntegral volume
       (fun g : InfinitePlace E → 𝔰.G₁ ↦ .toLp 2 (S.besselFn side g))
       (S.ratToInf (weylElem 𝔰.ϱ (a p) * γ i)))
-    (h_weight : ∀ p : J, ρ p * (F.headDensity 𝔰.ϱ (Units.map (ratToPlaces T) ∘ a p) 1).toReal =
+    (h_weight : ∀ p : J, ρ p * (F.headDensity 𝔰.ϱ (fun l ↦
+        Units.map (evalPlaces T) (S.uFin ^ (2 * (𝔰.ϱ - l))) * Units.map (ratToPlaces T) (a p l))
+        1).toReal =
       r * √((∏ v : InfinitePlace E, (‖Φ v (t : E)‖ ^ 2 - S.N ^ 2)) ^ (𝔰.k - 1))) :
+    let ω (p : J) (l : ℕ) : (LocProd T)ˣ :=
+      Units.map (evalPlaces T) (S.uFin ^ (2 * (𝔰.ϱ - l))) * Units.map (ratToPlaces T) (a p l)
     ∑ i : j, r ^ 2 * ‖∑ p : J, S.cosetAmplitude side (c i) (S.reduction (n i)) (c' i)
         (weylElem 𝔰.ϱ (a p) * γ i)‖ ^ 2 ≤
       (1 + S.b⁻¹ ^ 6) * S.scaledSiegelConst * (∑ p : J, ∑ q : J, R p q *
-        (F.lastEntryDensity (S.piNAt T) Z (Units.map (ratToPlaces T) ∘ a p)
-          (Units.map (ratToPlaces T) ∘ a q) / Z.massRatio.toReal)).re := by
+        (F.lastEntryDensity (S.piNAt T) Z (ω p) (ω q) / Z.massRatio.toReal)).re := by
   classical
   -- Group the classes by the point `g i` of Siegel's sum (the class and the `X₀`-part of `γ i z`).
   -- Over one point they are bounded by the value of a step function `Ψ`; Siegel's formula sums
   -- over the points, and the integral of `Ψ` over the sphere of `t`, divided by the modulus of
   -- `S.piNAt T`, is the real part of the sum `Q` of densities.
-  let ω (p : J) : ℕ → (LocProd T)ˣ := Units.map (ratToPlaces T) ∘ a p
+  intro ω
   let y (i : j) : ℝ := r ^ 2 * ‖∑ p : J, S.cosetAmplitude side (c i) (S.reduction (n i)) (c' i)
     (weylElem 𝔰.ϱ (a p) * γ i)‖ ^ 2
   set G : ℝ := (∏ v : InfinitePlace E, (‖Φ v t.val‖ ^ 2 - S.N ^ 2)) ^ (𝔰.k - 1)
@@ -949,7 +1040,7 @@ theorem IsFillingData.sum_mul_norm_sum_cosetAmplitude_sq_le_lastEntryDensity
         mul_sum, sum_subtype (F := inferInstance) (p := fun k ↦ g k = g k₀) _ mem_filter_univ,
         h_over]
     simp only [h_scale, Ψ_eq _ point_mem]
-    exact hF.mul_sum_norm_sum_cosetAmplitude_sq_le_fiberPairing (ι := {k // g k = g k₀})
+    exact hF.mul_sum_norm_sum_cosetAmplitude_sq_le_fiberPairing hT_cW (ι := {k // g k = g k₀})
       (fun k k' h ↦ Subtype.ext (h_inj (Prod.ext (same k k').1 h))) (fun k k' ↦ (same k k').1)
       (fun k ↦ hγ k) (fun k k' ↦ by simp only [h_tail])
       (fun k k' ↦ congrFun (same k k').2) (fun k ↦ hn k) (fun k ↦ h_off k)
@@ -987,4 +1078,4 @@ theorem IsFillingData.sum_mul_norm_sum_cosetAmplitude_sq_le_lastEntryDensity
   rw [h_re, h_const]
   field
 
-end New.Filling
+end New.Tower.Filling

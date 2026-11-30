@@ -48,7 +48,7 @@ noncomputable section
 
 open Matrix Module Fin Sum Function
 
-namespace New
+namespace New.Tower
 
 /-- For an injection `e`, a vector `v` is a combination of the columns of `P` with indices in the
 range of `e` if and only if it is a combination of all columns of `P` whose coefficients vanish
@@ -57,19 +57,16 @@ lemma mem_colSpan_submatrix {F m n n' : Type} [Field F] [Fintype n] [Fintype n']
     {P : Matrix m n F} {e : n' → n} (he : Injective e) {v : m → F} :
     v ∈ colSpan (P.submatrix id e) ↔
       ∃ x : n → F, (∀ a : n, a ∉ Set.range e → x a = 0) ∧ P *ᵥ x = v := by
-  constructor
-  · rintro ⟨c, rfl⟩
-    exact ⟨extend e c 0, fun a ha ↦ extend_apply' c _ a ha, mulVec_extend_zero he P c⟩
-  · rintro ⟨x, hx, rfl⟩
-    have h_ext : extend e (x ∘ e) 0 = x := by
-      funext a
-      by_cases ha : a ∈ Set.range e
-      · obtain ⟨i, rfl⟩ := ha
-        simp [he]
-      · simp only [extend_apply' _ _ _ ha, hx a ha, Pi.zero_apply]
-    exact ⟨x ∘ e, (mulVec_extend_zero he P (x ∘ e)).symm.trans (congrArg (P *ᵥ ·) h_ext)⟩
+  have h_sum (x : n → F) (hx : ∀ a ∉ Set.range e, x a = 0) :
+      P.submatrix id e *ᵥ (x ∘ e) = P *ᵥ x :=
+    funext fun i ↦ Fintype.sum_of_injective e he _ _ (fun a ha ↦ by simp [hx a ha]) fun _ ↦ rfl
+  refine ⟨?_, fun ⟨x, hx, hv⟩ ↦ ⟨x ∘ e, (h_sum x hx).trans hv⟩⟩
+  rintro ⟨c, rfl⟩
+  have h_zero (a : n) (ha : a ∉ Set.range e) : extend e c 0 a = 0 := extend_apply' c _ a ha
+  exact ⟨extend e c 0, h_zero, by rw [← h_sum _ h_zero, extend_comp he, mulVecLin_apply]⟩
 
 namespace Filling
+open New.Filling
 
 variable {E : Type} [Field E] [CMType E] {𝔰 : Shape} {S : Filling E 𝔰} {γ γ' : S.G E}
   {y : 𝔰.BesselIndex → E} {v : 𝔰.κ → E}
@@ -147,6 +144,15 @@ lemma mem_framePerp_iff_orthogonal :
     rw [mulVecLin_apply, h_form, hy, dotProduct_zero]
   · rw [dotProduct_comm, ← star_star c, ← h_form]
     exact hy _ ⟨star c, rfl⟩
+
+/-- For the coefficients `x` of a combination of the frame `e_1, …, e_ϱ, z_N`, the product, for the
+form `S.ratGram`, of this combination with `y` is the sum of `x̄_a y(e*_a)` over `a ≤ ϱ` minus
+`N x̄_z y(z)`, where `x_z` is the last coefficient and `y(·)` are coordinates of `y`. -/
+lemma form_frameImage_one (x : Fin (𝔰.ϱ + 1) → E) (y : 𝔰.BesselIndex → E) :
+    star (frameImage 1 *ᵥ x) ⬝ᵥ S.ratGram *ᵥ y =
+      ∑ a : Fin 𝔰.ϱ, star (x a.castSucc) * y (eStar a) - S.N * (star (x 𝔰.top) * y 𝔰.z) := by
+  rw [frameImage_one_mulVec, splitGram_mulVec]
+  simp [dotProduct, mulVec, Shape.middleGram, init, sub_eq_add_neg, mul_left_comm]
 
 /-- For the form `S.ratGram`, the product of a combination with coefficients `x` of the frame
 `frameImage γ` with `y` equals the product of the same combination of the frame `frameImage 1` with
@@ -393,8 +399,12 @@ lemma finrank_colSpan_frameImage (γ : S.G E) :
 `γ`) and of its orthogonal complement `framePerp γ` add up to `𝔰.r`, the rank of the whole space. -/
 lemma finrank_frameSum_add_finrank_framePerp (γ : S.G E) :
     finrank E (frameSum γ) + finrank E (framePerp γ) = 𝔰.r := by
-  rw [← colSpan_framePair, colSpan, finrank_range_mulVecLin]
-  exact S.rank_add_finrank_ker_perp (framePair γ)
+  have h_unit : IsUnit S.ratGram.det := (isUnit_iff_isUnit_det _).1 Floors.IsHermitianUnit.isUnit
+  have h_rank : ((framePair γ)ᴴ * S.ratGram).rank = finrank E (frameSum γ) := by
+    rw [rank_mul_eq_left_of_isUnit_det _ _ h_unit, rank_conjTranspose_of_field, ← colSpan_framePair,
+      ← finrank_range_mulVecLin]
+  rw [← h_rank, Shape.r, ← finrank_fintype_fun_eq_card E, framePerp, ← finrank_range_mulVecLin]
+  exact ((framePair γ)ᴴ * S.ratGram).mulVecLin.finrank_range_add_finrank_ker
 
 /-- The space `X₀^γ` of the vectors of `X₀` that the link of `γ` maps into `X₀` has the rank of
 `(A⁺_γ)^⊥ / I_γ`, where `A⁺_γ = A⁺ + γ A⁺` and `I_γ = A ∩ γ A`. -/
@@ -507,7 +517,7 @@ lemma flagSpan_sup_eq_isotropicSpan {M : Matrix 𝔰.BesselIndex 𝔰.BesselInde
 `e_1, …, e_ϱ, z_N` and its image under `γ` share a vector with the leading coefficients `ζ` and `1`
 at each index from `j` on. Then `γ A = γ A_{≤j} + I_γ`, where `A = ⟨e_1, …, e_ϱ⟩`,
 `A_{≤j} = ⟨e_1, …, e_j⟩` and `I_γ = A ∩ γ A`. -/
-lemma _root_.New.NormOnePairOccursFrom.flagSpan_coe_sup_commonIsotropic {j : Fin (𝔰.ϱ + 2)}
+lemma _root_.New.Tower.NormOnePairOccursFrom.flagSpan_coe_sup_commonIsotropic {j : Fin (𝔰.ϱ + 2)}
     (h_occurs : NormOnePairOccursFrom j.val γ) (hj : j.val ≤ 𝔰.ϱ) :
     flagSpan γ j ⊔ commonIsotropic γ = isotropicSpan γ := by
   refine flagSpan_sup_eq_isotropicSpan hj (commonIsotropic_le_isotropicSpan_coe γ) fun x hx ↦ ?_
@@ -521,7 +531,7 @@ lemma _root_.New.NormOnePairOccursFrom.flagSpan_coe_sup_commonIsotropic {j : Fin
 `e_1, …, e_ϱ, z_N` and its image under `γ` share a vector with the leading coefficients `ζ` and `1`
 at each index from `j` on. Then `A = A_{≤j} + I_γ`, where `A = ⟨e_1, …, e_ϱ⟩`,
 `A_{≤j} = ⟨e_1, …, e_j⟩` and `I_γ = A ∩ γ A`. -/
-lemma _root_.New.NormOnePairOccursFrom.flagSpan_one_sup_commonIsotropic {j : Fin (𝔰.ϱ + 2)}
+lemma _root_.New.Tower.NormOnePairOccursFrom.flagSpan_one_sup_commonIsotropic {j : Fin (𝔰.ϱ + 2)}
     (h_occurs : NormOnePairOccursFrom j.val γ) (hj : j.val ≤ 𝔰.ϱ) :
     flagSpan 1 j ⊔ commonIsotropic γ = isotropicSpan 1 := by
   refine flagSpan_sup_eq_isotropicSpan hj (commonIsotropic_le_isotropicSpan_one γ) fun x hx ↦ ?_
@@ -727,7 +737,7 @@ of norm `-N`. Suppose `NormOnePairOccursFrom 0 γ` holds: for one `ζ` with `ζ 
 spanned by these vectors and by their images share, at every index, a vector with leading
 coefficients `ζ` and `1`. Then `γ ∉ Γ*`. A shared vector gives `S.termDisc γ = 0`, and `A = γ A`,
 since both equal `I_γ = A ∩ γ A`. -/
-lemma _root_.New.NormOnePairOccursFrom.notMem_remainingTerms
+lemma _root_.New.Tower.NormOnePairOccursFrom.notMem_remainingTerms
     (h_occurs : NormOnePairOccursFrom 0 γ) :
     γ ∉ S.remainingTerms := by
   rw [mem_remainingTerms_iff]
@@ -758,6 +768,6 @@ lemma CharsAgree.normOnePairOccursFrom_zero (h_agree : S.CharsAgree γ)
 
 end Filling
 
-end New
+end New.Tower
 
 end

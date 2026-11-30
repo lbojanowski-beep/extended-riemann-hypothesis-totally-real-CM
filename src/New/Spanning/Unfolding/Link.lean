@@ -37,7 +37,8 @@ vanishes if and only if the spans of the frame and of its image under `γ` share
   `σ`.
 * `New.Filling.linkIsometry`, `New.Filling.mem_link_iff_linkIsometry`: the isometry `Υ_γ`, and the
   link as its graph.
-* `New.Filling.linkIsometry_frameImage_mulVec`: the link on combinations of the second frame.
+* `New.Filling.linkIsometry_frameImage_mulVec`, `New.Filling.mul_dotProduct_comp_indexX₀_eq_sub`:
+  the link on combinations of the second frame, and the norm identity that follows.
 * `New.Filling.termDisc_eq_zero_of_inf_ne_bot`: the sufficient condition for the vanishing of
   `termDisc γ`.
 
@@ -59,6 +60,7 @@ Notions from other files:
 -/
 
 @[expose] public section
+open New.Filling
 
 noncomputable section
 
@@ -72,7 +74,7 @@ vanish. This describes the link in coordinates and gives its invariance under `b
 section StableCells
 open Matrix Fin Fintype New.Floors FloorGroups Sum Function
 
-namespace New
+namespace New.Tower
 
 variable {F : Type*} [CommRing F] [StarRing F] {𝔰 : Shape} {T : Shape.Form 𝔰 F}
 
@@ -247,14 +249,6 @@ lemma Filling.frameDisc_frameGram_inv_mul_mul_of_mem_besselU {F : Type} [CommRin
     leadingMinor_frameGram_besselU_mul hu hu' ⊤
   simp only [frameDisc, h_det, leadingMinor_frameGram_besselU_mul hu hu']
 
-/-- Terms with nonzero discriminant and a fixed link are stable under the Bessel unipotent group. -/
-lemma Filling.isStable_termsOfLink {E : Type} [Field E] [CMType E] {S : Filling E 𝔰}
-    (Λ : Submodule E (𝔰.MiddleIndex ⊕ 𝔰.MiddleIndex → E)) :
-    S.IsStable (S.termsOfLink Λ) := by
-  intro u hu u' hu' γ
-  simp [termsOfLink, frameDisc_frameGram_inv_mul_mul_of_mem_besselU hu hu',
-    link_inv_mul_mul_of_mem_besselU hu hu']
-
 /-- Let `D_l` be the leading minors of the frame Gram matrix `S.frameProducts γ`, the matrix of the
 products `h(f_b, γ f_l)` of the frame `f = (e₁, …, e_ϱ, z_N)` with its image under `γ`, so that
 `S.termDisc γ = |D_{ϱ+1}|² - N² |D_ϱ|²`. The cell of rank `j` consists of the `γ` in `S.G E` such
@@ -336,7 +330,7 @@ theorem Filling.link_weylElem_mul_eq_iff {A : Type} [Field A] [StarRing A] {T : 
     ext v
     simp [mem_link_weylElem_mul_iff, hσ]
 
-end New
+end New.Tower
 
 end StableCells
 
@@ -353,7 +347,7 @@ section LinkIsometry
 
 open Matrix Module Fin Sum Function
 
-namespace New
+namespace New.Tower
 
 /-- The columns of two matrices set side by side span the sum of the two column spaces. -/
 lemma colSpan_fromCols {K m n₁ n₂ : Type*} [CommRing K] [Fintype n₁] [Fintype n₂]
@@ -364,6 +358,7 @@ lemma colSpan_fromCols {K m n₁ n₂ : Type*} [CommRing K] [Fintype n₁] [Fint
     fun ⟨a, b, hab⟩ ↦ ⟨a ⊕ᵥ b, (fromCols_mulVec_sumElim A B a b).trans hab⟩⟩
 
 namespace Filling
+open New.Filling
 
 variable {E : Type} [Field E] [CMType E] {𝔰 : Shape} {S : Filling E 𝔰}
 
@@ -585,22 +580,16 @@ lemma rank_isotropicFramePair_add_finrank_commonIsotropic (γ : S.G E) :
   rw [← finrank_range_mulVecLin, ← colSpan, colSpan_isotropicFramePair, commonIsotropic,
     Submodule.finrank_sup_add_finrank_inf_eq, h_one, finrank_isotropicSpan_coe, two_mul]
 
-/-- The column rank of a matrix and the dimension of its orthogonal complement for
-the nonsingular form `S.ratGram` add up to the ambient dimension. -/
-lemma rank_add_finrank_ker_perp (S : Filling E 𝔰) {ι : Type} [Fintype ι]
-    (M : Matrix 𝔰.BesselIndex ι E) :
-    M.rank + finrank E (Mᴴ * S.ratGram).mulVecLin.ker = 𝔰.r := by
-  have h_unit : IsUnit S.ratGram.det := (isUnit_iff_isUnit_det _).1 Floors.IsHermitianUnit.isUnit
-  simpa only [finrank_range_mulVecLin, rank_mul_eq_left_of_isUnit_det _ _ h_unit,
-    rank_conjTranspose_of_field, finrank_fintype_fun_eq_card, Shape.r] using
-    (Mᴴ * S.ratGram).mulVecLin.finrank_range_add_finrank_ker
-
 /-- Let `A = ⟨e_1, …, e_ϱ⟩`. The rank of `A + γ A`, which is the column space of
 `isotropicFramePair γ`, plus the rank of its orthogonal complement `isotropicPerp γ` equals the rank
 `𝔰.r` of the whole space. -/
 lemma rank_add_finrank_isotropicPerp (γ : S.G E) :
     (isotropicFramePair γ).rank + finrank E (isotropicPerp γ) = 𝔰.r := by
-  exact S.rank_add_finrank_ker_perp (isotropicFramePair γ)
+  have h_unit : IsUnit S.ratGram.det := (isUnit_iff_isUnit_det _).1 Floors.IsHermitianUnit.isUnit
+  have h_rank : ((isotropicFramePair γ)ᴴ * S.ratGram).rank = (isotropicFramePair γ).rank := by
+    rw [rank_mul_eq_left_of_isUnit_det _ _ h_unit, rank_conjTranspose_of_field]
+  rw [← h_rank, Shape.r, ← finrank_fintype_fun_eq_card E, ← finrank_range_mulVecLin]
+  exact ((isotropicFramePair γ)ᴴ * S.ratGram).mulVecLin.finrank_range_add_finrank_ker
 
 /-- The rank of `link γ` plus the rank of `commonIsotropic γ` (the space `I_γ = A ∩ γ A`, with
 `A = ⟨e_1, …, e_ϱ⟩`) equals the rank of `isotropicPerp γ = (A + γ A)^⊥`. So the link has the rank of
@@ -609,9 +598,10 @@ lemma finrank_link_add_finrank_commonIsotropic (γ : S.G E) :
     finrank E (link γ) + finrank E (commonIsotropic γ) = finrank E (isotropicPerp γ) := by
   have h_ker : commonIsotropic γ = isotropicPerp γ ⊓ (linkMatrix γ).mulVecLin.ker :=
     Submodule.ext fun _ ↦ mem_commonIsotropic
-  rw [link_eq_map, h_ker]
-  simpa only [← Module.finrank_eq_rank, ← Nat.cast_add, Nat.cast_inj] using
-    (linkMatrix γ).mulVecLin.rank_map_add_rank_inf_ker (isotropicPerp γ)
+  -- This is the rank-nullity formula for `linkMatrix γ` restricted to `(A + γ A)^⊥`.
+  rw [← ((linkMatrix γ).mulVecLin.domRestrict (isotropicPerp γ)).finrank_range_add_finrank_ker,
+    LinearMap.range_domRestrict, LinearMap.ker_domRestrict, ← Submodule.finrank_map_subtype_eq,
+    Submodule.map_comap_subtype, ← h_ker, link_eq_map]
 
 /-- The link `link γ` consists of the pairs of middle blocks of `y` and `γ⁻¹ y`, for `y` orthogonal
 to `A = ⟨e_1, …, e_ϱ⟩` and to `γ A`. It has rank `𝔰.k + 1`, where `𝔰.k` is the rank of `X₀`. -/
@@ -769,7 +759,7 @@ lemma dotProduct_linkForm_mulVec_eq_sub (S : Filling E 𝔰)
 `A = ⟨e_1, …, e_ϱ⟩` and to `γ A`. It is its own orthogonal complement for the form `S.linkForm` on
 pairs of middle vectors, which is `S.ratMiddle E` on the first member minus `S.ratMiddle E` on the
 second. -/
-lemma _root_.New.mem_link_iff_orthogonal {γ : S.G E} {p : 𝔰.MiddleIndex ⊕ 𝔰.MiddleIndex → E} :
+lemma _root_.New.Tower.mem_link_iff_orthogonal {γ : S.G E} {p : 𝔰.MiddleIndex ⊕ 𝔰.MiddleIndex → E} :
     p ∈ link γ ↔ ∀ q ∈ link γ, star q ⬝ᵥ S.linkForm *ᵥ p = 0 := by
   simp only [dotProduct_linkForm_mulVec_eq_sub, sub_eq_zero]
   refine ⟨fun hp q hq ↦ form_linkSource_eq_form_linkTarget hq hp, fun h_orth ↦ ?_⟩
@@ -804,6 +794,29 @@ theorem linkIsometry_frameImage_mulVec {γ : S.G E} {c : Fin (𝔰.ϱ + 1) → E
     ⟨frameImage_mulVec_eStar_eq_zero h_products, fun a ↦ congrFun h_inv (eStar a)⟩
   have h_image := linkIsometry_linkSource (linkMatrix_mulVec_mem_link h_perp)
   rwa [linkSource_linkMatrix_mulVec, linkTarget_linkMatrix_mulVec, h_inv, h_coord] at h_image
+
+/-- Let `S` be a filling over the CM field `E`, with the prime `N = S.N`, and let `γ ∈ S.G E`. Let
+`y = frameImage γ *ᵥ c` be a combination of the image `γ f` of the frame `f = (e_1, …, e_ϱ, z)`
+whose products with `f`, the vector `S.frameProducts γ *ᵥ c`, are `(0, …, 0, c')`. Let
+`y₀ = y ∘ 𝔰.indexX₀` be the part of `y` in the definite summand `X₀`, and `c_z = c 𝔰.top` the
+coefficient at `z`. Then `N ⟨y₀, y₀⟩ = c' c̄' - N² c_z c̄_z`. -/
+theorem mul_dotProduct_comp_indexX₀_eq_sub {γ : S.G E} {c : Fin (𝔰.ϱ + 1) → E} {c' : E}
+    (h_products : S.frameProducts γ *ᵥ c = Pi.single 𝔰.top c') :
+    S.N * (star ((frameImage γ *ᵥ c) ∘ 𝔰.indexX₀) ⬝ᵥ (frameImage γ *ᵥ c) ∘ 𝔰.indexX₀) =
+      c' * star c' - S.N ^ 2 * (c 𝔰.top * star (c 𝔰.top)) := by
+  set y₀ : 𝔰.κ → E := (frameImage γ *ᵥ c) ∘ 𝔰.indexX₀
+  have hN : (S.N : E) ≠ 0 := Nat.cast_ne_zero.2 S.N_prime.ne_zero
+  have h_norm : S.N * (star (c' / S.N) * (c' / S.N)) =
+      star y₀ ⬝ᵥ y₀ + S.N * (star (c 𝔰.top) * c 𝔰.top) := by
+    let a : 𝔰.MiddleIndex → E := y₀ ⊕ᵥ fun _ : Unit ↦ c 𝔰.top
+    have h_form : star (linkIsometry γ a) ⬝ᵥ S.positiveGram *ᵥ linkIsometry γ a =
+        star a ⬝ᵥ S.positiveGram *ᵥ a := dotProduct_positiveGram_mulVec_linkIsometry γ a a
+    rw [linkIsometry_frameImage_mulVec h_products, dotProduct_positiveGram_mulVec_eq_sum_add,
+      dotProduct_positiveGram_mulVec_eq_sum_add] at h_form
+    simpa [a, dotProduct] using h_form
+  rw [star_div₀, star_natCast] at h_norm
+  field_simp at h_norm
+  linear_combination -h_norm
 
 /-- Let `f = (e_1, …, e_ϱ, z)` be the frame and let `y = γ f · c` have the products
 `S.frameProducts γ *ᵥ c = (0, …, 0, c')` with `f`. Then `y` is a combination of `f` if and only if
@@ -895,7 +908,7 @@ theorem termDisc_eq_zero_of_inf_ne_bot {γ : S.G E}
 
 end Filling
 
-end New
+end New.Tower
 
 end LinkIsometry
 

@@ -1,9 +1,9 @@
 module
 
-public import Mathlib.Data.Matrix.ColumnRowPartitioned
 public import Mathlib.Algebra.MvPolynomial.Comap -- shake: keep (`open ... hiding comap`)
 public import Mathlib.RingTheory.MvPolynomial.Basic -- shake: keep
 public import Lib.General.Algebra.BlockFittingBound
+public import New.Congruences.LocalLoss.Basic
 
 /-!
 # Modules of functions, Fitting ideals and trace ideals for Ribet's method
@@ -36,9 +36,10 @@ Notions from other files:
 
 @[expose] public section
 
-namespace New.Selmer
+namespace New.General.Selmer
+open New New.Selmer
 
-open Submodule Finset IsDiscreteValuationRing fittingIdeal MvPolynomial
+open Submodule Finset IsDiscreteValuationRing _root_.New.Selmer.fittingIdeal MvPolynomial
 
 variable {O G J n : Type} [CommRing O] [DVR O] [LinearOrder J] [Fintype n]
   {s : Finset G} {Φ : (n → O) →ₗ[O] s → MvPolynomial J O}
@@ -215,11 +216,12 @@ lemma exists_mul_prod_X_mem_fittingIdeal [DecidableEq G] [Finite J] {z : G → n
     -- `fittingIdeal N` costs `e`.
     simpa [prod_smul, mul_smul] using hFittK _ (hFittT d hd)
 
-end New.Selmer
+end New.General.Selmer
 
 section RibetFirstOrder
 
-namespace New.Selmer
+namespace New.General.Selmer
+open New New.Selmer
 
 open IsDiscreteValuationRing Matrix Module Submodule Polynomial MonoidAlgebra Finset Sum
   CompleteLattice
@@ -315,6 +317,9 @@ def IsCommonRibetElement [Fintype J] {I : Type*} (β : I → Y → L) {𝓧 : Se
     (f.val π).coeff (∑ j : J, Finsupp.single j 1) = c
 
 end Definitions
+
+-- The coefficientwise map makes `MvPolynomial J L` an algebra over `MvPolynomial J O`.
+attribute [local instance] algebraMvPolynomial
 
 section SmallLemmas
 
@@ -509,30 +514,6 @@ lemma coeff_mul_prod_of_mem_colon [Fintype J] [LinearOrder J] {t : ℕ} (ty : J 
   simp +contextual [hi.ge_iff_eq', ← constantCoeff_eq]
 
 /-- Let `χ x` (`x : Y`) be representations of the group algebra `Λ[G]` by `σ × σ` matrices and `η₀`
-the augmentation, and let every `g`, under every `χ x`, be some `m` in the left ideal spanned by the
-`y i` plus `1`. Then under every `χ x` an element `l` is some `l'` in that left ideal plus the
-scalar `η₀ l`. -/
-private lemma exists_mem_span_apply_eq_add_algebraMap {Λ ι : Type} [CommRing Λ]
-    {χ : Y → Λ[G] →ₐ[Λ] Matrix σ σ Λ} {η₀ : Λ[G] →ₐ[Λ] Λ} (hη₀ : ∀ g : G, η₀ (.single g 1) = 1)
-    {y : ι → Λ[G]}
-    (hy : ∀ g : G, ∃ m ∈ span Λ[G] (Set.range y), ∀ x : Y, χ x (.single g 1) = χ x m + 1)
-    (l : Λ[G]) : ∃ l' ∈ span Λ[G] (Set.range y),
-      ∀ x : Y, χ x l = χ x l' + algebraMap Λ (Matrix σ σ Λ) (η₀ l) := by
-  induction l using MonoidAlgebra.induction_on with
-  | of g => simpa [hη₀] using hy g
-  | add l₁ l₂ ih₁ ih₂ =>
-    obtain ⟨l₁', hl₁', hl₁'_eq⟩ := ih₁
-    obtain ⟨l₂', hl₂', hl₂'_eq⟩ := ih₂
-    refine ⟨l₁' + l₂', add_mem hl₁' hl₂', fun x ↦ ?_⟩
-    simp only [map_add, hl₁'_eq, hl₂'_eq]
-    abel
-  | smul c l ih =>
-    obtain ⟨l', hl', hl'_eq⟩ := ih
-    refine ⟨c • l', smul_of_tower_mem _ c hl', fun x ↦ ?_⟩
-    simp only [hl'_eq, map_mul, Algebra.smul_def, mul_add, AlgHom.commutes,
-      Algebra.algebraMap_self_apply]
-
-/-- Let `χ x` (`x : Y`) be representations of the group algebra `Λ[G]` by `σ × σ` matrices and `η₀`
 the augmentation, and let every `g - 1` be, up to elements that every `χ x` kills, in the left ideal
 spanned by the `y i`. Further let `S` be an algebra of families `Y → L[X j]`, where `L[X j]` is
 `MvPolynomial J L`, and `𝒥` an `S`-module of such families, and let `b` lie in the left ideal
@@ -553,8 +534,20 @@ lemma exists_mem_span_add_mul_eq_add_mul {S : Subalgebra O (Y → MvPolynomial J
       ∃ m' ∈ span Λ[G] (Set.range y), b + m * ρ₀ = b' + m' * ρ₀ := by
   -- Under every `χ x`, an element `l` is some `l'` in the span plus the scalar `η₀ l`.
   have h_aug (l : Λ[G]) : ∃ l' ∈ span Λ[G] (Set.range y),
-      ∀ x : Y, χ x l = χ x l' + algebraMap Λ (Matrix σ σ Λ) (η₀ l) :=
-    exists_mem_span_apply_eq_add_algebraMap hη₀ hy l
+      ∀ x : Y, χ x l = χ x l' + algebraMap Λ (Matrix σ σ Λ) (η₀ l) := by
+    induction l using MonoidAlgebra.induction_on with
+    | of g => simpa [hη₀] using hy g
+    | add l₁ l₂ ih₁ ih₂ =>
+      obtain ⟨l₁', hl₁', hl₁'_eq⟩ := ih₁
+      obtain ⟨l₂', hl₂', hl₂'_eq⟩ := ih₂
+      refine ⟨l₁' + l₂', add_mem hl₁' hl₂', fun x ↦ ?_⟩
+      simp only [map_add, hl₁'_eq, hl₂'_eq]
+      abel
+    | smul c l ih =>
+      obtain ⟨l', hl', hl'_eq⟩ := ih
+      refine ⟨c • l', smul_of_tower_mem _ c hl', fun x ↦ ?_⟩
+      simp only [hl'_eq, map_mul, Algebra.smul_def, mul_add, AlgHom.commutes,
+        Algebra.algebraMap_self_apply]
   -- As `η₀ m = 0`, the difference `(m - m') ρ₀` is killed by every `χ x`.
   obtain ⟨m', hm', hm'_eq⟩ : ∃ m' ∈ span Λ[G] (Set.range y), ∀ x : Y, χ x m = χ x m' := by
     simpa [hm] using h_aug m
@@ -716,6 +709,6 @@ lemma exists_row_apply_eq_zero {Λ A W S₀ S : Type} [CommRing Λ] [Ring A] [Al
 
 end SmallLemmas
 
-end New.Selmer
+end New.General.Selmer
 
 end RibetFirstOrder

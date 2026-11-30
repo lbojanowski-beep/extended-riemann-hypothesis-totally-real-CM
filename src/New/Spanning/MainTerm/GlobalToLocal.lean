@@ -11,6 +11,7 @@ public import New.Spanning.MainTerm.FillingLevel
 public import New.Spanning.MainTerm.KloostermanSum
 import Lib.DiscreteSeries.Bessel.SchurBound
 import Lib.DiscreteSeries.Bruhat.BigCell
+import Lib.Shimura.ComplexTheta.AppellHumbertData
 import New.Spanning.Unfolding.AmplitudeSums
 import New.Spanning.Unfolding.Link
 import New.Spanning.Unfolding.Packing
@@ -77,10 +78,12 @@ See `New.Spanning.MainTerm.EnergyEstimate` for related work.
 
 @[expose] public section
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 
-open NumberField MeasureTheory Matrix ENNReal Fintype Floors FloorGroups Function
-  ComplexOrder SemilocalField Measure Filter Complex Set
+open NumberField MeasureTheory Matrix ENNReal Fintype _root_.New.Tower.Floors _root_.New.Floors
+  _root_.New.Floors.FloorGroups _root_.New.SemilocalField Function ComplexOrder SemilocalField
+  Measure Filter Complex Set
 
 variable {E : Type} [Field E] [CMType E] {𝔰 : Shape}
 
@@ -103,9 +106,43 @@ lemma translateByClassReps_inv_mul_mul (c c' : S.Classes) (u γ u' : S.G E) :
 its translate `h_c⁻¹ σ h_c'` by class representatives. -/
 lemma translateByClassReps_mem_floorGroup {σ : S.G E} (hσ : σ ∈ floorGroup 𝔰.ϱ) (c c' : S.Classes) :
     S.translateByClassReps c c' σ ∈ floorGroup 𝔰.ϱ := by
-  simp [mem_floorGroup, Sum.forall, apply_eq_one_apply_of_mem_floorGroup hσ,
-    coe_translateByClassReps, classBasis, toBesselH,
-    besselLatticeBasis, Matrix.mul_apply, Matrix.one_apply]
+  let M : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E) :=
+    (besselLatticeBasis 𝔰 S.piN)⁻¹.val *
+      ((toBesselH 𝔰 (S.N : 𝔸f E) c.out)⁻¹.val.val *
+        (GeneralLinearGroup.map (algebraMap E (𝔸f E)) σ.val).val *
+        (toBesselH 𝔰 (S.N : 𝔸f E) c'.out).val.val) *
+      (besselLatticeBasis 𝔰 S.piN).val
+  have hM_eq : (S.translateByClassReps c c' σ).val.val = S.diagU⁻¹.val * M * S.diagU.val := by
+    simp only [M, coe_translateByClassReps, classBasis, latticeBasis, Units.val_mul,
+      _root_.mul_inv_rev, InvMemClass.coe_inv, Matrix.mul_assoc]
+  have hM_col (i j : 𝔰.BesselIndex) (hj : floorOf j < 𝔰.ϱ) :
+      M i j = if i = j then 1 else 0 := by
+    have hσ_col (k l : 𝔰.BesselIndex) (hl : floorOf l < 𝔰.ϱ) :
+        algebraMap E (𝔸f E) (σ.val.val k l) = if k = l then 1 else 0 := by
+      rw [apply_eq_one_apply_of_mem_floorGroup hσ k l (.inr hl), Matrix.one_apply]
+      split_ifs <;> simp
+    rcases j with b | (l | ⟨⟩) | b
+    · have hσ' : ∀ k, algebraMap E (𝔸f E) (σ.val.val k (.inl b)) = if k = .inl b then 1 else 0 :=
+        fun k ↦ hσ_col k _ hj
+      rcases i with a | (k | ⟨⟩) | a <;>
+        simp [M, hσ', toBesselH, besselLatticeBasis, Matrix.mul_apply,
+          Matrix.one_apply, Fintype.sum_sum_type]
+    · exact absurd hj (by simp [floorOf])
+    · exact absurd hj (by simp [floorOf])
+    · have hσ' : ∀ k, algebraMap E (𝔸f E) (σ.val.val k (.inr (.inr b))) =
+          if k = .inr (.inr b) then 1 else 0 := fun k ↦ hσ_col k _ hj
+      rcases i with a | (k | ⟨⟩) | a <;>
+        simp [M, hσ', toBesselH, besselLatticeBasis, Matrix.mul_apply,
+          Matrix.one_apply, Fintype.sum_sum_type]
+  have hD_inv : S.diagU⁻¹.val = Matrix.diagonal fun i ↦ (S.diagEntries i)⁻¹.val := rfl
+  have hD : S.diagU.val = Matrix.diagonal fun i ↦ (S.diagEntries i).val := rfl
+  rw [mem_floorGroup, hM_eq, hD_inv, hD]
+  intro i j hj
+  rw [Matrix.mul_diagonal, Matrix.diagonal_mul, hM_col i j hj]
+  split_ifs with hij
+  · subst hij
+    rw [Matrix.one_apply_eq, mul_one, ← Units.val_mul, inv_mul_cancel, Units.val_one]
+  · simp [hij]
 
 /-- Let `σ` fix the vectors `e_a`, `e*_a` of the `ϱ = 𝔰.ϱ` hyperbolic pairs (`floorGroup 𝔰.ϱ`). Let
 `L = h_c⁻¹ σ h_c'` be its translate by the representatives of the classes `c`, `c'`, and let `z` be
@@ -121,21 +158,42 @@ lemma orbitPoint_top_translateByClassReps_inv {σ : S.G E} (hσ : σ ∈ floorGr
         (c.out⁻¹.val.val *ᵥ algebraMap E (𝔸f E) ∘ fun j : 𝔰.κ ↦ σ.val.val (𝔰.indexX₀ j) 𝔰.z) := by
   -- The change of basis on the right fixes `z`, so the column of `σ` at `z` remains.
   have h_fix : (classBasis c').val *ᵥ Pi.single 𝔰.z 1 = Pi.single 𝔰.z 1 := by
-    simp [funext_iff, Sum.forall, classBasis, toBesselH, besselLatticeBasis, Matrix.mul_apply]
+    simp [funext_iff, Sum.forall, classBasis, latticeBasis, diagU, diagEntries, toBesselH,
+      besselLatticeBasis, Matrix.mul_apply]
   have h_column : orbitPoint 𝔰.top (S.translateByClassReps c c' σ)⁻¹ =
-      S.latticeBasis⁻¹.val *ᵥ
+      S.diagU⁻¹.val *ᵥ (besselLatticeBasis 𝔰 S.piN)⁻¹.val *ᵥ
         fromBlocks 1 0 0 (fromBlocks (fromBlocks c.out⁻¹.val.val 0 0 1) 0 0 1) *ᵥ
         fun i : 𝔰.BesselIndex ↦ algebraMap E (𝔸f E) (σ.val.val i 𝔰.z) := by
     have h_map : σ.val.val.map (algebraMap E (𝔸f E)) *ᵥ Pi.single 𝔰.z 1 =
         fun i : 𝔰.BesselIndex ↦ algebraMap E (𝔸f E) (σ.val.val i 𝔰.z) := mulVec_single_one _ 𝔰.z
     rw [← h_map, ← h_fix]
-    simp [orbitPoint, coe_translateByClassReps, classBasis, toBesselH, ← mulVec_mulVec,
-      -mulVec_single]
-  rw [h_column, vectorOfLastEntry]
-  -- Both sides are the inverse of the lattice basis applied to a vector; compare the vectors.
-  congr 1
-  simp [funext_iff, Sum.forall, frameGram, splitGram, middleGram, mulVec, ← piN_mul_star,
-    ← mul_assoc, ← star_mul, apply_eq_one_apply_of_mem_floorGroup hσ, dotProduct, Matrix.mul_apply]
+    simp [orbitPoint, coe_translateByClassReps, classBasis, latticeBasis, toBesselH,
+      ← mulVec_mulVec, -mulVec_single]
+  have h_vec :
+      fromBlocks 1 0 0 (fromBlocks (fromBlocks c.out⁻¹.val.val 0 0 1) 0 0 1) *ᵥ
+          (fun i : 𝔰.BesselIndex ↦ algebraMap E (𝔸f E) (σ.val.val i 𝔰.z)) =
+        (0 : Fin 𝔰.ϱ → 𝔸f E) ⊕ᵥ (((c.out⁻¹.val.val *ᵥ algebraMap E (𝔸f E) ∘
+            fun j : 𝔰.κ ↦ σ.val.val (𝔰.indexX₀ j) 𝔰.z) ⊕ᵥ
+          fun _ : Unit ↦ -(S.piN * star S.piN)⁻¹.val *
+            algebraMap E (𝔸f E) (S.frameProducts σ 𝔰.top 𝔰.top)) ⊕ᵥ (0 : Fin 𝔰.ϱ → 𝔸f E)) := by
+    ext k
+    rcases k with a | (k | ⟨⟩) | a <;>
+      simp [frameGram, splitGram, middleGram, mulVec, ← piN_mul_star, ← mul_assoc, ← star_mul,
+        apply_eq_one_apply_of_mem_floorGroup hσ, dotProduct, Matrix.mul_apply]
+  have h_diag_fix (v : 𝔰.MiddleIndex → 𝔸f E) :
+      S.diagU⁻¹.val *ᵥ ((besselLatticeBasis 𝔰 S.piN)⁻¹.val *ᵥ
+          ((0 : Fin 𝔰.ϱ → 𝔸f E) ⊕ᵥ (v ⊕ᵥ (0 : Fin 𝔰.ϱ → 𝔸f E)))) =
+        (besselLatticeBasis 𝔰 S.piN)⁻¹.val *ᵥ
+          ((0 : Fin 𝔰.ϱ → 𝔸f E) ⊕ᵥ (v ⊕ᵥ (0 : Fin 𝔰.ϱ → 𝔸f E))) := by
+    have hD_inv : S.diagU⁻¹.val = Matrix.diagonal fun i ↦ (S.diagEntries i)⁻¹.val := rfl
+    rw [hD_inv]
+    funext k
+    rcases k with a | (k | ⟨⟩) | a <;>
+      simp [diagEntries, besselLatticeBasis, Matrix.diagonal_apply, ite_mul, zero_mul,
+        Finset.sum_ite_eq, Finset.mem_univ, mulVec, dotProduct, Matrix.one_apply,
+        Fintype.sum_sum_type]
+  rw [h_column, h_vec, h_diag_fix]
+  rfl
 
 /-- The norm equation. Let `σ` be an isometry of the hermitian form `h` over `E`, and let it fix the
 vectors `e_a`, `e*_a` of the `ϱ = 𝔰.ϱ` hyperbolic pairs (`floorGroup 𝔰.ϱ`). Let `z` be the basis
@@ -146,12 +204,19 @@ lemma mul_star_dotProduct_eq_last_frameProducts {σ : S.G E} (hσ : σ ∈ floor
     S.N * star (fun j : 𝔰.κ ↦ σ.val.val (𝔰.indexX₀ j) 𝔰.z) ⬝ᵥ
         (fun j : 𝔰.κ ↦ σ.val.val (𝔰.indexX₀ j) 𝔰.z) =
       S.frameProducts σ 𝔰.top 𝔰.top * star (S.frameProducts σ 𝔰.top 𝔰.top) - S.N ^ 2 := by
-  -- Write `ω` for the `X₀`-coordinates of `σ z` and `a` for its coordinate at `z`.
-  -- Then `t = -N a` and `-N = h(σ z, σ z) = ω̄ · ω - N a ā`.
+  -- With `a` the coordinate of `σ z` at `z`, we have `t = -N a` and
+  -- `-N = h(σ z, σ z) = ω̄ · ω - N a ā`.
+  let ω : 𝔰.κ → E := fun j ↦ σ.val.val (𝔰.indexX₀ j) 𝔰.z
   let a : E := σ.val.val 𝔰.z 𝔰.z
   have h_last : S.frameProducts σ 𝔰.top 𝔰.top = -(S.N * a) := by
     simp [a, frameGram, middleGram, splitGram, Matrix.mul_apply]
-  have h_norm := lastColumn_norm_of_mem_floorGroup (N := (S.N : E)) hσ
+  have h_form : (σ.val.valᴴ * (S.ratMiddle E).splitGram * σ.val.val) 𝔰.z 𝔰.z =
+      (S.ratMiddle E).splitGram 𝔰.z 𝔰.z := by
+    rw [show σ.val.valᴴ * _ * _ = _ from mem_unitaryGroupOf_iff.1 σ.prop]
+  have h_norm : star ω ⬝ᵥ ω + -(star a * S.N * a) = -S.N := by
+    simpa [apply_eq_one_apply_of_mem_floorGroup hσ, middleGram, splitGram, Matrix.mul_apply,
+      dotProduct, Matrix.one_apply]
+      using h_form
   rw [h_last, star_neg, star_mul', star_natCast]
   linear_combination S.N * h_norm
 
@@ -159,16 +224,223 @@ lemma mul_star_dotProduct_eq_last_frameProducts {σ : S.G E} (hσ : σ ∈ floor
 the entries `p` read in the finite adeles on the right. -/
 lemma translateByClassReps_weylElem_mul (c c' : S.Classes) (p : ℕ → Eˣ) (σ : S.G E) :
     S.translateByClassReps c c' (weylElem 𝔰.ϱ p * σ) =
-      weylElem 𝔰.ϱ (Units.map (algebraMap E (𝔸f E)) ∘ p) * S.translateByClassReps c c' σ := by
-  -- No `e*_a` has level below `ϱ`.
+      weylElem 𝔰.ϱ (fun a ↦ S.uFin ^ (2 * (𝔰.ϱ - a)) * Units.map (algebraMap E (𝔸f E)) (p a)) *
+        S.translateByClassReps c c' σ := by
   have h_level (a : Fin 𝔰.ϱ) : ¬2 * 𝔰.ϱ - a < 𝔰.ϱ := by lia
-  -- The Weyl element commutes with the change of basis, entry by entry.
-  simp [Subtype.ext_iff, ← mul_assoc, Units.ext_iff, ← ext_iff, Sum.forall, weylElem,
-    weylOn, coe_translateByClassReps, classBasis, toBesselH, besselLatticeBasis,
-      fromBlocks_multiply,
-    fromCols_mul_fromBlocks, Matrix.mul_apply, Matrix.one_apply, BesselIndex.level, h_level,
-    apply_ite (algebraMap E (𝔸f E))]
-  simp +contextual
+  let q : ℕ → (𝔸f E)ˣ := fun a ↦
+    S.uFin ^ (2 * (𝔰.ϱ - a)) * Units.map (algebraMap E (𝔸f E)) (p a)
+  change S.translateByClassReps c c' (weylElem 𝔰.ϱ p * σ) =
+    weylElem 𝔰.ϱ q * S.translateByClassReps c c' σ
+  suffices h_weyl :
+      (classBasis c)⁻¹ * GeneralLinearGroup.map (algebraMap E (𝔸f E)) (weylElem 𝔰.ϱ p).val *
+          classBasis c =
+        (weylElem 𝔰.ϱ q).val by
+    refine Subtype.ext ?_
+    rw [coe_translateByClassReps, Subgroup.coe_mul, Subgroup.coe_mul, coe_translateByClassReps,
+      map_mul, ← h_weyl]
+    simp only [mul_assoc, mul_inv_cancel_left]
+    rfl
+  have h_mid :
+      ((besselLatticeBasis 𝔰 S.piN)⁻¹.val *
+          ((toBesselH 𝔰 (S.N : 𝔸f E) c.out)⁻¹.val.val *
+            (GeneralLinearGroup.map (algebraMap E (𝔸f E))
+              (weylElem (T := S.ratMiddle E) 𝔰.ϱ p).val).val *
+            (toBesselH 𝔰 (S.N : 𝔸f E) c.out).val.val) *
+          (besselLatticeBasis 𝔰 S.piN).val) =
+        (weylElem (T := S.latticeMiddle (𝔸f E)) 𝔰.ϱ
+          (Units.map (algebraMap E (𝔸f E)) ∘ p)).val.val := by
+    let W : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E) :=
+      (GeneralLinearGroup.map (algebraMap E (𝔸f E)) (weylElem (T := S.ratMiddle E) 𝔰.ϱ p).val).val
+    let g : GL 𝔰.BesselIndex (𝔸f E) :=
+      (toBesselH 𝔰 (S.N : 𝔸f E) c.out).val * besselLatticeBasis 𝔰 S.piN
+    have hg_eq :
+        ((besselLatticeBasis 𝔰 S.piN)⁻¹.val *
+            ((toBesselH 𝔰 (S.N : 𝔸f E) c.out)⁻¹.val.val * W *
+              (toBesselH 𝔰 (S.N : 𝔸f E) c.out).val.val) *
+            (besselLatticeBasis 𝔰 S.piN).val) =
+          g⁻¹.val * W * g.val := by
+      simp only [g, _root_.mul_inv_rev, Units.val_mul, InvMemClass.coe_inv, Matrix.mul_assoc]
+    have hg_inv_val :
+        g⁻¹.val = (besselLatticeBasis 𝔰 S.piN).inv * (toBesselH 𝔰 (S.N : 𝔸f E) c.out⁻¹).val.val := by
+      simp [g, _root_.mul_inv_rev, map_inv]
+    have hg_inl (a : Fin 𝔰.ϱ) (j : 𝔰.BesselIndex) :
+        g.val (.inl a) j = if .inl a = j then 1 else 0 := by
+      rcases j with b | (l | ⟨⟩) | b <;>
+        simp [g, toBesselH, besselLatticeBasis, Matrix.mul_apply, Matrix.one_apply,
+          Fintype.sum_sum_type]
+    have hg_eStar (a : Fin 𝔰.ϱ) (j : 𝔰.BesselIndex) :
+        g.val (.inr (.inr a)) j = if .inr (.inr a) = j then 1 else 0 := by
+      rcases j with b | (l | ⟨⟩) | b <;>
+        simp [g, toBesselH, besselLatticeBasis, Matrix.mul_apply, Matrix.one_apply,
+          Fintype.sum_sum_type]
+    have hg_col_inl (i : 𝔰.BesselIndex) (b : Fin 𝔰.ϱ) :
+        g.val i (.inl b) = if i = .inl b then 1 else 0 := by
+      rcases i with a | (k | ⟨⟩) | a <;>
+        simp [g, toBesselH, besselLatticeBasis, Matrix.mul_apply, Matrix.one_apply,
+          Fintype.sum_sum_type]
+    have hg_col_eStar (i : 𝔰.BesselIndex) (b : Fin 𝔰.ϱ) :
+        g.val i (.inr (.inr b)) = if i = .inr (.inr b) then 1 else 0 := by
+      rcases i with a | (k | ⟨⟩) | a <;>
+        simp [g, toBesselH, besselLatticeBasis, Matrix.mul_apply, Matrix.one_apply,
+          Fintype.sum_sum_type]
+    have hg_inv_inl (a : Fin 𝔰.ϱ) (j : 𝔰.BesselIndex) :
+        g⁻¹.val (.inl a) j = if .inl a = j then 1 else 0 := by
+      rw [hg_inv_val]
+      rcases j with b | (l | ⟨⟩) | b <;>
+        simp [besselLatticeBasis, toBesselH, Matrix.mul_apply, Matrix.one_apply,
+          Fintype.sum_sum_type]
+    have hg_inv_eStar (a : Fin 𝔰.ϱ) (j : 𝔰.BesselIndex) :
+        g⁻¹.val (.inr (.inr a)) j = if .inr (.inr a) = j then 1 else 0 := by
+      rw [hg_inv_val]
+      rcases j with b | (l | ⟨⟩) | b <;>
+        simp [besselLatticeBasis, toBesselH, Matrix.mul_apply, Matrix.one_apply,
+          Fintype.sum_sum_type]
+    have hg_inv_col_inl (i : 𝔰.BesselIndex) (b : Fin 𝔰.ϱ) :
+        g⁻¹.val i (.inl b) = if i = .inl b then 1 else 0 := by
+      rw [hg_inv_val]
+      rcases i with a | (k | ⟨⟩) | a <;>
+        simp [besselLatticeBasis, toBesselH, Matrix.mul_apply, Matrix.one_apply,
+          Fintype.sum_sum_type]
+    have hg_inv_col_eStar (i : 𝔰.BesselIndex) (b : Fin 𝔰.ϱ) :
+        g⁻¹.val i (.inr (.inr b)) = if i = .inr (.inr b) then 1 else 0 := by
+      rw [hg_inv_val]
+      rcases i with a | (k | ⟨⟩) | a <;>
+        simp [besselLatticeBasis, toBesselH, Matrix.mul_apply, Matrix.one_apply,
+          Fintype.sum_sum_type]
+    have h_not_lt_mid (m : 𝔰.MiddleIndex) : ¬ floorOf (.inr (.inl m)) < 𝔰.ϱ := by
+      rcases m with k | ⟨⟩ <;> simp [floorOf, Shape.n]
+    have hW_mid_row (m : 𝔰.MiddleIndex) (j : 𝔰.BesselIndex) :
+        W (.inr (.inl m)) j = if .inr (.inl m) = j then 1 else 0 := by
+      rcases j with b | (l | ⟨⟩) | b <;>
+        simp [W, weylElem, weylOn, apply_ite (algebraMap E (𝔸f E))]
+    have hW_mid_col (i : 𝔰.BesselIndex) (m : 𝔰.MiddleIndex) :
+        W i (.inr (.inl m)) = if i = .inr (.inl m) then 1 else 0 := by
+      rcases i with a | (k | ⟨⟩) | a <;>
+        simp [W, weylElem, weylOn, h_not_lt_mid, apply_ite (algebraMap E (𝔸f E))]
+    have hWg_mid (x : 𝔰.BesselIndex) (m : 𝔰.MiddleIndex) :
+        (W * g.val) x (.inr (.inl m)) = g.val x (.inr (.inl m)) := by
+      rw [Matrix.mul_apply]
+      rcases x with a | k | a
+      · have h0 : g.val (.inl a) (.inr (.inl m)) = 0 := by simp [hg_inl]
+        rw [h0]
+        refine Finset.sum_eq_zero fun y _ ↦ ?_
+        rcases y with b | l | b
+        · simp [hg_inl]
+        · simp [hW_mid_col]
+        · simp [hg_eStar]
+      · simp [hW_mid_row]
+      · have h0 : g.val (.inr (.inr a)) (.inr (.inl m)) = 0 := by simp [hg_eStar]
+        rw [h0]
+        refine Finset.sum_eq_zero fun y _ ↦ ?_
+        rcases y with b | l | b
+        · simp [hg_inl]
+        · simp [hW_mid_col]
+        · simp [hg_eStar]
+    have hgWg : g⁻¹.val * W * g.val = W := by
+      refine Matrix.ext fun i j ↦ ?_
+      rcases i with a | m₁ | a <;> rcases j with b | m₂ | b
+      · rw [Matrix.mul_apply]
+        simp only [Matrix.mul_apply, hg_inv_inl, ite_mul, one_mul, zero_mul, Finset.sum_ite_eq,
+          Finset.mem_univ, ↓reduceIte, hg_col_inl, mul_ite, mul_one, mul_zero, Finset.sum_ite_eq']
+      · calc (g⁻¹.val * W * g.val) (.inl a) (.inr (.inl m₂))
+            = (g⁻¹.val * (W * g.val)) (.inl a) (.inr (.inl m₂)) := by rw [Matrix.mul_assoc]
+          _ = ∑ x, g⁻¹.val (.inl a) x * (W * g.val) x (.inr (.inl m₂)) := Matrix.mul_apply
+          _ = (W * g.val) (.inl a) (.inr (.inl m₂)) := by
+              simp [hg_inv_inl, ite_mul, Finset.sum_ite_eq]
+          _ = g.val (.inl a) (.inr (.inl m₂)) := hWg_mid _ _
+          _ = W (.inl a) (.inr (.inl m₂)) := by simp [hg_inl, hW_mid_col]
+      · rw [Matrix.mul_apply]
+        simp only [Matrix.mul_apply, hg_inv_inl, ite_mul, one_mul, zero_mul, Finset.sum_ite_eq,
+          Finset.mem_univ, ↓reduceIte, hg_col_eStar, mul_ite, mul_one, mul_zero, Finset.sum_ite_eq']
+      · calc (g⁻¹.val * W * g.val) (.inr (.inl m₁)) (.inl b)
+            = ∑ y, (g⁻¹.val * W) (.inr (.inl m₁)) y * g.val y (.inl b) := Matrix.mul_apply
+          _ = (g⁻¹.val * W) (.inr (.inl m₁)) (.inl b) := by
+              simp [hg_col_inl, mul_ite, Finset.sum_ite_eq']
+          _ = ∑ x, g⁻¹.val (.inr (.inl m₁)) x * W x (.inl b) := Matrix.mul_apply
+          _ = 0 := by
+              refine Finset.sum_eq_zero fun x _ ↦ ?_
+              rcases x with c | k | c
+              · simp [hg_inv_col_inl]
+              · simp [hW_mid_row]
+              · simp [hg_inv_col_eStar]
+          _ = W (.inr (.inl m₁)) (.inl b) := by simp [hW_mid_row]
+      · calc (g⁻¹.val * W * g.val) (.inr (.inl m₁)) (.inr (.inl m₂))
+            = (g⁻¹.val * (W * g.val)) (.inr (.inl m₁)) (.inr (.inl m₂)) := by rw [Matrix.mul_assoc]
+          _ = ∑ x, g⁻¹.val (.inr (.inl m₁)) x * (W * g.val) x (.inr (.inl m₂)) := Matrix.mul_apply
+          _ = ∑ x, g⁻¹.val (.inr (.inl m₁)) x * g.val x (.inr (.inl m₂)) :=
+              Finset.sum_congr rfl fun x _ ↦ by rw [hWg_mid]
+          _ = (g⁻¹.val * g.val) (.inr (.inl m₁)) (.inr (.inl m₂)) := Matrix.mul_apply.symm
+          _ = (1 : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E)) (.inr (.inl m₁)) (.inr (.inl m₂)) := by
+              simp
+          _ = W (.inr (.inl m₁)) (.inr (.inl m₂)) := by
+              rw [hW_mid_row, Matrix.one_apply]
+      · calc (g⁻¹.val * W * g.val) (.inr (.inl m₁)) (.inr (.inr b))
+            = ∑ y, (g⁻¹.val * W) (.inr (.inl m₁)) y * g.val y (.inr (.inr b)) := Matrix.mul_apply
+          _ = (g⁻¹.val * W) (.inr (.inl m₁)) (.inr (.inr b)) := by
+              simp [hg_col_eStar, mul_ite, Finset.sum_ite_eq']
+          _ = ∑ x, g⁻¹.val (.inr (.inl m₁)) x * W x (.inr (.inr b)) := Matrix.mul_apply
+          _ = 0 := by
+              refine Finset.sum_eq_zero fun x _ ↦ ?_
+              rcases x with c | k | c
+              · simp [hg_inv_col_inl]
+              · simp [hW_mid_row]
+              · simp [hg_inv_col_eStar]
+          _ = W (.inr (.inl m₁)) (.inr (.inr b)) := by simp [hW_mid_row]
+      · rw [Matrix.mul_apply]
+        simp only [Matrix.mul_apply, hg_inv_eStar, ite_mul, one_mul, zero_mul, Finset.sum_ite_eq,
+          Finset.mem_univ, ↓reduceIte, hg_col_inl, mul_ite, mul_one, mul_zero, Finset.sum_ite_eq']
+      · calc (g⁻¹.val * W * g.val) (.inr (.inr a)) (.inr (.inl m₂))
+            = (g⁻¹.val * (W * g.val)) (.inr (.inr a)) (.inr (.inl m₂)) := by rw [Matrix.mul_assoc]
+          _ = ∑ x, g⁻¹.val (.inr (.inr a)) x * (W * g.val) x (.inr (.inl m₂)) := Matrix.mul_apply
+          _ = (W * g.val) (.inr (.inr a)) (.inr (.inl m₂)) := by
+              simp [hg_inv_eStar, ite_mul, Finset.sum_ite_eq]
+          _ = g.val (.inr (.inr a)) (.inr (.inl m₂)) := hWg_mid _ _
+          _ = W (.inr (.inr a)) (.inr (.inl m₂)) := by simp [hg_eStar, hW_mid_col]
+      · rw [Matrix.mul_apply]
+        simp only [Matrix.mul_apply, hg_inv_eStar, ite_mul, one_mul, zero_mul, Finset.sum_ite_eq,
+          Finset.mem_univ, ↓reduceIte, hg_col_eStar, mul_ite, mul_one, mul_zero, Finset.sum_ite_eq']
+    rw [hg_eq, hgWg]
+    refine Matrix.ext fun i j ↦ ?_
+    rcases i with a | (k | ⟨⟩) | a <;> rcases j with b | (l | ⟨⟩) | b <;>
+      simp [W, weylElem, weylOn, apply_ite (algebraMap E (𝔸f E))]
+  ext1
+  have h_conj :
+      ((classBasis c)⁻¹ *
+          GeneralLinearGroup.map (algebraMap E (𝔸f E)) (weylElem (T := S.ratMiddle E) 𝔰.ϱ p).val *
+          classBasis c).val =
+        S.diagU⁻¹.val *
+          (weylElem (T := S.latticeMiddle (𝔸f E)) 𝔰.ϱ
+            (Units.map (algebraMap E (𝔸f E)) ∘ p)).val.val *
+          S.diagU.val := by
+    rw [← h_mid]
+    simp only [classBasis, latticeBasis, Units.val_mul, _root_.mul_inv_rev,
+      InvMemClass.coe_inv, Matrix.mul_assoc]
+  have h_star_uFin_inv : star S.uFin⁻¹.val = S.uFin⁻¹.val := by
+    refine S.uFin.isUnit.mul_left_cancel ?_
+    calc S.uFin.val * star S.uFin⁻¹.val
+        = star S.uFin.val * star S.uFin⁻¹.val := by rw [S.star_uFin]
+      _ = star (S.uFin.val * S.uFin⁻¹.val) := (star_mul' _ _).symm
+      _ = 1 := by rw [S.uFin.mul_inv, star_one]
+      _ = S.uFin.val * S.uFin⁻¹.val := S.uFin.mul_inv.symm
+  have h_diag_inv : S.diagU⁻¹.val = Matrix.diagonal fun i ↦ (S.diagEntries i)⁻¹.val := rfl
+  have h_diag : S.diagU.val = Matrix.diagonal fun i ↦ (S.diagEntries i).val := rfl
+  rw [h_conj, h_diag_inv, h_diag]
+  refine Matrix.ext fun i j ↦ ?_
+  rw [Matrix.mul_diagonal, Matrix.diagonal_mul]
+  rcases i with a | (i | ⟨⟩) | a <;> rcases j with b | (j | ⟨⟩) | b <;>
+    simp [diagEntries, weylElem, weylOn]
+  · by_cases hab : a = b
+    · subst hab
+      have h_lvl : ¬ BesselIndex.level (.inr (.inr a) : 𝔰.BesselIndex) < 𝔰.ϱ := by
+        simpa [BesselIndex.level] using h_level a
+      simp [h_lvl, q, h_star_uFin_inv, star_pow, _root_.mul_inv_rev, two_mul, pow_add]
+      ring
+    · simp [hab]
+  · by_cases hab : a = b
+    · subst hab
+      simp [BesselIndex.level, q, two_mul, pow_add]
+      ring
+    · simp [hab]
 
 end
 
@@ -184,28 +456,69 @@ lemma leadingMinor_mem_boundedNonzeroIntegers [WeilData E]
     (hγ : γ ∈ S.termsOver c s c') (h_amp : S.amplitude .cut c c' γ ≠ 0) {l : Fin (𝔰.n + 1)}
     (h_ne : leadingMinor (S.frameProducts γ) l ≠ 0) :
     leadingMinor (S.frameProducts γ) l ∈ S.boundedNonzeroIntegers := by
-  refine ⟨h_ne, IsIntegral.det fun _ _ ↦ isIntegral_frameProducts hγ _ _, fun v ↦ ?_⟩
-  -- At some point `y` both `W♭(y)` and `W♭(γ⁻¹ y)` are nonzero. Unipotent translates of the two
-  -- points lie in the boxes, and they do not change the minors.
-  obtain ⟨y, hy⟩ : ∃ y : InfinitePlace E → 𝔰.G₁, S.besselKernel .cut γ y ≠ 0 := by
-    by_contra! h_zero
-    exact h_amp (by simp [amplitude, h_zero])
-  have h_cut {z : InfinitePlace E → 𝔰.G₁} {i : S.BesselCoord} (hz : S.besselFn .cut z i ≠ 0)
-      (w : InfinitePlace E) : InCut (z w) S.b :=
-    (S.besselSystem w).isCutPair.inCut_of_ne_zero _ fun h_zero ↦
-      hz (Finset.prod_eq_zero (Finset.mem_univ w) (by simp [h_zero]))
-  obtain ⟨i, hi⟩ : ∃ i : S.BesselCoord × S.BesselCoord, S.besselKernel .cut γ y i ≠ 0 := by
-    by_contra! h_zero
-    exact hy (PiLp.ext h_zero)
-  obtain ⟨u, hu, hu_box⟩ : ∃ u ∈ S.classUnipotent c, S.ratToInf u * y ∈ S.boxedPoints :=
-    exists_classUnipotent_mul_mem_boxedPoints c (h_cut (left_ne_zero_of_mul hi))
-  obtain ⟨u', hu', hu'_box⟩ :
-      ∃ u' ∈ S.classUnipotent c', S.ratToInf u' * ((S.ratToInf γ)⁻¹ * y) ∈ S.boxedPoints :=
-    exists_classUnipotent_mul_mem_boxedPoints c' (h_cut (star_ne_zero.1 (right_ne_zero_of_mul hi)))
-  have h_near : S.IsNear (u * γ * u'⁻¹) :=
-    ⟨S.ratToInf u * y, hu_box, by simpa [mul_assoc] using hu'_box⟩
-  rw [← leadingMinor_frameGram_besselU_mul (inv_mem hu.1) (inv_mem hu'.1), inv_inv]
-  exact h_near.norm_map_leadingMinor_sq_le _ _
+  refine ⟨h_ne, ?_, fun v ↦ ?_⟩
+  · -- Scale the submatrix rows and columns by `(S.cW : E) ^ (𝔰.ϱ - a)`.
+    set M : Matrix (Fin l) (Fin l) E := Matrix.of fun a b : Fin l ↦
+      (S.cW : E) ^ (2 * 𝔰.ϱ - a.val - b.val) * S.frameProducts γ (Fin.castLE l.is_le a)
+        (Fin.castLE l.is_le b)
+    have hM_int : IsIntegral ℤ M.det :=
+      IsIntegral.det fun a b ↦ by
+        simpa [M] using isIntegral_pow_mul_frameProducts hγ (Fin.castLE l.is_le a)
+          (Fin.castLE l.is_le b)
+    have hM_det : M.det =
+        (S.cW : E) ^ (2 * ∑ a ∈ Finset.range l.val, (𝔰.ϱ - a)) *
+          leadingMinor (S.frameProducts γ) l := by
+      let d : Fin l → E := fun a ↦ (S.cW : E) ^ (𝔰.ϱ - a.val)
+      have hM_eq : M =
+          Matrix.diagonal d * (S.frameProducts γ).submatrix (Fin.castLE l.is_le)
+            (Fin.castLE l.is_le) * Matrix.diagonal d := by
+        ext a b
+        have ha : a.val ≤ 𝔰.ϱ := Nat.lt_succ_iff.1 (a.isLt.trans_le l.is_le)
+        have hb : b.val ≤ 𝔰.ϱ := Nat.lt_succ_iff.1 (b.isLt.trans_le l.is_le)
+        have h_exp : (𝔰.ϱ - a.val) + (𝔰.ϱ - b.val) = 2 * 𝔰.ϱ - a.val - b.val := by omega
+        rw [Matrix.mul_diagonal, Matrix.diagonal_mul, Matrix.submatrix_apply]
+        dsimp [M, d]
+        rw [mul_right_comm, ← pow_add, h_exp]
+      have hd_prod : ∏ i : Fin l, d i =
+          (S.cW : E) ^ ∑ a ∈ Finset.range l.val, (𝔰.ϱ - a) := by
+        simp only [d, Finset.prod_pow_eq_pow_sum, Fin.sum_univ_eq_sum_range]
+      rw [hM_eq, Matrix.det_mul, Matrix.det_mul, Matrix.det_diagonal, mul_right_comm,
+        hd_prod, ← pow_add, ← two_mul]
+      rfl
+    have h_sum_le :
+        2 * ∑ a ∈ Finset.range l.val, (𝔰.ϱ - a) ≤ 2 * ∑ a ∈ Finset.range 𝔰.ϱ, (𝔰.ϱ - a) := by
+      rcases le_or_gt l.val 𝔰.ϱ with hl | hl
+      · exact Nat.mul_le_mul_left 2 (Finset.sum_le_sum_of_subset (Finset.range_mono hl))
+      · have hn : 𝔰.n = 𝔰.ϱ + 1 := rfl
+        have hl_eq : l.val = 𝔰.ϱ + 1 := by
+          have := l.is_le
+          omega
+        rw [hl_eq, Finset.sum_range_succ, Nat.sub_self, add_zero]
+    rw [hM_det] at hM_int
+    obtain ⟨m, hm⟩ := Nat.exists_eq_add_of_le h_sum_le
+    rw [hm, add_comm, pow_add, mul_assoc]
+    exact IsIntegral.mul (IsIntegral.pow (isIntegral_natCast _) _) hM_int
+  · -- At some point `y` both `W♭(y)` and `W♭(γ⁻¹ y)` are nonzero. Unipotent translates of the two
+    -- points lie in the boxes, and they do not change the minors.
+    obtain ⟨y, hy⟩ : ∃ y : InfinitePlace E → 𝔰.G₁, S.besselKernel .cut γ y ≠ 0 := by
+      by_contra! h_zero
+      exact h_amp (by simp [amplitude, h_zero])
+    have h_cut {z : InfinitePlace E → 𝔰.G₁} {i : S.BesselCoord} (hz : S.besselFn .cut z i ≠ 0)
+        (w : InfinitePlace E) : InCut (z w) S.b :=
+      (S.besselSystem w).isCutPair.inCut_of_ne_zero _ fun h_zero ↦
+        hz (Finset.prod_eq_zero (Finset.mem_univ w) (by simp [h_zero]))
+    obtain ⟨i, hi⟩ : ∃ i : S.BesselCoord × S.BesselCoord, S.besselKernel .cut γ y i ≠ 0 := by
+      by_contra! h_zero
+      exact hy (PiLp.ext h_zero)
+    obtain ⟨u, hu, hu_box⟩ : ∃ u ∈ S.classUnipotent c, S.ratToInf u * y ∈ S.boxedPoints :=
+      exists_classUnipotent_mul_mem_boxedPoints c (h_cut (left_ne_zero_of_mul hi))
+    obtain ⟨u', hu', hu'_box⟩ :
+        ∃ u' ∈ S.classUnipotent c', S.ratToInf u' * ((S.ratToInf γ)⁻¹ * y) ∈ S.boxedPoints :=
+      exists_classUnipotent_mul_mem_boxedPoints c' (h_cut (star_ne_zero.1 (right_ne_zero_of_mul hi)))
+    have h_near : S.IsNear (u * γ * u'⁻¹) :=
+      ⟨S.ratToInf u * y, hu_box, by simpa [mul_assoc] using hu'_box⟩
+    rw [← leadingMinor_frameGram_besselU_mul (inv_mem hu.1) (inv_mem hu'.1), inv_inv]
+    exact h_near.norm_map_leadingMinor_sq_le _ _
 
 /-- Let `S` satisfy the standing hypotheses `New.Filling.IsAdmissible`. Let `u`, `u'` be rational
 points of the group 𝖴 = `besselU` of block upper unitriangular isometries. Let `σ` fix the vectors
@@ -250,7 +563,8 @@ integral at every finite place outside `T`. Let `u`, `u'` be rational points of 
 `γ = u⁻¹ (w_p σ) u'` is a term over `(c, s, c')` (`S.termsOver c s c'`): `h_c⁻¹ γ h_c'` lies in `K`
 and has reduction `s`. Then the translates `h_c⁻¹ u h_c` and `h_c⁻¹ σ h_c'` (`translateByClassReps`)
 are integral off `T`. -/
-lemma isIntegralOff_of_mem_termsOver {c c' : S.Classes} {s : S.ResidueGL} {u u' σ : S.G E}
+lemma isIntegralOff_of_mem_termsOver (hT_cW : (S.cW : E)⁻¹ ∈ ratIntegralOff T)
+    {c c' : S.Classes} {s : S.ResidueGL} {u u' σ : S.G E}
     {p : ℕ → Eˣ} (hu : u ∈ besselU) (hu' : u' ∈ besselU) (hσ : σ ∈ floorGroup 𝔰.ϱ)
     (hp : ∀ a : Fin 𝔰.ϱ, (p a)⁻¹.val ∈ ratIntegralOff T)
     (hγ : u⁻¹ * (weylElem 𝔰.ϱ p * σ) * u' ∈ S.termsOver c s c') :
@@ -260,22 +574,31 @@ lemma isIntegralOff_of_mem_termsOver {c c' : S.Classes} {s : S.ResidueGL} {u u' 
       k.val = S.translateByClassReps c c' (u⁻¹ * (weylElem 𝔰.ϱ p * σ) * u') := hγ
   have h_int : S.IsIntegralOff T k.val := (mem_latticeStabilizer_iff.1 k.prop).1
   rw [hk, translateByClassReps_inv_mul_mul, translateByClassReps_weylElem_mul] at h_int
+  have hq : ∀ a : Fin 𝔰.ϱ,
+      (S.uFin ^ (2 * (𝔰.ϱ - a.val)) * Units.map (algebraMap E (𝔸f E)) (p a))⁻¹.val ∈
+        integralOff T := by
+    intro a
+    simp only [mul_inv, Units.val_mul, Units.val_pow_eq_pow_val, ← inv_pow]
+    exact mul_mem (pow_mem (S.uFin_inv_mem_integralOff T hT_cW) _) (hp a)
   obtain ⟨h_left, h_mid, -⟩ := big_cell_factors_mem_intGL S.isUnimodular_latticeMiddle.splitGram
     (hu.translateByClassReps_mem_besselU c) (hu'.translateByClassReps_mem_besselU c')
-    (translateByClassReps_mem_floorGroup hσ c c') hp h_int
+    (translateByClassReps_mem_floorGroup hσ c c') hq h_int
   exact ⟨h_left, h_mid⟩
 
-/-- Suppose the entries `p a`, `a < ϱ`, and their inverses are integral off `T`, and `h_c⁻¹ σ h_c'`
-(`translateByClassReps c c' σ`) is integral off `T`. Then so is `h_c⁻¹ (w_p σ) h_c'`, where
-`w_p = weylElem 𝔰.ϱ p`. -/
-lemma isIntegralOff_weylElem_mul {c c' : S.Classes} {σ : S.G E} {p : ℕ → Eˣ}
+/-- Suppose the entries `p a`, `a < ϱ`, and their inverses are integral off `T`, `(c_W : E)⁻¹` is
+integral off `T`, and `h_c⁻¹ σ h_c'` (`translateByClassReps c c' σ`) is integral off `T`. Then so
+is `h_c⁻¹ (w_p σ) h_c'`, where `w_p = weylElem 𝔰.ϱ p`. -/
+lemma isIntegralOff_weylElem_mul (hT_cW : (S.cW : E)⁻¹ ∈ ratIntegralOff T)
+    {c c' : S.Classes} {σ : S.G E} {p : ℕ → Eˣ}
     (hp : ∀ a < 𝔰.ϱ, (p a).val ∈ ratIntegralOff T ∧ (p a)⁻¹.val ∈ ratIntegralOff T)
     (h_off : S.IsIntegralOff T (S.translateByClassReps c c' σ)) :
     S.IsIntegralOff T (S.translateByClassReps c c' (weylElem 𝔰.ϱ p * σ)) := by
   rw [translateByClassReps_weylElem_mul]
   refine mul_mem (weylOn_mem_intGL S.isUnimodular_latticeMiddle.splitGram fun a ha ↦ ?_) h_off
   rw [Ring.inverse_unit]
-  exact hp a ha
+  refine ⟨mul_mem (pow_mem ((mem_Ô_iff T).1 S.uFin_mem).2 _) (hp a ha).1, ?_⟩
+  simp only [mul_inv, Units.val_mul, Units.val_pow_eq_pow_val, ← inv_pow]
+  exact mul_mem (pow_mem (S.uFin_inv_mem_integralOff T hT_cW) _) (hp a ha).2
 
 variable (S T) in
 /-- The properties of the element `σ` that names the link `Λ` over `(c, s, c')`: it fixes the
@@ -369,11 +692,14 @@ lemma mem_termsOfLink_bigCell {σ : S.G E} {Λ : Submodule E (𝔰.MiddleIndex �
     (hΛ : Λ = link (weylElem 𝔰.ϱ 1 * σ)) (p : ℕ → Eˣ) {u u' : S.G E}
     (hu : u ∈ besselU) (hu' : u' ∈ besselU) :
     u * (weylElem 𝔰.ϱ p * σ) * u'⁻¹ ∈ S.termsOfLink Λ := by
-  rw [← inv_inv u, isStable_termsOfLink Λ u⁻¹ (inv_mem hu) u'⁻¹ (inv_mem hu') _]
+  -- Both conditions hold for `w_p σ` and are invariant under 𝖴 on either side.
+  rw [← inv_inv u]
   constructor
-  · rw [termDisc, frameDisc_weylElem_mul hσ]
+  · rw [termDisc, frameDisc_frameGram_inv_mul_mul_of_mem_besselU (inv_mem hu) (inv_mem hu'),
+      frameDisc_weylElem_mul hσ]
     exact mul_ne_zero (by simp [Finset.prod_eq_zero_iff]) hθ
-  · rw [hΛ, link_weylElem_mul_eq_iff hσ hσ]
+  · rw [link_inv_mul_mul_of_mem_besselU (inv_mem hu) (inv_mem hu'), hΛ,
+      link_weylElem_mul_eq_iff hσ hσ]
 
 /-- A sum of amplitudes is a finite sum of orbit sums over 𝖴 × 𝖴, with 𝖴 = `besselU`. Let `S`
 satisfy the standing hypotheses `New.Filling.IsAdmissible`, and let the elements of the finite set
@@ -387,7 +713,8 @@ last diagonal entry of `S.frameProducts σ`, `t t̄ - N²` is totally positive, 
 `w_1 σ`, `h_c⁻¹ σ h_c'` is integral off `T`, and `k` reduces to `s`. Moreover `A` is the sum, over
 the `ϱ`-tuples `p` in 𝒯 followed by `t` (`padTuple`), of the sums `cosetAmplitude` of the amplitudes
 of the terms `u w_p σ u'⁻¹` with `u`, `u'` in 𝖴. -/
-lemma exists_amplitudeSum_eq_sum_cosetAmplitude [WeilData E] [S.IsAdmissible] {c c' : S.Classes}
+lemma exists_amplitudeSum_eq_sum_cosetAmplitude [WeilData E] [S.IsAdmissible]
+    (hT_cW : (S.cW : E)⁻¹ ∈ ratIntegralOff T) {c c' : S.Classes}
     {s : S.ResidueGL} {Λ : Submodule E (𝔰.MiddleIndex ⊕ 𝔰.MiddleIndex → E)}
     (h_entry_units : ∀ t ∈ S.entrySet, t.val ∈ ratIntegralOff T ∧ t⁻¹.val ∈ ratIntegralOff T)
     (h_sum_ne : S.amplitudeSum .cut (S.termsOfLink Λ) c s c' ≠ 0)
@@ -401,19 +728,19 @@ lemma exists_amplitudeSum_eq_sum_cosetAmplitude [WeilData E] [S.IsAdmissible] {c
   -- Take a contributing term γ₀ and write γ₀ = u₀⁻¹ w_{p₀} σ u₀' in the big cell. The contributing
   -- terms γ over (c, s, c') with link Λ and `termDisc γ ≠ 0` are among the u w_p σ u'⁻¹ with p in
   -- 𝒯, each occurring once; sum over (u, u') for fixed p.
-  obtain ⟨⟨γ₀, h_terms, hγ₀⟩, h_amp₀⟩ :
+  obtain ⟨⟨γ₀, ⟨h_disc₀, hΛ⟩, hγ₀⟩, h_amp₀⟩ :
       ∃ γ : ↥(S.termsOfLink Λ ∩ S.termsOver c s c'), S.amplitude .cut c c' γ.val ≠ 0 := by
     by_contra! h_zero
     exact h_sum_ne (by simp [amplitudeSum, h_zero])
   obtain ⟨u₀, hu₀, u₀', hu₀', p₀, σ, hσ, rfl⟩ := exists_big_cell_decomp (h_minors _ hγ₀)
-  obtain ⟨h_disc₀, hΛ⟩ := (isStable_termsOfLink Λ u₀ hu₀ u₀' hu₀' _).mp h_terms
   have h_link : Λ = link (weylElem 𝔰.ϱ 1 * σ) := by
-    rw [← hΛ, link_weylElem_mul_eq_iff hσ hσ]
+    rw [← hΛ, link_inv_mul_mul_of_mem_besselU hu₀ hu₀', link_weylElem_mul_eq_iff hσ hσ]
   -- With θ the last diagonal entry of `S.frameProducts σ`, the number θ θ̄ - N² is a factor of
-  -- the nonzero discriminant of `weylElem 𝔰.ϱ p₀ * σ`.
+  -- `termDisc γ₀`, which is nonzero.
   let θ : E := S.frameProducts σ 𝔰.top 𝔰.top
   have hθ_norm : θ * star θ - S.N ^ 2 ≠ 0 := by
-    rw [termDisc, frameDisc_weylElem_mul hσ] at h_disc₀
+    rw [termDisc, frameDisc_frameGram_inv_mul_mul_of_mem_besselU hu₀ hu₀',
+      frameDisc_weylElem_mul hσ] at h_disc₀
     exact right_ne_zero_of_mul h_disc₀
   have hθ_gt (v : InfinitePlace E) : S.N ^ 2 < ‖Φ v θ‖ ^ 2 :=
     sq_lt_norm_sq_last_frameProducts hσ hθ_norm v
@@ -441,7 +768,8 @@ lemma exists_amplitudeSum_eq_sum_cosetAmplitude [WeilData E] [S.IsAdmissible] {c
     exact hasSum_subtype_iff_indicator.1 (summable_amplitude _ c s c').hasSum
   obtain ⟨h_head₀, ht⟩ := head_and_last_mem_entrySet (t := t) hσ rfl hu₀ hu₀' hγ₀ h_amp₀
   have h_off : S.IsIntegralOff T (S.translateByClassReps c c' σ) :=
-    (isIntegralOff_of_mem_termsOver hu₀ hu₀' hσ (fun a ↦ (h_entry_units _ (h_head₀ a)).2) hγ₀).2
+    (isIntegralOff_of_mem_termsOver hT_cW hu₀ hu₀' hσ
+      (fun a ↦ (h_entry_units _ (h_head₀ a)).2) hγ₀).2
   obtain ⟨k, hk, -⟩ := hγ₀
   refine ⟨t, σ, k,
     { mem_floorGroup := hσ, frameProducts_top_top := rfl,
@@ -475,17 +803,40 @@ theorem vectorOfLastEntry_evalPlaces (t : 𝔸f E) (x : 𝔰.κ → 𝔸f E) :
 lemma toPlaces_translateByClassReps_weylElem_mul {σ : (S.ratMiddle E).G} {p : ℕ → Eˣ}
     (c c' : S.Classes) :
     S.toPlaces T (S.translateByClassReps c c' (weylElem 𝔰.ϱ p * σ)) =
-      weylElem 𝔰.ϱ (Units.map (ratToPlaces T) ∘ p) *
+      weylElem 𝔰.ϱ (fun a ↦
+          Units.map (evalPlaces T) (S.uFin ^ (2 * (𝔰.ϱ - a))) * Units.map (ratToPlaces T) (p a)) *
         S.toPlaces T (S.translateByClassReps c c' σ) := by
-  -- Move the adelic Weyl element to the left and project it entry by entry.
-  set q : ℕ → (LocProd T)ˣ := Units.map (ratToPlaces T) ∘ p
+  -- Move the twisted adelic Weyl element to the left and project it entry by entry.
+  set q : ℕ → (LocProd T)ˣ := fun a ↦
+    Units.map (evalPlaces T) (S.uFin ^ (2 * (𝔰.ϱ - a))) * Units.map (ratToPlaces T) (p a)
   rw [translateByClassReps_weylElem_mul, map_mul]
   congr 1
   -- The name `q` keeps `simp` from unfolding the units on the right.
+  have h1 (a : ℕ) : IsUnit (S.uFin.val ^ (2 * (𝔰.ϱ - a)) * algebraMap E (𝔸f E) (p a).val) :=
+    (S.uFin.isUnit.pow _).mul ((p a).isUnit.map _)
+  have h2 (a : ℕ) : IsUnit ((evalPlaces T) (S.uFin.val ^ (2 * (𝔰.ϱ - a))) *
+      (evalPlaces T) (algebraMap E (𝔸f E) (p a).val)) :=
+    ((S.uFin.isUnit.pow _).map _).mul (((p a).isUnit.map _).map _)
+  have h_inv_eq (a : ℕ) :
+      (evalPlaces T) ((algebraMap E (𝔸f E)) (star (p a).val)⁻¹) =
+        star ((evalPlaces T) (algebraMap E (𝔸f E) (p a).val))⁻¹ := by
+    let u0 : (LocProd T)ˣ :=
+      Units.map (evalPlaces T).toMonoidHom
+        (Units.map (algebraMap E (𝔸f E)).toMonoidHom (p a))
+    have hu0_inv : (evalPlaces T (algebraMap E (𝔸f E) (p a).val))⁻¹ = u0⁻¹.val :=
+      funext fun w ↦ (eq_inv_of_mul_eq_one_right (congrFun u0.mul_inv w)).symm
+    have hu0_eval : u0⁻¹.val = evalPlaces T (algebraMap E (𝔸f E) (p a)⁻¹.val) := by
+      change (Units.map (evalPlaces T).toMonoidHom
+        (Units.map (algebraMap E (𝔸f E)).toMonoidHom (p a))⁻¹).val = _
+      simp only [map_inv]
+      rfl
+    rw [hu0_inv, hu0_eval, star_evalPlaces, star_algebraMap_finAdele, Units.val_inv_eq_inv_val,
+      star_inv₀]
   ext : 2
-  simp [toPlaces, U.map, weylElem, weylOn, apply_ite (evalPlaces T), -star_algebraMap_finAdele,
-    -Units.val_inv_eq_inv_val]
-  rfl
+  simp [q, toPlaces, U.map, weylElem, weylOn, h1, h2, apply_ite (evalPlaces T),
+    -star_algebraMap_finAdele, -Units.val_inv_eq_inv_val, -map_pow, Units.coe_map,
+    MonoidHom.coe_ofClass]
+  split_ifs <;> simp [map_pow, h_inv_eq]
 
 variable [P : IntegralPlace (LocProd T)]
   {F : PlaceData (Fin (𝔰.k - (6 * 𝔰.ϱ + 13))) (S.latticeMiddle (LocProd T)) (𝔰.ϱ + 1 + 2 * 𝔰.ϱ + 5)}
@@ -854,7 +1205,8 @@ Then the orbit sum `New.Filling.cosetAmplitude` of `γ` over `(c, k̄, c')` is t
 orbital integral of `γ` at the infinite places, for the full or the cut Bessel function
 `S.besselFn side`. -/
 theorem IsFillingData.cosetAmplitude_eq_kloostermanSum_smul [hF : S.IsFillingData T F]
-    [hM_inv : Fact (S.ideleM⁻¹.val ∈ integralOff T)] [S.IsAdmissible] {side : FullOrCut}
+    [hM_inv : Fact (S.ideleM⁻¹.val ∈ integralOff T)] [S.IsAdmissible]
+    (hT_cW : (S.cW : E)⁻¹ ∈ ratIntegralOff T) {side : FullOrCut}
     {σ : S.G E} {p : ℕ → Eˣ} {c c' : S.Classes} (k : S.latticeStabilizer) (hσ : σ ∈ floorGroup 𝔰.ϱ)
     (hp : ∀ a : Fin 𝔰.ϱ, (p a)⁻¹.val ∈ ratIntegralOff T)
     (h_off : S.IsIntegralOff T (S.translateByClassReps c c' (weylElem 𝔰.ϱ p * σ))) :
@@ -874,7 +1226,7 @@ theorem IsFillingData.cosetAmplitude_eq_kloostermanSum_smul [hF : S.IsFillingDat
       (h_over : u⁻¹ * γ * u' ∈ S.termsOver c (S.reduction k) c') :
       S.IsIntegralOff T (S.translateByClassReps c c u) ∧
         S.IsIntegralOff T (S.translateByClassReps c' c' u') := by
-    obtain ⟨h_left, -⟩ := isIntegralOff_of_mem_termsOver hu hu' hσ hp h_over
+    obtain ⟨h_left, -⟩ := isIntegralOff_of_mem_termsOver hT_cW hu hu' hσ hp h_over
     obtain ⟨l, -, hl⟩ := h_over
     have h_all : S.IsIntegralOff T l.val := (mem_latticeStabilizer_iff.1 l.property).1
     rw [hl, translateByClassReps_inv_mul_mul] at h_all
@@ -930,12 +1282,14 @@ integral `New.besselOrbitalIntegral` of `γ` at the infinite places is `κ` time
 `K(M)` times the orbit sum `New.Filling.cosetAmplitude` of `γ` over `(c, k̄, c')`, with `k̄` the
 reduction of `k`. -/
 theorem IsFillingData.scaledOrbitalIntegral_smul_eq_cosetAmplitude [hF : S.IsFillingData T F]
-    [hM_inv : Fact (S.ideleM⁻¹.val ∈ integralOff T)] [S.IsAdmissible] {side : FullOrCut}
+    [hM_inv : Fact (S.ideleM⁻¹.val ∈ integralOff T)] [S.IsAdmissible]
+    (hT_cW : (S.cW : E)⁻¹ ∈ ratIntegralOff T) {side : FullOrCut}
     {σ : S.G E} {p : ℕ → Eˣ} {c c' : S.Classes} {Z : F.IntermediateGroup} {k : S.latticeStabilizer}
     (hσ : σ ∈ floorGroup 𝔰.ϱ) (hp : ∀ a : Fin 𝔰.ϱ, (p a)⁻¹.val ∈ ratIntegralOff T)
     (h_off : S.IsIntegralOff T (S.translateByClassReps c c' (weylElem 𝔰.ϱ p * σ))) {a b : Z.Cosets}
     (hab : (S.toPlaces T k)⁻¹ * a.out.val * b.out.val⁻¹ ∈ F.congruenceSubgroup) :
-    let q : ℕ → (LocProd T)ˣ := Units.map (ratToPlaces T) ∘ p
+    let q : ℕ → (LocProd T)ˣ := fun i ↦
+      Units.map (evalPlaces T) (S.uFin ^ (2 * (𝔰.ϱ - i))) * Units.map (ratToPlaces T) (p i)
     let γ : S.G E := weylElem 𝔰.ϱ p * σ
     F.scaledOrbitalIntegral Z q (S.toPlaces T (S.translateByClassReps c c' σ))⁻¹ (a, b) •
         besselOrbitalIntegral volume (fun y : InfinitePlace E → 𝔰.G₁ ↦
@@ -947,6 +1301,6 @@ theorem IsFillingData.scaledOrbitalIntegral_smul_eq_cosetAmplitude [hF : S.IsFil
   rw [PlaceData.scaledOrbitalIntegral, inv_inv, ← toPlaces_translateByClassReps_weylElem_mul,
     PiLp.smul_apply, smul_assoc,
     IntegralPlace.IsLargeLatticeData.besselOrbitalIntegral_besselVector_apply Z _ hab, smul_assoc,
-    hF.cosetAmplitude_eq_kloostermanSum_smul k hσ hp h_off]
+    hF.cosetAmplitude_eq_kloostermanSum_smul hT_cW k hσ hp h_off]
 
-end New.Filling
+end New.Tower.Filling

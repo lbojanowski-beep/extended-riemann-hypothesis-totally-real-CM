@@ -1,7 +1,7 @@
 module
 
 public import Lib.Weil.Periods.PointLattice
-public import New.UpperBound.Seesaw.EdgePairEvaluation
+public import New.UpperBound.Seesaw.TowerEdgePairEvaluation
 public import Lib.Weil.Periods.ConstantTerm
 
 /-!
@@ -39,14 +39,15 @@ See `New.UpperBound.Seesaw.SeesawIdentity` for related work.
 -/
 
 @[expose] public section
+open New.Grading
 
 open Matrix Pointwise Kronecker
 
 noncomputable section
 
-namespace New
+namespace New.Tower
 
-open Seesaw Space WeilData
+open _root_.New.Tower.Seesaw Space WeilData
 
 variable {E X X' ι ι' : Type} [Field E] [CMType E] [Fintype ι] [DecidableEq ι] [Fintype ι']
   [DecidableEq ι'] [Fintype X] [DecidableEq X] [DecidableEq X']
@@ -57,7 +58,7 @@ variable {E X X' ι ι' : Type} [Field E] [CMType E] [Fintype ι] [DecidableEq �
 with bases indexed by `p`, and an isometric image of `V'` orthogonal to both. The columns of `D.k`
 are the basis of the first isotropic subspace, and `D.isotropicBasisFin` is this basis over the
 finite adeles, written in lattice coordinates. Its adjoint is `D.kᴴ * V.J * V.xFin`. -/
-lemma Space.Splitting.conjTranspose_isotropicBasisFin {p : Type} [Fintype p] [DecidableEq p]
+lemma _root_.New.Space.Splitting.conjTranspose_isotropicBasisFin {p : Type} [Fintype p] [DecidableEq p]
     (D : V.Splitting V' p) : D.isotropicBasisFinᴴ = (D.kᴴ * V.J).map (algebraMap E (𝔸f E)) *
       V.xFin.val := by
   -- By definition `D.isotropicBasisFin` is the finite component of the product `V.x⁻¹ * D.k` over
@@ -76,7 +77,7 @@ omit [Fintype X] in
 map a lattice `L` into a lattice `L'`, both graded. Then the part `T` of `W` of degree `e`, whose
 entry `(p, q)` is that of `W` if the grade of `p` is that of `q` plus `e` and is `0` otherwise, also
 maps `L` into `L'`. -/
-lemma IsGraded.mulVec_mem_of_homogeneous {L : Submodule (Ô E) (ι → 𝔸f E)}
+lemma _root_.New.Grading.IsGraded.mulVec_mem_of_homogeneous {L : Submodule (Ô E) (ι → 𝔸f E)}
     {L' : Submodule (Ô E) (ι' → 𝔸f E)} (hL : Y.IsGraded L) (hL' : Y'.IsGraded L')
     {W T : Matrix ι' ι (𝔸f E)} {e : ℤ} (hW : ∀ y ∈ L, W *ᵥ y ∈ L')
     (hT : ∀ (p : ι') (q : ι), T p q = if Y'.gradeOf p = Y.gradeOf q + e then W p q else 0)
@@ -96,7 +97,7 @@ omit [Fintype X] in
 /-- The shift `Y.stringMap Y'` from the string of basis vectors of `V` to that of `V'` is
 homogeneous of degree `-1`: its entry `(p, q)` vanishes unless the grade of `p` is one less than
 that of `q`. -/
-lemma stringMap_eq_zero_of_gradeOf_ne {p : ι'} {q : ι} (h_grade : Y'.gradeOf p ≠ Y.gradeOf q + -1) :
+lemma _root_.New.Grading.stringMap_eq_zero_of_gradeOf_ne {p : ι'} {q : ι} (h_grade : Y'.gradeOf p ≠ Y.gradeOf q + -1) :
     Y.stringMap Y' p q = 0 := by
   obtain ⟨b | b, rfl⟩ := Y'.indexEquiv.surjective p
   · obtain ⟨a | a, rfl⟩ := Y.indexEquiv.surjective q <;> simp [stringMap]
@@ -111,7 +112,7 @@ omit [Fintype X] in
 /-- The finite part `Y.stringMapFin Y'` of the shift between the strings kills the block `X`, so it
 does not change under composition with the projection `Y.stringProj` to the span `X^⊥` of the string
 of `V`. -/
-lemma stringMapFin_stringProj [Finite X] (y : ι → 𝔸f E) :
+lemma _root_.New.Grading.stringMapFin_stringProj [Finite X] (y : ι → 𝔸f E) :
     Y.stringMapFin Y' (Y.stringProj y) = Y.stringMapFin Y' y := by
   let := Fintype.ofFinite X
   funext p
@@ -122,7 +123,7 @@ lemma stringMapFin_stringProj [Finite X] (y : ι → 𝔸f E) :
 omit [Fintype X] in
 /-- The finite part `Y.stringMapFin Y'` of the shift between the strings takes its values in the
 span `X'^⊥` of the string of `V'`, so they are fixed by the projection `Y'.stringProj` to it. -/
-lemma stringProj_stringMapFin [Finite X] (y : ι → 𝔸f E) :
+lemma _root_.New.Grading.stringProj_stringMapFin [Finite X] (y : ι → 𝔸f E) :
     Y'.stringProj (Y.stringMapFin Y' y) = Y.stringMapFin Y' y := by
   let := Fintype.ofFinite X
   simp [stringProj_eq_self_iff, stringMapFin, stringMap, mulVec, dotProduct,
@@ -132,20 +133,20 @@ omit [Fintype X] in
 /-- Let `r` be a finite point of the Bessel group of the grading `Y` of `V`, that is, `r` fixes each
 string vector of grade `≥ 0` up to vectors of higher grade. Then the matrix of `r` in rational
 coordinates does not lower grades. -/
-lemma hasDegreeGe_zero_ratCoordMatrixFin [Finite X] {r : Gf E ι} (hr : r ∈ Y.besselFin) :
-    HasDegreeGe Y.gradeOf Y.gradeOf 0 (V.ratCoordMatrixFin r) := by
+lemma _root_.New.Grading.hasDegreeGe_zero_ratCoordMatrixFin [Finite X] {r : Gf E ι} (hr : r ∈ Y.besselFin) :
+    HasDegreeGe Y.gradeOf Y.gradeOf 0 (V.ratCoordMatrixFin r) := fun p q h ↦ by
   let := Fintype.ofFinite X
   -- This is the finite component of the same fact for the adelic point `(1, r)`.
   have h_mem : ((1, r) : G E ε) ∈ Y.besselGroup := hr
-  rw [V.ratCoordMatrixFin_snd (1, r)]
-  exact (Y.hasDegreeGe_zero_of_mem_besselGroup h_mem).map _
+  simpa [ratCoordMatrix_inr] using
+    congrArg Prod.snd (Y.hasDegreeGe_zero_of_mem_besselGroup h_mem p q h)
 
 omit [Fintype X] in
 /-- The Bessel group of a grading fixes each string vector of grade `≥ 0` up to vectors of higher
 grade. If `W` agrees with `c` times the finite part of the shift up to a matrix that does not lower
 grades, then so does `r' W r`, read in rational coordinates. Here `r ∈ Y.besselFin` and
 `r' ∈ Y'.besselFin` are finite points of the Bessel groups of `Y` and `Y'`. -/
-lemma hasDegreeGe_zero_mul_mul_sub [Finite X] [Finite X'] {W : Matrix ι' ι (𝔸f E)}
+lemma _root_.New.Grading.hasDegreeGe_zero_mul_mul_sub [Finite X] [Finite X'] {W : Matrix ι' ι (𝔸f E)}
     {c : 𝔸f E}
     (hW : HasDegreeGe Y'.gradeOf Y.gradeOf 0 (W - c • (Y.stringMap Y').map Prod.snd))
     {r : Gf E ι} (hr : r ∈ Y.besselFin) {r' : Gf E ι'} (hr' : r' ∈ Y'.besselFin) :
@@ -157,12 +158,9 @@ lemma hasDegreeGe_zero_mul_mul_sub [Finite X] [Finite X'] {W : Matrix ι' ι (�
   set sh : Matrix ι' ι (𝔸f E) := (Y.stringMap Y').map Prod.snd
   set A : Matrix ι ι (𝔸f E) := V.ratCoordMatrixFin r
   set A' : Matrix ι' ι' (𝔸f E) := V'.ratCoordMatrixFin r'
-  have h_fixed : HasDegreeGe Y'.gradeOf Y.gradeOf 0 (A' * (sh * A) - sh) := by
-    let fin := RingHom.snd (NumberField.InfinitePlace E → ℂ) (𝔸f E)
-    have h_finite := (Y.hasDegreeGe_zero_mul_stringMap_mul_sub hr hr').map fin
-    simp only [Matrix.map_sub fin (map_sub fin), Matrix.map_mul (f := fin),
-      MonoidHom.inr_apply, fin, ← ratCoordMatrixFin_snd] at h_finite
-    exact h_finite
+  have h_fixed : HasDegreeGe Y'.gradeOf Y.gradeOf 0 (A' * (sh * A) - sh) := fun p q h ↦ by
+    simpa [ratCoordMatrix_inr, Matrix.mul_apply, Prod.snd_sum, sh, A, A'] using
+      congrArg Prod.snd (Y.hasDegreeGe_zero_mul_stringMap_mul_sub hr hr' p q h)
   have h_split : A' * (W * A) - c • sh = A' * ((W - c • sh) * A) + c • (A' * (sh * A) - sh) := by
     simp [Matrix.sub_mul, Matrix.mul_sub, smul_sub]
   -- Degrees add under multiplication, so all three factors together have degree at least `0`.
@@ -187,7 +185,7 @@ in the Weil representation twisted by the characters `μ ι`, `μ ι'` of `[U(1)
 of this translate at `sh`, `Y.constTermAtStringMap Y' μ (t ⊗ f) x x'`, is nonzero, then
 `zeroTermFin D` does not kill the translate of `f` by the finite part of `(x, x')` and then by the
 finite Heisenberg operator of `sh`. -/
-lemma zeroTermFin_finHeisenbergOp_stringMap_ne_zero {μ : (n : Type) → [Fintype n] → AutChar E}
+lemma _root_.New.Grading.zeroTermFin_finHeisenbergOp_stringMap_ne_zero {μ : (n : Type) → [Fintype n] → AutChar E}
     {t : Heisenberg.IsVacuum.Model (Fock.realHeisenberg (realSigns E (homSigns ε ε')))}
     {f : 𝒮 (V.hom V')} {x : G E ε} {x' : G E ε'}
     {m : ℕ} {s₀ : Fin m → ℤˣ} {V₀ : Space E (Fin m) s₀}
@@ -222,7 +220,7 @@ part of `(x, x')` acting on `Hom (V, V')`, from the finite coordinates of the po
 `Hom (V, V')` given by `M`. In rational coordinates the difference is the finite part of `M`
 divided by the idele `α` of the Weil data, less `c` times the product of `V'.xFin x'.2`, the matrix
 of `l` and the inverse of `V.xFin x.2`. -/
-lemma xFin_mulVec_finCoord_homAtPoint_sub {x : G E ε} {x' : G E ε'} (M : Matrix ι' ι (𝔸 E))
+lemma _root_.New.Grading.xFin_mulVec_finCoord_homAtPoint_sub {x : G E ε} {x' : G E ε'} (M : Matrix ι' ι (𝔸 E))
     (l : ι' × ι → 𝔸f E) (c : 𝔸f E) :
     (V.hom V').xFin.val *ᵥ (finCoord (V.homAtPoint V' M) -
         (c • ((G.onHom (x, x')).2 : Matrix (ι' × ι) (ι' × ι) (𝔸f E))) *ᵥ l) =
@@ -245,7 +243,7 @@ term of this translate at `sh` be nonzero, and let `f` be fixed by the finite He
 of `b Ô ^ (ι' × ι)`. Then some matrix `W` maps the lattice `V.lattice x.2` into `V'.lattice x'.2`
 and agrees with `b̄ / α` times the finite part of `sh` up to a matrix that does not lower grades.
 Here `α` is the finite idele of `WeilData E` that makes `Ô` self-dual. -/
-lemma exists_mapsTo_lattice_hasDegreeGe_sub_smul_stringMap [Finite X] [Finite X']
+lemma _root_.New.Grading.exists_mapsTo_lattice_hasDegreeGe_sub_smul_stringMap [Finite X] [Finite X']
     {μ : (n : Type) → [Fintype n] → AutChar E}
     {t : Heisenberg.IsVacuum.Model (Fock.realHeisenberg (realSigns E (homSigns ε ε')))}
     {f : 𝒮 (V.hom V')} {x : G E ε} {x' : G E ε'}
@@ -326,7 +324,7 @@ that the lattices of `r x.2` and `r' x'.2` are graded, that is, contain the part
 each of their vectors. Then `b̄ / α` times the finite part of `sh` maps the projection to `X^⊥` of
 the lattice of `r x.2` into the intersection with `X'^⊥` of the lattice of `r' x'.2`. Here `α` is
 the finite idele of `WeilData E` that makes `Ô` self-dual. -/
-lemma smul_map_stringMapFin_latticePlus_le [Finite X] [Finite X']
+lemma _root_.New.Grading.smul_map_stringMapFin_latticePlus_le [Finite X] [Finite X']
     {μ : (n : Type) → [Fintype n] → AutChar E}
     {t : Heisenberg.IsVacuum.Model (Fock.realHeisenberg (realSigns E (homSigns ε ε')))}
     {f : 𝒮 (V.hom V')} {x : G E ε} {x' : G E ε'}
@@ -364,6 +362,6 @@ lemma smul_map_stringMapFin_latticePlus_le [Finite X] [Finite X']
 
 end Grading
 
-end New
+end New.Tower
 
 end

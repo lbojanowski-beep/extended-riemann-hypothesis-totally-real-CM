@@ -1,7 +1,7 @@
 module
 
+import Mathlib.Analysis.SpecialFunctions.Stirling
 import Mathlib.Data.Rat.Cast.OfScientific
-import TauCeti.Analysis.SpecialFunctions.Log.Factorial
 public import New.Reduction.PrimeSums
 public import New.Spanning.Unfolding.FillingAdmissible
 public import New.UpperBound.Objects.RowChain
@@ -67,9 +67,10 @@ section SizeBound
 
 open Finset Real
 
-namespace New.Data
+namespace New.General.Data
+open New
 
-open Parameters
+open _root_.New.General.Parameters Stirling
 
 /-! ### The level compensates the excess -/
 
@@ -84,7 +85,14 @@ lemma jetSize_sub_mainPrimeSum_le {P : Parameters} (D : Data P) :
     D.jetSize D.a - D.mainPrimeSum ≤
       D.a * ((∑ τ : D.Φ, log (D.weight τ)) / D.f + log (D.M * D.rootDisc / (2 * Real.pi))) +
         (1 + log D.a / 2) := by
-  have stirling := Real.log_factorial_le D.a
+  have stirling : log D.a.factorial ≤ D.a * log D.a - D.a + (1 + log D.a / 2) := by
+    have ha : 1 ≤ D.a := D.nat_le_of_hasLogBound
+    have h_seq : log D.a.factorial ≤
+        1 - log 2 / 2 + D.a * (log D.a - 1) + 2⁻¹ * (log 2 + log D.a) := by
+      -- The logarithm of the Stirling sequence is antitone, so it is at most its value at `1`.
+      simpa [log_stirlingSeq_formula, log_div, log_mul, log_sqrt, (HasLogBound.pos D).ne', ha]
+        using log_stirlingSeq'_antitone D.a.pred.zero_le
+    linarith
   -- We have `log Ω = -1 - c₁ + log (2π / rd_E)`, with `c₁` the real part of `logDerivMean P.d 1 1`.
   have period : log (D.M / P.bigOmega D.towerExp) =
       1 + (logDerivMean P.d 1 1).re + log (D.M * D.rootDisc / (2 * Real.pi)) := by
@@ -110,10 +118,10 @@ lemma mul_jetSize_sub_mainPrimeSum_sub_le {P : Parameters} (D : Data P) :
   set G : ℝ := log (D.M * D.rootDisc / (2 * Real.pi))
   -- The lower end of the window for `log N`.
   have level : D.m * (w + G) - (G + 15 / 2 * D.logB) ≤ log D.N := by
-    grw [← D.log_N_mem_Icc_logLevelTarget.1, logLevelTarget, New.Parameters.logLevelMin]
+    grw [← D.log_N_mem_Icc_logLevelTarget.1, logLevelTarget, New.General.Parameters.logLevelMin]
     linarith
   have h_stirling : D.m * (1 + log D.a / 2) ≤ D.a * D.logB := D.le_of_hasLogBound
-  have h_size : G ≤ 23 * D.logB := D.log_M_mul_rootDisc_mem_Icc.2
+  have h_size : G ≤ 23 * D.logB := le_of_abs_le D.abs_log_M_mul_rootDisc_le
   have h_log : 0 ≤ D.logB := (HasLogBound.pos D).le
   calc D.m * (D.jetSize D.a - D.mainPrimeSum) - D.a * log D.N
       ≤ D.m * (D.a * (w + G) + (1 + log D.a / 2)) -
@@ -146,39 +154,73 @@ source of the chain, `κ(τ) = D.weight τ` is the weight at the infinite place 
 `Φ_a = D.aPlaces` is the set of places `≡ 1` modulo `P.q₀`. The prime sum `D.primeSum y τ` is
 `s_fin(y, τ) = ∑_{1 ≤ ν ≤ a} Λ(ν) (1 - χ_K(ν)) (y / ν - κ(-ν τ))₊`, with `a = D.a`. -/
 lemma two_mul_sum_gain_mul_log {P : Parameters} (D : Data P) :
-    2 * ∑ p ∈ D.smallNonsplitPrimes, D.gain p * log p =
+    2 * ∑ p ∈ D.smallNonsplitPrimes',
+        New.avgOver (P.N_gal D.towerExp) (D.gainOfEmb p) * log (p : ℕ) =
       D.m * ∑ τ ∈ D.aPlaces, D.primeSum D.a τ +
         D.m * D.k * ∑ τ : D.Φ, D.primeSum (D.weight τ) τ := by
   -- The gain is zero at split primes, so the sum may run over all primes below `x₁`.
-  have h_primes : ∑ p ∈ D.smallNonsplitPrimes, D.gain p * log p =
-      ∑ p ∈ range ⌈D.x₁⌉₊ with p.Prime, D.gain p * log p := by
-    rw [smallNonsplitPrimes, ← filter_filter]
-    exact sum_filter_of_ne fun p _ h_ne h_split ↦ h_ne (by simp [D.gain_eq_zero (Or.inl h_split)])
-  -- Each prime sum is the sum of its local terms over the same primes.
+  have h_primes :
+      ∑ p ∈ D.smallNonsplitPrimes',
+          New.avgOver (P.N_gal D.towerExp) (D.gainOfEmb p) * log (p : ℕ) =
+        ∑ p ∈ finsetPrimes (range ⌈D.x₁⌉₊),
+          New.avgOver (P.N_gal D.towerExp) (D.gainOfEmb p) * log (p : ℕ) := by
+    have h_sub : D.smallNonsplitPrimes' ⊆ finsetPrimes (range ⌈D.x₁⌉₊) := fun p hp ↦
+      mem_finsetPrimes.2 (mem_filter.1 (D.mem_smallNonsplitPrimes'.1 hp)).1
+    refine sum_subset h_sub fun p hp hnot ↦ ?_
+    have hsplit : chiK P.d (p : ℕ) = 1 := by
+      have h1 : (p : ℕ) ∈ range ⌈D.x₁⌉₊ := mem_finsetPrimes.1 hp
+      have h2 : ¬((p : ℕ) ∈ range ⌈D.x₁⌉₊ ∧ (p : ℕ).Prime ∧ chiK P.d (p : ℕ) ≠ 1) := by
+        simpa [D.mem_smallNonsplitPrimes', smallNonsplitPrimes] using hnot
+      exact not_ne_iff.1 fun hne ↦ h2 ⟨h1, p.prop, hne⟩
+    have hzero : D.gainOfEmb p = fun _ ↦ 0 := funext fun j ↦ D.gainOfEmb_eq_zero j (.inl hsplit)
+    rw [hzero, New.avgOver_zero', zero_mul]
+  -- Each prime sum is the sum of its averaged local terms over the same primes.
   have h_aPlaces : ∑ τ ∈ D.aPlaces, D.primeSum D.a τ =
-      ∑ p ∈ range ⌈D.x₁⌉₊ with p.Prime, ∑ τ ∈ D.aPlaces, 2 * D.localPrimeSum p D.a τ * log p :=
-    (sum_congr rfl fun τ _ ↦ D.primeSum_eq_sum_localPrimeSum le_rfl τ le_rfl).trans sum_comm
+      ∑ p ∈ finsetPrimes (range ⌈D.x₁⌉₊),
+        ∑ τ ∈ D.aPlaces,
+          2 * New.avgOver (P.N_gal D.towerExp) (fun j ↦ D.localPrimeSumOfEmb p j D.a τ) *
+            log (p : ℕ) :=
+    (sum_congr rfl fun τ _ ↦ D.primeSum_eq_sum_avgOver_localPrimeSumOfEmb le_rfl τ le_rfl).trans
+      sum_comm
   have h_allPlaces : ∑ τ : D.Φ, D.primeSum (D.weight τ) τ =
-      ∑ p ∈ range ⌈D.x₁⌉₊ with p.Prime,
-        ∑ τ : D.Φ, 2 * D.localPrimeSum p (D.weight τ) τ * log p :=
+      ∑ p ∈ finsetPrimes (range ⌈D.x₁⌉₊),
+        ∑ τ : D.Φ,
+          2 * New.avgOver (P.N_gal D.towerExp) (fun j ↦ D.localPrimeSumOfEmb p j (D.weight τ) τ) *
+            log (p : ℕ) :=
     (sum_congr rfl fun τ _ ↦
-      D.primeSum_eq_sum_localPrimeSum le_rfl τ D.le_of_hasLogBound).trans sum_comm
+      D.primeSum_eq_sum_avgOver_localPrimeSumOfEmb le_rfl τ D.le_of_hasLogBound).trans sum_comm
+  have h_avg_sum (s : Finset D.Φ) {p : Nat.Primes}
+      (u : D.Φ → (P.N_gal D.towerExp →ₐ[ℚ] PadicAlgCl p) → ℝ) :
+      New.avgOver (P.N_gal D.towerExp) (fun j ↦ ∑ i ∈ s, u i j) =
+        ∑ i ∈ s, New.avgOver (P.N_gal D.towerExp) (u i) := by
+    classical
+    induction s using Finset.induction with
+    | empty => simp
+    | @insert a s ha ih =>
+      simp only [sum_insert ha, ← ih]
+      exact New.avgOver_add (u a) (fun j ↦ ∑ i ∈ s, u i j)
   rw [h_primes, h_aPlaces, h_allPlaces, mul_sum, mul_sum, mul_sum, ← sum_add_distrib]
   refine sum_congr rfl fun p _ ↦ ?_
-  simp only [gain, localPrimeSumTotal, ← sum_mul, ← mul_sum]
+  have h_gain : New.avgOver (P.N_gal D.towerExp) (D.gainOfEmb p) =
+      D.m * (∑ τ ∈ D.aPlaces,
+          New.avgOver (P.N_gal D.towerExp) (fun j ↦ D.localPrimeSumOfEmb p j D.a τ) +
+        D.k * ∑ τ : D.Φ,
+          New.avgOver (P.N_gal D.towerExp) (fun j ↦ D.localPrimeSumOfEmb p j (D.weight τ) τ)) := by
+    change New.avgOver (P.N_gal D.towerExp) (fun j ↦
+      D.m * (∑ τ ∈ D.aPlaces, D.localPrimeSumOfEmb p j D.a τ +
+        D.k * ∑ τ : D.Φ, D.localPrimeSumOfEmb p j (D.weight τ) τ)) = _
+    rw [New.avgOver_smul, New.avgOver_add, New.avgOver_smul,
+      h_avg_sum D.aPlaces (fun τ j ↦ D.localPrimeSumOfEmb p j D.a τ),
+      h_avg_sum Finset.univ (fun τ j ↦ D.localPrimeSumOfEmb p j (D.weight τ) τ)]
+  rw [h_gain]
+  simp only [← sum_mul, ← mul_sum]
   ring
 
-/-- The prime sums cancel in the exponent of the size bound:
-`h_main - m rem + 2 ∑ gain_p log p = m #Φ_a s_main + m k ∑_τ s_∞(κ(τ))`. Write `s_∞ = D.jetSize` for
-the size `log j! + j log (M / Ω)` of a derivative of order `j`, `s_fin = D.primeSum` for the prime
-sums, `s_main = D.mainPrimeSum` for the expected mean of `s_fin(a, τ)` over `τ ∈ Φ_a = D.aPlaces`,
-and `κ(τ) = D.weight τ` for the weight at an infinite place `τ`. Then the main amount is
-`h_main = m k ∑_τ (s_∞(κ(τ)) - s_fin(κ(τ), τ))`, with `m` the number of lifts and `k` the rank of
-the source, the total remainder is `rem = ∑_{τ ∈ Φ_a} (s_fin(a, τ) - s_main)`, and
-`gain_p = D.gain p` is the divisibility asked at a prime `p < x₁` that does not split in
-`ℚ(√-d)`. -/
+/-- The prime sums cancel in the exponent of the size bound. -/
 lemma mainAmount_sub_add_two_mul_sum_gain {P : Parameters} (D : Data P) :
-    D.mainAmount - D.m * D.totalRemainder + 2 * ∑ p ∈ D.smallNonsplitPrimes, D.gain p * log p =
+    D.mainAmount - D.m * D.totalRemainder +
+        2 * ∑ p ∈ D.smallNonsplitPrimes',
+          New.avgOver (P.N_gal D.towerExp) (D.gainOfEmb p) * log (p : ℕ) =
       D.m * #D.aPlaces * D.mainPrimeSum + D.m * D.k * ∑ τ : D.Φ, D.jetSize (D.weight τ) := by
   simp only [two_mul_sum_gain_mul_log, mainAmount, directionAmount, totalRemainder, sum_sub_distrib,
     sum_const, nsmul_eq_mul]
@@ -233,7 +275,7 @@ lemma sqrt_weylNormSq_jetMap_le {P : Parameters} (D : Data P) (σ : ℂ ≃+* �
       exp (D.x ^ 50 + D.rowSizeSum j / 2) * √(weylNormSq (σ ∘ ξ)) := by
   -- Apply the bound for the jets of one translate of the vacuum with growth rate `a + 1`. Its
   -- terms other than `rowSizeSum j` add up to at most `x ^ 50`, as each row has length `≤ 2 a`.
-  let const : ℝ := P.constantBound * (P.q₀ * towerDeg D.towerExp * (D.n (j + 1) * D.n j) + 1) ^ 2
+  let const : ℝ := P.jetExpConst * (P.q₀ * towerDeg D.towerExp * (D.n (j + 1) * D.n j) + 1) ^ 2
   let count : ℝ :=
     Fintype.card (P.Φ D.towerExp) * (D.n (j + 1) * D.n j) * log (2 * ((D.a : ℝ) + 1) + 2)
   let lengths : ℝ := ∑ τ : D.Φ, ∑ i ∈ range (D.n j),
@@ -245,10 +287,7 @@ lemma sqrt_weylNormSq_jetMap_le {P : Parameters} (D : Data P) (σ : ℂ ≃+* �
     grw [D.diagramWeight_le_rowMainLength_add_rowSlack hj, D.rowMainLength_add_rowSlack_le]
     simp only [n, sum_const, card_univ, card_range, nsmul_eq_mul]
     push_cast
-    refine D.le_of_hasLogBound (h_exp := ?_)
-    clear_aux_decl
-    clear * - D
-    scale_grind D
+    exact D.le_of_hasLogBound
   have h_kernel : √(weylNormSq (σ ∘ (D.liftKernel TameChar.one j).jetMap
       ((D.liftKernel TameChar.one j).ω (g, g') (D.translateDatum t j)) ξ)) ≤
       exp (const + (count + (lengths + D.rowSizeSum j) / 2)) * √(weylNormSq (σ ∘ ξ)) := by
@@ -342,23 +381,14 @@ for the scales `x`, `b`. With `s_fin = D.primeSum`, the main amount is
 `rem = ∑_{τ ∈ Φ_a} (s_fin(a, τ) - D.mainPrimeSum)`. -/
 lemma chainSize_sub_le {P : Parameters} (D : Data P) :
     D.chainSize - #D.aPlaces * D.a * log D.N ≤
-      D.mainAmount - D.m * D.totalRemainder + 2 * ∑ p ∈ D.smallNonsplitPrimes, D.gain p * log p +
+      D.mainAmount - D.m * D.totalRemainder +
+        2 * ∑ p ∈ D.smallNonsplitPrimes',
+          New.avgOver (P.N_gal D.towerExp) (D.gainOfEmb p) * log (p : ℕ) +
         32 * (D.f * D.a * D.logB) := by
   rw [mainAmount_sub_add_two_mul_sum_gain, chainSize]
   linarith only [D.card_aPlaces_mul_excess_le]
 
 /-! ### The terms and the restriction -/
-
-/-- The number of tuples of standard classes at the levels of a chain is at most
-`exp (D.x ^ 30) ^ D.m`: each lift has at most `exp (D.x ^ 30)` standard classes. -/
-private lemma card_chainStdClasses_le {P : Parameters} (D : Data P) :
-    (Fintype.card (∀ j : Fin D.m, StdClasses (D.levelX j)) : ℝ) ≤ exp (D.x ^ 30) ^ D.m := by
-  have h_classes (j : Fin D.m) :
-      (Fintype.card (StdClasses (D.levelX j)) : ℝ) ≤ exp (D.x ^ 30) := by
-    rw [← Nat.card_eq_fintype_card]
-    exact D.card_stdClasses_le_exp (principalLevel_le_levelX ..)
-      (by grw [card_X, D.n_mono j.isLt.le])
-  grw [Fintype.card_pi, Nat.cast_prod, h_classes, prod_const, card_univ, Fintype.card_fin]
 
 /-- Let `X_j`, `Y_m` be the hermitian spaces over the CM field `E = D.E` of the chain of `m = D.m`
 theta lifts; `Gf` denotes finite adelic points of their unitary groups and `D.FormX j` the forms on
@@ -378,7 +408,8 @@ lemma weylNormSq_restrictedChain_le {P : Parameters} {D : Data P} {Ψ : D.Transl
     (y : Gf D.E (D.Y D.m)) :
     weylNormSq (σ ∘ (restrictedChain TameChar.one Ψ φ).val y) ≤
       exp (B + (D.mainAmount - D.m * D.totalRemainder +
-        2 * ∑ p ∈ D.smallNonsplitPrimes, D.gain p * log p + D.errorUnit)) := by
+        2 * ∑ p ∈ D.smallNonsplitPrimes',
+          New.avgOver (P.N_gal D.towerExp) (D.gainOfEmb p) * log (p : ℕ) + D.errorUnit)) := by
   -- A value of the chain is a sum, over tuples of classes and over `t`, of `Ψ t` times products
   -- of `m` kernels. Bound each product by `R`, count the terms, and restrict to `Y_m`.
   let size (j : ℕ) (ξ : WeylIndex (D.X j) D.columnCount → ℂ) : ℝ := √(weylNormSq (σ ∘ ξ))
@@ -392,7 +423,14 @@ lemma weylNormSq_restrictedChain_le {P : Parameters} {D : Data P} {Ψ : D.Transl
     apply_kernelProduct_le_prod_mul _ (fun j _ ↦ size j) (fun _ ↦ exp_nonneg _)
       (fun _ ↦ D.sqrt_weylNormSq_jetMap_le σ t) (fun g ↦ sqrt_le_sqrt (hB g)) p
   have h_coeff : ∑ t ∈ Ψ.support, ‖σ (Ψ t)‖ ≤ exp (D.x ^ 60) := hΨ.sum_norm_le rfl σ
-  have h_count := D.card_chainStdClasses_le
+  have h_count : (Fintype.card (∀ j : Fin D.m, StdClasses (D.levelX j)) : ℝ) ≤
+      exp (D.x ^ 30) ^ D.m := by
+    have h_classes (j : Fin D.m) :
+        (Fintype.card (StdClasses (D.levelX j)) : ℝ) ≤ exp (D.x ^ 30) := by
+      rw [← Nat.card_eq_fintype_card]
+      exact D.card_stdClasses_le_exp (principalLevel_le_levelX ..)
+        (by grw [card_X, D.n_mono j.isLt.le])
+    grw [Fintype.card_pi, Nat.cast_prod, h_classes, prod_const, card_univ, Fintype.card_fin]
   -- The value of the chain at `diag (y, 1)` is a sum over classes and translations.
   have h_chain :
       size D.m (ψ.val (D.borderU y)) ≤ exp (D.x ^ 30) ^ D.m * (exp (D.x ^ 60) * R) := by
@@ -426,7 +464,8 @@ lemma weylNormSq_restrictedChain_le {P : Parameters} {D : Data P} {Ψ : D.Transl
           (D.m * D.x ^ 50 + (∑ j ∈ range D.m, D.rowSizeSum j) / 2 + B / 2)))) := by
       simp [R, ← exp_natCast_mul, ← exp_sum, sum_add_distrib, ← sum_div, ← exp_half, ← exp_add]
     _ ≤ exp (B + (D.mainAmount - D.m * D.totalRemainder +
-        2 * ∑ p ∈ D.smallNonsplitPrimes, D.gain p * log p + D.errorUnit)) := by
+        2 * ∑ p ∈ D.smallNonsplitPrimes',
+          New.avgOver (P.N_gal D.towerExp) (D.gainOfEmb p) * log (p : ℕ) + D.errorUnit)) := by
       refine exp_le_exp.2 ?_
       simp only [hx]
       push_cast
@@ -437,25 +476,22 @@ automorphism of `ℂ`. `compositeLift TameChar.one Ψ φ` lifts the form `φ` fr
 `X_0` over `E = D.E` to `X_m` by `m = D.m` theta lifts, with the glued tensor as Schwartz data, and
 restricts to `Y_m`; `Gf` denotes finite adelic points. If the values of `σ φ` have squared norm at
 most `exp B`, then those of the `σ`-conjugate of the lift have squared norm at most `exp (B + β)`,
-where `β = h_main - m rem + 2 ∑ gain_p log p + f a log³ b`. Here `h_main = D.mainAmount` is a
-difference of archimedean sizes and prime sums, and `rem = D.totalRemainder` one of prime sums and
-their expected mean `D.mainPrimeSum`, `gain_p` is the divisibility asked at a prime `p < D.x₁` that
-does not split in `ℚ(√-d)`, `f` is the number of infinite places of `E`, and `a = x b` for the
-scales `x`, `b`. -/
+where `β = h_main - m rem + 2 ∑ avgOver(gain_p) log p + f a log³ b`. -/
 theorem weylNormSq_compositeLift_le {P : Parameters} {D : Data P}
     {Ψ : D.Translations →₀ ℂ} (hΨ : D.IsChainDatum 1 Ψ) {σ : ℂ ≃+* ℂ} {φ : D.SourceForm} {B : ℝ}
     (hB : ∀ g : Gf D.E (D.X 0), weylNormSq (σ ∘ (φ : D.FormX 0).val g) ≤ exp B)
     (y : Gf D.E (D.Y D.m)) :
     weylNormSq (σ ∘ (compositeLift TameChar.one Ψ φ).val y) ≤
       exp (B + (D.mainAmount - D.m * D.totalRemainder +
-        2 * ∑ p ∈ D.smallNonsplitPrimes, D.gain p * log p + D.errorUnit)) := by
+        2 * ∑ p ∈ D.smallNonsplitPrimes',
+          New.avgOver (P.N_gal D.towerExp) (D.gainOfEmb p) * log (p : ℕ) + D.errorUnit)) := by
   obtain ⟨Ψ', h_weak, h_eq⟩ : ∃ Ψ' : D.Translations →₀ ℂ, D.IsWeakChainDatum 1 Ψ' ∧
       ∀ φ : D.SourceForm, compositeLift TameChar.one Ψ φ = restrictedChain TameChar.one Ψ' φ :=
     hΨ.exists_isWeakChainDatum_compositeLift_eq
   rw [h_eq φ]
   exact weylNormSq_restrictedChain_le h_weak hB y
 
-end New.Data
+end New.General.Data
 
 end SizeBound
 
@@ -470,9 +506,10 @@ is an element of its group algebra, and `New.Data.lowerChain`, `New.Data.lowerCh
 same lift with two target types.
 -/
 
-namespace New.Data
+namespace New.General.Data
+open New
 
-open Finset Real LevelPlaces.LevelForm
+open Finset Real _root_.New.LevelPlaces.LevelForm
 
 attribute [local instance low] Fintype.ofFinite
 
@@ -571,4 +608,4 @@ lemma normSqAt_goodProjTranslate_le {P : Parameters} {D : Data P} {σ : ℂ ≃+
     le_exp_log D.chosenGroupOrder]
   exact D.le_of_hasLogBound D.lt_of_hasLogBound
 
-end New.Data
+end New.General.Data

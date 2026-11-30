@@ -1,5 +1,6 @@
 module
 
+public import TauCeti.RingTheory.MvPolynomial.JetPairing
 import Mathlib.Algebra.Ring.IsFormallyReal
 public import Lib.Weil.DualPair.KernelLaws
 public import New.UpperBound.Kernels.JetConjugatesAndBounds
@@ -54,12 +55,15 @@ See `New.UpperBound.Divisibility.LocalDivisibility` and
 
 @[expose] public section
 
+open MvPolynomial (jetPairing jetPairing_eq_sum jetPairing_monomial jetPairing_mul_X
+  map_jetPairing)
+open New New.Kernel New.Modulus
+
 /-! ## Standard data and the p-adic gauge of a theta kernel -/
 
 section OneLift
 
-open MvPolynomial (jetPairing)
-open New G Matrix Function Kernel Fintype NeZero Parameters IsUltrametricDist
+open New New.General G Matrix Function Kernel Fintype NeZero Parameters IsUltrametricDist
 
 variable {P : Parameters} {s : ℕ}
   {n n' : Type} [Fintype n] [DecidableEq n] [Fintype n'] [DecidableEq n']
@@ -74,7 +78,7 @@ variable {c : ℝ} {K : Subgroup (Gf (P.E s) n)} {p : ℕ} [Fact p.Prime] [Padic
 `ξ`, the gauge at `h * d'` of `jetMap (ω (g, h) Φ) ξ` is at most `max c 0` times the gauge at
 `g * d` of `ξ`. The factor is `max c 0` so that `0` is a member for every real `c`; sums stay inside
 because the gauge is ultrametric. -/
-def New.Kernel.raises (d : Gf (E P s) n) (d' : Gf (E P s) n') (c : ℝ) : AddSubmonoid S where
+def _root_.New.Kernel.raises (d : Gf (E P s) n) (d' : Gf (E P s) n') (c : ℝ) : AddSubmonoid S where
   carrier :=
     {Φ : S | ∀ (g : Gf (P.E s) n) (h : Gf (P.E s) n') (ξ : WeylIndex n κ → ℂ),
       weylGauge κ ea (h * d') (k.jetMap (k.ω (g, h) Φ) ξ) ≤ max c 0 * weylGauge κ e (g * d) ξ}
@@ -89,7 +93,7 @@ vectors of weight `(κ, e)` in rank `n` to vectors of weight `(κ, ea)` in rank 
 `Φ ∈ k.raises d d' B` says that for all points `g`, `h` and vectors `ξ` the gauge at `h * d'` of
 `jetMap (ω (g, h) Φ) ξ` is at most `max B 0` times the gauge at `g * d` of `ξ`. If this holds and
 `‖ιₚ z‖ * B ≤ B'` for a complex number `z`, then it holds for `z • Φ` with `B'` in place of `B`. -/
-lemma New.Kernel.smul_mem_raises {B : ℝ} {K : Subgroup (Gf (P.E s) n)}
+lemma _root_.New.Kernel.smul_mem_raises {B : ℝ} {K : Subgroup (Gf (P.E s) n)}
     {p : ℕ} [Fact p.Prime] [PadicPlace p] {S : Type*} [AddCommGroup S] [Module ℂ S]
     (k : Kernel n n' κ e ea K S) {B' : ℝ} {Φ : S} {d : Gf (P.E s) n} {d' : Gf (P.E s) n'} {z : ℂ}
     (hΦ : Φ ∈ k.raises (p := p) d d' B) (hz : ‖(ιₚ z : ℂ_[p])‖ * B ≤ B') :
@@ -105,7 +109,7 @@ lemma New.Kernel.smul_mem_raises {B : ℝ} {K : Subgroup (Gf (P.E s) n)}
 
 /-- Translating the datum by `(g₀, h₀)` amounts to translating the two base points: the translate
 `k.ω (g₀, h₀) Φ` is in `k.raises (g₀ * d) (h₀ * d') B` exactly when `Φ` is in `k.raises d d' B`. -/
-lemma New.Kernel.omega_mem_raises_iff {K : Subgroup (Gf (P.E s) n)}
+lemma _root_.New.Kernel.omega_mem_raises_iff {K : Subgroup (Gf (P.E s) n)}
     {p : ℕ} [Fact p.Prime] [PadicPlace p] {S : Type*} [AddCommGroup S] [Module ℂ S]
     (k : Kernel n n' κ e ea K S) {B : ℝ} {Φ : S} {d g₀ : Gf (P.E s) n} {d' h₀ : Gf (P.E s) n'} :
     k.ω (g₀, h₀) Φ ∈ k.raises (p := p) (g₀ * d) (h₀ * d') B ↔ Φ ∈ k.raises (p := p) d d' B := by
@@ -121,58 +125,27 @@ end Raises
 /-- The weight of the row `i` for diagonal matrices `u τ` over `ℂ_[p]` and exponents `e τ`: the
 product over the places `τ` of `‖det (diagonal (u τ))‖ ^ e τ` and of the `‖u τ b‖` over the boxes of
 the filling `i τ`, where `b` is the index in the box. -/
-noncomputable def New.diagonalWeight {p : ℕ} [Fact p.Prime]
+noncomputable def New.General.diagonalWeight {p : ℕ} [Fact p.Prime]
     (e : NumberField.InfinitePlace (P.E s) → ℤ)
     (u : NumberField.InfinitePlace (P.E s) → n → ℂ_[p]) (i : WeylIndex n κ) : ℝ :=
   ∏ τ : NumberField.InfinitePlace (P.E s),
     (∏ b : n, ‖u τ b‖) ^ e τ *
       ∏ h : Fin (card n), ∏ j : Fin (κ τ h), ∏ t : Fin h, ‖u τ ((i τ).val h j t)‖
 
-omit [DecidableEq n] in
-lemma New.diagonalWeight_nonneg {p : ℕ} [Fact p.Prime]
+lemma New.General.diagonalWeight_nonneg {p : ℕ} [Fact p.Prime]
     (e : NumberField.InfinitePlace (P.E s) → ℤ)
     (u : NumberField.InfinitePlace (P.E s) → n → ℂ_[p]) (i : WeylIndex n κ) :
     0 ≤ diagonalWeight e u i := by
   unfold diagonalWeight
   positivity
 
-omit [DecidableEq n] in
-lemma New.diagonalWeight_one {p : ℕ} [Fact p.Prime]
+lemma New.General.diagonalWeight_one {p : ℕ} [Fact p.Prime]
     (e : NumberField.InfinitePlace (P.E s) → ℤ) (i : WeylIndex n κ) :
     diagonalWeight e (1 : NumberField.InfinitePlace (P.E s) → n → ℂ_[p]) i = 1 := by
   simp [diagonalWeight]
 
-/-- If `d` maps to `diagonal (u τ)` at every infinite place `τ` under
-`adeleExtension (weightEmbedding ιₚ τ)` (for the chosen embedding `ιₚ : ℂ →+* ℂ_[p]`) and every
-entry `(i', i)` of `M : Matrix (WeylIndex n' κ) (WeylIndex n κ) ℂ` satisfies
-`diagonalWeight ea u i' * ‖ιₚ (M i' i)‖ ≤ B`, then for every vector `η`, the `p`-adic gauge
-`weylGauge` of `M *ᵥ η` at `d⁻¹` in weight `(κ, ea)` is at most `max B 0` times the `p`-adic
-gauge of `η` at `1` in weight `(κ, e)`. -/
-private lemma New.weylGauge_inv_mulVec_le_of_diagonal {p : ℕ} [Fact p.Prime] [PadicPlace p]
-    {d : Gf (P.E s) n'} {u : NumberField.InfinitePlace (P.E s) → n' → ℂ_[p]}
-    (hu : ∀ τ : NumberField.InfinitePlace (P.E s),
-      (d : GL n' (𝔸f (P.E s))).val.map (adeleExtension (weightEmbedding ιₚ τ)) = diagonal (u τ))
-    {M : Matrix (WeylIndex n' κ) (WeylIndex n κ) ℂ} {B : ℝ}
-    (hM : ∀ (i' : WeylIndex n' κ) (i : WeylIndex n κ), diagonalWeight ea u i' * ‖ιₚ (M i' i)‖ ≤ B)
-    (η : WeylIndex n κ → ℂ) :
-    weylGauge κ ea d⁻¹ (M *ᵥ η) ≤ max B 0 * weylGauge κ e 1 η := by
-  -- At `weightEmbedding ιₚ τ` the point `d` acts by a diagonal matrix, so the operator from the
-  -- gauge at `1` to the gauge at `d⁻¹` is `M` with its rows scaled by the weights.
-  let A : Matrix (WeylIndex n' κ) (WeylIndex n κ) ℂ_[p] :=
-    (∏ τ : NumberField.InfinitePlace (P.E s), (∏ b : n', u τ b) ^ ea τ) •
-      (diagonal (fun i' : WeylIndex n' κ ↦ ∏ τ, ∏ h, ∏ j, ∏ t, u τ ((i' τ).val h j t)) *
-        M.map ιₚ)
-  have hA (i' : WeylIndex n' κ) (i : WeylIndex n κ) : ‖A i' i‖ ≤ max B 0 :=
-    le_max_of_le_left <| by
-      simpa [A, diagonalWeight, Finset.prod_mul_distrib, mul_assoc] using hM i' i
-  calc weylGauge κ ea d⁻¹ (M *ᵥ η)
-    _ = ‖A *ᵥ ιₚ ∘ η‖ := by
-      simp [A, ιₚ.map_mulVec, weylGauge, comp_def, weylRep, hu, Units.smul_def,
-        schur_diagonal_eq_prod]
-    _ ≤ max B 0 * ‖ιₚ ∘ η‖ := norm_mulVec_le_of_nonneg (le_max_right B 0) hA _
-    _ = max B 0 * weylGauge κ e 1 η := by simp [weylGauge, weylRep]
-
-namespace New.Parameters
+namespace New.General.Parameters
+open New.Parameters
 
 /-- Let `a`, `b` be automorphic characters of the CM field `E = P.E s` with exponents `ea`, `eb` at
 the infinite places and tame parts `ψ`, `ψ'` at the finite ones (`AutChar.HasWeight`). The standard
@@ -254,6 +227,16 @@ lemma omega_mem_raises_of_schurJet_le
   set Ψ' : V.finitePart := k.ω (g₀, g₁ * y) Ψ with hΨ'
   have h_std : Ψ'.val ∈ standardData V δ := pairWeil_mem_standardData ha hb hΨ hγ (mul_mem hε hy)
   set η : WeylIndex n κ → ℂ := (stdSpace (P.E s) n).weightRep κ e γ ξ
+  -- At `weightEmbedding ιₚ τ` the point `d` acts by a diagonal matrix, so the operator from the
+  -- gauge at `1` to the gauge at `d⁻¹` is the jet matrix with its rows scaled by the weights.
+  let A : Matrix (WeylIndex n' κ) (WeylIndex n κ) ℂ_[p] :=
+    (∏ τ : NumberField.InfinitePlace (P.E s), (∏ b : n', u τ b) ^ ea τ) •
+      (diagonal (fun i' : WeylIndex n' κ ↦ ∏ τ, ∏ h, ∏ j, ∏ t, u τ ((i' τ).val h j t)) *
+        (schurJet κ (V.jetSeries c Ψ'.val)).map ιₚ)
+  have hA (i' : WeylIndex n' κ) (i : WeylIndex n κ) : ‖A i' i‖ ≤ max B 0 :=
+    le_max_of_le_left <| by
+      simpa [A, diagonalWeight, Finset.prod_mul_distrib, mul_assoc]
+        using h_bound Ψ'.val h_std i' i
   calc weylGauge κ ea (g' * 1) (k.jetMap (k.ω (g, g') (k.ω (1, x * d * y) Ψ)) ξ)
     _ = weylGauge κ ea ((stdSpace (P.E s) n').embFin ε * g') (k.jetMap Ψ' η) := by
       rw [← weylGauge_embFin (γ := ε), ← k.equivariant γ ε]
@@ -261,9 +244,11 @@ lemma omega_mem_raises_of_schurJet_le
     _ = weylGauge κ ea d⁻¹ (k.jetMap Ψ' η) := by
       rw [← weylGauge_mul_of_mem_integralAbove (hk := div_mem hx hεd)]
       simp [hg₁, ← mul_assoc]
-    -- Apply the diagonal-point bound to the jet matrix `schurJet κ (V.jetSeries c Ψ'.val)`.
-    _ ≤ max B 0 * weylGauge κ e 1 η :=
-      weylGauge_inv_mulVec_le_of_diagonal hu (h_bound Ψ'.val h_std) η
+    _ = ‖A *ᵥ ιₚ ∘ η‖ := by
+      simp [A, V, k, thetaKernel, ιₚ.map_mulVec, weylGauge, comp_def, weylRep, hu, Units.smul_def,
+        schur_diagonal_eq_prod]
+    _ ≤ max B 0 * ‖ιₚ ∘ η‖ := norm_mulVec_le_of_nonneg (le_max_right B 0) hA _
+    _ = max B 0 * weylGauge κ e 1 η := by simp [weylGauge, weylRep]
     _ = max B 0 * weylGauge κ e (g * 1) ξ := by
       rw [← weylGauge_embFin (g := g * 1) (γ := γ), ← weylGauge_mul_of_mem_integralAbove (hk := hγ),
         one_mul, mul_one]
@@ -329,8 +314,8 @@ lemma mem_raises_of_standardData
   have h_one : (thetaKernel hκ (c * P.jetScale s) ha hb K).ω (1, 1 * 1 * 1) Φ = Φ := by
     simp [Prod.mk_one_one]
   rw [← h_one]
-  refine omega_mem_raises_of_schurJet_le hΦ (x := 1) (d := 1) (y := 1)
-    (one_mem _) (one_mem _) (u := 1) (by simp) fun f hf i' i ↦ ?_
+  refine omega_mem_raises_of_schurJet_le hΦ (one_mem _) (one_mem _) (u := 1) (by simp)
+    fun f hf i' i ↦ ?_
   -- The entries of the Schur matrix are homogeneous polynomials with integral coefficients.
   let Q : MvPolynomial (P.Φ s × n' × n) embValRing :=
     schur κ (fun τ ↦ of fun (row : n') (col : n) ↦ MvPolynomial.X (τ, row, col)) i' i
@@ -358,7 +343,7 @@ lemma mem_raises_predictedDivisibility
     (hΦ : Φ.val ∈ standardData ((stdSpace (E P s) n).hom (stdSpace (E P s) n')) 1) :
     let N : ℕ := card n'
     Φ ∈ (thetaKernel hκ (c * P.jetScale s) ha hb K).raises 1 1
-      (p ^ (-(predictedDivisibility P.d p (P.partner s p) κ N -
+      (p ^ (-(predictedDivisibility P.d p (fun e τ ↦ P.partner s p e τ) κ N -
         card (P.Φ s) * N ^ 3 * (1 + Real.logb p (max (boxes κ N) 1 : ℕ))) : ℝ)) := by
   -- Apply `omega_mem_raises_of_jet_minorProd_le` with `x = d = y = 1`: jets along products of
   -- minors have the predicted divisibility.
@@ -366,8 +351,8 @@ lemma mem_raises_predictedDivisibility
   have h_one : (thetaKernel hκ (c * P.jetScale s) ha hb K).ω (1, 1 * 1 * 1) Φ = Φ := by
     simp [Prod.mk_one_one]
   rw [← h_one]
-  refine omega_mem_raises_of_jet_minorProd_le hΦ (x := 1) (d := 1) (y := 1)
-    (one_mem _) (one_mem _) (u := 1) (by simp) fun f hf i' w ↦ ?_
+  refine omega_mem_raises_of_jet_minorProd_le hΦ (one_mem _) (one_mem _) (d := 1) (u := 1) (by simp)
+    fun f hf i' w ↦ ?_
   simpa [diagonalWeight_one] using norm_jet_minorProd_jetSeries_le hp hf hc i' w
 
 /-- Take the theta kernel (`New.thetaKernel`) of weight `(κ, e)`, with `κ` giving the column numbers
@@ -391,15 +376,16 @@ lemma smul_mem_raises_of_dvd {N d M : ℕ} [NeZero N]
   grw [hc]
   simpa [mul_pow, field, NeZero.ne] using norm_natCast_le_one ℂ_[p] q
 
-end New.Parameters
+end New.General.Parameters
 
 end OneLift
 
 /-! ## Functions modulo an ideal on the vacuum as combinations of translates -/
 
-namespace New.Parameters
+namespace New.General.Parameters
+open New.Parameters
 
-open NumberField Fintype Ideal Seesaw Function
+open NumberField Fintype Ideal _root_.New.Seesaw Function
 
 variable {P : Parameters} {s : ℕ}
   {n n' : Type} [Fintype n] [DecidableEq n] [Fintype n'] [DecidableEq n']
@@ -575,4 +561,4 @@ lemma isAdmissibleCombination_vacuumDatum_indicator (y₀ : Matrix n' n 𝔪.Res
   rw [sum_eq_single (matrixToVec y₀) fun x hx ↦ by simp [h_other x hx]]
   simp [vecToMatrix_matrixToVec]
 
-end New.Parameters
+end New.General.Parameters

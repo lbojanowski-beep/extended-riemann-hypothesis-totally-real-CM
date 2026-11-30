@@ -10,7 +10,6 @@ public import New.Spanning.Unfolding.Climbing
 public import New.Spanning.Frames.BesselVector
 import Lib.General.LinearAlgebra.BlockEmbeddings
 import Lib.General.LinearAlgebra.TensorChains
-import Lib.General.Measure.Group
 import New.Spanning.Frames.FiniteDepth
 import New.Spanning.Frames.FiniteShells
 
@@ -56,8 +55,11 @@ See `New.Spanning.MainTerm.EnergyEstimate` for related work.
 -/
 
 @[expose] public section
+open New.Floors.IntegralPlace
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
+open New.Floors
 
 open NumberField Matrix Finset Fintype MeasureTheory Valued Floors ENNReal Subgroup Pi
   IntegralPlace
@@ -110,50 +112,6 @@ theorem card_le_b_of_subset_chosenPlacesAndConj {S : Filling E 𝔰} {T : Finset
   have h_real : (#T : ℝ) ≤ 2 * numInfPlaces E * 2 := mod_cast h_pairs
   linarith [S.numInfPlaces_le_div, S.one_le_b]
 
-open scoped Classical in
-/-- Let `P.integers` be the ring of integers of the product `LocProd T` of the completions at `T`,
-with units `P.intUnits`. Almost every integer that is not a unit is divisible by the uniformiser at
-some place `w` of `T`. -/
-private lemma integers_diff_intUnits_ae_le_iUnion {T : Finset (FinPlace E)} [fT : T.StarStable]
-    [P : IntegralPlace (LocProd T)] :
-    (P.integers \ P.intUnits : Set (LocProd T)) ≤ᵐ[volume]
-      ⋃ w : T, {x : LocProd T | (MulEquiv.piUnits.symm
-        (mulSingle w (uniformizer (w : FinPlace E))) : (LocProd T)ˣ)⁻¹.val * x ∈ integers} := by
-  filter_upwards [P.ae_isUnit]
-  rintro _ ⟨y, rfl⟩ ⟨hy_int, hy_nonunit⟩
-  -- Some component of `y` lies in the maximal ideal, or `y⁻¹` would be integral.
-  obtain ⟨j, hj⟩ : ∃ j : T, v (y.val j) < 1 := by
-    by_contra! h_one_le
-    refine hy_nonunit ⟨hy_int, y, mem_O_locProd.2 fun j ↦ ?_, rfl⟩
-    have h_inv : y⁻¹.val j = (y.val j)⁻¹ := by simp
-    rw [h_inv, map_inv₀]
-    exact inv_le_one_of_one_le₀ (h_one_le j)
-  refine Set.mem_iUnion.2 ⟨j, mem_O_locProd.2 fun i ↦ ?_⟩
-  obtain rfl | hij : i = j ∨ i ≠ j := eq_or_ne i j
-  · have h_comp : ((MulEquiv.piUnits.symm (mulSingle i (uniformizer (i : FinPlace E))) :
-        (LocProd T)ˣ)⁻¹.val * y.val) i = (uniformizer (i : FinPlace E)).val⁻¹ * y.val i := by
-      simp
-    rw [h_comp]
-    exact v_uniformizer_inv_mul_le_one_iff.2 hj
-  · have h_comp : ((MulEquiv.piUnits.symm (mulSingle j (uniformizer (j : FinPlace E))) :
-        (LocProd T)ˣ)⁻¹.val * y.val) i = y.val i := by simp [hij]
-    rw [h_comp]
-    exact mem_O_locProd.1 hy_int i
-
-open scoped Classical in
-/-- The elements of `LocProd T` that the uniformiser at the place `w` of `T` divides in the
-integers have volume `1 / q`, with `q` the norm of `w`. -/
-private lemma volume_setOf_uniformizer_inv_mul_mem_integers {T : Finset (FinPlace E)}
-    [fT : T.StarStable] [P : IntegralPlace (LocProd T)] (w : T) :
-    volume {x : LocProd T | (MulEquiv.piUnits.symm
-        (mulSingle w (uniformizer (w : FinPlace E))) : (LocProd T)ˣ)⁻¹.val * x ∈ integers} =
-      ENNReal.ofReal ((w : FinPlace E).q : ℝ)⁻¹ := by
-  rw [volume_setOf_mul_mem, modulus_eq_inv_genIndex, genIndex_eq_inv_prod_norm,
-    Fintype.prod_eq_single w]
-  · simp [norm_locField_eq_q_zpow]
-  · intro i hi
-    simp [hi]
-
 /-- Let `S` be an admissible filling with base `b = S.b`, let every place of `T` be a chosen place
 of `S` or the conjugate of one, and let `P.integers` be the ring of integers of the product
 `LocProd T` of the completions at `T`, with units `P.intUnits`. Then (a) `2 ≤ b ^ 9`, and (b) the
@@ -175,14 +133,35 @@ theorem volume_integers_diff_intUnits_le {S : Filling E 𝔰}
   · grw [← hb]
     bound
   have h_sub : (P.integers \ P.intUnits : Set (LocProd T)) ≤ᵐ[volume]
-      ⋃ w : T, {x : LocProd T | (c w)⁻¹.val * x ∈ integers} :=
-    integers_diff_intUnits_ae_le_iUnion
+      ⋃ w : T, {x : LocProd T | (c w)⁻¹.val * x ∈ integers} := by
+    filter_upwards [P.ae_isUnit]
+    rintro _ ⟨y, rfl⟩ ⟨hy_int, hy_nonunit⟩
+    -- Some component of `y` lies in the maximal ideal, or `y⁻¹` would be integral.
+    obtain ⟨j, hj⟩ : ∃ j : T, v (y.val j) < 1 := by
+      by_contra! h_one_le
+      refine hy_nonunit ⟨hy_int, y, mem_O_locProd.2 fun j ↦ ?_, rfl⟩
+      have h_inv : y⁻¹.val j = (y.val j)⁻¹ := by simp
+      rw [h_inv, map_inv₀]
+      exact inv_le_one_of_one_le₀ (h_one_le j)
+    refine Set.mem_iUnion.2 ⟨j, mem_O_locProd.2 fun i ↦ ?_⟩
+    obtain rfl | hij : i = j ∨ i ≠ j := eq_or_ne i j
+    · have h_comp : ((c i)⁻¹.val * y.val) i = (uniformizer (i : FinPlace E)).val⁻¹ * y.val i := by
+        simp [c]
+      rw [h_comp]
+      exact v_uniformizer_inv_mul_le_one_iff.2 hj
+    · have h_comp : ((c j)⁻¹.val * y.val) i = y.val i := by simp [c, hij]
+      rw [h_comp]
+      exact mem_O_locProd.1 hy_int i
   have h_vol (w : T) :
       volume {x : LocProd T | (c w)⁻¹.val * x ∈ integers} ≤ ENNReal.ofReal (S.b ^ 10)⁻¹ := by
     have h_q : S.b ^ 10 ≤ (w : FinPlace E).q := b_pow_ten_le_q hT w.prop
     have h_eq : volume {x : LocProd T | (c w)⁻¹.val * x ∈ integers} =
-        ENNReal.ofReal ((w : FinPlace E).q : ℝ)⁻¹ :=
-      volume_setOf_uniformizer_inv_mul_mem_integers w
+        ENNReal.ofReal ((w : FinPlace E).q : ℝ)⁻¹ := by
+      rw [volume_setOf_mul_mem, modulus_eq_inv_genIndex, genIndex_eq_inv_prod_norm,
+        Fintype.prod_eq_single w]
+      · simp [c, norm_locField_eq_q_zpow]
+      · intro i hi
+        simp [c, hi]
     rw [h_eq]
     gcongr
   have h_card : (#T : ℝ) ≤ S.b := card_le_b_of_subset_chosenPlacesAndConj hT
@@ -333,34 +312,6 @@ variable {S : Filling E 𝔰}
   {T T₀ : Finset (FinPlace E)} [fT : T.StarStable] [P : IntegralPlace (LocProd T)]
   {F : PlaceData (Fin (𝔰.k - (6 * 𝔰.ϱ + 13))) (S.latticeMiddle (LocProd T)) (𝔰.ϱ + 1 + 2 * 𝔰.ϱ + 5)}
 
-/-- Let `F` be a filling datum at `T`, `K = unitaryLevel P.integers 1 _` the integral unitary group
-over the completions at `T` and `K(g) = F.congruenceSubgroup`. Let `Z` with `K(g) ≤ Z ≤ K` have
-index `p₀ ^ r - 1` in `K`, for the first level prime `p₀` and the size `r = 𝔰.r` of the matrices,
-and let `t + 1 < r`. Then `B ^ (t + 1) vol(Z) ≤ vol(K)` for `B = b ^ 9` and the Haar measure
-`vol = F.groupMeasure`: the large index makes the volume of `Z` small. -/
-private lemma IsFillingData.pow_mul_groupMeasure_le_of_relIndex_eq (h : S.IsFillingData T F)
-    (Z : F.IntermediateGroup)
-    (h_index : Z.val.relIndex (unitaryLevel P.integers 1 (S.latticeMiddle (LocProd T)).splitGram) =
-      S.levelPrime 0 ^ 𝔰.r - 1) {t : ℕ} (ht_lt : t + 1 < 𝔰.r) :
-    ENNReal.ofReal (S.b ^ 9) ^ (t + 1) * F.groupMeasure Z ≤
-      F.groupMeasure (unitaryLevel P.integers 1 (S.latticeMiddle (LocProd T)).splitGram) := by
-  set μ : Measure (U (S.latticeMiddle (LocProd T)).splitGram) := F.groupMeasure
-  set K : Subgroup (U (S.latticeMiddle (LocProd T)).splitGram) :=
-    unitaryLevel P.integers 1 (S.latticeMiddle (LocProd T)).splitGram with hK
-  set B : ℝ≥0∞ := ENNReal.ofReal (S.b ^ 9) with hB
-  have hB_le : B ≤ S.levelPrime 0 := by
-    grw [hB, pow_le_pow_right₀ S.one_le_b (Nat.le_succ 9), S.le_levelPrime 0, ofReal_natCast]
-  have h_prime : (S.levelPrime 0).Prime := (S.levelPrime_prime_and_ne 0).left
-  have h_pow_le : S.levelPrime 0 ^ (t + 1) ≤ Z.val.relIndex K := by
-    rw [h_index]
-    exact Nat.le_sub_one_of_lt (pow_lt_pow_right₀ h_prime.one_lt ht_lt)
-  calc B ^ (t + 1) * μ Z
-    _ ≤ (S.levelPrime 0 ^ (t + 1) : ℕ) * μ Z := by grw [hB_le, Nat.cast_pow]
-    _ ≤ Z.val.relIndex K * μ Z := by gcongr
-    _ = μ K := by
-      rw [hK, ← relIndex_mul_measure_inf unitaryLevel_open_compact.right Z.isOpen,
-        inf_of_le_left Z.prop.right]
-
 /-- Let `S` be an admissible filling with base `b = S.b`, and `F` a filling datum at `T`, where
 every place of `T` is a chosen place or the conjugate of one. Let `K = unitaryLevel P.integers 1 _`
 be the integral unitary group over the completions at `T` and `K(g) = F.congruenceSubgroup` its
@@ -393,8 +344,19 @@ theorem IsFillingData.massIntegral_mul_le_of_relIndex_eq (h : S.IsFillingData T 
   obtain ⟨t, ht_le, ht_gain, ht_lt⟩ :
       ∃ t : ℕ, t + 1 + 𝔰.n + 2 * 10 ^ 9 * 𝔰.n ^ 4 ≤ 𝔰.k ∧ 6 * 𝔰.k ≤ 9 * t ∧ t + 1 < 𝔰.r :=
     S.exists_exponent_le_k
-  have h_rare : B ^ (t + 1) * μ Z ≤ μ K :=
-    h.pow_mul_groupMeasure_le_of_relIndex_eq Z h_index ht_lt
+  have h_rare : B ^ (t + 1) * μ Z ≤ μ K := by
+    have hB_le : B ≤ S.levelPrime 0 := by
+      grw [hB, pow_le_pow_right₀ hb (Nat.le_succ 9), S.le_levelPrime 0, ofReal_natCast]
+    have h_prime : (S.levelPrime 0).Prime := (S.levelPrime_prime_and_ne 0).left
+    have h_pow_le : S.levelPrime 0 ^ (t + 1) ≤ Z.val.relIndex K := by
+      rw [h_index]
+      exact Nat.le_sub_one_of_lt (pow_lt_pow_right₀ h_prime.one_lt ht_lt)
+    calc B ^ (t + 1) * μ Z
+      _ ≤ (S.levelPrime 0 ^ (t + 1) : ℕ) * μ Z := by grw [hB_le, Nat.cast_pow]
+      _ ≤ Z.val.relIndex K * μ Z := by gcongr
+      _ = μ K := by
+        rw [hK, ← relIndex_mul_measure_inf unitaryLevel_open_compact.right Z.isOpen,
+          inf_of_le_left Z.prop.right]
   have h_K : 2⁻¹ ^ 𝔰.n ≤ μ K := by
     rw [hK]
     exact h.inv_two_pow_le_groupMeasure ⟨hB_two, h_vol⟩
@@ -713,8 +675,11 @@ lemma extendedBesselChar_eq_prod_toFibers (hψ : P.ψ = S.charOnPlaces T)
       exact hx (exists_besselU_of_extendedBesselChar_ne_zero h_ne)
     rw [h_zero, eq_comm, prod_eq_zero_iff]
     contrapose! hx
-    choose u hu hux using fun i : ι ↦
+    have h_fiber (i : ι) : ∃ u ∈ besselU, u⁻¹ * S.toFibers T blk x i ∈
+        unitaryLevel integers (a.map (evalFiber T blk i))
+          (S.latticeMiddle (LocProd (placeFiber T blk i))).splitGram :=
       exists_besselU_of_extendedBesselChar_ne_zero (hx i (mem_univ i))
+    choose u hu hux using h_fiber
     -- The elements `u i` of the fibres are the components of one element `v` over `T`.
     obtain ⟨(v : (S.latticeMiddle (LocProd T)).G), rfl⟩ := toFibers_surjective blk u
     have h_level : v⁻¹ * x ∈ unitaryLevel integers a (S.latticeMiddle (LocProd T)).splitGram :=
@@ -756,9 +721,12 @@ lemma IsFillingData.exists_massIntegral_pi_eq (h : S.IsFillingData T F)
     (h' i).isHaarMeasure_groupMeasure.sigmaFinite
   have _ : LocallyCompactSpace (∀ i : ι, (S.latticeMiddle (LocProd (placeFiber T blk i))).G) :=
     Pi.locallyCompactSpace_of_finite
-  have h_inv : (F.groupMeasure.map (S.toFibers T blk)).IsMulRightInvariant :=
-    New.isMulRightInvariant_map (S.toFibers T blk).toMulHom h_emb.measurable
-      (toFibers_surjective blk)
+  have h_inv : (F.groupMeasure.map (S.toFibers T blk)).IsMulRightInvariant := by
+    refine ⟨(toFibers_surjective blk).forall.2 fun x ↦ ?_⟩
+    have h_right : MeasurePreserving (· * x) F.groupMeasure F.groupMeasure :=
+      measurePreserving_mul_right _ x
+    exact ((h_emb.measurable.measurePreserving _).of_semiconj h_right
+      (fun y ↦ (S.toFibers T blk).map_mul y x) (by fun_prop)).map_eq
   obtain ⟨t, ht⟩ : ∃ t : ℝ≥0∞,
       F.groupMeasure.map (S.toFibers T blk) = t • .pi fun i : ι ↦ (F' i).groupMeasure :=
     exists_eq_smul_haar _ h_inv
@@ -894,12 +862,21 @@ theorem IsFillingData.exists_intermediateGroup_places [WeilData E] {S : Filling 
     rintro w rfl j
     simp [hblk]
   -- A filling datum `F' i` and a group `Z i` on each block.
-  choose P' F' h' using fun i : Option Sg ↦ S.exists_isFillingData (placeFiber T blk i)
+  have h_levels (i : Option Sg) : ∃ (P' : IntegralPlace (LocProd (placeFiber T blk i)))
+      (F' : PlaceData (Fin (𝔰.k - (6 * 𝔰.ϱ + 13))) (S.latticeMiddle (LocProd (placeFiber T blk i)))
+        (𝔰.ϱ + 1 + 2 * 𝔰.ϱ + 5)), S.IsFillingData (placeFiber T blk i) F' :=
+    S.exists_isFillingData (placeFiber T blk i)
+  choose P' F' h' using h_levels
   let K' (i : Option Sg) : Subgroup (S.latticeMiddle (LocProd (placeFiber T blk i))).G :=
     unitaryLevel integers 1 (S.latticeMiddle (LocProd (placeFiber T blk i))).splitGram
   let B : ℝ≥0∞ := ENNReal.ofReal (S.b ^ (6 * 𝔰.k))
-  choose Z hZ_mem hZ_le using fun i ↦
+  have h_groups (i : Option Sg) : ∃ Z : (F' i).IntermediateGroup,
+      (∀ k : S.latticeStabilizer, S.reduction k ∈ S.fixer Sg d →
+        S.toPlaces (placeFiber T blk i) k ∈ Z.val) ∧
+      (F' i).massIntegral Z * (F' i).groupMeasure (K' i) * i.elim 1 (fun _ ↦ B) ≤
+        (F' i).massIntegral (K' i) * (F' i).groupMeasure Z :=
     (h' i).exists_intermediateGroup_one_place Sg i d hT (h_places i)
+  choose Z hZ_mem hZ_le using h_groups
   -- `Q Y` is the product of the groups `Y i`, read in the group over `T`.
   let Q (Y : ∀ i : Option Sg, Subgroup (S.latticeMiddle (LocProd (placeFiber T blk i))).G) :
       Subgroup (S.latticeMiddle (LocProd T)).G :=
@@ -923,4 +900,4 @@ theorem IsFillingData.exists_intermediateGroup_places [WeilData E] {S : Filling 
   simp only [hK, h_gain]
   exact h.massIntegral_pi_mul_le blk h' hZ_le
 
-end New.Filling
+end New.Tower.Filling

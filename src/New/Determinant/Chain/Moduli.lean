@@ -35,9 +35,10 @@ Notions from other files:
 
 noncomputable section
 
-namespace New.Data
+namespace New.General.Data
+open New
 
-open Finset Fintype Exchange Rows Modulus MulChar
+open Finset Fintype _root_.New.Exchange _root_.New.Rows _root_.New.General.Rows _root_.New.Modulus MulChar
 
 variable {P : Parameters} {D : Data P} {c c' : D.MFoldTwist → ℂ}
 
@@ -372,6 +373,6 @@ lemma CriticalPair.isTameFor_inv_mul_pow (p : D.CriticalPair) (hp : p.IsRamified
       (charOfTamePart (D.twistModulus ϑ e) (p.tamePart * ϑ.tamePart ^ n.val))⁻¹ :=
   p.isTameFor_mul_inv hp (ϑ.powTwist n) e
 
-end New.Data
+end New.General.Data
 
 end

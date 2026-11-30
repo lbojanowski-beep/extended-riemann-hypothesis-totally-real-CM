@@ -3,6 +3,7 @@ module
 import Mathlib.Data.Rat.Cast.OfScientific
 public import New.UpperBound.Divisibility.JetExponent
 import New.Reduction.Data.Sizes
+import New.Reduction.MarkedPrimes
 
 /-!
 # Marked primes above `p`, full marks and the scaled Hecke operator
@@ -43,7 +44,8 @@ Notions from other files:
 
 noncomputable section
 
-namespace New.Data
+namespace New.General.Data
+open New
 
 /-! ## Induced primes and marked sets -/
 
@@ -110,16 +112,18 @@ end MarkedDefs
 
 section MarkedPrimes
 
-open Finset Parameters Real Nat
+open Finset _root_.New.Parameters _root_.New.General.Parameters Real Nat
 
 variable {P : Parameters} {D : Data P} {p : ℕ} [hq : Fact p.Prime]
 
 /-- An exceptional prime is inert in `K`: its Legendre symbol `(p/d)` is `-1`. -/
-lemma IsExceptional.chiK_eq_neg_one {p : ℕ} (h : D.IsExceptional p) : chiK P.d p = -1 := h.1
+lemma IsExceptional.chiK_eq_neg_one {p : ℕ} [Fact p.Prime] [PadicPlace p]
+    (h : D.IsExceptional p) : chiK P.d p = -1 := h.1
 
-/-- For an exceptional prime `p` the order `o₀` of `-p` modulo `q₀` is odd. -/
-lemma IsExceptional.odd_o₀ {p : ℕ} (h : D.IsExceptional p) : Odd (D.o₀ p) := by
-  grind [IsExceptional]
+/-- For an exceptional prime `p` the base orbit length `o₀` is odd. -/
+lemma IsExceptional.odd_o₀ {p : ℕ} [Fact p.Prime] [PadicPlace p]
+    (h : D.IsExceptional p) : Odd (D.o₀ p) :=
+  h.2.2.1
 
 /-- `D.ceilLogLifts p`, the least natural number `k` with `m ≤ p ^ k`, is at most `D.towerExp`, the
 exponent `s` with `2 ^ s = m ^ 22`. -/
@@ -141,54 +145,6 @@ lemma ceilLogLifts_le_l₀ : D.ceilLogLifts p ≤ l₀ D.towerExp := by
 instance : D.HasLogUpper (D.ceilLogLifts p) (Real.log D.logX₁) :=
   D.hasLogUpper_of_le (A := D.towerExp) ceilLogLifts_le_towerExp
 
-/-- If `2 ^ s` divides a product of two natural numbers, where `2 * e < s`, and `2 ^ (e + 1)` does
-not divide the first factor, then `2 ^ (e + 1)` divides the second. -/
-lemma two_pow_dvd_right_of_dvd_mul {e s q o : ℕ} (hs : 2 * e < s) (h_dvd : 2 ^ s ∣ q * o)
-    (hq : ¬2 ^ (e + 1) ∣ q) : 2 ^ (e + 1) ∣ o := by
-  -- Compare `2`-adic valuations: that of `q` is at most `e`, that of `q * o` at least `s`.
-  simp only [multiplicity_dvd_iff, mul_eq_zero, not_or, not_le] at h_dvd hq ⊢
-  grind [Nat.multiplicity_mul]
-
-/-- Let `p` be an exceptional prime: inert in `K = ℚ(√-d)`, not congruent to `±1` modulo the number
-`m` of lifts, and such that the order `o₀` of `-p` modulo `q₀` is odd and at most `ceilLogLifts p`,
-the least `r` with `m ≤ p ^ r`. Then the power of two `m` divides the order of `D.placeOfInt (-p)`,
-the class of `-p` in the group `Gal(E/K) = (ℤ/q₁)ˣ` of infinite places of `E = K(ζ_{q₁})`. -/
-lemma IsExceptional.m_dvd_orderOf (h : D.IsExceptional p) : D.m ∣ orderOf (D.placeOfInt (-p)) := by
-  -- With `o` the order of `-p`, lifting the exponent gives `2 ^ s ∣ (-p ± 1) * o`. Here `m` is a
-  -- power of `2`, `2 ^ s = m ^ 22` and `m` does not divide `p ± 1`, so `m` divides `o`.
-  obtain ⟨e, (hm : D.m = 2 ^ (e + 1)), (hs : D.towerExp = (e + 1) * 22)⟩ := D.exists_m_eq_two_pow
-  obtain ⟨(h_inert : chiK P.d p = -1), (h_not_pm_one : ¬D.IsPlusMinusOneModLifts p), -⟩ := h
-  set o : ℕ := orderOf (D.placeOfInt (-p))
-  have h_not_dvd : ¬p ∣ P.q₁ 0 := by grind [not_dvd_q₁_mul_d_of_inert h_inert (s := 0)]
-  have h_pow : ((-p : ℤ) : ZMod (2 ^ (D.towerExp + 1))) ^ o = 1 := by
-    rw [← placeClass_placeOfInt (h_dvd := two_pow_dvd_q₁)
-        (isCoprime_q₀_of_not_dvd h_not_dvd).neg_left,
-      ← Units.val_pow_eq_pow_val, ← map_pow, pow_orderOf_eq_one, map_one, Units.val_one]
-  obtain ⟨h_sub, h_add⟩ : ¬2 ^ (e + 1) ∣ p - 1 ∧ ¬2 ^ (e + 1) ∣ p + 1 := by
-    simpa [IsPlusMinusOneModLifts, hm] using h_not_pm_one
-  have hp_one : 1 ≤ p := hq.out.one_le
-  rw [hm]
-  rcases two_pow_dvd_or_of_pow_eq_one (orderOf_pos _) h_pow with h_dvd | h_dvd <;>
-    rw [hm, ← Int.natAbs_dvd_natAbs, Int.natAbs_mul, Int.natAbs_pow, Int.natAbs_natCast] at *
-  · rw [show ((-p : ℤ) - 1).natAbs = p + 1 by lia] at h_dvd
-    exact two_pow_dvd_right_of_dvd_mul (by lia) h_dvd h_add
-  · rw [show ((-p : ℤ) + 1).natAbs = p - 1 by lia] at h_dvd
-    exact two_pow_dvd_right_of_dvd_mul (by lia) h_dvd h_sub
-
-/-- For an exceptional prime `p`, no prime `w` of `E` above `p` is equal to its complex
-conjugate. -/
-lemma IsExceptional.star_ne (h : D.IsExceptional p) {w : FinPlace D.E} (hw : ↑p ∈ w.asIdeal) :
-    star w ≠ w := by
-  -- The places that send `w` to its conjugate are the odd powers of `-p`. The order of `-p` is
-  -- even, so the identity is not one of them.
-  intro h_eq
-  -- The action on primes is a bare `SMul`, so `one_smul` does not apply.
-  have h_one : (1 : D.Φ) • w = w := (smul_eq_self_iff_of_inert hw h.chiK_eq_neg_one).2 ⟨0, by simp⟩
-  obtain ⟨i, hi_eq, hi_odd⟩ : ∃ i : ℕ, 1 = D.placeOfInt (-p) ^ i ∧ Odd i :=
-    (smul_eq_star_iff_of_inert hw h.chiK_eq_neg_one).1 (h_one.trans h_eq.symm)
-  exact hi_odd.not_two_dvd_nat
-    ((D.m_even.two_dvd.trans h.m_dvd_orderOf).trans (orderOf_dvd_of_pow_eq_one hi_eq.symm))
-
 /-- A non-split prime `p < x₁` divides neither `D.M` (the product of the two level primes
 `D.levelPrime i`) nor `D.M * D.N`, and differs from `N`: the prime factors of `D.M * D.N` are at
 least `x₁`. -/
@@ -201,79 +157,159 @@ lemma IsSmallNonsplit.not_dvd_M_mul_N (h : D.IsSmallNonsplit p) :
 
 variable (D) [PadicPlace p]
 
-/-! ### Induced primes and the existence of a marked set -/
+/-! ### Induced primes, `MarkedPlaceContext`, and the existence of a marked set -/
 
 /-- The prime induced by an infinite place lies above `p`. -/
 lemma p_mem_inducedPlace (σ : D.Φ) : ↑p ∈ (D.inducedPlace σ).asIdeal := natCast_mem_placeOfEmb _
 
-/-- Multiplying `σ` by `τ` pulls the induced prime back along `τ` in `Gal(E/K)`, that is, moves it
-by `τ⁻¹`. The action `•` of infinite places on primes is this pullback. -/
-lemma inducedPlace_mul (σ τ : D.Φ) : D.inducedPlace (σ * τ) = τ • inducedPlace σ := by
-  ext
-  simp [inducedPlace, phi_mul]
+section MarkedContext
 
-/-- For p inert in K and e odd, the prime induced by (−p^e)σ is the conjugate of the prime
-induced by σ. -/
-lemma inducedPlace_neg_pow_mul_of_odd (h_inert : chiK P.d p = -1) {e : ℕ} (he : Odd e) (σ : D.Φ) :
-    D.inducedPlace (D.placeOfInt (-p ^ e) * σ) = star (inducedPlace σ) := by
-  rw [mul_comm, inducedPlace_mul]
-  exact (smul_eq_star_iff_of_inert (D.p_mem_inducedPlace σ) h_inert).2
-    ⟨e, by rw [placeOfInt_pow, he.neg_pow], he⟩
+open scoped Classical
 
-/-- Let `p` be a prime below the cut-off `x₁` that is exceptional: `(p/d) = -1`, `p ≢ ±1` modulo
-`m`, and the order of `-p` modulo `q₀` is odd and at most `ceilLogLifts p`, the least `r` with
-`m ≤ p ^ r`. Then there is a full mark: a finite set of primes of `E` induced by a-places and
-disjoint from its conjugate, which contains `𝔩` or its conjugate for each prime `𝔩` induced by an
-a-place. -/
+/-- Instantiation of the `CommGroup`-free `New.Tower.MarkedPlaceContext` for an inert prime `p`
+and a fixed `p`-adic place `[PadicPlace p]`. -/
+private def markedPlaceContext (h_inert : chiK P.d p = -1) :
+    New.Tower.MarkedPlaceContext D.Φ (P.M'' →ₐ[ℚ] ℂ) (FinPlace D.E) := by
+  have hq₁_ndvd : ¬p ∣ P.q₁ D.towerExp := fun h ↦
+    (not_dvd_q₁_mul_d_of_inert h_inert) (h.mul_right P.d)
+  have h_conj_ne : P.conjM'' P.ν₀'' ≠ P.ν₀'' := by
+    intro h_eq
+    have hcard : 0 < (P.aPlaces D.towerExp).card := by
+      rw [P.card_aPlaces]
+      exact NeZero.pos _
+    obtain ⟨v, hv⟩ := Finset.card_pos.1 hcard
+    have hv_c : v ∈ P.cPlaces D.towerExp := by
+      rw [P.mem_cPlaces, h_eq]
+      exact (P.mem_aPlaces D.towerExp).1 hv
+    have h1 := (P.resCycloMod_q₀_of_mem_aPlaces D.towerExp hv).symm.trans
+      (P.resCycloMod_q₀_of_mem_cPlaces D.towerExp hv_c)
+    exact P.d_pow_ne_neg_one 0 (by simpa [Units.ext_iff] using h1)
+  exact
+    { p := p
+      hp := hq.out
+      liftExp := D.exists_m_eq_two_pow.choose
+      towerExp := D.towerExp
+      two_mul_liftExp_lt_towerExp := by
+        have hs := D.exists_m_eq_two_pow.choose_spec.2
+        omega
+      resM := P.resM'' D.towerExp
+      conjM := P.conjM''
+      conjM_involutive := P.conjM''_involutive
+      ν₀ := P.ν₀''
+      conjM_ν₀_ne := h_conj_ne
+      bPlaces := D.bPlaces
+      resM_of_mem_bPlaces := fun σ hσ ↦ (P.mem_cPlaces D.towerExp).1 (D.bPlaces_subset_cPlaces hσ)
+      cF := P.cF D.towerExp p
+      cFM := P.cFM D.towerExp p
+      resM_cF := P.resM''_cF
+      conjM_cFM := P.conjM''_cFM
+      inducedPlace := D.inducedPlace
+      inducedPlace_eq_iff := P.inducedPlace_eq_iff h_inert
+      inducedPlace_eq_star_iff := P.inducedPlace_eq_star_iff h_inert
+      resTwoPow := P.resTwoPow D.towerExp
+      resTwoPow_cF := P.resTwoPow_cF hq₁_ndvd }
+
+private lemma markedPlaceContext_m (h_inert : chiK P.d p = -1) :
+    (D.markedPlaceContext h_inert).m = D.m :=
+  D.exists_m_eq_two_pow.choose_spec.1.symm
+
+private lemma markedPlaceContext_aPlaces (h_inert : chiK P.d p = -1) :
+    (D.markedPlaceContext h_inert).aPlaces = D.aPlaces := by
+  ext σ
+  simp [markedPlaceContext, aPlaces, P.mem_aPlaces]
+
+private lemma markedPlaceContext_o₀' (h_inert : chiK P.d p = -1) :
+    (D.markedPlaceContext h_inert).o₀' = D.o₀ p := rfl
+
+private lemma IsExceptional.toMarkedPlaceContext {D : Data P} (h : D.IsExceptional p) :
+    (D.markedPlaceContext h.1).IsExceptionalIota (D.ceilLogLifts p) := by
+  refine ⟨?_, h.2.2.1, h.2.2.2⟩
+  rw [New.Tower.MarkedPlaceContext.IsPlusMinusOneModLifts, D.markedPlaceContext_m h.1]
+  exact h.2.1
+
+private lemma IsMarked.toMarkedPlaceContext {D : Data P} {Λ : Finset (FinPlace D.E)}
+    (h : D.IsMarked Λ) :
+    (D.markedPlaceContext h.isExceptional.1).IsMarked (D.ceilLogLifts p) Λ :=
+  ⟨h.star_notMem, h.isExceptional.toMarkedPlaceContext, fun l hl ↦ by
+    obtain ⟨τ, hτ, rfl⟩ := h.induced_by_aPlace l hl
+    exact ⟨τ, by rwa [D.markedPlaceContext_aPlaces], rfl⟩⟩
+
+private lemma IsFullMark.toMarkedPlaceContext {D : Data P} {Λ : Finset (FinPlace D.E)}
+    (h : D.IsFullMark Λ) :
+    (D.markedPlaceContext h.isExceptional.1).IsFullMark (D.ceilLogLifts p) Λ :=
+  ⟨h.toIsMarked.toMarkedPlaceContext, fun τ hτ ↦
+    h.mem_or_star_mem τ (by rwa [D.markedPlaceContext_aPlaces] at hτ)⟩
+
+end MarkedContext
+
+/-- For an exceptional prime `p`, `D.m` divides every `cF`-orbit length `minimalPeriod (cF s p) σ`. -/
+lemma IsExceptional.m_dvd_minimalPeriod {D : Data P} (h : D.IsExceptional p) (σ : D.Φ) :
+    D.m ∣ Function.minimalPeriod (P.cF D.towerExp p) σ := by
+  classical
+  have h1 := h.toMarkedPlaceContext.m_dvd_minimalPeriod σ
+  rwa [D.markedPlaceContext_m h.1] at h1
+
+/-- For an exceptional prime `p`, `D.m` divides `orderOf (P.cF D.towerExp p)`. -/
+lemma IsExceptional.m_dvd_orderOf {D : Data P} (h : D.IsExceptional p) :
+    D.m ∣ orderOf (P.cF D.towerExp p) := by
+  classical
+  have : Nonempty D.Φ := ⟨P.tautPlace D.towerExp⟩
+  have h1 := h.toMarkedPlaceContext.m_dvd_orderOf
+  rwa [D.markedPlaceContext_m h.1] at h1
+
+/-- For an exceptional prime `p`, no induced prime equals its complex conjugate. -/
+lemma IsExceptional.star_ne_inducedPlace {D : Data P} (h : D.IsExceptional p) (σ : D.Φ) :
+    star (D.inducedPlace σ) ≠ D.inducedPlace σ := by
+  classical
+  exact h.toMarkedPlaceContext.star_ne σ
+
+/-- For `p` inert in `K` and `e` odd, the prime induced by `P.partner D.towerExp p e σ` is the
+conjugate of the prime induced by `σ`. -/
+lemma inducedPlace_partner_of_odd (h_inert : chiK P.d p = -1) {e : ℕ} (he : Odd e) (σ : D.Φ) :
+    D.inducedPlace (P.partner D.towerExp p e σ) = star (D.inducedPlace σ) := by
+  classical
+  rw [P.partner_eq_cF_pow_of_odd he]
+  exact (D.markedPlaceContext h_inert).inducedPlace_cF_pow_of_odd he σ
+
+/-- For every exceptional `p < x₁`, there is a full mark `Λ`. -/
 lemma exists_isFullMark (hp_lt : p < D.x₁) (h_exceptional : D.IsExceptional p) :
     ∃ Λ : Finset (FinPlace D.E), D.IsFullMark Λ := by
-  -- Take the primes induced by a-places that are smaller than their conjugates, for some linear
-  -- order on the primes.
-  obtain ⟨(_ : LinearOrder (FinPlace D.E)), -⟩ := exists_wellFoundedLT (FinPlace D.E)
-  refine ⟨{l ∈ D.aPlaces.image inducedPlace | l < star l},
-    { star_notMem := by grind [star_star], isExceptional := h_exceptional,
-      induced_by_aPlace := by grind,
-      isSmallNonsplit := ⟨hp_lt, by simp [h_exceptional.chiK_eq_neg_one]⟩ }, fun τ hτ ↦ ?_⟩
-  -- As `o₀` is odd, `-p ^ o₀ * τ` is an a-place that induces the conjugate prime.
-  grind [star_star, (D.placeOfInt_mul_mem_aPlaces_iff h_exceptional.odd_o₀ τ hτ).2 dvd_rfl,
-    D.inducedPlace_neg_pow_mul_of_odd h_exceptional.chiK_eq_neg_one h_exceptional.odd_o₀ τ,
-    h_exceptional.star_ne (D.p_mem_inducedPlace τ)]
+  classical
+  obtain ⟨Λ, hΛ⟩ := (D.markedPlaceContext h_exceptional.1).exists_isFullMark
+    h_exceptional.toMarkedPlaceContext
+  refine ⟨Λ, ⟨hΛ.star_notMem, h_exceptional, fun l hl ↦ ?_,
+      ⟨hp_lt, by simp [h_exceptional.chiK_eq_neg_one]⟩⟩, fun τ hτ ↦ ?_⟩
+  · obtain ⟨τ, hτ, rfl⟩ := hΛ.induced_by_aPlace l hl
+    exact ⟨τ, by rwa [D.markedPlaceContext_aPlaces] at hτ, rfl⟩
+  · exact hΛ.mem_or_star_mem τ (by rwa [D.markedPlaceContext_aPlaces])
 
 variable {D} {Λ : Finset (FinPlace D.E)} {l : FinPlace D.E}
 
-/-- Let `p` be a prime with `(p/d) = -1`. Two places induce the same prime or conjugate primes
-exactly when they differ by a power of `D.placeOfInt (-p)`, the place of the class of `-p` modulo
-`q₁`. -/
-lemma inducedPlace_eq_or_star_iff (h_inert : chiK P.d p = -1) {σ τ : D.Φ} :
+/-- For inert `p`, two places induce the same prime or conjugate primes exactly when they lie on
+the same `cF`-orbit. -/
+lemma inducedPlace_eq_or_star_iff (h_inert : chiK P.d p = -1) (σ τ : D.Φ) :
     D.inducedPlace σ = inducedPlace τ ∨ inducedPlace σ = star (inducedPlace τ) ↔
-      ∃ i : ℕ, σ = D.placeOfInt (-p) ^ i * τ := by
-  -- Even powers of `-p` fix a prime above `p` (`smul_eq_self_iff_of_inert`), odd powers conjugate
-  -- it.
-  have h_div : inducedPlace σ = (σ / τ) • inducedPlace τ := by
-    rw [← inducedPlace_mul, mul_div_cancel]
-  rw [h_div, smul_eq_self_iff_of_inert (D.p_mem_inducedPlace τ) h_inert,
-    smul_eq_star_iff_of_inert (D.p_mem_inducedPlace τ) h_inert]
-  grind [Nat.even_or_odd, div_eq_iff_eq_mul]
+      ∃ i : ℕ, σ = (P.cF D.towerExp p ^ i) τ := by
+  classical
+  exact (D.markedPlaceContext h_inert).inducedPlace_eq_or_star_iff σ τ
 
-/-- The properties of the orbits of the place named by `-p` that hold at an exceptional prime `p`.
-Write `o₀ = D.o₀ p` for the order of `-p` modulo `q₀`, `o` for the order of the place named by `-p`
-and `r = D.ceilLogLifts p` for the least number with `m ≤ p ^ r`. -/
+/-- The properties of the `cF`-orbits that hold at an exceptional prime `p`. -/
 structure HasExceptionalOrbits (D : Data P) (p : ℕ) [Fact p.Prime] [PadicPlace p] : Prop where
   /-- `o₀` is odd. -/
   odd_o₀ : Odd (D.o₀ p)
   /-- `o₀ ≤ r`. -/
   o₀_le_ceilLogLifts : D.o₀ p ≤ D.ceilLogLifts p
-  /-- `m` divides `o`. -/
-  m_dvd_orderOf : D.m ∣ orderOf (D.placeOfInt (-p))
+  /-- `m` divides every `cF`-orbit length. -/
+  m_dvd_minimalPeriod : ∀ σ : D.Φ, D.m ∣ Function.minimalPeriod (P.cF D.towerExp p) σ
+  /-- `m` divides `orderOf (P.cF D.towerExp p)`. -/
+  m_dvd_orderOf : D.m ∣ orderOf (P.cF D.towerExp p)
 
-/-- Let `p` be an exceptional prime: `(p/d) = -1`, `p ≢ ±1` modulo `m`, and the order `o₀` of `-p`
-modulo `q₀` is odd and at most `r = ceilLogLifts p`, the least number with `m ≤ p ^ r`. Then the
-properties of `New.Data.HasExceptionalOrbits` hold: `o₀` is odd, `o₀ ≤ r`, and the order `o` of
-the place named by `-p` is a multiple of `m`. -/
+/-- An exceptional prime has exceptional orbits. -/
 theorem IsExceptional.hasExceptionalOrbits (h : D.IsExceptional p) :
     D.HasExceptionalOrbits p where
   odd_o₀ := h.odd_o₀
-  o₀_le_ceilLogLifts := by grind [IsExceptional]
+  o₀_le_ceilLogLifts := h.2.2.2
+  m_dvd_minimalPeriod := h.m_dvd_minimalPeriod
   m_dvd_orderOf := h.m_dvd_orderOf
 
 /-! ### Properties of marked sets -/
@@ -289,42 +325,31 @@ from `N`. -/
 lemma IsMarked.not_dvd_M_mul_N (h : D.IsMarked Λ) : ¬p ∣ D.M ∧ p ≠ D.N ∧ ¬p ∣ D.M * D.N :=
   h.isSmallNonsplit.not_dvd_M_mul_N
 
-/-- If `Λ` is a marked set above `p`, multiplying a place by the place named by `-p` conjugates the
-induced prime, because `p` is inert in `K`. -/
-lemma IsMarked.inducedPlace_placeOfInt_neg_mul (h : D.IsMarked Λ) (σ : D.Φ) :
-    inducedPlace (D.placeOfInt (-p) * σ) = star (inducedPlace σ) := by
-  simpa using D.inducedPlace_neg_pow_mul_of_odd h.isExceptional.chiK_eq_neg_one odd_one σ
+/-- If `Λ` is a marked set above `p`, `cF` conjugates the induced prime. -/
+lemma IsMarked.inducedPlace_cF (h : D.IsMarked Λ) (σ : D.Φ) :
+    inducedPlace (P.cF D.towerExp p σ) = star (inducedPlace σ) := by
+  classical
+  exact (D.markedPlaceContext h.isExceptional.1).inducedPlace_cF σ
 
-/-- For a marked set `Λ` and odd `e`, multiplication by the place named by `-p ^ e` carries the
-places whose conjugate induced prime lies in `Λ` onto the places whose induced prime lies in `Λ`. -/
-lemma IsMarked.neg_pow_mul_mem_placesInducing_iff (h : D.IsMarked Λ) {e : ℕ} (he : Odd e)
-    {σ : D.Φ} :
-    D.placeOfInt (-p ^ e) * σ ∈ placesInducing Λ ↔ σ ∈ placesInducingConj Λ := by
-  simp [D.inducedPlace_neg_pow_mul_of_odd h.isExceptional.chiK_eq_neg_one he]
+/-- For a marked set `Λ` and odd `e`, `P.partner D.towerExp p e` carries `placesInducingConj Λ`
+onto `placesInducing Λ`. -/
+lemma IsMarked.partner_mem_placesInducing_iff (h : D.IsMarked Λ) {e : ℕ} (he : Odd e)
+    (σ : D.Φ) :
+    P.partner D.towerExp p e σ ∈ placesInducing Λ ↔ σ ∈ placesInducingConj Λ := by
+  simp [D.inducedPlace_partner_of_odd h.isExceptional.chiK_eq_neg_one he]
 
-/-- For a marked set `Λ` and odd `e`, multiplication by the place named by `-p ^ e` carries the
-places whose induced prime lies in `Λ` onto the places whose conjugate induced prime lies in `Λ`. -/
-lemma IsMarked.neg_pow_mul_mem_placesInducingConj_iff (h : D.IsMarked Λ) {e : ℕ} (he : Odd e)
-    {σ : D.Φ} :
-    D.placeOfInt (-p ^ e) * σ ∈ placesInducingConj Λ ↔ σ ∈ placesInducing Λ := by
-  simp [D.inducedPlace_neg_pow_mul_of_odd h.isExceptional.chiK_eq_neg_one he]
+/-- For a marked set `Λ` and odd `e`, `P.partner D.towerExp p e` carries `placesInducing Λ` onto
+`placesInducingConj Λ`. -/
+lemma IsMarked.partner_mem_placesInducingConj_iff (h : D.IsMarked Λ) {e : ℕ} (he : Odd e)
+    (σ : D.Φ) :
+    P.partner D.towerExp p e σ ∈ placesInducingConj Λ ↔ σ ∈ placesInducing Λ := by
+  simp [D.inducedPlace_partner_of_odd h.isExceptional.chiK_eq_neg_one he]
 
-/-- Let `Λ` be a marked set of primes of `E`: in particular each prime of `Λ` is induced by an
-a-place, and `p` is exceptional, so it is inert in `K` and `-p` has odd order modulo `q₀`. If
-`inducedPlace σ` or its conjugate lies in `Λ`, then `σ` is not a b-place. -/
+/-- If `inducedPlace σ` or its conjugate lies in a marked set `Λ`, then `σ` is not a `b`-place. -/
 lemma IsMarked.notMem_bPlaces (h : D.IsMarked Λ) (σ : D.Φ)
     (hσ : inducedPlace σ ∈ Λ ∨ star (inducedPlace σ) ∈ Λ) : σ ∉ D.bPlaces := by
-  intro h_bPlace
-  -- An a-place induces the prime of `σ` or its conjugate, so it lies on the `-p`-orbit of `σ`.
-  obtain ⟨τ, h_aPlace, h_ind⟩ : ∃ τ ∈ D.aPlaces, inducedPlace τ = inducedPlace σ ∨
-      inducedPlace τ = star (inducedPlace σ) := by grind [h.induced_by_aPlace]
-  obtain ⟨i, rfl⟩ := (inducedPlace_eq_or_star_iff h.isExceptional.chiK_eq_neg_one).1 h_ind
-  -- Modulo `q₀`, `(-p) ^ i ≡ -1`; raising to the odd order `o₀` of `-p` gives `-1 ≡ 1`.
-  have h_neg : -P.placeClass (P.q₀.dvd_mul_right _) (D.placeOfInt (-p)) ^ i = 1 := by
-    simpa [aPlaces, placeClass_of_mem_bPlaces, h_bPlace] using h_aPlace
-  have h_neg := congrArg (· ^ D.o₀ p) h_neg
-  rw [h.isExceptional.odd_o₀.neg_pow, pow_right_comm, o₀, pow_orderOf_eq_one] at h_neg
-  exact P.d_pow_ne_neg_one 0 (by simpa using congrArg Units.val h_neg.symm)
+  classical
+  exact h.toMarkedPlaceContext.notMem_bPlaces σ hσ
 
 /-- At a place whose induced prime, or its conjugate, lies in a marked set, the weight is `a / x₁`,
 because such a place is not a b-place. -/
@@ -333,48 +358,37 @@ lemma IsMarked.cast_weight_eq (h : D.IsMarked Λ) (σ : D.Φ)
     (D.weight σ : ℝ) = D.a / D.x₁ := by
   rw [cast_weight, ite_eq_right (h.notMem_bPlaces σ hσ)]
 
-/-- A subset of a marked set keeps the local hypotheses and the disjointness from conjugation. -/
-lemma IsMarked.of_subset {S : Finset (FinPlace D.E)} (h : D.IsMarked Λ) (hs : S ⊆ Λ) :
-    D.IsMarked S where
-  star_notMem w hw hw' := h.star_notMem w (hs hw) (hs hw')
-  isExceptional := h.isExceptional
-  induced_by_aPlace w hw := h.induced_by_aPlace w (hs hw)
-  isSmallNonsplit := h.isSmallNonsplit
+open scoped Classical in
+/-- Balance at one marked prime `l ∈ Λ`. -/
+lemma IsMarked.sum_inducedPlace_eq_sum_star (h : D.IsMarked Λ) (hl : l ∈ Λ) (j : ℕ) (G : ℕ → ℝ) :
+    ∑ τ : D.Φ with inducedPlace τ = l, G (D.liftWeight j τ) =
+      ∑ τ : D.Φ with inducedPlace τ = star l, G (D.liftWeight j τ) := by
+  refine h.toMarkedPlaceContext.sum_inducedPlace_eq_sum_star hl
+    (G := fun τ ↦ G (D.liftWeight j τ)) fun σ τ hσ hτ ↦ ?_
+  change σ ∉ D.bPlaces at hσ
+  change τ ∉ D.bPlaces at hτ
+  have hw : D.weight σ = D.weight τ := by
+    exact_mod_cast (by rw [cast_weight, cast_weight, ite_eq_right hσ, ite_eq_right hτ] :
+      (D.weight σ : ℝ) = D.weight τ)
+  simp [liftWeight_eq, hw]
 
 open scoped Classical in
-/-- Multiplication by the place of `-p` pairs each place inducing a prime in `Λ` with a place
-inducing its conjugate. The two places have the same lift weight, so the sum of any function
-of the weight and the prime in `Λ` agrees on the two sides. -/
-lemma IsMarked.sum_placesInducing_eq_sum_placesInducingConj {B : Type*} [AddCommMonoid B]
-    (h : D.IsMarked Λ) (j : ℕ) (F : ℕ → FinPlace D.E → B) :
-    ∑ τ ∈ placesInducing Λ, F (D.liftWeight j τ) (inducedPlace τ) =
-      ∑ τ ∈ placesInducingConj Λ, F (D.liftWeight j τ) (star (inducedPlace τ)) := by
-  classical
-  -- Multiplication by the place of −p exchanges the two fibers and preserves the lift weight.
-  apply sum_equiv (Equiv.mulLeft (D.placeOfInt (-(p : ℤ))))
-  · intro τ
-    simpa using (h.neg_pow_mul_mem_placesInducingConj_iff odd_one).symm
-  · intro τ hτ
-    have hmem : inducedPlace τ ∈ Λ := by simpa [placesInducing] using hτ
-    have hw : (D.weight τ : ℝ) = D.weight (D.placeOfInt (-(p : ℤ))*τ) := by
-      simp [h.cast_weight_eq, h.inducedPlace_placeOfInt_neg_mul, hmem]
-    simp [liftWeight_eq, Nat.cast_injective hw, h.inducedPlace_placeOfInt_neg_mul]
+/-- Balance over a marked set `Λ`. -/
+lemma IsMarked.sum_placesInducing_eq_sum_placesInducingConj (h : D.IsMarked Λ) (j : ℕ)
+    (G : ℕ → FinPlace D.E → ℝ) :
+    ∑ τ ∈ placesInducing Λ, G (D.liftWeight j τ) (inducedPlace τ) =
+      ∑ τ ∈ placesInducingConj Λ, G (D.liftWeight j τ) (star (inducedPlace τ)) := by
+  refine h.toMarkedPlaceContext.sum_placesInducing_eq_sum_placesInducingConj
+    (G := fun τ l ↦ G (D.liftWeight j τ) l) fun l σ τ hσ hτ ↦ ?_
+  change σ ∉ D.bPlaces at hσ
+  change τ ∉ D.bPlaces at hτ
+  have hw : D.weight σ = D.weight τ := by
+    exact_mod_cast (by rw [cast_weight, cast_weight, ite_eq_right hσ, ite_eq_right hτ] :
+      (D.weight σ : ℝ) = D.weight τ)
+  simp [liftWeight_eq, hw]
 
 open scoped Classical in
-/-- For a prime `l` in a marked set, summing `F` of the lift weight over the places inducing
-`l` gives the same result as summing over the places inducing its conjugate. -/
-lemma IsMarked.sum_inducedPlace_eq_sum_star {B : Type*} [AddCommMonoid B] (h : D.IsMarked Λ)
-    {l : FinPlace D.E} (hl : l ∈ Λ) (j : ℕ) (F : ℕ → B) :
-    ∑ τ : D.Φ with inducedPlace τ = l, F (D.liftWeight j τ) =
-      ∑ τ : D.Φ with inducedPlace τ = star l, F (D.liftWeight j τ) := by
-  have singleton := h.of_subset (singleton_subset_iff.2 hl)
-  simpa [placesInducing, placesInducingConj, star_eq_iff_star_eq, eq_comm (a := star l)] using
-    singleton.sum_placesInducing_eq_sum_placesInducingConj j (fun c _ ↦ F c)
-
-open scoped Classical in
-/-- The balance `IsMarked.sum_placesInducing_eq_sum_placesInducingConj` as one sum over all infinite
-places `τ`: with `𝔩 = inducedPlace τ`, add `G (D.liftWeight j τ) 𝔩` if `𝔩 ∈ Λ` and subtract
-`G (D.liftWeight j τ) (star 𝔩)` if `star 𝔩 ∈ Λ`. The total is zero. -/
+/-- Signed-difference form of balance over a marked set `Λ`. -/
 lemma IsMarked.sum_inducedPlace_sub_star_eq_zero (h : D.IsMarked Λ) (j : ℕ)
     (G : ℕ → FinPlace D.E → ℝ) :
     ∑ τ : D.Φ, ((if inducedPlace τ ∈ Λ then G (D.liftWeight j τ) (inducedPlace τ) else 0) -
@@ -446,17 +460,16 @@ its product with the place `D.placeOfInt (-p ^ e)` are a-places that induce no p
 `collisionSum`, the sum of `D.a / p ^ e` over these collisions, is zero. -/
 lemma IsFullMark.collisionSum_placesInducing_eq_zero (h : D.IsFullMark Λ) :
     D.collisionSum p (placesInducing Λ) = 0 := by
-  -- In a collision `(τ, e)` the a-place `τ` induces no prime of `Λ`, so it induces the conjugate of
-  -- one. As `e` is odd, the partner `-p ^ e τ` then induces a prime of `Λ`: there is no collision.
+  classical
   have h_none (τ : D.Φ) (e : ℕ) : ¬D.IsCollision p (placesInducing Λ) τ e := by
     intro hc
     obtain ⟨-, h_odd, -⟩ := hc.ne_and_odd_and_dvd
     obtain ⟨-, hτ, h_partner⟩ := hc
-    obtain ⟨h_aPlace, h_notMem⟩ : τ ∈ D.aPlaces ∧ τ ∉ placesInducing Λ := mem_sdiff.1 hτ
-    have h_conj : τ ∈ placesInducingConj Λ := by
-      simpa using (h.mem_or_star_mem τ h_aPlace).resolve_left (by simpa using h_notMem)
-    exact notMem_sdiff_of_mem_right
-      ((h.toIsMarked.neg_pow_mul_mem_placesInducing_iff h_odd).2 h_conj) h_partner
+    rw [P.partner_eq_cF_pow_of_odd h_odd] at h_partner
+    have hτ' : τ ∈ (D.markedPlaceContext h.isExceptional.1).aPlaces \
+        (D.markedPlaceContext h.isExceptional.1).placesInducing Λ := by
+      rwa [D.markedPlaceContext_aPlaces]
+    exact h.toMarkedPlaceContext.no_collision h_odd hτ' (by rwa [D.markedPlaceContext_aPlaces])
   simp [collisionSum, h_none]
 
 end MarkedPrimes
@@ -498,9 +511,14 @@ lemma IsMarked.card_mul_transferExponent_add_sum_lowColumns_le (hj : j < D.m) [P
       -- the a-place that induces `inducedPlace σ` under `-p` consists of a-places, and `σ` lies on
       -- it.
       have h_one : D.ceilLogLifts p = 1 := clog_eq_one D.nat_le_of_hasLogBound hmp
+      have ho₀_one : D.o₀ p = 1 := by
+        have hpos : 0 < D.o₀ p := h_odd.pos
+        omega
       have h_aPlace : σ ∈ D.aPlaces := by
-        grind [inducedPlace_eq_or_star_iff, hΛ.induced_by_aPlace, aPlaces, one_pow, o₀,
-          orderOf_eq_one_iff]
+        classical
+        have hmem := hΛ.toMarkedPlaceContext.mem_aPlaces_of_o₀'_eq_one ho₀_one
+          (.inl (by simpa [markedPlaceContext] using hσ))
+        rwa [D.markedPlaceContext_aPlaces] at hmem
       grw [h_one, ite_eq_left h_aPlace, add_comm]
       simpa using D.le_of_hasLogBound
   grw [cast_sum, mul_sum, sum_le_sum h_place, ← le_loss, hΛ.card_le, transferExponent]
@@ -512,6 +530,6 @@ lemma IsMarked.card_mul_transferExponent_add_sum_lowColumns_le (hj : j < D.m) [P
 
 end LowColumns
 
-end New.Data
+end New.General.Data
 
 end

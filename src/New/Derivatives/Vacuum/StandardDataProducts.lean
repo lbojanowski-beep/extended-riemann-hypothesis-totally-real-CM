@@ -1,7 +1,7 @@
 module
 
 public import New.Derivatives.FormalGroup.Resolution
-public import New.Derivatives.Vacuum.IntegralVacuum
+public import New.Derivatives.Vacuum.GeneralIntegralVacuum
 import Lib.CM.Integrality.IsogenyIntegrality
 import Lib.General.NumberTheory.SUnitsAndClassNumber
 import Lib.Weil.Construction.FourierInversion
@@ -58,10 +58,11 @@ Notions from other files:
 -/
 
 @[expose] public section
+open New New.IsTightFrame New.CMLattice
 
 open NumberField ComplexConjugate
 
-namespace New
+namespace New.General
 
 section Frames
 variable {E I n : Type} [DecidableEq n] [Field E] [CMType E]
@@ -81,7 +82,7 @@ lemma dagger_resolutionVectors (w : I → E) (ν : ℕ) (j : I × n) (x : Infini
 `(∑ Φ τ (w i) * conj (Φ σ (w i)))`, indexed by infinite places `τ` and `σ`, is `b * b` times the
 identity. For `k ≠ 0` this gives a resolution of the identity `z = ∑ k² (u† z) u` on `Eⁿ`. Here `u`
 runs over the vectors `w i / (b k)` (`resolutionVectors w (b * k)`), placed in each copy of `E`. -/
-lemma IsTightFrame.isResolution [WeilData E] [Fintype I] [Fintype n] {w : I → E} {b k : ℕ}
+lemma _root_.New.IsTightFrame.isResolution [WeilData E] [Fintype I] [Fintype n] {w : I → E} {b k : ℕ}
     (hw : IsTightFrame w 1 (b * b)) (hb : b ≠ 0) (hk : k ≠ 0) :
     IsResolution (resolutionVectors (n := n) w (b * k)) fun _ : I × n ↦ k * k := by
   rintro ⟨σ, c⟩ ⟨τ, c'⟩
@@ -104,7 +105,7 @@ translation `C.twistedTranslate 1 y`, whose degree `1` is that of the theta func
 `δ y_i` is a period of `C` for every `i`, the product of the `(T_{y_i} θ)(δ̄ z_i)` along linear
 forms `z_i = μ_i z` is `∏ θ(z_i) ^ N` times an integral series in the parameters at the `z_i`, an
 element of `C.multiSeriesRing μ`. -/
-lemma CMLattice.exists_prod_twistedTranslate_eq_thetaProd_mul {d : ℕ} [PrimeSevenModEight d]
+lemma _root_.New.CMLattice.exists_prod_twistedTranslate_eq_thetaProd_mul {d : ℕ} [PrimeSevenModEight d]
     (C : CMLattice d) {p : ℕ} [Fact p.Prime] [PadicPlace p] {I X : Type} [Fintype I] [Fintype X]
     (μ : I → X → ℂ_[p])
     {δ : ℂ} {N : ℕ} (hδ : δ ∈ quadInt d) (hδ_ne : δ ≠ 0) (hN : δ * conj δ = N) {y : I → ℂ}
@@ -121,12 +122,14 @@ lemma CMLattice.exists_prod_twistedTranslate_eq_thetaProd_mul {d : ℕ} [PrimeSe
     prod_mem fun i _ ↦ subst_mem_multiSeriesRing μ (hu i) i, ?_⟩
   rw [CMLattice.thetaProd, ← Finset.prod_mul_distrib]
   refine Finset.prod_congr rfl fun i _ ↦ ?_
-  rw [linearSeries_smul, ← subst_rescale_eq_subst_smul _ (hasSubst_linearSeries _), h_factor,
+  have h_smul : linearSeries (ιₚ (conj δ) • μ i) = ιₚ (conj δ) • linearSeries (μ i) := by
+    simp [linearSeries, Finset.smul_sum, mul_smul]
+  rw [h_smul, ← subst_rescale_eq_subst_smul _ (hasSubst_linearSeries _), h_factor,
     PowerSeries.subst_mul (hasSubst_linearSeries _),
     PowerSeries.subst_pow (hasSubst_linearSeries _)]
 
 namespace Parameters
-open Space Fintype QuadField CMLattice
+open _root_.New.Space _root_.New.General.Space Fintype _root_.New.QuadField _root_.New.CMLattice _root_.New.General.CMLattice
 
 section RationalTranslates
 variable {P : Parameters} {s : ℕ} {n : Type} {p : ℕ} [Fact p.Prime]
@@ -163,25 +166,22 @@ lemma finiteImage_resolutionVectors_mem [DecidableEq n] {I : Type} {w : I → P.
   · simpa [finiteImage, hc] using hw j.1
   · simp [finiteImage, hc]
 
-/-- If `δ x` is integral at the places above `p`, then a suitable number prime to `p` makes
-`δ x` integral everywhere. Only finiteness of the coordinates is needed. -/
-lemma exists_coprime_mul_mem_of_mem_integralAfter [Finite n] {δ : 𝓞 P.K}
-    {x : n → 𝔸f (P.E s)}
-    (hx : x ∈ integralAfter δ fun u : FinPlace (P.E s) ↦ ↑p ∈ u.asIdeal) :
-    ∃ m : ℕ, p.Coprime m ∧
-      ∀ c : n, m * ((algebraMap P.K (P.E s) δ : 𝔸f (P.E s)) * x c) ∈ Ô (P.E s) := by
+variable [Fintype n]
+
+/-- A finite adelic vector that is integral at the places above `p` becomes integral everywhere
+when it is multiplied by a suitable number prime to `p`. -/
+lemma exists_coprime_mul_mem_of_mem_integralAfter {x : n → 𝔸f (P.E s)}
+    (hx : x ∈ integralAfter (1 : 𝓞 P.K) fun u : FinPlace (P.E s) ↦ ↑p ∈ u.asIdeal) :
+    ∃ m : ℕ, p.Coprime m ∧ ∀ c : n, m * x c ∈ Ô (P.E s) := by
   have hp : p.Prime := Fact.out
-  obtain ⟨m₀, hm₀, h_clear⟩ :=
-    exists_forall_mul_mem_Ô fun c ↦ (algebraMap P.K (P.E s) δ : 𝔸f (P.E s)) * x c
+  obtain ⟨m₀, hm₀, h_clear⟩ := exists_forall_mul_mem_Ô x
   obtain ⟨e, m, hm, rfl⟩ : ∃ e m : ℕ, ¬p ∣ m ∧ m₀ = p ^ e * m :=
     WfDvdMonoid.max_power_factor hm₀ hp
   refine ⟨m, hp.coprime_iff_not_dvd.2 hm, fun c ↦ mem_Ô.2 fun u ↦ ?_⟩
   by_cases hu : ↑p ∈ u.asIdeal
-  · simpa [mul_left_comm] using nsmul_mem hx m c u hu
+  · simpa using nsmul_mem hx m c u hu
   · have h_unit : Valued.v (p : LocField u) = 1 := by simpa using v_algebraMap_eq_one hu
     simpa [h_unit] using mem_Ô.1 (h_clear c) u
-
-variable [Fintype n]
 
 /-- Let `V` be a standard space over `E = P.E s` (its signs `ε` are `+1` and its point is the
 identity), and let `F` lie in the finite part of its Weil model `𝒮 V`, the span of the translates of
@@ -201,8 +201,33 @@ lemma exists_rho_finiteImage_eq_and_coprime_mul_mem [DecidableEq n]
   obtain ⟨γ, hγ, h_translate⟩ := exists_finiteImage_approx hF x
   have h_int : finiteImage γ ∈ integralAfter δ fun u ↦ ↑p ∈ u.asIdeal := by
     simpa only [sub_add_cancel] using add_mem (integralAfter.stdLattice_le hγ) hx
-  obtain ⟨m, hm, h_clear⟩ := exists_coprime_mul_mem_of_mem_integralAfter h_int
-  exact ⟨γ, m, h_translate, hm, fun c ↦ by simpa [finiteImage, mul_left_comm] using h_clear c⟩
+  have h_scaled : finiteImage (fun c ↦ algebraMap P.K (P.E s) δ * γ c) ∈
+      integralAfter (1 : 𝓞 P.K) fun u ↦ ↑p ∈ u.asIdeal := fun c u hu ↦ by
+    have h_eq : (algebraMap (P.E s) (𝔸f (P.E s))) (algebraMap P.K (P.E s) (1 : 𝓞 P.K)) *
+          finiteImage (fun c ↦ algebraMap P.K (P.E s) δ * γ c) c =
+        (algebraMap (P.E s) (𝔸f (P.E s))) (algebraMap P.K (P.E s) δ) * finiteImage γ c := by
+      change (algebraMap (P.E s) (𝔸f (P.E s))) (algebraMap P.K (P.E s) (1 : 𝓞 P.K)) *
+          ((↑(WeilData.α⁻¹ : (𝔸f (P.E s))ˣ) : 𝔸f (P.E s)) *
+            algebraMap (P.E s) (𝔸f (P.E s)) (algebraMap P.K (P.E s) δ * γ c)) =
+        (algebraMap (P.E s) (𝔸f (P.E s))) (algebraMap P.K (P.E s) δ) *
+          ((↑(WeilData.α⁻¹ : (𝔸f (P.E s))ˣ) : 𝔸f (P.E s)) * algebraMap (P.E s) (𝔸f (P.E s)) (γ c))
+      rw [show ((1 : 𝓞 P.K) : P.K) = 1 from rfl, map_one, map_one, one_mul, map_mul]
+      ring
+    change Valued.v (evalAt u _) ≤ 1
+    rw [h_eq]
+    exact h_int c u hu
+  obtain ⟨m, hm, h_clear⟩ := exists_coprime_mul_mem_of_mem_integralAfter h_scaled
+  refine ⟨γ, m, h_translate, hm, fun c ↦ ?_⟩
+  have h_eq : finiteImage id (m * (algebraMap P.K (P.E s) δ * γ c)) =
+      m * finiteImage (fun c ↦ algebraMap P.K (P.E s) δ * γ c) c := by
+    change (↑(WeilData.α⁻¹ : (𝔸f (P.E s))ˣ) : 𝔸f (P.E s)) *
+        algebraMap (P.E s) (𝔸f (P.E s)) (m * (algebraMap P.K (P.E s) δ * γ c)) =
+      m * ((↑(WeilData.α⁻¹ : (𝔸f (P.E s))ˣ) : 𝔸f (P.E s)) *
+        algebraMap (P.E s) (𝔸f (P.E s)) (algebraMap P.K (P.E s) δ * γ c))
+    rw [map_mul, map_natCast]
+    ring
+  rw [h_eq]
+  exact h_clear c
 
 end RationalTranslates
 
@@ -213,16 +238,9 @@ prime to `q₁`. -/
 lemma exists_coprime_isTightFrame_sq (P : Parameters) (s p : ℕ) [Fact p.Prime] :
     ∃ b : ℕ, p.Coprime b ∧
       ∃ (I : Type) (_ : Fintype I) (w : I → P.E s), IsTightFrame w 1 (b * b) := by
-  suffices h_frame : ∃ b : ℕ, p.Coprime b ∧
-      ∃ (I : Type) (_ : Fintype I) (v : I → P.E s), IsTightFrame v 1 b by
-    obtain ⟨b, hb, I, _, v, hv⟩ := h_frame
-    exact ⟨b, hb, Σ _ : I, Fin (b * 1), inferInstance, fun x ↦ v x.1,
-      (hv.mul_left b).repeat_vectors⟩
-  by_cases hp : p ∣ P.q₁ s
-  · obtain ⟨len, I, _, v, hv, -, h_coprime, -⟩ := P.exists_isTightFrame_coprime s
-    exact ⟨len, (h_coprime.coprime_dvd_right hp).symm, I, inferInstance, v, hv⟩
-  · exact ⟨P.q₁ s, (Fact.out : p.Prime).coprime_iff_not_dvd.2 hp, Fin (P.q₁ s), inferInstance,
-      fun i ↦ P.ζ s ^ i.val, isTightFrame_pow isPrimitiveRoot_zeta⟩
+  obtain ⟨b, hb, I, _, v, hv⟩ := P.exists_isTightFrame_not_dvd s p
+  exact ⟨b, hb, Σ _ : I, Fin (b * 1), inferInstance, fun x ↦ v x.1,
+    (hv.mul_left_general b).repeat_vectors⟩
 
 /-- Let `w` and `m δ γ` have finite images in `Ô (P.E s)`, where `δ` is an integer of the imaginary
 quadratic field `P.K`. If `m * b` divides `k`, then multiplying by `k δ` sends the point
@@ -270,7 +288,12 @@ translate of `F` by `x + y`, and the scalar lies in the valuation ring `embValRi
 `ιₚ` of `ℂ` in `ℂ_p`. -/
 lemma exists_finHeisenbergOp_rho_eq_smul (x y : n → 𝔸f (P.E s)) (F : 𝒮 V) :
     ∃ c : embValRing, V.finHeisenbergOp x (V.ϱ (finVec y) F) = c • V.ϱ (finVec (x + y)) F := by
-  exact ⟨⟨_, (norm_map_selfDualAddChar ιₚ _).le⟩, V.finHeisenbergOp_rho_finVec x y F⟩
+  let z : 𝔸f (P.E s) :=
+    stdLattice.traceOneAdele * stdLattice.half * star x ⬝ᵥ x + stdLattice.half * star y ⬝ᵥ x
+  refine ⟨⟨stdLattice.selfDualAddChar (P.E s) z, (norm_map_selfDualAddChar ιₚ z).le⟩, ?_⟩
+  rw [finHeisenbergOp, stdLattice.semichar, _root_.smul_apply, rho_finVec_rho_finVec,
+    smul_smul,
+    ← AddChar.map_add_eq_mul, Subring.smul_def]
 
 variable (V p) in
 /-- An expansion of the integral vacuum of a standard space `V` (of rank `n`, with signs `ε` at the
@@ -540,4 +563,4 @@ lemma exists_jetSeries_map_eq_thetaProd_pow_mul {δ : 𝓞 P.K} {N : ℕ} (hδ_n
 
 end Parameters
 
-end New
+end New.General

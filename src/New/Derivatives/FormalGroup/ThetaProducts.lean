@@ -1,10 +1,11 @@
 module
 
+public import TauCeti.RingTheory.MvPolynomial.JetPairing
 import Mathlib.Algebra.Order.Star.Real
 import TauCeti.RingTheory.PowerSeries.Rescale
 public import New.Derivatives.Divisibility.NormalForm
 public import New.Derivatives.FormalGroup.Resolution
-public import New.Derivatives.Vacuum.TightFrames
+public import New.Derivatives.Vacuum.GeneralTightFrames
 public import Lib.CM.FormalGroup.PrimeNotation
 import New.Derivatives.FormalGroup.Exponent
 
@@ -44,13 +45,17 @@ Notions from other files:
 
 @[expose] public section
 
+open MvPolynomial (jetPairing jetPairing_eq_sum jetPairing_monomial jetPairing_mul_X
+  map_jetPairing)
+open New New.CMLattice
+
 /-! ## Substitution of a linear form -/
 
 section LinearForm
 
 open Finset MvPowerSeries Nat Finsupp
 
-namespace New
+namespace New.General
 
 variable {p : ℕ} [Fact p.Prime] {X : Type} [Fintype X]
 
@@ -80,7 +85,7 @@ open MvPolynomial
   ext D
   simp [coeff_subst_linearSeries, prod_pow_eq_pow_sum, degree_eq_sum, field]
 
-end New
+end New.General
 
 end LinearForm
 
@@ -95,7 +100,7 @@ section Partner
 
 open MvPowerSeries ComplexConjugate NumberField Finset
 
-namespace New
+namespace New.General
 
 /-- An element of the valuation ring of `ℂ_p` is divisible by `π_p` (`√-d` if `p = d`, else `p`)
 exactly when its norm is at most that of `π_p`. -/
@@ -104,14 +109,6 @@ lemma piPrimeInt_dvd_iff {d p : ℕ} [PrimeSevenModEight d] [Fact p.Prime] [Padi
   valRingCp.dvd_iff_norm_le
 
 namespace Parameters
-
-/-- The partner `-p ^ e τ` of an infinite place `τ` of `E`. Here `P` fixes the prime `d` and the
-modulus `q₀`, and `E = P.E s` is `K = ℚ(√-d)` with a root of unity of order `q₁ = P.q₁ s` adjoined,
-`s` being the level in the tower of these fields. The infinite places `P.Φ s` of `E` form the group
-`Gal(E/K) = (ℤ/q₁)ˣ`, and the partner is the product of `τ` with `P.placeOfInt s (-p ^ e)`, the
-place of the class of `-p ^ e` modulo `q₁` (the identity if this class is not a unit). -/
-noncomputable def partner (P : Parameters) (s p e : ℕ) (τ : P.Φ s) : P.Φ s :=
-  P.placeOfInt s (-p ^ e) * τ
 
 /-- Let `p` be non-split in `K = ℚ(√-d)` (`χ_K(p) ≠ 1`) and let `ϖ` have valuation
 `ρ_p = varpiValuation P.d p`, which is `1 / (p² - 1)` if `p` is inert and `1 / (2 p - 2)` if
@@ -135,55 +132,8 @@ lemma norm_pow_succ_div_mul_piPrimeInt (P : Parameters) {p : ℕ} [Fact p.Prime]
     Real.rpow_add (by positivity), Real.rpow_add (by positivity), Real.rpow_one, div_inv_eq_mul,
     ← Real.rpow_mul_natCast (by positivity), Nat.cast_add, Nat.cast_one]
 
-/-- Let `E = P.E s` be `K = ℚ(√-d)` (`d = P.d`) with a root of unity of order `q₁ = P.q₁ s`
-adjoined, `s` being the level in the tower of these fields. Let `e` be in
-`I_p° = partnerExponents P.d p`. Let `τ : P.Φ s` be an infinite place of `E`, and
-`τ' = -p ^ e τ = P.partner s p e τ` its partner: the product of `τ` with the class of `-p ^ e` in
-the group `Gal(E/K) = (ℤ/q₁)ˣ` of places. Then `τ(α) ^ p ^ e ≡ conj (τ'(α))` modulo `π_p` for `α` in
-`𝓞 E`. -/
-lemma norm_pow_sub_conj_partner_le {P : Parameters} {s p : ℕ} [Fact p.Prime] [PadicPlace p] {e : ℕ}
-    (he : e ∈ partnerExponents P.d p) (τ : P.Φ s) (α : 𝓞 (P.E s)) :
-    ‖ιₚ (Φ τ α) ^ p ^ e - ιₚ (conj (Φ (P.partner s p e τ) α))‖ ≤ ‖ιₚ (piPrime P.d p)‖ := by
-  -- Both sides are ring maps to `𝒪 / π_p`. By `forall_map_galOfPlaceInt_eq_pow_iff` it suffices
-  -- that they agree at the root of unity, which holds by the choice of the partner, and at `√-d`.
-  let toValRing : 𝓞 (P.E s) →+* valRingCp p :=
-    ((ιₚ.comp (Φ τ)).comp (algebraMap (𝓞 (P.E s)) (P.E s))).codRestrict (valRingCp p)
-      fun x ↦ (norm_ringOfIntegers_le (ιₚ.comp (Φ τ)) x :)
-  have h_coe (x : 𝓞 (P.E s)) : (toValRing x : ℂ_[p]) = ιₚ (Φ τ x) := rfl
-  let modPiPrime : valRingCp p →+* valRingCp p ⧸ Ideal.span {piPrimeInt P.d} := reducePiPrime P.d
-  have h_mod_eq_zero (x : valRingCp p) :
-      modPiPrime x = 0 ↔ ‖(x : ℂ_[p])‖ ≤ ‖ιₚ (piPrime P.d p)‖ := by
-    rw [Ideal.Quotient.eq_zero_iff_dvd, piPrimeInt_dvd_iff]
-  have h_sqrt :
-      (chiK P.d p : valRingCp p ⧸ Ideal.span {piPrimeInt P.d}) ^ e * (-1 : ℤ) *
-        modPiPrime (toValRing (P.sqrtNegDInE s)) = modPiPrime (toValRing (P.sqrtNegDInE s)) := by
-    obtain h_eq | ⟨h_inert, h_odd⟩ := mem_partnerExponents.1 he
-    · -- For `p = d` the image of `√-d` is `π_p`; for inert `p` the symbol is `-1` and `e` is odd.
-      have h_zero : modPiPrime (toValRing (P.sqrtNegDInE s)) = 0 := by
-        rw [h_mod_eq_zero, h_coe, coe_sqrtNegDInE, phi_algebraMap, QuadField.sqrtNegD_coe, piPrime,
-          ite_eq_left h_eq]
-      rw [h_zero, mul_zero]
-    · simp [h_inert, h_odd.neg_one_pow]
-  have h_frob : modPiPrime (toValRing (galOfPlaceInt (P.placeOfInt s (-p ^ e)) (star α))) =
-      modPiPrime (toValRing α) ^ p ^ e := by
-    have hp_not_dvd : ¬p ∣ P.q₁ s := fun h_dvd ↦
-      chiK_ne_one_of_mem_partnerExponents he (P.chiK_eq_one_of_dvd Fact.out h_dvd)
-    simpa using (forall_map_galOfPlaceInt_eq_pow_iff hp_not_dvd (modPiPrime.comp toValRing) e
-      (.inr ⟨rfl, rfl⟩ : IsIdOrConjWithSign (starRingAut (R := 𝓞 (P.E s))) (-1))).2
-      ⟨by rw [neg_one_mul], h_sqrt⟩ (star α)
-  have h_partner : (toValRing (galOfPlaceInt (P.placeOfInt s (-p ^ e)) (star α)) : ℂ_[p]) =
-      ιₚ (conj (Φ (P.partner s p e τ) α)) := by
-    rw [h_coe, coe_galOfPlaceInt, ← phi_mul, coe_star_ringOfIntegers, map_star_complex, partner,
-      mul_comm τ, starRingEnd_apply]
-  rw [← h_partner]
-  exact (h_mod_eq_zero (toValRing α ^ p ^ e - _)).1 (by rw [map_sub, map_pow, h_frob, sub_self])
-
-/-- Let `E = P.E s` be `K = ℚ(√-d)` (`d = P.d`) with a root of unity of order `q₁ = P.q₁ s`
-adjoined, `s` being the level in the tower of these fields. Let `e` be in
-`I_p° = partnerExponents P.d p`. Let `τ : P.Φ s` be an infinite place of `E`, and
-`τ' = -p ^ e τ = P.partner s p e τ` its partner: the product of `τ` with the class of `-p ^ e` in
-the group `Gal(E/K) = (ℤ/q₁)ˣ` of places. Then `conj (τ(y)) ^ p ^ e ≡ τ'(y)` modulo `π_p` for `y` in
-`E` integral at all primes above `p`. -/
+/-- Let `E = P.E s`, `e ∈ partnerExponents P.d p`, and `τ : P.Φ s`. Then
+`conj (τ(y)) ^ p ^ e ≡ partner(τ)(y)` modulo `π_p` for `y` in `E` integral at all primes above `p`. -/
 lemma norm_conj_pow_sub_partner_le {P : Parameters} {s p : ℕ} [Fact p.Prime] [PadicPlace p] {e : ℕ}
     (he : e ∈ partnerExponents P.d p) (τ : P.Φ s) {y : P.E s} (hy : IsIntegralAbove p y) :
     ‖ιₚ (conj (Φ τ y)) ^ p ^ e - ιₚ (Φ (P.partner s p e τ) y)‖ ≤ ‖ιₚ (piPrime P.d p)‖ := by
@@ -257,7 +207,7 @@ lemma piPrimeInt_dvd_sum_linearSeries_sub_coupling (P : Parameters) (s : ℕ) {p
     (hμ : ∀ (j : J) (x : P.Φ s × n), (μ j x : ℂ_[p]) = daggerForms u j x) :
     C (piPrimeInt P.d) ∣
       ∑ j : J, m j * (linearSeries (μ j) ^ p ^ e * linearSeries (μ j)) -
-        coupling (P.partner s p) e := by
+        coupling (fun e τ ↦ P.partner s p e τ) e := by
   -- `ν j (τ, c)` is the coordinate `c` of `u j` at the partner of `τ`.
   let ν (j : J) (x : P.Φ s × n) : valRingCp p :=
     ⟨ιₚ (Φ (P.partner s p e x.1) (u j x.2)), (hu j x.2).norm_le_one (ιₚ.comp _)⟩
@@ -267,7 +217,7 @@ lemma piPrimeInt_dvd_sum_linearSeries_sub_coupling (P : Parameters) (s : ℕ) {p
   have h_identity (x : P.Φ s × n) :
       ∑ j, (m j * ν j x) • linearSeries (μ j) = X (P.partner s p e x.1, x.2) :=
     h_res.sum_smul_linearSeries (P.partner s p e x.1, x.2) (fun _ ↦ rfl) hμ
-  have h_coupling : coupling (P.partner s p) e =
+  have h_coupling : coupling (fun e τ ↦ P.partner s p e τ) e =
       ∑ j, (m j : MvPowerSeries (P.Φ s × n) (valRingCp p)) *
         ((∑ x, ν j x • X x ^ p ^ e) * linearSeries (μ j)) := by
     simp only [coupling, ← h_identity, mul_sum, sum_mul, smul_eq_C_mul, map_mul, map_natCast]
@@ -280,7 +230,7 @@ lemma piPrimeInt_dvd_sum_linearSeries_sub_coupling (P : Parameters) (s : ℕ) {p
 
 end Parameters
 
-end New
+end New.General
 
 end Partner
 
@@ -295,7 +245,7 @@ section NormalForm
 
 open MvPowerSeries WithPiTopology
 
-namespace New
+namespace New.General
 variable {p : ℕ} [Fact p.Prime]
 
 /-- Let `π ∣ p`, let `Ξ` be a series in one variable congruent to
@@ -382,7 +332,7 @@ in `ℂ_p` by `ιₚ`, of `C.translatedY z = (℘'(z + t) - a₁ (℘(z + t) - �
 integral linear forms and `v(ϖ) ≥ ρ_p = varpiValuation d p`. Then a series `H` in
 `C.multiSeriesRing`, the ring of integral series in the `y(μ_i z)`, is integral at `ϖ z`: `H(ϖ z)`
 is in the range of `seriesToCp`, the inclusion of series over the integers of `ℂ_p`. -/
-lemma rescale_mem_range_of_mem_multiSeriesRing [PrimeSevenModEight d]
+lemma _root_.New.CMLattice.rescale_mem_range_of_mem_multiSeriesRing [PrimeSevenModEight d]
     (hϖ : ‖ϖ‖ ≤ p ^ (-varpiValuation d p))
     {H : MvPowerSeries X ℂ_[p]} (hH : H ∈ C.multiSeriesRing fun (i : I) (x : X) ↦ (μ i x : ℂ_[p])) :
     H.rescale (fun _ : X ↦ ϖ) ∈ seriesToCp.range := by
@@ -408,7 +358,7 @@ order two, and `θ = taylorVia ιₚ C.θ` the Taylor series of its theta functi
 embedding `ιₚ` of `ℂ`. Let `θ(ϖ z) = W exp (κ Ξ)` with integral series `W`, `Ξ` and `Ξ(0) = 0`. Then
 `C.thetaProd`, the product `∏ θ(μ_i z) ^ m_i` for integral linear forms `μ_i`, is at `ϖ z` the
 integral series `∏ W(μ_i z) ^ m_i` times `exp (κ ∑ m_i Ξ(μ_i z))`. -/
-lemma rescale_thetaProd_eq_mul_expSubst {κ : ℂ_[p]} {W Ξ : PowerSeries (valRingCp p)}
+lemma _root_.New.CMLattice.rescale_thetaProd_eq_mul_expSubst {κ : ℂ_[p]} {W Ξ : PowerSeries (valRingCp p)}
     (hΞ : PowerSeries.constantCoeff Ξ = 0)
     (h_theta : (taylorVia ιₚ C.θ).rescale ϖ = seriesToCp W * expSubst (κ • seriesToCp Ξ))
     (m : I → ℕ) :
@@ -453,7 +403,7 @@ lemma exists_hasNormalForm (P : Parameters) (s : ℕ) [PadicPlace p] (hp : chiK 
     ∀ {n J : Type} [Fintype n] [DecidableEq n] [Fintype J] (u : J → n → P.E s) (m : J → ℕ),
       IsResolution u m → (∀ (j : J) (i : n), IsIntegralAbove p (u j i)) →
         ∀ H ∈ P.cmCurve.multiSeriesRing (daggerForms u),
-          HasNormalForm (partnerExponents P.d p) (P.partner s p) ϖ l
+          HasNormalForm (partnerExponents P.d p) (fun e τ ↦ P.partner s p e τ) ϖ l
             (P.cmCurve.thetaProd (daggerForms u) m * H) := by
   -- On one curve: `θ(ϖ z) = W exp (c_ϖ Ξ)` with `Ξ ≡ ∑ λ_{e j} (z ^ p ^ e * z) ^ p ^ j`.
   obtain ⟨ϖ, Ξ, W, l, hϖ, hΞ_zero, h_theta, hΞ, h_unit⟩ := P.cmCurve.exists_exponent_tsum hp
@@ -472,7 +422,7 @@ lemma exists_hasNormalForm (P : Parameters) (s : ℕ) [PadicPlace p] (hp : chiK 
     rw [map_mul, map_mul, hV, mul_right_comm,
       ← P.cmCurve.rescale_thetaProd_eq_mul_expSubst hΞ_zero h_theta m]
   have h_congr : C (piPrimeInt P.d) ∣ ∑ j, m j • Ξ.subst (linearSeries (μ j)) -
-      couplingSum (partnerExponents P.d p) (P.partner s p) l :=
+      couplingSum (partnerExponents P.d p) (fun e τ ↦ P.partner s p e τ) l :=
     dvd_sum_subst_sub_couplingSum (piPrimeInt_dvd_natCast P.d) hΞ hL fun e he ↦
       P.piPrimeInt_dvd_sum_linearSeries_sub_coupling s he h_res hu fun _ _ ↦ rfl
   refine .of_dvd_sub (P.norm_pow_succ_div_mul_piPrimeInt hp hϖ).le ?_ h_congr h_prod
@@ -480,6 +430,6 @@ lemma exists_hasNormalForm (P : Parameters) (s : ℕ) [PadicPlace p] (hp : chiK 
 
 end Parameters
 
-end New
+end New.General
 
 end NormalForm

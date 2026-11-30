@@ -39,8 +39,10 @@ See `New.Spanning.MainTerm.EnergyEstimate` for related work.
 -/
 
 @[expose] public section
+open New.Floors New.Floors.IntegralPlace New.Floors.IntegralPlace.IsLargeLatticeData
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 
 open Finset ComplexOrder MeasureTheory Floors ENNReal PlaceData IntegralPlace.IsLargeLatticeData
 
@@ -338,4 +340,4 @@ lemma IsFillingData.exists_intermediateGroup_sieveSystem {E : Type} {𝔰 : Shap
     rw [hF.levelUnit_eq, mul_sub]
     rfl
 
-end New.Filling
+end New.Tower.Filling

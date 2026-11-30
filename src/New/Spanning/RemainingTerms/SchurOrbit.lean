@@ -3,6 +3,7 @@ module
 import Mathlib.Algebra.Order.Star.Int
 import Mathlib.Tactic.Monotonicity.Lemmas
 import TauCeti.MeasureTheory.Integral.Pi
+import TauCeti.NumberTheory.NumberField.Countable
 import TauCeti.MeasureTheory.Measure.Haar.Matrix.Complex
 import TauCeti.Topology.Algebra.Group.Units
 import TauCeti.Topology.Instances.Matrix
@@ -11,6 +12,7 @@ public import New.Spanning.RemainingTerms.SchurTest
 public import New.Spanning.RemainingTerms.OrbitSize
 import Lib.Cohomology.Etale.Basic
 import Lib.General.Analysis.HolomorphicIntegrals
+import Lib.General.NumberTheory.LatticeCovolumes
 import New.Spanning.RemainingTerms.FrameParts
 import New.Spanning.RemainingTerms.LinkLattice
 import New.Spanning.Unfolding.AmplitudeSums
@@ -53,10 +55,11 @@ Notions from other files:
 
 @[expose] public section
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 
-open MeasureTheory Matrix Fintype RealPlace ENNReal Real Pointwise Fin
-  DoubleCoset AddSubgroup Finset LinearMap
+open MeasureTheory Matrix Fintype _root_.New.RealPlace _root_.New.Tower.RealPlace ENNReal Real
+  Pointwise Fin DoubleCoset AddSubgroup Finset LinearMap
 open NumberField (InfinitePlace)
 
 variable {E : Type} [Field E] [CMType E] {𝔰 : Shape} {S : Filling E 𝔰}
@@ -117,9 +120,20 @@ lemma col_frameMiddle_sub_mem {δ : S.G E}
   let u' : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E) := (S.translateByClassReps c c u).val.val
   have h_frame : frameImage (S.translateByClassReps c c' (u * γ * x)).val.val =
       frameImage (S.translateByClassReps c c u * S.translateByClassReps c c' γ).val.val := by
-    -- `↓`: these rules must act before the products are reassociated.
-    simp [↓frameImage_translateByClassReps, coe_translateByClassReps, classCoord,
-      ↓frameImage_mul_of_mem_besselU0 hx_frame, ↓frameImage_mul, Matrix.mul_assoc]
+    have h_cancel : (classBasis c).val * S.classCoord c = 1 :=
+      congrArg Units.val (mul_inv_cancel (classBasis c))
+    have h_coord : S.classCoord c = (classBasis c)⁻¹.val := by
+      calc S.classCoord c = ((classBasis c)⁻¹.val * (classBasis c).val) * S.classCoord c := by
+            rw [← Units.val_mul, inv_mul_cancel, Units.val_one, Matrix.one_mul]
+        _ = (classBasis c)⁻¹.val * ((classBasis c).val * S.classCoord c) := Matrix.mul_assoc ..
+        _ = (classBasis c)⁻¹.val := by rw [h_cancel, Matrix.mul_one]
+    rw [frameImage_mul, frameImage_translateByClassReps,
+      congrArg Units.val (coe_translateByClassReps c c u),
+      frameImage_translateByClassReps, frameImage_mul_of_mem_besselU0 hx_frame,
+      frameImage_mul, finAdeleMatrix_mul, h_coord]
+    simp only [Units.val_mul, GeneralLinearGroup.val_map_apply, Matrix.mul_assoc]
+    rw [← Matrix.mul_assoc (classBasis c).val (classBasis c)⁻¹.val,
+      ← Units.val_mul, mul_inv_cancel, Units.val_one, Matrix.one_mul]
   have h_int : IsIntMatrix (Ô E) (S.ideleM⁻¹ • (u' - 1)) :=
     (S.principalLevel_eq_unitaryLevel.le hu_over.2).2
   have h_star : star S.ideleM = S.ideleM := Units.ext (by simp [ideleM])
@@ -186,8 +200,8 @@ lemma HasCellRank.norm_det_subframeBlock (h_rank : S.HasCellRank j γ) (v : Infi
         ‖Φ v (leadingMinor (S.frameProducts γ) j)‖ := by
   have h_pair : NormOnePairOccursFrom j (S.ratToInf γ v) := h_rank.normOnePairOccursFrom.ratToInf v
   rw [← norm_det_submatrix_realFrameGram]
-  exact RealPlace.norm_det_subframeBlock (min_le_left 𝔰.ϱ j) (hZ := rfl) h_pair j.is_le
-    (hij := rfl)
+  exact _root_.New.Tower.RealPlace.norm_det_subframeBlock (min_le_left 𝔰.ϱ j) (hZ := rfl) h_pair
+    j.is_le (hij := rfl)
 
 omit [HasPrimitiveRoot5040 E] in
 /-- A matrix product `P * M` with `P` integral has the conjugates of its rows in every `Ô`-module
@@ -234,11 +248,12 @@ isotropic space the frame of `p` is that of `p₀` moved in `X₀` by `S.M • l
 `min ϱ j` rows of the matrix of products of `γ`. -/
 def IsLatticeTranslate (c : S.Classes) (γ p₀ p : S.G E) (l : Matrix 𝔰.κ (Fin (min 𝔰.ϱ j)) E) :
     Prop :=
-  IsIntMatrix (Ô E) (S.classCoordX₀ c * finAdeleMatrix l) ∧
+  IsIntMatrix (Ô E) (S.classCoordX₀ c * finAdeleMatrix l *
+      diagonal fun a : Fin (min 𝔰.ϱ j) ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - (initialIsotropicIndex j a).val)) ∧
     (frameImage (p : Matrix 𝔰.BesselIndex 𝔰.BesselIndex E)).toRows₂ =
       (frameImage (p₀ : Matrix 𝔰.BesselIndex 𝔰.BesselIndex E)).toRows₂ +
         fromRows (fromRows (S.M • (l * (isotropicRows (S.frameProducts γ)).submatrix
-          (initialIsotropicIndex j) id)) 0) 0
+          (initialIsotropicIndex j) _root_.id)) 0) 0
 
 @[fun_prop]
 lemma measurable_eichlerShift : Measurable (S.eichlerShift j) := by
@@ -259,7 +274,7 @@ lemma IsLatticeTranslate.frameX₀Part_eq {p p₀ : S.G E} {q : Matrix 𝔰.κ (
     frameX₀Part (S.ratToInf p v) = frameX₀Part (S.ratToInf p₀ v) +
       ((S.shiftScaling j v)ᴴ * of (conjColumnsAtInfinity E 𝔰 (Fin (min 𝔰.ϱ j)) q v))ᴴ *
         (isotropicRows (realFrameGram (S.ratToInf γ v))).submatrix (initialIsotropicIndex j)
-          id := by
+          _root_.id := by
   ext a b
   obtain ⟨-, hq_eq⟩ := hq
   have h_entry : p.1.1 (𝔰.indexX₀ a) (𝔰.besselFrame b) = p₀.1.1 (𝔰.indexX₀ a) (𝔰.besselFrame b) +
@@ -301,14 +316,14 @@ lemma frameX₀Part_eichlerShift_inv_mul {p p₀ : S.G E} (hp : S.frameProducts 
       frameX₀Part (u⁻¹ * S.ratToInf p₀ v) +
         ((S.shiftScaling j v)ᴴ * of ((conjColumnsAtInfinity E 𝔰 (Fin (min 𝔰.ϱ j)) q + x) v))ᴴ *
           (isotropicRows (realFrameGram (S.ratToInf γ v))).submatrix (initialIsotropicIndex j)
-            id := by
+            _root_.id := by
   obtain ⟨t, rfl⟩ : ∃ t : 𝔰.UnipotentParams, u = unipotentOf t :=
     mem_besselU0_iff_unipotentOf.1 hu
   set Z : 𝔰.FrameMatrix := realFrameGram (S.ratToInf γ v) with hZ
   have h_moved : frameX₀Part ((unipotentOf t * S.eichlerShift j x v)⁻¹ * S.ratToInf p v) =
       frameX₀Part (S.ratToInf p v) + t.1ᴴ * isotropicRows Z +
         ((S.shiftScaling j v)ᴴ * of (x v))ᴴ * (isotropicRows Z).submatrix (initialIsotropicIndex j)
-          id := by
+          _root_.id := by
     rw [_root_.mul_inv_rev, mul_assoc, eichlerShift, frameX₀Part_unipotentOf_inv_mul,
       realFrameGram_inv_mul_ratToInf hu hp, frameX₀Part_unipotentOf_inv_mul,
       realFrameGram_ratToInf_congr hp, conjTranspose_mul (inclMatrix ℂ _),
@@ -328,14 +343,26 @@ lemma frameMiddle_translateByClassReps_sub {p p' : S.G E}
     frameMiddle (S.translateByClassReps c c' p') - frameMiddle (S.translateByClassReps c c' p) =
       S.classCoordX₀ c * finAdeleMatrix
         (frameMiddle (p' : Matrix 𝔰.BesselIndex 𝔰.BesselIndex E) -
-          frameMiddle (p : Matrix 𝔰.BesselIndex 𝔰.BesselIndex E)).toRows₁ := by
+          frameMiddle (p : Matrix 𝔰.BesselIndex 𝔰.BesselIndex E)).toRows₁ *
+        diagonal fun b : Fin (𝔰.ϱ + 1) ↦ S.uFin.val ^ (𝔰.ϱ - b.val) := by
   have hz_eq (b : Fin (𝔰.ϱ + 1)) :
-      (p' : Matrix 𝔰.BesselIndex 𝔰.BesselIndex E) 𝔰.z (𝔰.besselFrame b) =
-        (p : Matrix 𝔰.BesselIndex 𝔰.BesselIndex E) 𝔰.z (𝔰.besselFrame b) := by
+      (p' : Matrix 𝔰.BesselIndex 𝔰.BesselIndex E) (.inr (.inl (.inr PUnit.unit))) (𝔰.besselFrame b) =
+        (p : Matrix 𝔰.BesselIndex 𝔰.BesselIndex E) (.inr (.inl (.inr PUnit.unit))) (𝔰.besselFrame b) := by
+    change p'.val.val 𝔰.z (𝔰.besselFrame b) = p.val.val 𝔰.z (𝔰.besselFrame b)
     simpa [frameGram, splitGram, middleGram, Matrix.mul_apply, Nat.Prime.ne_zero] using
       congrFun₂ hZ 𝔰.top b
-  ext r b
-  simp [frameMiddle_translateByClassReps, hz_eq, Matrix.mul_apply, mul_sub]
+  refine Matrix.ext fun r b ↦ ?_
+  simp only [frameMiddle_translateByClassReps, finAdeleMatrix, Matrix.sub_apply,
+    Matrix.map_apply, Matrix.mul_apply, Fintype.sum_sum_type, toRows₁, toRows₂, frameImage,
+    Matrix.of_apply, Matrix.submatrix_apply, id_eq, fromCols_apply_inl, fromCols_apply_inr,
+    hz_eq, PUnit.eq_punit, add_mul, Finset.sum_mul]
+  rw [← Finset.sum_sub_distrib]
+  refine Finset.sum_congr rfl fun x _ ↦ ?_
+  have h_cancel (u v w : 𝔸f E) : (u + w) - (v + w) = u - v := by ring
+  rw [h_cancel, ← Finset.sum_sub_distrib]
+  refine Finset.sum_congr rfl fun a _ ↦ ?_
+  rw [map_sub]
+  ring
 
 end
 
@@ -363,14 +390,14 @@ lemma HasCellRank.exists_isLatticeTranslate (h_rank : S.HasCellRank j γ) {p₀ 
       (frameMiddle (S.translateByClassReps c c' p) - frameMiddle
         (S.translateByClassReps c c' p₀))ᴴ.col r ∈
         S.ideleM • colLattice (Ô E)
-          (finAdeleMatrix ((isotropicRows (S.frameProducts γ)).submatrix (initialIsotropicIndex j)
-            id))ᴴ) :
+          ((isotropicRows ((S.latticeMiddle (𝔸f E)).frameGram
+            (S.translateByClassReps c c' γ))).submatrix (initialIsotropicIndex j) id)ᴴ) :
     ∃ l : Matrix 𝔰.κ (Fin (min 𝔰.ϱ j)) E, IsLatticeTranslate c γ p₀ p l := by
   -- The rows of `ξ` are independent, so the adelic coefficients `W` come from a rational `l`.
   set ξ : Matrix (Fin (min 𝔰.ϱ j)) (Fin (𝔰.ϱ + 1)) E :=
     (isotropicRows (S.frameProducts γ)).submatrix (initialIsotropicIndex j) id with hξ
   let ξ' : Matrix (Fin (𝔰.ϱ + 1)) (Fin (min 𝔰.ϱ j)) E :=
-    (paddedLeading j (S.frameProducts γ))⁻¹.submatrix id (castSucc ∘ initialIsotropicIndex j)
+    (paddedLeading j (S.frameProducts γ))⁻¹.submatrix _root_.id (castSucc ∘ initialIsotropicIndex j)
   have h_inv : ξ * ξ' = 1 := by
     ext a b
     have ha : a.val < j.val := a.isLt.trans_le (min_le_right _ _)
@@ -379,19 +406,70 @@ lemma HasCellRank.exists_isLatticeTranslate (h_rank : S.HasCellRank j γ) {p₀ 
         (initialIsotropicIndex j b).castSucc
   have h_eq : S.frameProducts p = S.frameProducts p₀ := hZ.trans hZ₀.symm
   set x : Matrix 𝔰.κ (Fin (𝔰.ϱ + 1)) E := (frameMiddle p.1.1 - frameMiddle p₀.1.1).toRows₁ with hx
+  let D_F : Matrix (Fin (𝔰.ϱ + 1)) (Fin (𝔰.ϱ + 1)) (𝔸f E) :=
+    diagonal fun b : Fin (𝔰.ϱ + 1) ↦ S.uFin.val ^ (𝔰.ϱ - b.val)
+  let D_F_inv : Matrix (Fin (𝔰.ϱ + 1)) (Fin (𝔰.ϱ + 1)) (𝔸f E) :=
+    diagonal fun b : Fin (𝔰.ϱ + 1) ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - b.val)
+  let D_i : Matrix (Fin (min 𝔰.ϱ j)) (Fin (min 𝔰.ϱ j)) (𝔸f E) :=
+    diagonal fun a : Fin (min 𝔰.ϱ j) ↦ S.uFin.val ^ (𝔰.ϱ - (initialIsotropicIndex j a).val)
+  let D_i_inv : Matrix (Fin (min 𝔰.ϱ j)) (Fin (min 𝔰.ϱ j)) (𝔸f E) :=
+    diagonal fun a : Fin (min 𝔰.ϱ j) ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - (initialIsotropicIndex j a).val)
+  have h_DF_inv : D_F_inv * D_F = 1 := by
+    simp [D_F_inv, D_F, Matrix.diagonal_mul_diagonal, ← mul_pow, S.uFin.inv_mul]
+  have h_Di_inv : D_i * D_i_inv = 1 := by
+    simp [D_i, D_i_inv, Matrix.diagonal_mul_diagonal, ← mul_pow, S.uFin.mul_inv]
+  have h_DF_herm : D_Fᴴ = D_F := by
+    refine Matrix.ext fun a b ↦ ?_
+    by_cases hab : a = b <;> simp [D_F, hab, Ne.symm, star_pow, S.star_uFin]
+  have h_Di_herm : D_iᴴ = D_i := by
+    refine Matrix.ext fun a b ↦ ?_
+    by_cases hab : a = b <;> simp [D_i, hab, Ne.symm, star_pow, S.star_uFin]
+  have h_sub_rows :
+      (isotropicRows ((S.latticeMiddle (𝔸f E)).frameGram (S.translateByClassReps c c' γ))).submatrix
+          (initialIsotropicIndex j) _root_.id =
+        D_i * finAdeleMatrix ξ * D_F := by
+    refine Matrix.ext fun a b ↦ ?_
+    rw [submatrix_apply, isotropicRows, submatrix_apply, id_eq, frameGram_translateByClassReps,
+      Matrix.mul_diagonal, Matrix.diagonal_mul, Matrix.mul_diagonal, Matrix.diagonal_mul]
+    simp [hξ, finAdeleMatrix]
+  have h_sub_conj :
+      ((isotropicRows ((S.latticeMiddle (𝔸f E)).frameGram
+          (S.translateByClassReps c c' γ))).submatrix (initialIsotropicIndex j) _root_.id)ᴴ =
+        D_F * (finAdeleMatrix ξ)ᴴ * D_i := by
+    rw [h_sub_rows, conjTranspose_mul, conjTranspose_mul, h_DF_herm, h_Di_herm, Matrix.mul_assoc]
   rw [frameMiddle_translateByClassReps_sub h_eq, ← colLattice_smul] at h_rows
-  obtain ⟨W, hW_int, hW⟩ := exists_isIntMatrix_mul_eq (colLattice_le h_rows)
-  have h_adelic : S.classCoordX₀ c * finAdeleMatrix x = (S.M : 𝔸f E) • (Wᴴ * finAdeleMatrix ξ) := by
-    rw [← conjTranspose_conjTranspose (S.classCoordX₀ c * finAdeleMatrix x), ← hW]
-    simp [Units.smul_def, ideleM_val]
+  obtain ⟨W, hW_int, hW⟩ := exists_isIntMatrix_mul_eq_of_col_mem h_rows
+  have h_conj : D_F * (S.classCoordX₀ c * finAdeleMatrix x)ᴴ =
+      D_F * ((finAdeleMatrix ξ)ᴴ * D_i * ((S.M : 𝔸f E) • W)) := by
+    calc D_F * (S.classCoordX₀ c * finAdeleMatrix x)ᴴ
+        = (S.classCoordX₀ c * finAdeleMatrix x * D_F)ᴴ := by
+            conv_rhs => rw [conjTranspose_mul, h_DF_herm]
+      _ = ((isotropicRows ((S.latticeMiddle (𝔸f E)).frameGram
+            (S.translateByClassReps c c' γ))).submatrix (initialIsotropicIndex j) _root_.id)ᴴ *
+            (S.ideleM.val • W) := by rw [← hW, Units.smul_def, Matrix.smul_mul, Matrix.mul_smul]
+      _ = D_F * ((finAdeleMatrix ξ)ᴴ * D_i * ((S.M : 𝔸f E) • W)) := by
+            rw [h_sub_conj]
+            simp only [Matrix.mul_assoc, ideleM_val]
+  have h_mul_conj : (S.classCoordX₀ c * finAdeleMatrix x)ᴴ =
+      (finAdeleMatrix ξ)ᴴ * D_i * ((S.M : 𝔸f E) • W) := by
+    have h' := congrArg (D_F_inv * ·) h_conj
+    simpa only [← Matrix.mul_assoc, h_DF_inv, Matrix.one_mul] using h'
+  have h_adelic : S.classCoordX₀ c * finAdeleMatrix x =
+      (S.M : 𝔸f E) • (Wᴴ * D_i * finAdeleMatrix ξ) := by
+    have h' := congrArg Matrix.conjTranspose h_mul_conj
+    rw [conjTranspose_conjTranspose] at h'
+    rw [h']
+    simp [conjTranspose_mul, conjTranspose_smul, h_Di_herm, Matrix.mul_assoc]
   let l : Matrix 𝔰.κ (Fin (min 𝔰.ϱ j)) E := (S.M : E)⁻¹ • (x * ξ')
-  have hl : S.classCoordX₀ c * finAdeleMatrix l = Wᴴ := by
+  have hl : S.classCoordX₀ c * finAdeleMatrix l = Wᴴ * D_i := by
     have h_cancel : (((S.M : E)⁻¹ : E) : 𝔸f E) * (S.M : 𝔸f E) = 1 := by
       simpa [Nat.Prime.ne_zero, -Nat.cast_mul] using
         (map_mul (algebraMap E (𝔸f E)) (S.M : E)⁻¹ S.M).symm
     rw [finAdeleMatrix_smul, finAdeleMatrix_mul, Matrix.mul_smul, ← Matrix.mul_assoc, h_adelic,
       Matrix.smul_mul, Matrix.mul_assoc, ← finAdeleMatrix_mul, h_inv, smul_smul, h_cancel]
     simp
+  have hl_int : S.classCoordX₀ c * finAdeleMatrix l * D_i_inv = Wᴴ := by
+    rw [hl, Matrix.mul_assoc, h_Di_inv, Matrix.mul_one]
   have h_rational : x = S.M • (l * ξ) := by
     -- `classCoordX₀ c` has a left inverse, so it is enough to compare coordinates.
     have h_coords : S.classCoordX₀ c * finAdeleMatrix x =
@@ -400,7 +478,10 @@ lemma HasCellRank.exists_isLatticeTranslate (h_rank : S.HasCellRank j γ) {p₀ 
     rw [← Nat.cast_smul_eq_nsmul E]
     exact Matrix.map_injective (algebraMap E (𝔸f E)).injective
       (mul_right_injective_of_inv _ _ (gram_classCoordX₀ c) h_coords)
-  refine ⟨l, by simpa only [hl] using hW_int.conjTranspose, ?_⟩
+  refine ⟨l, ?_, ?_⟩
+  · change IsIntMatrix (Ô E) (S.classCoordX₀ c * finAdeleMatrix l * D_i_inv)
+    rw [hl_int]
+    exact hW_int.conjTranspose
   rw [← hξ, ← h_rational]
   ext (⟨i | i⟩ | i) b
   · simp [hx]
@@ -472,7 +553,7 @@ lemma tsum_orbit_le_of_isLatticeTranslate (h_over : γ ∈ S.termsOver c s c')
       rw [conjTranspose_sub]
       exact Set.smul_set_mono h_rows_le (h_colour p hp p₀ hp₀ i)
     rw [h_diff]
-    simpa [Z, frameGram_translateByClassReps] using! col_conjTranspose_mul_mem ha h_mem r
+    exact col_conjTranspose_mul_mem ha h_mem r
   choose! l hl using h_translate
   exact h_coset B hB p₀ hp₀ l hl
 
@@ -546,7 +627,7 @@ lemma HasCellRank.exists_majorant_lintegral_le_kernelBound (h_rank : S.HasCellRa
       ∀ (g : 𝔰.G₁) (A : Fin (min 𝔰.ϱ j) → 𝔰.κ → ℂ),
         realFrameGram g = realFrameGram (S.ratToInf γ v) → NormOnePairOccursFrom j g →
         frameX₀Part g = frameX₀Part g₀ + ((S.shiftScaling j v)ᴴ * of A)ᴴ *
-          (isotropicRows (realFrameGram (S.ratToInf γ v))).submatrix (initialIsotropicIndex j) id →
+          (isotropicRows (realFrameGram (S.ratToInf γ v))).submatrix (initialIsotropicIndex j) _root_.id →
         .ofReal ((volumeRatio g (y v))⁻¹ ^ (𝔰.k + min 𝔰.ϱ j)) ≤ φ A := by
   have h_box : y v ∈ frameBox S.frameBoxRadius := mem_frameBox_of_mem_boxedPoints hy v
   have h_cut : InCut (y v) S.b := inCut_of_mem_boxedPoints hy v
@@ -572,6 +653,343 @@ lemma HasCellRank.exists_majorant_lintegral_le_kernelBound (h_rank : S.HasCellRa
     · ext a b
       simp
 
+omit [S.IsAdmissible] [HasPrimitiveRoot5040 E] in
+/-- The rescaled column subgroup: tuples `q` whose coordinates `classCoordX₀ c * q`
+are divisible by `uFin ^ (ϱ - (initialIsotropicIndex j a).val)` in `Ô E`. -/
+def subIntegralColumns (S : Filling E 𝔰) (j : Fin (𝔰.ϱ + 2)) (c : S.Classes) :
+    AddSubgroup (Matrix 𝔰.κ (Fin (min 𝔰.ϱ j)) E) where
+  carrier := {q | IsIntMatrix (Ô E) (S.classCoordX₀ c * finAdeleMatrix q *
+    diagonal fun a : Fin (min 𝔰.ϱ j) ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - (initialIsotropicIndex j a).val))}
+  zero_mem' := by simp [IsIntMatrix]
+  add_mem' hq hq' := by simpa [Matrix.map_add, Matrix.mul_add, Matrix.add_mul] using hq.add hq'
+  neg_mem' hq := by simpa [Matrix.map_neg, Matrix.neg_mul] using hq.neg
+
+omit [S.IsAdmissible] [HasPrimitiveRoot5040 E] in
+lemma subIntegralColumns_le :
+    S.subIntegralColumns j c ≤ S.integralColumns (Fin (min 𝔰.ϱ j)) c := by
+  intro q hq
+  let D_i : Matrix (Fin (min 𝔰.ϱ j)) (Fin (min 𝔰.ϱ j)) (𝔸f E) :=
+    diagonal fun a ↦ S.uFin.val ^ (𝔰.ϱ - (initialIsotropicIndex j a).val)
+  let D_i_inv : Matrix (Fin (min 𝔰.ϱ j)) (Fin (min 𝔰.ϱ j)) (𝔸f E) :=
+    diagonal fun a ↦ S.uFin⁻¹.val ^ (𝔰.ϱ - (initialIsotropicIndex j a).val)
+  have hD_int : IsIntMatrix (Ô E) D_i := fun a b ↦ by
+    by_cases hab : a = b
+    · subst hab; simp [D_i, pow_mem S.uFin_mem]
+    · simp [D_i, hab]
+  have h_eq : S.classCoordX₀ c * finAdeleMatrix q =
+      (S.classCoordX₀ c * finAdeleMatrix q * D_i_inv) * D_i := by
+    have h_inv : D_i_inv * D_i = 1 := by
+      simp [D_i_inv, D_i, Matrix.diagonal_mul_diagonal, ← mul_pow, S.uFin.inv_mul]
+    rw [Matrix.mul_assoc, h_inv, Matrix.mul_one]
+  change IsIntMatrix (Ô E) (S.classCoordX₀ c * finAdeleMatrix q)
+  rw [h_eq]
+  exact hq.mul hD_int
+
+omit [S.IsAdmissible] [HasPrimitiveRoot5040 E] in
+/-- Image of `subIntegralColumns j c` in the product of complex places. -/
+def subColumnLattice (S : Filling E 𝔰) (j : Fin (𝔰.ϱ + 2)) (c : S.Classes) :
+    AddSubgroup (NumberField.InfinitePlace E → Fin (min 𝔰.ϱ j) → 𝔰.κ → ℂ) :=
+  (S.subIntegralColumns j c).map (conjColumnsAtInfinity E 𝔰 (Fin (min 𝔰.ϱ j)))
+
+instance {S : Filling E 𝔰} {j : Fin (𝔰.ϱ + 2)} {c : S.Classes} :
+    Countable (S.subColumnLattice j c) :=
+  ((Set.to_countable _).image _).to_subtype
+
+omit [S.IsAdmissible] [HasPrimitiveRoot5040 E] in
+lemma subColumnLattice_le : S.subColumnLattice j c ≤ S.columnLattice (Fin (min 𝔰.ϱ j)) c :=
+  AddSubgroup.map_mono subIntegralColumns_le
+
+omit [S.IsAdmissible] in
+lemma exists_isAddFundamentalDomain_subColumnLattice (S : Filling E 𝔰) (j : Fin (𝔰.ϱ + 2))
+    (c : S.Classes) :
+    ∃ D : Set (NumberField.InfinitePlace E → Fin (min 𝔰.ϱ j) → 𝔰.κ → ℂ),
+      MeasurableSet D ∧
+      MeasureTheory.IsAddFundamentalDomain (S.subColumnLattice j c) D MeasureTheory.volume ∧
+      ENNReal.ofReal (genIndex S.uFin.val) ^ (∑ a : Fin j, (𝔰.ϱ - a.val) * 𝔰.k) ≤
+        MeasureTheory.volume D ∧
+      MeasureTheory.volume D ≠ ⊤ := by
+  have h_disc : DiscreteTopology (S.subColumnLattice j c) := by
+    refine discreteTopology_of_isOpen_singleton_zero ?_
+    have h_eq : ({0} : Set (S.subColumnLattice j c)) =
+        (AddSubgroup.inclusion (subColumnLattice_le (S := S) (j := j) (c := c))) ⁻¹' {0} := by
+      ext ⟨x, hx⟩
+      simp [Subtype.ext_iff]
+    rw [h_eq]
+    exact (isOpen_discrete _).preimage (Continuous.subtype_mk continuous_subtypeVal _)
+  have h_span :
+      Submodule.span ℝ (S.subColumnLattice j c :
+        Set (NumberField.InfinitePlace E → Fin (min 𝔰.ϱ j) → 𝔰.κ → ℂ)) = ⊤ := by
+    refine eq_top_iff.2 ((span_columnLattice (S := S) (ι := Fin (min 𝔰.ϱ j)) (c := c)).ge.trans
+      (Submodule.span_le.2 fun x hx ↦ ?_))
+    obtain ⟨q, hq_int, rfl⟩ := mem_columnLattice.1 hx
+    let scale : ℕ := S.cW ^ 𝔰.ϱ
+    have h_scale_ne : (scale : ℝ) ≠ 0 := by positivity [S.cW_pos]
+    have h_mem_sub : scale • q ∈ S.subIntegralColumns j c := fun r a ↦ by
+      have h_pow : (S.cW : 𝔸f E) ^ 𝔰.ϱ *
+          S.uFin⁻¹.val ^ (𝔰.ϱ - (initialIsotropicIndex j a).val) ∈ Ô E := by
+        set d := 𝔰.ϱ - (initialIsotropicIndex j a).val
+        have hd : d ≤ 𝔰.ϱ := Nat.sub_le _ _
+        rw [show (S.cW : 𝔸f E) ^ 𝔰.ϱ * S.uFin⁻¹.val ^ d =
+            ((S.cW : 𝔸f E) * S.uFin⁻¹.val) ^ d * (S.cW : 𝔸f E) ^ (𝔰.ϱ - d) by
+          rw [mul_pow, mul_right_comm, ← pow_add, Nat.add_sub_cancel' hd]]
+        exact mul_mem (pow_mem S.uFin_dvd_cW _) (pow_mem (natCast_mem _ _) _)
+      have h_fin : finAdeleMatrix (scale • q) = (scale : 𝔸f E) • finAdeleMatrix q := by
+        ext i k; simp [finAdeleMatrix, smul_eq_mul]
+      rw [Matrix.mul_diagonal, h_fin, Matrix.mul_smul, Matrix.smul_apply, smul_eq_mul, mul_assoc,
+        mul_left_comm]
+      dsimp [scale]
+      rw [Nat.cast_pow]
+      exact mul_mem (hq_int r a) h_pow
+    have h_pt : conjColumnsAtInfinity E 𝔰 (Fin (min 𝔰.ϱ j)) (scale • q) ∈
+        S.subColumnLattice j c :=
+      ⟨scale • q, h_mem_sub, rfl⟩
+    rw [SetLike.mem_coe, ← Submodule.smul_mem_iff _ h_scale_ne, Nat.cast_smul_eq_nsmul,
+      ← map_nsmul]
+    exact Submodule.subset_span h_pt
+  let L : Submodule ℤ (NumberField.InfinitePlace E → Fin (min 𝔰.ϱ j) → 𝔰.κ → ℂ) :=
+    (S.subColumnLattice j c).toIntSubmodule
+  have : DiscreteTopology L := h_disc
+  have : IsZLattice ℝ L := ⟨h_span⟩
+  let eBasis : _root_.Module.Basis
+      (Σ _ : InfinitePlace E, Σ _ : Fin (min 𝔰.ϱ j), Σ _ : 𝔰.κ, Fin 2) ℝ
+      (InfinitePlace E → Fin (min 𝔰.ϱ j) → 𝔰.κ → ℂ) :=
+    Pi.basis fun _ ↦ Pi.basis fun _ ↦ Pi.basis fun _ ↦ Complex.basisOneI
+  have h_volume : volume (ZSpan.fundamentalDomain eBasis) = 1 :=
+    volume_fundamentalDomain_pi_basis _ fun _ ↦ volume_fundamentalDomain_pi_basis _ fun _ ↦
+      volume_fundamentalDomain_pi_basis _ fun _ ↦ volume_fundamentalDomain_basisOneI
+  obtain ⟨D, hD_meas, hD, -, hD_finite⟩ :=
+    exists_isAddFundamentalDomain_of_integral volume eBasis h_volume L fun x hx y hy ↦ by
+      obtain ⟨q, hq, rfl⟩ := mem_columnLattice.1 (subColumnLattice_le hx)
+      obtain ⟨q', hq', rfl⟩ := mem_columnLattice.1 (subColumnLattice_le hy)
+      have h_int : IsIntegral ℤ (∑ l : Fin (min 𝔰.ϱ j), (qᴴ * q') l l) :=
+        .sum _ fun l _ ↦ isIntegral_conjTranspose_mul hq hq' l l
+      obtain ⟨n, hn⟩ : ∃ n : ℤ,
+          ∑ v : InfinitePlace E, (Φ v (∑ l : Fin (min 𝔰.ϱ j), (qᴴ * q') l l)).re = n :=
+        exists_int_eq_sum_re h_int
+      refine ⟨n, .trans ?_ hn⟩
+      simp [eBasis, Fintype.sum_sigma, Matrix.mul_apply]
+  obtain ⟨D₀, _, hD₀, hD₀_vol, -⟩ :=
+    S.exists_isAddFundamentalDomain_columnLattice (Fin (min 𝔰.ϱ j)) c
+  have : Measure.IsAddHaarMeasure
+      (volume : Measure (NumberField.InfinitePlace E → Fin (min 𝔰.ϱ j) → 𝔰.κ → ℂ)) := inferInstance
+  let Λ := S.columnLattice (Fin (min 𝔰.ϱ j)) c
+  let Λ' := S.subColumnLattice j c
+  have hD_sub : IsAddFundamentalDomain Λ' D volume := hD
+  let Q := Λ ⧸ Λ'.addSubgroupOf Λ
+  let rep (q : Q) : Λ := Quotient.out q
+  have h_rep_sub (x : Λ) : (-rep (QuotientAddGroup.mk x) + x).val ∈ Λ' := by
+    have hmk : QuotientAddGroup.mk (rep (QuotientAddGroup.mk x)) = QuotientAddGroup.mk x :=
+      QuotientAddGroup.out_eq' _
+    exact AddSubgroup.mem_addSubgroupOf.1 (QuotientAddGroup.eq.1 hmk)
+  let eEquiv : Q × Λ' ≃ Λ :=
+    { toFun := fun p ↦ rep p.1 + AddSubgroup.inclusion subColumnLattice_le p.2
+      invFun := fun x ↦
+        (QuotientAddGroup.mk x, ⟨(-rep (QuotientAddGroup.mk x) + x).val, h_rep_sub x⟩)
+      left_inv := fun ⟨q, h'⟩ ↦ by
+        have hmk : QuotientAddGroup.mk (rep q + AddSubgroup.inclusion subColumnLattice_le h') = q := by
+          change QuotientAddGroup.mk (rep q) +
+              QuotientAddGroup.mk (AddSubgroup.inclusion subColumnLattice_le h') = q
+          rw [(QuotientAddGroup.eq_zero_iff (AddSubgroup.inclusion subColumnLattice_le h')).2 h'.2,
+            add_zero]
+          exact QuotientAddGroup.out_eq' q
+        exact Prod.ext hmk (Subtype.ext (by simp [hmk]))
+      right_inv := fun x ↦ by
+        ext1
+        exact add_neg_cancel_left (rep (QuotientAddGroup.mk x)).val x.val }
+  -- Compute `[integralColumns : subIntegralColumns]` via dense rational approximation mod `Ô E`.
+  obtain ⟨a, ha_eq, -⟩ := exists_preimageLattice_eq_colLattice (R := Ô E) ⟨_, gram_classCoordX₀ c⟩
+  let ι := Fin (min 𝔰.ϱ j)
+  let expB (b : ι) : ℕ := 𝔰.ϱ - (initialIsotropicIndex j b).val
+  let uB (b : ι) : 𝔸f E := S.uFin.val ^ expB b
+  have huB (b : ι) : uB b ∈ Ô E := pow_mem S.uFin_mem _
+  have h_mem_colLattice (v : 𝔰.κ → 𝔸f E) :
+      v ∈ colLattice (Ô E) a.val ↔ ∀ r : 𝔰.κ, (a⁻¹.val *ᵥ v) r ∈ Ô E := by
+    change (∃ w ∈ intVectors (Ô E) 𝔰.κ, a.val *ᵥ w = v) ↔ _
+    constructor
+    · rintro ⟨w, hw, rfl⟩ r
+      simpa [Matrix.mulVec_mulVec] using hw r
+    · intro hv
+      exact ⟨a⁻¹.val *ᵥ v, hv, by simp [Matrix.mulVec_mulVec]⟩
+  have ha_mem {q : Matrix 𝔰.κ ι E} (hq : q ∈ S.integralColumns ι c) (r : 𝔰.κ) (b : ι) :
+      (a⁻¹.val * finAdeleMatrix q) r b ∈ Ô E := by
+    have h_col : (finAdeleMatrix q).col b ∈ colLattice (Ô E) a.val := by
+      rw [← ha_eq]
+      intro i
+      simpa [← Matrix.col_mul_eq_mulVec_col, Matrix.col_apply] using hq i b
+    simpa [← Matrix.col_mul_eq_mulVec_col, Matrix.col_apply] using (h_mem_colLattice _).1 h_col r
+  let Target := ∀ (b : ι) (_ : 𝔰.κ), (Ô E) ⧸ Ideal.span {(⟨uB b, huB b⟩ : Ô E)}
+  let φ : S.integralColumns ι c →+ Target :=
+    { toFun := fun q b r ↦ Ideal.Quotient.mk _ ⟨(a⁻¹.val * finAdeleMatrix q.val) r b, ha_mem q.2 r b⟩
+      map_zero' := by
+        ext b r
+        rw [Pi.zero_apply, Pi.zero_apply, Ideal.Quotient.eq_zero_iff_mem]
+        simp [finAdeleMatrix]
+        exact Submodule.zero_mem _
+      map_add' := fun q q' ↦ by
+        ext b r
+        rw [Pi.add_apply, Pi.add_apply]
+        refine Eq.trans ?_ (map_add (Ideal.Quotient.mk _) _ _).symm
+        refine congrArg (Ideal.Quotient.mk _) (Subtype.ext ?_)
+        simp [finAdeleMatrix, Matrix.map_add, Matrix.mul_add] }
+  let D_i_inv : Matrix ι ι (𝔸f E) := diagonal fun b ↦ S.uFin⁻¹.val ^ expB b
+  have h_ker : φ.ker = (S.subIntegralColumns j c).addSubgroupOf (S.integralColumns ι c) := by
+    ext q
+    rw [AddMonoidHom.mem_ker, AddSubgroup.mem_addSubgroupOf,
+      show φ q = 0 ↔ ∀ b r, φ q b r = 0 from ⟨fun h b r ↦ congrFun₂ h b r, fun h ↦ funext₂ h⟩]
+    constructor
+    · intro h r b
+      have h_col_mem : (finAdeleMatrix q.val * D_i_inv).col b ∈ colLattice (Ô E) a.val := by
+        rw [h_mem_colLattice]
+        intro i
+        have h_entry : (a⁻¹.val *ᵥ (finAdeleMatrix q.val * D_i_inv).col b) i =
+            (a⁻¹.val * finAdeleMatrix q.val) i b * S.uFin⁻¹.val ^ expB b := by
+          rw [← Matrix.col_mul_eq_mulVec_col, Matrix.col_apply]
+          dsimp [D_i_inv]
+          rw [← Matrix.mul_assoc, Matrix.mul_diagonal]
+        obtain ⟨⟨wi, hwi⟩, hwi_eq⟩ := Ideal.mem_span_singleton.1
+          ((Ideal.Quotient.eq_zero_iff_mem).1 (h b i))
+        have hwi_mul : (a⁻¹.val * finAdeleMatrix q.val) i b = uB b * wi :=
+          congrArg Subtype.val hwi_eq
+        rw [h_entry, hwi_mul]
+        dsimp [uB]
+        rw [mul_right_comm, ← mul_pow, S.uFin.mul_inv, one_pow, one_mul]
+        exact hwi
+      rw [← ha_eq] at h_col_mem
+      simpa [← Matrix.col_mul_eq_mulVec_col, Matrix.col_apply, D_i_inv, expB,
+        ← Matrix.mul_assoc, Matrix.mul_diagonal] using h_col_mem r
+    · intro hq b r
+      have h_col_mem : (finAdeleMatrix q.val * D_i_inv).col b ∈ colLattice (Ô E) a.val := by
+        rw [← ha_eq]
+        intro i
+        simpa [← Matrix.col_mul_eq_mulVec_col, Matrix.col_apply, D_i_inv, expB,
+          ← Matrix.mul_assoc, Matrix.mul_diagonal] using hq i b
+      have hw : (a⁻¹.val *ᵥ (finAdeleMatrix q.val * D_i_inv).col b) r ∈ Ô E :=
+        (h_mem_colLattice _).1 h_col_mem r
+      have hw' : (a⁻¹.val * finAdeleMatrix q.val) r b * S.uFin⁻¹.val ^ expB b ∈ Ô E := by
+        simpa [← Matrix.col_mul_eq_mulVec_col, Matrix.col_apply, D_i_inv,
+          ← Matrix.mul_assoc, Matrix.mul_diagonal] using hw
+      change Ideal.Quotient.mk _ _ = 0
+      rw [Ideal.Quotient.eq_zero_iff_mem, Ideal.mem_span_singleton]
+      refine ⟨⟨_, hw'⟩, Subtype.ext ?_⟩
+      change (a⁻¹.val * finAdeleMatrix q.val) r b = uB b * ((a⁻¹.val * finAdeleMatrix q.val) r b * S.uFin⁻¹.val ^ expB b)
+      dsimp [uB]
+      rw [mul_left_comm, ← mul_pow, S.uFin.mul_inv, one_pow, mul_one]
+  have h_surj : Function.Surjective φ := by
+    intro y
+    let W : Matrix 𝔰.κ ι (Ô E) := fun r b ↦ Quotient.out (y b r)
+    let M₀ : Matrix 𝔰.κ ι (𝔸f E) := a.val * W.map (Ô E).subtype
+    let U : Set (Matrix 𝔰.κ ι (𝔸f E)) :=
+      {M | IsIntMatrix (Ô E) ((S.uFin⁻¹.val ^ 𝔰.ϱ • a⁻¹.val) * (M - M₀))}
+    have hU : IsOpen U := isOpen_Ô.matrix.preimage (by fun_prop)
+    have hM₀ : M₀ ∈ U := by simp [U, IsIntMatrix]
+    have h_dense : DenseRange (finAdeleMatrix : Matrix 𝔰.κ ι E → Matrix 𝔰.κ ι (𝔸f E)) :=
+      DenseRange.piMap fun _ ↦ DenseRange.piMap fun _ ↦ denseRange_algebraMap_finAdele
+    obtain ⟨q, hqU⟩ := h_dense.exists_mem_open hU ⟨M₀, hM₀⟩
+    have h_diff (r : 𝔰.κ) (b : ι) :
+        S.uFin⁻¹.val ^ 𝔰.ϱ * (a⁻¹.val * (finAdeleMatrix q - M₀)) r b ∈ Ô E := by
+      simpa [Matrix.smul_mul, Matrix.smul_apply, smul_eq_mul] using hqU r b
+    have h_rem (r : 𝔰.κ) (b : ι) :
+        (a⁻¹.val * finAdeleMatrix q) r b - (W r b).val =
+          S.uFin.val ^ 𝔰.ϱ * (S.uFin⁻¹.val ^ 𝔰.ϱ * (a⁻¹.val * (finAdeleMatrix q - M₀)) r b) := by
+      have haM₀ : a⁻¹.val * M₀ = W.map (Ô E).subtype := by
+        simp [M₀, ← Matrix.mul_assoc]
+      calc (a⁻¹.val * finAdeleMatrix q) r b - (W r b).val
+          = (a⁻¹.val * (finAdeleMatrix q - M₀)) r b := by
+              rw [Matrix.mul_sub, Matrix.sub_apply, haM₀]; rfl
+        _ = (S.uFin.val ^ 𝔰.ϱ * S.uFin⁻¹.val ^ 𝔰.ϱ) * (a⁻¹.val * (finAdeleMatrix q - M₀)) r b := by
+            rw [← mul_pow, S.uFin.mul_inv, one_pow, one_mul]
+        _ = _ := by ring
+    have hq_int : q ∈ S.integralColumns ι c := by
+      intro i b
+      have h_col_mem : (finAdeleMatrix q).col b ∈ colLattice (Ô E) a.val := by
+        rw [h_mem_colLattice]
+        intro r
+        have h1 : (a⁻¹.val *ᵥ (finAdeleMatrix q).col b) r =
+            (W r b).val + ((a⁻¹.val * finAdeleMatrix q) r b - (W r b).val) := by
+          rw [← Matrix.col_mul_eq_mulVec_col, Matrix.col_apply]
+          ring
+        rw [h1, h_rem r b]
+        exact add_mem (W r b).prop (mul_mem (pow_mem S.uFin_mem _) (h_diff r b))
+      rw [← ha_eq] at h_col_mem
+      simpa [← Matrix.col_mul_eq_mulVec_col, Matrix.col_apply] using h_col_mem i
+    refine ⟨⟨q, hq_int⟩, ?_⟩
+    ext b r
+    rw [← Quotient.out_eq (y b r)]
+    change Ideal.Quotient.mk _ ⟨(a⁻¹.val * finAdeleMatrix q) r b, ha_mem hq_int r b⟩ =
+      Ideal.Quotient.mk _ (W r b)
+    rw [Ideal.Quotient.mk_eq_mk_iff_sub_mem, Ideal.mem_span_singleton]
+    have h_sub_exp : expB b + (𝔰.ϱ - expB b) = 𝔰.ϱ := Nat.add_sub_cancel' (Nat.sub_le _ _)
+    refine ⟨⟨S.uFin.val ^ (𝔰.ϱ - expB b) *
+        (S.uFin⁻¹.val ^ 𝔰.ϱ * (a⁻¹.val * (finAdeleMatrix q - M₀)) r b),
+        mul_mem (pow_mem S.uFin_mem _) (h_diff r b)⟩, Subtype.ext ?_⟩
+    change (a⁻¹.val * finAdeleMatrix q) r b - (W r b).val = uB b * _
+    rw [h_rem r b]
+    dsimp [uB]
+    rw [← mul_assoc (S.uFin.val ^ expB b), ← pow_add, h_sub_exp]
+  have h_ker_idx : ((S.subIntegralColumns j c).relIndex (S.integralColumns ι c) : ℝ≥0∞) =
+      Nat.card Target := by
+    rw [AddSubgroup.relIndex, ← h_ker, AddSubgroup.index_eq_card,
+      Nat.card_congr (QuotientAddGroup.quotientKerEquivOfSurjective φ h_surj).toEquiv]
+  have h_card_target : (Nat.card Target : ℝ≥0∞) =
+      ENNReal.ofReal (genIndex S.uFin.val) ^ (∑ a : Fin j, (𝔰.ϱ - a.val) * 𝔰.k) := by
+    have h_card_pi : Nat.card Target = ∏ b : ι, ∏ _ : 𝔰.κ,
+        Nat.card ((Ô E) ⧸ Ideal.span {(⟨uB b, huB b⟩ : Ô E)}) := by
+      simp [Target, Nat.card_pi]
+    have h_gen (b : ι) :
+        (Nat.card ((Ô E) ⧸ Ideal.span {(⟨uB b, huB b⟩ : Ô E)}) : ℝ) =
+          genIndex S.uFin.val ^ expB b := by
+      rw [← genIndex_eq_card isOpen_Ô isCompact_Ô (huB b) (S.uFin.isUnit.pow _), map_pow]
+    have h_exp : ∑ b : ι, expB b = ∑ a : Fin j, (𝔰.ϱ - a.val) := by
+      refine Fintype.sum_of_injective (Fin.castLE (min_le_right 𝔰.ϱ j)) (Fin.castLE_injective _)
+        _ _ (fun a ha ↦ ?_) fun _ ↦ rfl
+      by_contra h_ne
+      have ha_lt : a.val < min 𝔰.ϱ j := by lia
+      exact ha ⟨⟨a, ha_lt⟩, rfl⟩
+    have h_cast : (Nat.card Target : ℝ) =
+        (genIndex S.uFin.val : ℝ) ^ (∑ a : Fin j, (𝔰.ϱ - a.val) * 𝔰.k) := by
+      rw [h_card_pi, Nat.cast_prod]
+      simp_rw [Nat.cast_prod, h_gen, Finset.prod_const, Finset.card_univ, show card 𝔰.κ = 𝔰.k by simp,
+        ← pow_mul, Finset.prod_pow_eq_pow_sum, ← Finset.sum_mul, h_exp]
+    rw [← ENNReal.ofReal_natCast, h_cast, ENNReal.ofReal_pow (genIndex_pos S.uFin).le]
+  have h_rel : (Λ'.relIndex Λ : ℝ≥0∞) =
+      ENNReal.ofReal (genIndex S.uFin.val) ^ (∑ a : Fin j, (𝔰.ϱ - a.val) * 𝔰.k) := by
+    have h_inj_rel : Λ'.relIndex Λ =
+        (S.subIntegralColumns j c).relIndex (S.integralColumns ι c) :=
+      AddSubgroup.relIndex_map_map_of_injective _ _ conjColumnsAtInfinity_injective
+    rw [h_inj_rel]
+    exact h_ker_idx.trans h_card_target
+  have hQ_fin : Finite Q := by
+    refine Nat.finite_of_card_ne_zero ?_
+    rw [← AddSubgroup.index_eq_card, ← AddSubgroup.relIndex]
+    have h_rel_ne : ((Λ'.relIndex Λ : ℕ) : ℝ≥0∞) ≠ 0 := by
+      rw [h_rel]
+      exact pow_ne_zero _ (ENNReal.ofReal_pos.2 (genIndex_pos S.uFin)).ne'
+    exact_mod_cast h_rel_ne
+  have h_vol_eq : volume D = (Λ'.relIndex Λ : ℝ≥0∞) * volume D₀ := calc
+    volume D = ∑' h : Λ, volume (D ∩ (h.val +ᵥ D₀)) := hD₀.measure_eq_tsum' D
+    _ = ∑' p : Q × Λ', volume (D ∩ ((eEquiv p).val +ᵥ D₀)) := (eEquiv.tsum_eq _).symm
+    _ = ∑' q : Q, ∑' h' : Λ', volume (D ∩ ((rep q).val +ᵥ (h'.val +ᵥ D₀))) := by
+        rw [tsum_prod']
+        refine tsum_congr fun q ↦ tsum_congr fun h' ↦ ?_
+        simp [eEquiv, add_vadd]
+    _ = ∑' q : Q, ∑' h' : Λ', volume (((rep q).val +ᵥ D₀) ∩ (h'.val +ᵥ D)) := by
+        refine tsum_congr fun q ↦ (Equiv.neg Λ').tsum_eq _ |>.symm.trans (tsum_congr fun h' ↦ ?_)
+        rw [Equiv.neg_apply, ← measure_vadd volume h'.val (D ∩ ((rep q).val +ᵥ ((-h').val +ᵥ D₀))),
+          Set.vadd_set_inter, ← add_vadd, ← add_vadd, AddSubgroup.coe_neg,
+          add_neg_cancel_comm, Set.inter_comm]
+    _ = ∑' q : Q, volume ((rep q).val +ᵥ D₀) := by
+        refine tsum_congr fun q ↦ (hD_sub.measure_eq_tsum' ((rep q).val +ᵥ D₀)).symm
+    _ = ∑' _ : Q, volume D₀ := by simp_rw [measure_vadd volume]
+    _ = (Λ'.relIndex Λ : ℝ≥0∞) * volume D₀ := by
+        rw [ENNReal.tsum_const, AddSubgroup.relIndex, AddSubgroup.index_eq_card,
+          ENat.card_eq_coe_natCard]
+        rfl
+  refine ⟨D, hD_meas, hD, ?_, hD_finite⟩
+  calc ENNReal.ofReal (genIndex S.uFin.val) ^ (∑ a : Fin j, (𝔰.ϱ - a.val) * 𝔰.k)
+      = (Λ'.relIndex Λ : ℝ≥0∞) * 1 := by rw [h_rel, mul_one]
+    _ ≤ (Λ'.relIndex Λ : ℝ≥0∞) * volume D₀ := mul_le_mul' le_rfl hD₀_vol
+    _ = volume D := h_vol_eq.symm
+
 /-- **From cosets to a lattice.** Let `γ` be a term of cell rank `j` over the block `(c, s, c')`,
 let `i = min ϱ j` and let `Λ` be the lattice of `c`. Let `B` be a set of terms of the orbit of `γ`,
 each a lattice translate of `p₀ ∈ B`: the matrix `l p` has columns in `Λ ∩ X₀` and, modulo the
@@ -592,7 +1010,7 @@ lemma exists_tsum_schurWeight_le {B : Set (S.G E)}
         ∏ v : NumberField.InfinitePlace E, .ofReal (S.kernelBound j γ v) ∧
       ∀ x : NumberField.InfinitePlace E → Fin (min 𝔰.ϱ j) → 𝔰.κ → ℂ,
         ∑' p : B, S.schurWeight c' p (min 𝔰.ϱ j) (u * S.eichlerShift j x * y) ≤
-          .ofReal S.tailScale * ∑' w : S.columnLattice (Fin (min 𝔰.ϱ j)) c, φ (w +ᵥ x) := by
+          .ofReal S.tailScale * ∑' w : S.subColumnLattice j c, φ (w +ᵥ x) := by
   -- `φ` is the product of the kernels at the places for the base point `u⁻¹ p₀`. The terms with one
   -- lattice point are then summed by packing.
   have hZ {p : S.G E} (hp : p ∈ B) : S.frameProducts p = S.frameProducts γ :=
@@ -617,8 +1035,8 @@ lemma exists_tsum_schurWeight_le {B : Set (S.G E)}
     exact hφ₀_le v _ _ (realFrameGram_inv_mul_ratToInf h_shift (hZ hp)) (h_pair hp v h_shift)
       (frameX₀Part_eichlerShift_inv_mul (hZ hp) (hZ hp₀) (hl p hp) v (hu v) x)
   -- Sort the terms by their lattice point and sum each fibre by packing.
-  let point (p : B) : S.columnLattice (Fin (min 𝔰.ϱ j)) c :=
-    ⟨conjColumnsAtInfinity E 𝔰 _ (l p), mem_columnLattice.2 ⟨l p, (hl p p.property).1, rfl⟩⟩
+  let point (p : B) : S.subColumnLattice j c :=
+    ⟨conjColumnsAtInfinity E 𝔰 _ (l p), ⟨l p, (hl p p.property).1, rfl⟩⟩
   rw [← tsum_fiberwise _ point, ← ENNReal.tsum_mul_left]
   refine tsum_le_tsum fun ⟨_, q, hq_int, rfl⟩ ↦ ?_
   let f (p : point ⁻¹' {⟨conjColumnsAtInfinity E 𝔰 _ q, ⟨q, hq_int, rfl⟩⟩}) : {p ∈ B | l p = q} :=
@@ -717,28 +1135,98 @@ lemma kernelBound_le (h_rank : S.HasCellRank j γ) (hj : j ≠ 0) (v : NumberFie
 omit [S.IsAdmissible] [HasPrimitiveRoot5040 E] in
 lemma kernelBound_nonneg (hb : 0 ≤ S.b) (v : NumberField.InfinitePlace E) :
     0 ≤ S.kernelBound j γ v := by
-  unfold kernelBound
+  unfold kernelBound frameBoxRadius
   positivity
 
-omit [HasPrimitiveRoot5040 E] in
 /-- Let `γ` be a term of cell rank `j ≥ 1` over the block `(c, s, c')` and let `i = min ϱ j`. The
 number `kernelBound j γ v` bounds the integral over `X₀ ^ i` of the kernel of Schur's test at the
 place `v`. Its product over the `f` infinite places is at most
-`tailScale * (b ^ 13 / M²) ^ (i k f) * minorNorm ^ (-k / 2)`, where `minorNorm` is the absolute norm
-of the leading minor of order `j` of `S.frameProducts γ`, divided by `N ^ (2 f)` if `j = ϱ + 1`. -/
+`genIndex u_f ^ (∑_{a < j} (ϱ - a) * k) * tailScale * (b ^ 13 / M²) ^ (i k f) * minorNorm ^ (-k / 2)`,
+where `minorNorm` is the rescaled absolute norm of the leading minor of order `j` of
+`S.frameProducts γ`, divided by `N ^ (2 f)` if `j = ϱ + 1`. -/
 lemma prod_kernelBound_le (h_over : γ ∈ S.termsOver c s c') (h_rank : S.HasCellRank j γ)
     (hj : j ≠ 0) :
     ∏ v : NumberField.InfinitePlace E, S.kernelBound j γ v ≤
-      S.tailScale * (S.b ^ 13 / S.M ^ 2) ^ (min 𝔰.ϱ j * 𝔰.k * numInfPlaces E) *
-        (√(S.minorNorm j γ))⁻¹ ^ 𝔰.k := by
+      (genIndex S.uFin.val : ℝ) ^ (∑ a : Fin j, (𝔰.ϱ - a.val) * 𝔰.k) *
+        (S.tailScale * (S.b ^ 13 / S.M ^ 2) ^ (min 𝔰.ϱ j * 𝔰.k * numInfPlaces E) *
+          (√(S.minorNorm j γ))⁻¹ ^ 𝔰.k) := by
   have hb : 2 ≤ S.b := two_le_b
   have hN : 0 < S.N := S.N_prime.pos
   set P : ℝ := ∏ v, ‖Φ v (leadingMinor (S.frameProducts γ) j)‖ with hP
-  -- The minor is a nonzero integer of `E`.
-  have h_one_le : 1 ≤ P := one_le_prod_norm_Φ (.det fun a b ↦ isIntegral_frameProducts h_over ..)
-    h_rank.leadingMinor_ne_zero
-  have h_sqrt : √(S.minorNorm j γ) = P / (S.N ^ (j - 𝔰.ϱ)) ^ numInfPlaces E := by
-    rw [minorNorm, abs_norm_eq_prod_norm_sq, prod_pow, mul_assoc, pow_mul', ← div_pow,
+  -- `uFin ^ (2 * S_j) * leadingMinor j γ` is the determinant of an `Ô`-matrix.
+  set S_j : ℕ := ∑ a : Fin j, (𝔰.ϱ - a.val)
+  let δ : E := leadingMinor (S.frameProducts γ) j
+  have h_scaled_int : S.uFin.val ^ (2 * S_j) * algebraMap E (𝔸f E) δ ∈ Ô E := by
+    let D_j : Matrix (Fin j) (Fin j) (𝔸f E) :=
+      diagonal fun a : Fin j ↦ S.uFin.val ^ (𝔰.ϱ - a.val)
+    have h_gram_int :
+        IsIntMatrix (Ô E) ((S.latticeMiddle (𝔸f E)).frameGram (S.translateByClassReps c c' γ)) := by
+      have h_k : IsIntMatrix (Ô E) (S.translateByClassReps c c' γ).val.val :=
+        termsOver.isIntMatrix_translateByClassReps h_over
+      have h_img : IsIntMatrix (Ô E) (frameImage (S.translateByClassReps c c' γ).val.val) :=
+        fun i k ↦ h_k i _
+      have h_img1 : IsIntMatrix (Ô E) (frameImage (1 : Matrix 𝔰.BesselIndex 𝔰.BesselIndex (𝔸f E))) := by
+        intro i b
+        rw [frameImage, submatrix_apply, id_eq]
+        by_cases h : i = 𝔰.besselFrame b <;> simp [Matrix.one_apply, h]
+      intro a b
+      rw [frameGram_eq_frameImage, ← Matrix.mul_assoc]
+      exact ((h_img1.conjTranspose.mul S.isUnimodular_latticeMiddle.splitGram.isIntMatrix).mul
+        h_img) a b
+    have h_sub_gram :
+        ((S.latticeMiddle (𝔸f E)).frameGram (S.translateByClassReps c c' γ)).submatrix
+            (castLE j.is_le) (castLE j.is_le) =
+          D_j * finAdeleMatrix ((S.frameProducts γ).submatrix (castLE j.is_le) (castLE j.is_le)) *
+            D_j := by
+      refine Matrix.ext fun a b ↦ ?_
+      rw [submatrix_apply, frameGram_translateByClassReps, Matrix.mul_diagonal,
+        Matrix.diagonal_mul, Matrix.mul_diagonal, Matrix.diagonal_mul]
+      simp [finAdeleMatrix]
+    have h_det_mem :
+        (D_j * finAdeleMatrix ((S.frameProducts γ).submatrix (castLE j.is_le) (castLE j.is_le)) *
+            D_j).det ∈ Ô E := by
+      rw [← h_sub_gram]
+      exact IsIntMatrix.det_mem fun a b ↦ h_gram_int _ _
+    have h_prod_d : (∏ a : Fin j, S.uFin.val ^ (𝔰.ϱ - a.val)) = S.uFin.val ^ S_j := by
+      rw [Finset.prod_pow_eq_pow_sum]
+    have h_det_eq :
+        (D_j * finAdeleMatrix ((S.frameProducts γ).submatrix (castLE j.is_le) (castLE j.is_le)) *
+            D_j).det =
+          S.uFin.val ^ (2 * S_j) * algebraMap E (𝔸f E) δ := by
+      rw [det_mul, det_mul, det_diagonal, h_prod_d,
+        show (finAdeleMatrix ((S.frameProducts γ).submatrix (castLE j.is_le) (castLE j.is_le))).det =
+            algebraMap E (𝔸f E) δ from
+          ((algebraMap E (𝔸f E)).map_det _).symm]
+      ring
+    rwa [h_det_eq] at h_det_mem
+  have h_unit : IsUnit (S.uFin.val ^ (2 * S_j) * algebraMap E (𝔸f E) δ) :=
+    (S.uFin.isUnit.pow _).mul ((IsUnit.mk0 δ h_rank.leadingMinor_ne_zero).map _)
+  have h_idx : 1 ≤ genIndex (S.uFin.val ^ (2 * S_j) * algebraMap E (𝔸f E) δ) :=
+    one_le_genIndex h_scaled_int h_unit
+  have h_idx_pos : 0 < genIndex S.uFin.val := genIndex_pos S.uFin
+  have h_P_sq : 1 ≤ (genIndex S.uFin.val ^ S_j * P) ^ 2 := by
+    have h_abs_norm : |(Algebra.norm ℚ δ : ℝ)| = P ^ 2 := by
+      rw [abs_norm_eq_prod_norm_sq, prod_pow]
+    simpa [map_mul, map_pow, genIndex_algebraMap, h_abs_norm, mul_pow, ← pow_mul, mul_comm 2 S_j]
+      using h_idx
+  have h_one_le : 1 ≤ (genIndex S.uFin.val : ℝ) ^ S_j * P :=
+    (one_le_sq_iff₀ (by positivity)).1 h_P_sq
+  have h_P_pos : 0 < P :=
+    prod_pos fun v _ ↦ norm_pos_iff.2 ((map_ne_zero (Φ v)).2 h_rank.leadingMinor_ne_zero)
+  have h_inv_P : 1 / P ≤ S.b ^ (2 * S_j * numInfPlaces E) := by
+    calc 1 / P ≤ (genIndex S.uFin.val : ℝ) ^ S_j := by rwa [div_le_iff₀ h_P_pos]
+      _ ≤ ((S.cW : ℝ) ^ (2 * numInfPlaces E)) ^ S_j := by
+          gcongr
+          simpa [S.mu_pow_two_mul] using pow_le_pow_left₀ S.mu_pos.le S.mu_le_cW (2 * numInfPlaces E)
+      _ ≤ (S.b ^ (2 * numInfPlaces E)) ^ S_j := by gcongr; exact S.cW_le_b
+      _ = S.b ^ (2 * S_j * numInfPlaces E) := by rw [← pow_mul]; congr 1; ring
+  have h_sqrt :
+      √(S.minorNorm j γ) =
+        (genIndex S.uFin.val : ℝ) ^ S_j * P / (S.N ^ (j - 𝔰.ϱ)) ^ numInfPlaces E := by
+    rw [minorNorm, show ∑ a ∈ Finset.range ↑j, (𝔰.ϱ - a) = S_j from
+        (Fin.sum_univ_eq_sum_range (fun a ↦ 𝔰.ϱ - a) j.val).symm,
+      abs_norm_eq_prod_norm_sq, prod_pow, ← hP, mul_comm 2 S_j, pow_mul _ S_j 2, ← mul_pow,
+      mul_assoc 2, mul_comm 2 ((j - 𝔰.ϱ) * numInfPlaces E), pow_mul, ← div_pow,
       sqrt_sq (by positivity), pow_mul]
   have h_small : (((2 * S.frameBoxRadius ^ 2) ^ (min 𝔰.ϱ j + 1) * S.N ^ j.1) ^ numInfPlaces E / P) ^
       min 𝔰.ϱ j ≤ S.tailScale := by
@@ -749,16 +1237,36 @@ lemma prod_kernelBound_le (h_over : γ ∈ S.termsOver c s c') (h_rank : S.HasCe
       calc _ ≤ (37 * 𝔰.n * 2 + 1) * 𝔰.n + 60 * 𝔰.n * 𝔰.n := by gcongr
         _ = 134 * 𝔰.n ^ 2 + 𝔰.n := by ring
         _ ≤ 135 * 𝔰.n ^ 2 := by linarith
+    have h_Sj_le : S_j ≤ 𝔰.n ^ 2 := by
+      have h_s1 : S_j ≤ ∑ _a : Fin j, 𝔰.n :=
+        Finset.sum_le_sum fun a _ ↦ (Nat.sub_le _ _).trans (Nat.le_succ _)
+      have h_jn : j.val * 𝔰.n ≤ 𝔰.n ^ 2 := by
+        simpa [sq] using Nat.mul_le_mul_right 𝔰.n j.is_le
+      exact h_s1.trans (by simpa using h_jn)
     -- Here `frameBoxRadius = b ^ (37 n)`, `2 ≤ b` and `N ≤ b ^ (60 n)`.
     have h_base : (2 * S.frameBoxRadius ^ 2) ^ (min 𝔰.ϱ j + 1) * S.N ^ j.val ≤
         S.b ^ (135 * 𝔰.n ^ 2) := by
       grw [frameBoxRadius, hb, N_le, ← pow_mul, ← pow_succ', ← pow_mul, ← pow_mul, ← pow_add]
       exact pow_le_pow_right₀ S.one_le_b h_exp
-    calc _ ≤ ((S.b ^ (135 * 𝔰.n ^ 2)) ^ numInfPlaces E) ^ min 𝔰.ϱ j := by
-          grw [← h_one_le, div_one, h_base]
-      _ ≤ S.b ^ (135 * 𝔰.n ^ 2 * numInfPlaces E * 𝔰.ϱ) := by
-          rw [← pow_mul, ← pow_mul, ← mul_assoc]
-          exact pow_le_pow_right₀ S.one_le_b (by grw [min_le_left])
+    calc (((2 * S.frameBoxRadius ^ 2) ^ (min 𝔰.ϱ j + 1) * S.N ^ j.1) ^ numInfPlaces E / P) ^
+          min 𝔰.ϱ j
+        = (((2 * S.frameBoxRadius ^ 2) ^ (min 𝔰.ϱ j + 1) * S.N ^ j.1) ^ numInfPlaces E *
+            (1 / P)) ^ min 𝔰.ϱ j := by rw [mul_one_div]
+      _ ≤ ((S.b ^ (135 * 𝔰.n ^ 2)) ^ numInfPlaces E * S.b ^ (2 * S_j * numInfPlaces E)) ^
+            min 𝔰.ϱ j := by
+          gcongr
+      _ ≤ (S.b ^ (135 * 𝔰.n ^ 2 * numInfPlaces E) * S.b ^ (2 * 𝔰.n ^ 2 * numInfPlaces E)) ^
+            min 𝔰.ϱ j := by
+          rw [← pow_mul]
+          gcongr
+          exact S.one_le_b
+      _ ≤ (S.b ^ (137 * 𝔰.n ^ 2 * numInfPlaces E)) ^ 𝔰.ϱ := by
+          rw [← pow_add, show 135 * 𝔰.n ^ 2 * numInfPlaces E + 2 * 𝔰.n ^ 2 * numInfPlaces E =
+            137 * 𝔰.n ^ 2 * numInfPlaces E by ring]
+          gcongr
+          · exact one_le_pow₀ S.one_le_b
+          · exact min_le_left _ _
+      _ = S.b ^ (137 * 𝔰.n ^ 2 * numInfPlaces E * 𝔰.ϱ) := by rw [← pow_mul]
       _ ≤ S.tailScale := pow_le_tailScale (by lia)
   calc ∏ v : InfinitePlace E, S.kernelBound j γ v
       ≤ ∏ v : InfinitePlace E, ((2 * S.frameBoxRadius ^ 2) ^ (min 𝔰.ϱ j + 1) * S.N ^ j.val /
@@ -773,9 +1281,32 @@ lemma prod_kernelBound_le (h_over : γ ∈ S.termsOver c s c') (h_rank : S.HasCe
           Finset.prod_const, Finset.prod_const, card_univ]
     _ ≤ S.tailScale * (((S.b ^ 13 / S.M ^ 2) ^ min 𝔰.ϱ j * S.N ^ (j - 𝔰.ϱ)) ^
           numInfPlaces E / P) ^ 𝔰.k := by grw [h_small]
-    _ = _ := by
-        rw [h_sqrt, inv_div]
-        ring
+    _ = (genIndex S.uFin.val : ℝ) ^ (∑ a : Fin j, (𝔰.ϱ - a.val) * 𝔰.k) *
+          (S.tailScale * (S.b ^ 13 / S.M ^ 2) ^ (min 𝔰.ϱ j * 𝔰.k * numInfPlaces E) *
+            (√(S.minorNorm j γ))⁻¹ ^ 𝔰.k) := by
+        have h_sum_k : ∑ a : Fin j, (𝔰.ϱ - a.val) * 𝔰.k = S_j * 𝔰.k :=
+          (Finset.sum_mul Finset.univ (fun a : Fin j ↦ 𝔰.ϱ - a.val) 𝔰.k).symm
+        have h_lhs : (((S.b ^ 13 / S.M ^ 2) ^ min 𝔰.ϱ j * S.N ^ (j - 𝔰.ϱ)) ^ numInfPlaces E /
+            P) ^ 𝔰.k =
+            (S.b ^ 13 / S.M ^ 2) ^ (min 𝔰.ϱ j * 𝔰.k * numInfPlaces E) *
+              ((S.N ^ (j - 𝔰.ϱ)) ^ numInfPlaces E) ^ 𝔰.k / P ^ 𝔰.k := by
+          have h_exp : (((S.b ^ 13 / S.M ^ 2) ^ min 𝔰.ϱ j) ^ numInfPlaces E) ^ 𝔰.k =
+              (S.b ^ 13 / S.M ^ 2) ^ (min 𝔰.ϱ j * 𝔰.k * numInfPlaces E) := by
+            rw [← pow_mul, ← pow_mul]
+            congr 1
+            ring
+          rw [div_pow, mul_pow, mul_pow, h_exp]
+        have h_rhs : ((S.N ^ (j - 𝔰.ϱ)) ^ numInfPlaces E /
+            ((genIndex S.uFin.val : ℝ) ^ S_j * P)) ^ 𝔰.k =
+            ((S.N ^ (j - 𝔰.ϱ)) ^ numInfPlaces E) ^ 𝔰.k /
+              ((genIndex S.uFin.val : ℝ) ^ (S_j * 𝔰.k) * P ^ 𝔰.k) := by
+          rw [div_pow, mul_pow]
+          congr 1
+          rw [← pow_mul]
+        have hG : (genIndex S.uFin.val : ℝ) ^ (S_j * 𝔰.k) ≠ 0 := pow_ne_zero _ h_idx_pos.ne'
+        have hP_pow : P ^ 𝔰.k ≠ 0 := pow_ne_zero _ h_P_pos.ne'
+        rw [h_sqrt, h_sum_k, inv_div, h_lhs, h_rhs, mul_div_assoc']
+        field_simp [hG, hP_pow]
 
 omit [S.IsAdmissible] [HasPrimitiveRoot5040 E] in
 /-- The sum of the weights `schurWeight` over the orbit of `γ` is left invariant under the
@@ -818,7 +1349,10 @@ lemma tsum_schurIntegral_le (h_over : γ ∈ S.termsOver c s c') (h_rank : S.Has
   have hV : 0 < S.unipotentCovolume := S.unipotentCovolume_pos
   have hb : 0 < S.b := b_pos
   obtain ⟨D, -, hD, hD_vol, hD_finite⟩ :=
-    S.exists_isAddFundamentalDomain_columnLattice (Fin (min 𝔰.ϱ j)) c
+    S.exists_isAddFundamentalDomain_subColumnLattice j c
+  set S_jk : ℕ := ∑ a : Fin j, (𝔰.ϱ - a.val) * 𝔰.k
+  set A_k : ℝ := (genIndex S.uFin.val : ℝ) ^ S_jk
+  have hA_k_pos : 0 < A_k := pow_pos (genIndex_pos S.uFin) S_jk
   set d : ℕ := min 𝔰.ϱ j * 𝔰.k * numInfPlaces E with hd
   set orbit : Set (S.G E) := doubleCoset γ (S.classUnipotent₀ c) (S.classUnipotent₀ c')
   set index : ℕ := S.isotropicRowsIndex j (S.translateByClassReps c c' γ)
@@ -828,24 +1362,43 @@ lemma tsum_schurIntegral_le (h_over : γ ∈ S.termsOver c s c') (h_rank : S.Has
   let F (y : NumberField.InfinitePlace E → 𝔰.G₁) : ℝ≥0∞ :=
     ∑' p : orbit, S.schurWeight c' p (min 𝔰.ϱ j) y
   set C : ℝ≥0∞ :=
-    .ofReal (index ^ 𝔰.k) * (.ofReal S.tailScale * ∏ v, .ofReal (S.kernelBound j γ v)) with hC
+    .ofReal (index ^ 𝔰.k) * (.ofReal S.tailScale *
+      (.ofReal A_k⁻¹ * ∏ v, .ofReal (S.kernelBound j γ v))) with hC
+  have h_one_le_A : 1 ≤ A_k := one_le_pow₀ S.one_le_genIndex_uFin
+  have h_vol_mul : 1 ≤ volume D * .ofReal A_k⁻¹ := calc
+    1 = .ofReal A_k * .ofReal A_k⁻¹ := by
+        rw [← ofReal_mul hA_k_pos.le, mul_inv_cancel₀ hA_k_pos.ne', ofReal_one]
+    _ ≤ volume D * .ofReal A_k⁻¹ := by
+        refine mul_le_mul' ?_ le_rfl
+        simpa [A_k, ofReal_pow (genIndex_pos S.uFin).le] using hD_vol
   have h_mean (u : NumberField.InfinitePlace E → 𝔰.G₁) (hu : ∀ v, u v ∈ besselU0)
       (y : NumberField.InfinitePlace E → 𝔰.G₁) (hy : y ∈ S.boxedPoints) :
       ∫⁻ x in D, F (u * S.eichlerShift j x * y) ≤ volume D * C := by
-    refine le_trans ?_ (le_mul_of_one_le_left' hD_vol)
-    rw [hC, lintegral_tsum fun _ ↦ Measurable.aemeasurable (by fun_prop)]
-    refine tsum_orbit_le_of_isLatticeTranslate h_over h_rank
-      (fun p ↦ ∫⁻ x in D, S.schurWeight c' p _ (u * S.eichlerShift j x * y)) _
-      fun B hB p₀ hp₀ l hl ↦ ?_
-    obtain ⟨φ, hφ_meas, hφ_int, hφ_le⟩ := exists_tsum_schurWeight_le hB hp₀ hl hu h_over h_rank hy
-    have h_unfold : ∫⁻ x in D, ∑' w : S.columnLattice (Fin (min 𝔰.ϱ j)) c, φ (w +ᵥ x) =
-        ∫⁻ x, φ x := by
-      rw [hD.lintegral_eq_tsum'' φ, lintegral_tsum fun _ ↦ Measurable.aemeasurable (by fun_prop)]
-    grw [← lintegral_tsum fun _ ↦ Measurable.aemeasurable (by fun_prop), lintegral_mono hφ_le,
-      lintegral_const_mul' _ _ ofReal_ne_top, h_unfold, hφ_int]
+    have h_raw : ∫⁻ x in D, F (u * S.eichlerShift j x * y) ≤
+        .ofReal (index ^ 𝔰.k) * (.ofReal S.tailScale * ∏ v, .ofReal (S.kernelBound j γ v)) := by
+      rw [lintegral_tsum fun _ ↦ Measurable.aemeasurable (by fun_prop)]
+      refine tsum_orbit_le_of_isLatticeTranslate h_over h_rank
+        (fun p ↦ ∫⁻ x in D, S.schurWeight c' p _ (u * S.eichlerShift j x * y)) _
+        fun B hB p₀ hp₀ l hl ↦ ?_
+      obtain ⟨φ, hφ_meas, hφ_int, hφ_le⟩ := exists_tsum_schurWeight_le hB hp₀ hl hu h_over h_rank hy
+      have h_unfold : ∫⁻ x in D, ∑' w : S.subColumnLattice j c, φ (w +ᵥ x) =
+          ∫⁻ x, φ x := by
+        rw [hD.lintegral_eq_tsum'' φ, lintegral_tsum fun _ ↦ Measurable.aemeasurable (by fun_prop)]
+      grw [← lintegral_tsum fun _ ↦ Measurable.aemeasurable (by fun_prop), lintegral_mono hφ_le,
+        lintegral_const_mul' _ _ ofReal_ne_top, h_unfold, hφ_int]
+    calc ∫⁻ x in D, F (u * S.eichlerShift j x * y)
+        ≤ 1 * (.ofReal (index ^ 𝔰.k) *
+            (.ofReal S.tailScale * ∏ v, .ofReal (S.kernelBound j γ v))) := by
+          simpa only [one_mul] using h_raw
+      _ ≤ (volume D * .ofReal A_k⁻¹) * (.ofReal (index ^ 𝔰.k) *
+            (.ofReal S.tailScale * ∏ v, .ofReal (S.kernelBound j γ v))) :=
+          mul_le_mul' h_vol_mul le_rfl
+      _ = volume D * C := by rw [hC]; ring
   have h_inv (u : S.G E) (hu : u ∈ S.classUnipotent₀ c) (y : NumberField.InfinitePlace E → 𝔰.G₁) :
       F (S.ratToInf u * y) = F y := tsum_schurWeight_ratToInf_mul hu y
-  have h_pos : volume D ≠ 0 := (zero_lt_one.trans_le hD_vol).ne'
+  have h_pos : volume D ≠ 0 :=
+    (zero_lt_one.trans_le
+      (le_trans (one_le_pow₀ (ENNReal.one_le_ofReal.2 S.one_le_genIndex_uFin)) hD_vol)).ne'
   calc
     _ = ∫⁻ y : NumberField.InfinitePlace E → 𝔰.G₁,
         S.boxCutoff c y * S.besselCutNormSq y * F y := by
@@ -856,9 +1409,19 @@ lemma tsum_schurIntegral_le (h_over : γ ∈ S.termsOver c s c') (h_rank : S.Has
     _ ≤ .ofReal (index ^ 𝔰.k * (S.tailScale * (S.tailScale *
           (S.b ^ 13 / S.M ^ 2) ^ d * (√(S.minorNorm j γ))⁻¹ ^ 𝔰.k)) *
           (S.unipotentCovolume * card S.BesselCoord)) := by
-      grw [hC, ← ofReal_prod_of_nonneg fun v _ ↦ kernelBound_nonneg hb.le v,
-        prod_kernelBound_le h_over h_rank hj, ← ofReal_natCast]
-      simp (disch := positivity) only [← ofReal_mul, ← hd, le_refl]
+      have h_prod : ENNReal.ofReal A_k⁻¹ * ∏ v : NumberField.InfinitePlace E, ENNReal.ofReal (S.kernelBound j γ v) ≤
+          ENNReal.ofReal (S.tailScale * (S.b ^ 13 / S.M ^ 2) ^ (min 𝔰.ϱ j * 𝔰.k * numInfPlaces E) *
+            (√(S.minorNorm j γ))⁻¹ ^ 𝔰.k) := by
+        rw [← ofReal_prod_of_nonneg fun v _ ↦ kernelBound_nonneg hb.le v,
+          ← ofReal_mul (inv_nonneg.2 hA_k_pos.le)]
+        refine ofReal_le_ofReal ?_
+        calc A_k⁻¹ * ∏ v : NumberField.InfinitePlace E, S.kernelBound j γ v
+            ≤ A_k⁻¹ * (A_k * (S.tailScale * (S.b ^ 13 / S.M ^ 2) ^ (min 𝔰.ϱ j * 𝔰.k * numInfPlaces E) *
+                (√(S.minorNorm j γ))⁻¹ ^ 𝔰.k)) :=
+              mul_le_mul_of_nonneg_left (prod_kernelBound_le h_over h_rank hj) (inv_nonneg.2 hA_k_pos.le)
+          _ = _ := by rw [← mul_assoc, inv_mul_cancel₀ hA_k_pos.ne', one_mul]
+      grw [hC, h_prod, ← ofReal_natCast]
+      simp (disch := positivity) only [← ofReal_mul, ← hd, mul_assoc, le_refl]
     _ = _ := by
       simp only [div_pow, inv_pow]
       congr 1
@@ -992,4 +1555,4 @@ lemma tsum_amplitudeMajorant_orbit_le (h_over : γ ∈ S.termsOver c s c')
     mul_inv, mul_pow]
   field
 
-end New.Filling
+end New.Tower.Filling

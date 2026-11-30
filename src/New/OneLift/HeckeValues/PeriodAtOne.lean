@@ -44,9 +44,10 @@ See `New.Congruences.Selmer.ClassSums`.
 
 @[expose] public section
 
-namespace New.Rows
+namespace New.General.Rows
+open New New.Rows
 
-open Matrix Finset Fintype RingHom Space SiegelWeil Set
+open Matrix Finset Fintype RingHom _root_.New.Space _root_.New.General.Space _root_.New.SiegelWeil Set
 
 attribute [local instance low] Fintype.ofFinite
 
@@ -128,7 +129,7 @@ lemma residueDatum_singleton_mul {𝔪 𝔪' : Modulus E}
   have h_int : (∀ (w : 𝔪'.places) (p : n × n), x p w ∈ LocInt w.val) ↔
       (Unit → ∀ p : n × n, x p v ∈ LocInt v) ∧
         ∀ (w : 𝔪.places) (p : n × n), x p w ∈ LocInt w.val := by
-    simp only [Subtype.forall, h_places, forall_const]
+    simp only [Subtype.forall, h_places, mem_insert_iff, forall_const]
     grind
   let ψDetAt (w : FinPlace E) : ℂ :=
     ψ w ((vecToMatrix x : Matrix n n (𝔸f E)).map (residueOrZero ∘ evalAt w)).det
@@ -243,7 +244,7 @@ lemma sum_heckePolyCoeff_smul_modDatum_eq_modDatum
   set f := modDatum (stdSpace E n) (stdSpace E n) 𝔪 (𝔪.charOfTamePart ψ ·.det) P with hf
   have h_vac : ((stdSpace E n).hom (stdSpace E n)).projOn {v} f = f := by
     rw [hf, modDatum, projOn_integrated,
-      projOn_schrodingerOp_vacElem _ (show Disjoint 𝔪.places.conjClosure {v} by aesop)]
+      projOn_schrodingerOp_vacElem _ (show Disjoint 𝔪.places.conjClosure {v} by grind)]
   -- Hence the sum puts in, at `v`, the product of `1 - q ^ l` over `l < corank`. This is the
   -- indicator of the invertible matrices, that is `ψ v ∘ det`, as `ψ v` is trivial.
   rw [(sum_heckePolyCoeff_smul_pairWeil h_unr h_unr h_split h_vac (α.frobValue n v)⁻¹).1]
@@ -309,4 +310,4 @@ lemma detPeriod_insert [h : α.HasWeight (fun τ : NumberField.InfinitePlace E �
     simpa [← card_ResField] using q_binomial_submodule n (ResField v) ⊤ X
   simp [detPeriod, ← sum_mul, classIntegral_eq_classSum h_level, h_coeff, X]
 
-end New.Rows
+end New.General.Rows

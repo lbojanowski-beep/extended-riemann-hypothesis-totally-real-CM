@@ -1,5 +1,6 @@
 module
 
+public import TauCeti.RingTheory.MvPolynomial.JetPairing
 import TauCeti.Topology.Algebra.Group.Units
 import TauCeti.Topology.Instances.Matrix
 public import New.Determinant.Norms.AdjointThetaLift
@@ -57,6 +58,9 @@ See `Lib.SiegelWeil.RallisInner.SharpData` for sources.
 
 @[expose] public section
 
+open MvPolynomial (jetPairing jetPairing_eq_sum jetPairing_monomial jetPairing_mul_X
+  map_jetPairing)
+
 noncomputable section
 
 /-! ## The lift of a pair, its denominator and the algebraic part -/
@@ -65,7 +69,8 @@ section AlgebraicPartDefs
 
 open Fintype
 
-namespace New.Data.CriticalPair
+namespace New.General.Data.CriticalPair
+open New
 
 variable {P : Parameters} {D : Data P} (p : D.CriticalPair) (n : Type) [Fintype n] [DecidableEq n]
 
@@ -120,7 +125,7 @@ places in the set `Q` of `ϑ`. -/
 `n_L = chosenGroupOrder * denomBound ^ 2`. -/
 def integralAlgebraicPart : ℂ := (D.chosenGroupOrder * p.denomBound ^ 2 : ℕ) * algPart H ϑ
 
-end New.Data.CriticalPair
+end New.General.Data.CriticalPair
 
 end AlgebraicPartDefs
 
@@ -133,11 +138,11 @@ the factors at `S` and its conjugates, and `New.hookNumber` is the squared Fock 
 vector of a weight.
 -/
 
-namespace New
+namespace New.General
+open New
 
-open MvPolynomial (jetPairing)
-open Matrix Fintype ComplexConjugate MeasureTheory Fock Complex SiegelWeil Rows Finset MulAction
-  Space Subgroup
+open Matrix Fintype ComplexConjugate MeasureTheory _root_.New.Fock Complex _root_.New.SiegelWeil _root_.New.Rows Finset MulAction
+  _root_.New.Space _root_.New.General.Space Subgroup
 
 variable {E n : Type} [Field E] [CMType E] [Fintype n] [DecidableEq n] (X : LValueData E n)
 
@@ -285,7 +290,6 @@ lemma LValueData.fockPairing_fockPoly_highestVector :
     X.toPoly_eq_rename_fockPoly η
   rwa [h_unit, mul_one, ← map_toPoly, h_rename, MvPolynomial.map_rename,
     fockPairing_rename_rename] at h_gram
-
 omit [DecidableEq n] in
 /-- The index of the level `X.chosenLevel` in the integral points of `U(1)` is the product of the
 numbers `q - 1` of units of the residue fields at the places `X.chosenPlace`. -/
@@ -575,6 +579,6 @@ lemma LValueData.inner_trivialLift_self_eq_L [WeilData E]
     ← X.blockMeanSquare_mul_relIndex_mul_prod_eq_pow, Set.top_eq_univ, Set.top_eq_univ]
   field_simp
 
-end New
+end New.General
 
 end

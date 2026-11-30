@@ -57,10 +57,12 @@ analytische Theorie der quadratischen Formen, Ann. of Math. 36 (1935).
 -/
 
 @[expose] public section
+open New.Shape
 
 noncomputable section
 
-namespace New.RealPlace
+namespace New.Tower.RealPlace
+open New.RealPlace
 
 open Matrix MeasureTheory Measure Shape ENNReal Complex Fin Fintype Norms.L2Operator
   Floors.FloorGroups
@@ -100,7 +102,7 @@ theorem lintegral_fixerHaar_eq_inv {φ : 𝔰.G₁ → ℝ≥0∞} (hφ : Measur
     mem_besselS_of_mem_besselFixer (mem_besselFixer_of_mem_besselH (toBesselH_mem h⁻¹))
   rw [← ((measurePreserving_conj_bessel mem_besselU0_iff_apply besselS_le_normalizer_besselU0
     h_mem).comp (measurePreserving_inv 𝔰.besselHaar₀)).lintegral_comp (by fun_prop)]
-  simp
+  simp [mul_assoc]
 
 /-! ### Tuples dual to the frame -/
 
@@ -145,7 +147,6 @@ def dualFrameOfGram (T : 𝔰.FrameMatrix) : Matrix 𝔰.BesselIndex (Fin (𝔰.
       -Pi.single 𝔰.z 1 + 𝔰.isotropicCols *ᵥ (fun a : Fin 𝔰.ϱ ↦ T a.castSucc 𝔰.top) +
         𝔰.definiteCols *ᵥ √(1 + (T 𝔰.top 𝔰.top).re) • Pi.single 𝔰.k₀ 1)
 
-/-- The dual frame assignment map constructed from the Gram matrix is continuous. -/
 @[fun_prop]
 theorem continuous_dualFrameOfGram : Continuous (dualFrameOfGram (𝔰 := 𝔰)) := by
   unfold dualFrameOfGram
@@ -208,12 +209,10 @@ def sphereMass (k : ℕ) (r : ℝ) : ℝ≥0∞ :=
 theorem sphereMass_of_pos {k : ℕ} {r : ℝ} (hr : 0 < r) :
     sphereMass k r = ENNReal.ofReal (sphereDensity k r / 2) := Set.indicator_of_mem hr _
 
-/-- The sphere mass function `sphereMass k` is measurable on the real line. -/
 @[fun_prop]
 theorem measurable_sphereMass (k : ℕ) : Measurable (sphereMass k) :=
   Measurable.indicator (by fun_prop) measurableSet_Ioi
 
-/-- The sphere mass function `sphereMass k` is continuous at every positive radius `r`. -/
 theorem continuousAt_sphereMass {k : ℕ} {r : ℝ} (hr : 0 < r) : ContinuousAt (sphereMass k) r := by
   have h_cont : Continuous fun x : ℝ ↦ ENNReal.ofReal (sphereDensity k x / 2) :=
     continuous_ofReal.comp (by fun_prop)
@@ -584,7 +583,7 @@ sphere in `ℂ ^ k`, and `𝗀 = New.RealPlace.gramDiscReal` is `|det Z|²` less
 value of the leading minor of order `ϱ`. -/
 theorem lintegral_gramSection_le {f : 𝔰.G₁ → ℝ≥0∞} (hf : Measurable f) :
     ∫⁻ Z : 𝔰.FrameMatrix in 𝔰.openCell,
-        ENNReal.ofReal (𝔰.openCellConst * gramDiscReal Z ^ (𝔰.k - 1)) *
+        ENNReal.ofReal (𝔰.towerOpenCellConst * gramDiscReal Z ^ (𝔰.k - 1)) *
           ∫⁻ s' : 𝔰.G₁, ∫⁻ s : 𝔰.G₁, f (s' * gramSection Z * s) ∂fixerHaar 𝔰 ∂fixerHaar 𝔰 ≤
       ∫⁻ γ : 𝔰.G₁, f γ := by
   -- The image of `gramSectionMeasure 𝔰` is at most the fibre measure on frames, so its
@@ -593,9 +592,9 @@ theorem lintegral_gramSection_le {f : 𝔰.G₁ → ℝ≥0∞} (hf : Measurable
   have h_volU_r_pos : 0 < volU 𝔰.r := volU_pos 𝔰.r
   have h_volU_k_pos : 0 < volU 𝔰.k := volU_pos 𝔰.k
   have h_ratio_pos : 0 < ratio := by positivity
-  have h_const (Z : 𝔰.FrameMatrix) : ratio * (𝔰.openCellConst * gramDiscReal Z ^ (𝔰.k - 1)) =
+  have h_const (Z : 𝔰.FrameMatrix) : ratio * (𝔰.towerOpenCellConst * gramDiscReal Z ^ (𝔰.k - 1)) =
       sphereDensity 𝔰.k 1 / 2 ^ (𝔰.ϱ + 1) * gramDiscReal Z ^ (𝔰.k - 1) := by
-    simp only [ratio, openCellConst]
+    simp only [ratio, towerOpenCellConst]
     field
   rw [← ENNReal.mul_le_mul_iff_right (ofReal_pos.2 h_ratio_pos).ne' ofReal_ne_top]
   calc
@@ -613,6 +612,6 @@ theorem lintegral_gramSection_le {f : 𝔰.G₁ → ℝ≥0∞} (hf : Measurable
     _ ≤ ENNReal.ofReal ratio * ∫⁻ γ, f γ := by
       grw [leGramFibre_gramSectionMeasure.mconv_fixerHaar_le, lintegral_smul_measure, smul_eq_mul]
 
-end New.RealPlace
+end New.Tower.RealPlace
 
 end

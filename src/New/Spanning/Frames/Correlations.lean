@@ -43,7 +43,8 @@ See `New.Spanning.MainTerm.EnergyEstimate` for related work.
 
 noncomputable section
 
-namespace New.Floors
+namespace New.Tower.Floors
+open New.Floors
 
 section LevelGauge
 
@@ -186,13 +187,14 @@ def Gauge.positionsOfSize (Γ : Gauge F) : Set T.G :=
 
 end LevelGauge
 
-end New.Floors
+end New.Tower.Floors
 
 end
 
 section
 
-namespace New.Floors
+namespace New.Tower.Floors
+open New.Floors
 
 open Matrix MeasureTheory Measure ENNReal Sum Set Function FloorGroups Size Place TraceOne PlaceData
   HyperbolicBasis Finset
@@ -308,8 +310,11 @@ lemma Size.mem_vecsOfSize_of_congrBelow_heisenbergElem {S : Size T} {u : Aˣ}
   set ω : 𝔰.BesselIndex → A := inclMatrix A Subtype.val *ᵥ t.1 with hω
   have hω_low (k : 𝔰.BesselIndex) (hk : floorOf k ≤ a) : ω k = 0 := by
     simp [hω, inclMatrix_val_mulVec, hk.not_gt]
-  rw [sub_mulVec, one_mulVec, heisenbergElem_mulVec_single_eStar, ← hω, add_assoc,
-    add_sub_cancel_left] at h_congr
+  have h_column : ((heisenbergElem (T := T) a t).val.val - 1) *ᵥ Pi.single (eStar a) 1 =
+      ω + (t.2.val - element * star ω ⬝ᵥ T.splitGram *ᵥ ω) • Pi.single (inl a) 1 := by
+    rw [sub_mulVec, one_mulVec, heisenbergElem_mulVec, ← hω]
+    simp [splitGram_col, hω_low, add_assoc]
+  rw [h_column] at h_congr
   have h_inl : v (inl a) = t.2.val - element * star ω ⬝ᵥ T.splitGram *ᵥ ω := by
     simp [h_congr (inl a) le_rfl, hω_low]
   refine ⟨fun k ↦ ?_, by simpa [h_inl] using h_short (inl a)⟩
@@ -413,9 +418,10 @@ lemma measurableSet_positionsOfSize : MeasurableSet Γ.positionsOfSize := by
 
 end Gauge
 
-end New.Floors
+end New.Tower.Floors
 
-namespace New.Floors.PlaceData
+namespace New.Tower.Floors.PlaceData
+open New.Floors
 
 open MeasureTheory Measure ProbabilityTheory FloorGroups Set
 
@@ -482,8 +488,11 @@ lemma partialCorrelation_eq_integral_floorMeasure (hk : F.IsPairingKernel j k d)
   calc F.partialCorrelation l k g y
     _ = ∫ x : T.G, k (x * g) (x * y) ∂(F.quotientMeasureFrom (l + 1) ∗ₘ F.floorMeasure l) := by
       rw [partialCorrelation, F.quotientMeasureFrom_eq_succ_mconv (l := l)]
+    _ = ∫ x : T.G, ∫ σ : T.G, k (x * σ * g) (x * σ * y)
+          ∂F.floorMeasure l ∂F.quotientMeasureFrom (l + 1) := integral_mconv h_int
     _ = ∫ σ : T.G, ∫ x : T.G, k (x * σ * g) (x * σ * y)
-          ∂F.quotientMeasureFrom (l + 1) ∂F.floorMeasure l := integral_mconv_symm h_int
+          ∂F.quotientMeasureFrom (l + 1) ∂F.floorMeasure l :=
+      integral_integral_swap (h_int.comp_measurable measurable_mul)
     _ = ∫ σ : T.G, F.partialCorrelation (l + 1) k (σ * g) (σ * y) ∂F.floorMeasure l := by
       simp only [partialCorrelation, mul_assoc]
 
@@ -495,25 +504,6 @@ lemma enorm_partialCorrelation_le (hk : F.IsPairingKernel j k d) :
   rw [hk.partialCorrelation_eq_integral_floorMeasure]
   exact eNorm_integral_le_lintegral_eNorm _
 
-/-- At the top floor, where `𝔰.ϱ + 2 - l = 0`, the correlation `F.partialCorrelation l k` of a
-pairing kernel `k` is unchanged when both arguments are left translated by the same `s` in
-R^(l) ∩ G^(j): no averaging is left, and `s` commutes with `d`. -/
-private lemma partialCorrelation_mul_left_of_sub_eq_zero (hk : F.IsPairingKernel j k d)
-    (h_floor : 𝔰.ϱ + 2 - l = 0) (hs : s ∈ partialUnitriangularGroup l ⊓ floorGroup j) :
-    F.partialCorrelation l k (s * g) (s * y) = F.partialCorrelation l k g y := by
-  -- `s` lies in `T.besselU = unipotentBelow 𝔰.n` and commutes with `d`, so the character in
-  -- `hk.equivariance` is `1`.
-  obtain ⟨hs_unitri, hs_floor⟩ : s ∈ partialUnitriangularGroup l ∧ s ∈ floorGroup j :=
-    Subgroup.mem_inf.1 hs
-  have hs_U : s ∈ T.besselU := partialUnitriangularGroup_add_two_eq_besselU.le
-    (partialUnitriangularGroup_anti (by lia) hs_unitri)
-  have hs_N : s ∈ unipotentBelow 𝔰.n := by rwa [unipotentBelow_eq_besselU 𝔰.ϱ.le_succ]
-  have h_law : F.partialCorrelation (𝔰.n + 1) k (s * g) (s * y) = F.partialCorrelation (𝔰.n + 1) k
-    g y := by
-    simpa [hk.conj_eq_self s hs_floor] using hk.equivariance hs_N hs_N g y
-  -- from floor `l` on, as from floor `𝔰.n + 1 = 𝔰.ϱ + 2` on, the measure is the unit mass at `1`
-  simpa [partialCorrelation, descConv, h_floor] using h_law
-
 /-- Let `k` satisfy `F.IsPairingKernel j k d` with `j ≤ l`. Then `F.partialCorrelation l k`, the
 integral of k(x g, x y) in x for `F.quotientMeasureFrom l`, is unchanged when both arguments are
 left translated by the same `s` in R^(l) ∩ G^(j). -/
@@ -522,7 +512,19 @@ lemma partialCorrelation_mul_left (hk : F.IsPairingKernel j k d) (hl : j ≤ l)
     F.partialCorrelation l k (s * g) (s * y) = F.partialCorrelation l k g y := by
   -- Descending induction on the floor `l`.
   induction h_floor : 𝔰.ϱ + 2 - l generalizing l s g y with
-  | zero => exact partialCorrelation_mul_left_of_sub_eq_zero hk h_floor hs
+  | zero =>
+    -- Here no averaging is left; `s` lies in `T.besselU = unipotentBelow 𝔰.n` and commutes with
+    -- `d`, so the character in `hk.equivariance` is `1`.
+    obtain ⟨hs_unitri, hs_floor⟩ : s ∈ partialUnitriangularGroup l ∧ s ∈ floorGroup j :=
+      Subgroup.mem_inf.1 hs
+    have hs_U : s ∈ T.besselU := partialUnitriangularGroup_add_two_eq_besselU.le
+      (partialUnitriangularGroup_anti (by lia) hs_unitri)
+    have hs_N : s ∈ unipotentBelow 𝔰.n := by rwa [unipotentBelow_eq_besselU 𝔰.ϱ.le_succ]
+    have h_law : F.partialCorrelation (𝔰.n + 1) k (s * g) (s * y) = F.partialCorrelation (𝔰.n + 1) k
+      g y := by
+      simpa [hk.conj_eq_self s hs_floor] using hk.equivariance hs_N hs_N g y
+    -- from floor `l` on, as from floor `𝔰.n + 1 = 𝔰.ϱ + 2` on, the measure is the unit mass at `1`
+    simpa [partialCorrelation, descConv, h_floor] using h_law
   | succ i ih =>
     -- `F.partialCorrelation l` is the integral of `Φ`, which is invariant by induction, so by
     -- `lintegral_floorMeasure_mul_right` the translate of `Φ` by `s` has the law of `Φ`.
@@ -542,6 +544,6 @@ lemma partialCorrelation_mul_left (hk : F.IsPairingKernel j k d) (hl : j ≤ l)
 
 end IsPairingKernel
 
-end New.Floors.PlaceData
+end New.Tower.Floors.PlaceData
 
 end

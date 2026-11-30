@@ -58,6 +58,7 @@ The Rallis inner product formula and p-adic L-functions, 2005.
 -/
 
 @[expose] public section
+open New
 
 noncomputable section
 
@@ -67,7 +68,7 @@ noncomputable section
 
 section LineLeftSide
 
-open Matrix MvPolynomial New Rows Finset
+open Matrix MvPolynomial New New.General Rows Finset
 
 /-- The determinant product `New.Rows.stackedDetProd` of the matrices `New.Data.constantRows` for
 the short basis `D.shortRows i` at the class chosen by `i` has its columns renamed. `f` renames the
@@ -75,7 +76,7 @@ positive indices of W_j, the space of the `j`-th lift with indices `D.RowIndex`.
 indices `AddedIndex j` of W^add. The result equals the sum over `l` of the products of two factors:
 the letter polynomial (`New.letterPoly`) of the `l`-th unit vector in the letters of sign `1`,
 renamed by `f`, and the `l`-th coordinate `New.Data.stackedDetProdCoords`, renamed by `g`. -/
-lemma New.Data.renameRowsCols_stackedDetProd_eq_sum {P : Parameters} {D : Data P}
+lemma New.General.Data.renameRowsCols_stackedDetProd_eq_sum {P : Parameters} {D : Data P}
     (j : D.LiftIndex) (i : D.RowChoice) {n : Type*} (f : D.RowIndex → n) (g : AddedIndex j → n) :
     renameRowsCols id (f ∘ D.rowIndexOfNumber ∘ Fin.val ⊕ᵥ g)
         (stackedDetProd (posEquiv j) (constantRows j i (D.shortRows i))) =
@@ -125,9 +126,9 @@ coordinates `New.Data.stackedDetProdCoords`, whose degree and denominator come f
 embedding `ιₚ : ℂ → ℂ_[p]` given by the instance `[PadicPlace p]`.
 -/
 
-namespace New.Data
+namespace New.General.Data
 
-open Real Matrix Finset Rows MvPolynomial Ideal ComplexConjugate Sum Fintype NeZero RingHom
+open Real Matrix Finset _root_.New.Rows _root_.New.General.Rows MvPolynomial Ideal ComplexConjugate Sum Fintype NeZero RingHom
 
 variable {P : Parameters} {D : Data P} {ϑ : D.TameChar}
 
@@ -200,7 +201,7 @@ lemma firstFactorSize_sq_le_exp {q n : ℕ} {H : ℤ}
             (n * 3 * 2 * log D.M / 2 + 9 * ((12 * D.m + 1) * q) * log D.M / 2))))) ≤
       D.f * D.m * D.b * D.logB ^ 2 := by
     grw [hn, hq]
-    exact D.le_of_hasLogBound (by scale_grind D)
+    exact D.le_of_hasLogBound
   have h_carrier : card D.CarrierIndex ≤ D.n D.m := by simpa using D.nat_le_of_hasLogBound
   have h_fin : card (Fin D.m) ≤ D.n D.m := by simpa using D.nat_le_of_hasLogBound
   grw [D.card_stdClasses_le_exp principalLevel_le_stdLevel h_carrier,
@@ -439,7 +440,7 @@ lemma sqrt_weylNormSq_smul_eval_stackedDetProdCoords_le (j : D.LiftIndex) (i : D
       √((H : ℝ) ^ 2 * (D.M ^ 9) ^ ((12 * D.m + 1) * q)) := by
   -- The rows `D.shortRows i` form a short basis, so their entries are small too.
   have hY_small (ψ : D.E →+* ℂ) (x y : D.FlatIndex) :
-      ‖ψ (D.shortRows i x y)‖ ≤ Space.shortBasisConst D.E D.FlatIndex (P.q₁ D.towerExp * P.d) :=
+      ‖ψ (D.shortRows i x y)‖ ≤ Space.shortBasisConst D.E D.FlatIndex (P.n₀ * P.q₁ D.towerExp * P.d) :=
     (Space.exists_short_basis_stdSpace P.conductor_mem_differentIdeal i.1.out).choose_spec.2 ψ y x
   have hY_le (τ : D.Φ) (x y : D.FlatIndex) : ‖σ (Φ τ (D.shortRows i x y))‖ ≤ D.M ^ 4 :=
     (hY_small (.comp σ (Φ τ)) x y).trans (by simpa using D.le_of_hasLogBound)
@@ -800,6 +801,6 @@ lemma exists_isIntegralAndSmall_leftSideSeries (j : D.LiftIndex) :
         _ h
     simpa [mul_assoc] using norm_mul_le_of_le (norm_mul_le_of_le (size₀ v w) size₁) size₂
 
-end New.Data
+end New.General.Data
 
 end

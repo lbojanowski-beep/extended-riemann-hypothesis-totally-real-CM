@@ -65,9 +65,10 @@ noncomputable section
 
 /-! ## Branching pairing of interlacing weights of GL(n+1) and GL(n) -/
 
-namespace New.Exchange
+namespace New.General.Exchange
+open New New.Exchange
 
-open Matrix Finset Fintype «GL» Space Seesaw Real
+open Matrix Finset Fintype _root_.New.«GL» _root_.New.Space _root_.New.General.Space _root_.New.Seesaw _root_.New.General.Seesaw Real
 open NumberField (InfinitePlace)
 
 section Interlacing
@@ -132,6 +133,7 @@ lemma boxes_le_boxes_of_interlace {n n' : Type} [Fintype n] [Fintype n'] (hn : c
         Icc (e w + diagramWeight (fun _ : Φ ↦ card n') κ (w, q + 1) : ℤ)
           (e w + diagramWeight (fun _ : Φ ↦ card n') κ (w, q))) :
     boxes κ₀ (card n) ≤ boxes κ (card n') := by
+  classical
   -- No height lies strictly between `#n` and `#n + 1`.
   have h_fits : FitsRanks (fun _ : Φ ↦ n) (fun _ : Φ ↦ n') κ := by grind
   rw [← FitsRanks.refl.sum_diagramWeight_eq_boxes, ← h_fits.sum_diagramWeight_eq_boxes]
@@ -334,9 +336,10 @@ lemma le_div_two_add_of_paramsCorrespond {γ γ' : InfinitePlace E → ℤ} {l :
   rw [abs_lt] at h_large
   omega
 
-end New.Exchange
+end New.General.Exchange
 
-namespace New.Data
+namespace New.General.Data
+open New
 
 /-!
 ## The last path: weights, levels, kernels and the finite sum
@@ -347,7 +350,7 @@ On the last path all spaces are positive definite. Its two halves run through th
 
 section LastPathDefs
 
-open Fintype Subgroup Exchange Matrix
+open Fintype Subgroup _root_.New.Exchange _root_.New.General.Exchange Matrix
 
 variable {P : Parameters} (D : Data P) (z : Bool) (j : ℕ)
 
@@ -409,8 +412,8 @@ theorem exists_isLiftWeight_isHCParam :
     have h_columns : κ τ (card (ι (j + 1))) = D.gap - D.t - z.toNat := by
       simp [h_above τ _ (h_mono j.succ_pos), κ₁]
     simp only [e, h_columns]
-    -- `D.liftWeight` grows by `D.gap` from `j + 1` to `j + 2`. The rank grows by `2 (D.t + z)`
-    -- from `j` to `j + 2`, so its half grows by `D.t + z`, and `D.t + 1 ≤ D.gap`.
+    -- `D.liftWeight` grows by `D.gap` from `j + 1` to `j + 2`, and half the rank by `D.t + z` in
+    -- two steps.
     simp only [gridWeight, card_gridIndex, ι]
     cases z <;> grind
   refine ⟨κ, e, h_up, h_next, fun j hj ↦ ?_⟩
@@ -691,7 +694,7 @@ of classes.
 
 section LastPathPairingTerms
 
-open Finset Subgroup Pointwise Exchange Rows Matrix TensorChain
+open Finset Subgroup Pointwise _root_.New.Exchange _root_.New.General.Exchange _root_.New.Rows Matrix _root_.New.TensorChain
 
 variable {P : Parameters} {D : Data P} {ϑ : D.MFoldTwist} {N : ℕ} {Ψ : EdgeTuple ϑ → ℂ}
 
@@ -1013,7 +1016,7 @@ multiple of the branching pairing.
 
 section LastPathPeriods
 
-open Space Fintype Modulus
+open _root_.New.Space _root_.New.General.Space Fintype _root_.New.Modulus
 
 variable {P : Parameters} (D : Data P)
 
@@ -1157,6 +1160,6 @@ theorem isProportional_lastPathPeriod (Ψ : ∀ ϑ : D.MFoldTwist, EdgeTuple ϑ 
 
 end LastPathPeriods
 
-end New.Data
+end New.General.Data
 
 end

@@ -33,21 +33,22 @@ Notions from other files:
 -/
 
 @[expose] public section
+open New
 
 noncomputable section
 
 section RowChain
 
-open New Space LevelPlaces Matrix Fin Units
+open New New.General Space LevelPlaces Matrix Fin Units
 
 /-- The number, from 0 to j, of the block containing an index: 0 on R and l on the l-th copy of
 T. -/
-def New.blockNumber {R T : Type} : ∀ j : ℕ, BlockIndex R T j → Fin (j + 1)
+def New.General.blockNumber {R T : Type} : ∀ j : ℕ, BlockIndex R T j → Fin (j + 1)
   | 0 => 0
   | j + 1 => castSucc ∘ blockNumber j ⊕ᵥ fun _ ↦ last (j + 1)
 
 /-- An index has block number 0 if and only if it lies in the image of the first block R. -/
-lemma New.blockNumber_eq_zero_iff {R T : Type} (j : ℕ) :
+lemma New.General.blockNumber_eq_zero_iff {R T : Type} (j : ℕ) :
     ∀ i : BlockIndex R T j, blockNumber j i = 0 ↔ i ∈ Set.range (BlockIndex.firstBlock j) := by
   induction j with
   | zero => tauto
@@ -57,7 +58,7 @@ lemma New.blockNumber_eq_zero_iff {R T : Type} (j : ℕ) :
       blockNumber (j + 1) i = 0 ↔ ∃ r : R, Sum.inl (BlockIndex.firstBlock j r) = i
     simpa!
 
-namespace New.Data
+namespace New.General.Data
 
 variable {P : Parameters} {D : Data P}
 
@@ -140,7 +141,7 @@ def lastResidueLevel (ϑ : D.TameChar) :
 
 /-- A family lies in `New.Data.lastResidueLevel` if and only if it is 1 at the chosen places above
 p₀, p₁ and block upper triangular at the places of Q. -/
-lemma mem_lastResidueLevel {ϑ : D.TameChar} {g : LevelReductionsY ϑ D.m} :
+lemma mem_lastResidueLevel (ϑ : D.TameChar) {g : LevelReductionsY ϑ D.m} :
     g ∈ lastResidueLevel ϑ ↔
       (∀ x : (D.levelPlaces ϑ).ChosenIndex, g (Sum.inl x) = 1) ∧
       ∀ x : (D.levelPlaces ϑ).TwistIndex, g (Sum.inr x) ∈ parabolic (blockNumber D.m) := by
@@ -151,7 +152,7 @@ lemma mem_lastResidueLevel {ϑ : D.TameChar} {g : LevelReductionsY ϑ D.m} :
 lemma eq_one_of_mem_lastResidueLevel (ϑ : D.TameChar) {g : LevelReductionsY ϑ D.m}
     (hg : g ∈ lastResidueLevel ϑ) (x : (D.levelPlaces ϑ).ChosenIndex) :
     g (Sum.inl x) = 1 :=
-  (mem_lastResidueLevel.mp hg).left x
+  ((mem_lastResidueLevel ϑ).mp hg).left x
 
 /-- For a tame character ϑ, the component of a family in `New.Data.lastResidueLevel` at any level
 place (a chosen place above p₀, p₁ or a place of the modulus Q of ϑ) is block upper triangular for
@@ -160,7 +161,7 @@ lemma mem_parabolic_of_mem_lastResidueLevel (ϑ : D.TameChar) {g : LevelReductio
     (hg : g ∈ lastResidueLevel ϑ)
     (x : (D.levelPlaces ϑ).ChosenIndex ⊕ (D.levelPlaces ϑ).TwistIndex) :
     g x ∈ parabolic (blockNumber D.m) := by
-  obtain ⟨h_one, h_tri⟩ := mem_lastResidueLevel.mp hg
+  obtain ⟨h_one, h_tri⟩ := (mem_lastResidueLevel ϑ).mp hg
   cases x with
   | inl x =>
     rw [h_one x]
@@ -457,7 +458,7 @@ lemma lowerChain_principalRep (ϑ : D.TameChar) (s : D.chosenGL)
     h_tri h_first).trans ?_)
   rw [h_scalar, one_smul]
 
-end New.Data
+end New.General.Data
 
 end RowChain
 

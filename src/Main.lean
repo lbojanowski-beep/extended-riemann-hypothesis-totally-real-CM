@@ -1,26 +1,25 @@
--- The proof is Levent Alpöge's, with Claude.
 module
 
-public import New.Main
+public import Statements
+import New.Main
+
+/-!
+# Main Theorems
+
+The Riemann Hypothesis for the Dedekind zeta functions of all totally real number fields and all
+CM number fields. The proof uses, besides the three standard axioms of Lean, only the two results
+from the literature stated in `Lib.Unformalized`: `Lib.Unformalized.exists_brumerStark_unit` and
+`Lib.Unformalized.stickelberger_mem_fittingIdeal`.
+-/
 
 @[expose] public section
 
-/-- **The Riemann Hypothesis**, as stated in Mathlib. -/
-theorem riemannHypothesis : RiemannHypothesis := New.zeta_zeros_on_line New.grh
+/-- Every zero `s ≠ 1` of the Dedekind zeta function `ζ_F(s)` of a totally real number field `F`
+with `Re s > 0` lies on the critical line `Re s = 1 / 2`. -/
+theorem totallyReal_dedekindZeta_zerosOnLine : TotallyRealDedekindZetaZerosOnLine :=
+  New.General.totallyReal_dedekindZeta_zerosOnLine
 
-/-- Every zero of ζ other than the trivial zeros −2, −4, … (and the point 1) has real part 1/2. -/
-theorem riemannZeta_eq_zero_re : RiemannZetaZerosOnLine := riemannHypothesis
-
-/-- **The Generalized Riemann Hypothesis, half-plane form.** For every Dirichlet character χ,
-L(s, χ) ≠ 0 when re s > 1/2, except at s = 1 for the trivial character, where nothing
-is stated. -/
-theorem LFunction_ne_zero_of_half_lt_re : DirichletLNonvanishingRightOfHalf := New.grh
-
-/-- **The Generalized Riemann Hypothesis.** For every Dirichlet character χ, every zero of L(s, χ)
-with 0 < re s < 1 has real part 1/2. -/
-theorem LFunction_eq_zero_re : DirichletLZerosOnLine := New.zeros_on_line New.grh
-
-/-- The Generalized Riemann Hypothesis for primitive Dirichlet characters, a special case of
-`LFunction_eq_zero_re`. -/
-theorem LFunction_eq_zero_re_of_isPrimitive : PrimitiveDirichletLZerosOnLine :=
-  fun N _ χ _ ↦ LFunction_eq_zero_re N χ
+/-- Every zero `s ≠ 1` of the Dedekind zeta function `ζ_E(s)` of a CM number field `E` with
+`Re s > 0` lies on the critical line `Re s = 1 / 2`. -/
+theorem cm_dedekindZeta_zerosOnLine : CMDedekindZetaZerosOnLine :=
+  New.General.cm_dedekindZeta_zerosOnLine

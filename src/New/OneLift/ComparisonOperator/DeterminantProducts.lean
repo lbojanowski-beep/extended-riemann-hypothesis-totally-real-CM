@@ -29,6 +29,7 @@ Notions from other files:
 -/
 
 @[expose] public section
+open New
 
 noncomputable section
 
@@ -42,7 +43,7 @@ variable {Φ a L N : Type} [Fintype a] [DecidableEq a] [Fintype N] [DecidableEq 
 /-- Let `Z` be a complex matrix with rows indexed by `L` and columns by `N`, and let `e` identify
 `L` with `a ⊕ N`. There are a matrix `Y` and a constant `γ` such that for all `X` the determinant
 of the square matrix `(X | Z)`, with columns ordered by `e`, is `γ * det (Y X)ᵀ`. -/
-lemma New.exists_det_fromCols_eq_mul_det (e : L ≃ a ⊕ N) (Z : Matrix L N ℂ) :
+lemma New.General.exists_det_fromCols_eq_mul_det (e : L ≃ a ⊕ N) (Z : Matrix L N ℂ) :
     ∃ (Y : Matrix a L ℂ) (γ : ℂ), ∀ X : Matrix L a ℂ,
       ((fromCols X Z).submatrix id e).det = γ * (Y * X)ᵀ.det := by
   -- Choose an invertible `(U₁ | U₂)` with `U₁ᴴ Z = 0` and put `Y = U₁ᴴ`. Then `(U₁ | U₂)ᴴ (X | Z)`
@@ -67,7 +68,8 @@ lemma New.exists_det_fromCols_eq_mul_det (e : L ≃ a ⊕ N) (Z : Matrix L N ℂ
   rw [det_transpose, div_mul_eq_mul_div, eq_div_iff (star_ne_zero.2 V.det_ne_zero)]
   linear_combination h_det
 
-namespace New.Rows
+namespace New.General.Rows
+open New.Rows
 
 /-- The substitution `x_τ ↦ c_τᵀ x_τ g_τᵀ` on complex polynomials in the entries of `N × L`
 matrices `x_τ`. -/
@@ -163,7 +165,7 @@ lemma twoSidedSubst_firstColsCoord {p : ℕ} [Fintype Φ] (c : Φ → Matrix N N
       twoSidedSubst c g (fockPairing R G (v l')) = fockPairing R (map φ G) (v l') := by
     simpa [φ, v] using map_fockPairing φ G (v l')
   have h_schur : rowSubst (fun τ ↦ (c τ).map C) (v l) = ∑ l', (C (schur κ c l l') : R) • v l' := by
-    simp [R, v, ← sum_schur_smul_nablaBasis, schur_map]
+    simp [R, v, ← sum_schur_smul_nablaBasis, detPow, schur_map]
   have h_adjoint : fockPairing R (inFirstCols (s • F)) (v l) =
       ∑ l', schur κ c l l' • fockPairing R (map φ (inFirstCols F')) (v l') := by
     rw [← h_subst, ← inFirstCols.comp_apply, h_split]
@@ -173,7 +175,7 @@ lemma twoSidedSubst_firstColsCoord {p : ℕ} [Fintype Φ] (c : Φ → Matrix N N
   rw [h_smul, firstColsCoord, h_adjoint]
   simp only [firstColsCoord, map_sum, map_smul, h_pass, smul_sum, smul_comm (schur ..), R, v]
 
-end New.Rows
+end New.General.Rows
 
 end StackedDeterminants
 

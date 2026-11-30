@@ -61,12 +61,13 @@ Urban, Selmer groups and the Eisenstein–Klingen ideal, 2001.
 -/
 
 @[expose] public section
+open New New.Selmer New.Selmer.IsTameGeneratorFamily New.Selmer.IsLatticeIn
 
-namespace New.Selmer
+namespace New.General.Selmer
 
 section RibetColumns
 
-open Matrix Polynomial Fintype Module Filter ENNReal Finset CoeffRing
+open Matrix Polynomial Fintype Module Filter ENNReal Finset _root_.New.CoeffRing
 
 open IsDiscreteValuationRing (addVal)
 
@@ -97,7 +98,7 @@ lemma eventually_exists_map_eq_and_eval_one [Finite K] {H : K → (intQpBar ℓ)
 and the inverses of their conjugates (`withConjInv φ k`) act on the character `O(-e)` by scalars
 that are `1` modulo `ℓ ^ ν`. Hence the values of `H` at these scalars are also `1` modulo
 `ℓ ^ ν`. -/
-lemma IsTameGeneratorFamily.dvd_eval_cyclotomicInv_sub_one {ν : ℕ} {w : K → FinPlace D.E}
+lemma _root_.New.Selmer.IsTameGeneratorFamily.dvd_eval_cyclotomicInv_sub_one {ν : ℕ} {w : K → FinPlace D.E}
     {τ φ : K → AbsGal D} {O : CoeffRing ℓ} (hw : IsTameGeneratorFamily ν w τ φ)
     {H : O[X]} (hH : H.eval 1 = 1) (e : ℕ) (k : K × Bool) :
     (ℓ ^ ν : ↑O) ∣ H.eval (cyclotomicInv ℓ D.E O (withConjInv φ k) ^ e) - 1 := by
@@ -189,14 +190,13 @@ lemma eventually_exists_twistedLattice_and_block_lattices [PadicIso ℓ] {t : �
   -- twisting multiplies the matrices by units, which does not change their span
   have h_span_twist (x : 𝓧) : Submodule.span O (.range (twistRep (.id O) (ψ' x) (R₀ x))) = ⊤ :=
     Basis.units_smul_span_eq_top (w := (ψ' x).toHomUnits) (h_span x _ (h_tw x).isLatticeIn).1
-  obtain ⟨u', hu', hu'_block⟩ :=
-    exists_blockDiagonal_lattices (𝓧 := 𝓧) (fun x ↦ (hu x).nondeg) (fun x ↦ h_lat x) h_trace
+  obtain ⟨u', hu', hu'_block⟩ := exists_blockDiagonal_lattices (fun x ↦ (hu x).nondeg) h_lat h_trace
     (fun x ↦ (h_tw x).isLatticeIn) (fun x ↦ (h_tw x).twist_eq) h_span_twist ϵ
   exact ⟨R₀, ψ', ζ', u', fun x ↦ ⟨h_tw x, h_good x⟩, h_span_twist, hu', hu'_block⟩
 
 /-- The determinant `det (1 - R g)` can be computed on a lattice `R₀` in `R`, where `1 - R₀ g` is
 the combination of the `R₀ g' - 1` with the single coefficient `-1` at `g`. -/
-lemma IsLatticeIn.det_one_sub {O : CoeffRing ℓ} {R : GalRep ℓ D.E n}
+lemma _root_.New.Selmer.IsLatticeIn.det_one_sub {O : CoeffRing ℓ} {R : GalRep ℓ D.E n}
     {R₀ : AbsGal D →* Matrix n n O} (hR₀ : IsLatticeIn R R₀) (g : AbsGal D) :
     (1 - (R g).val).det = algebraMap O (PadicAlgCl ℓ)
       ((Finsupp.single g (-1 : ↑O)).linearCombination O fun g' : AbsGal D ↦ R₀ g' - 1).det := by
@@ -262,22 +262,17 @@ lemma exists_length_le_loss_add_crystallineSelmerLength {ν : ℕ} {w : K → Fi
   obtain ⟨b₀, hb₀⟩ : ∃ b₀ : ℕ, b₀ = lossT + crystallineSelmerLength T Q γ :=
     ENat.ne_top_iff_exists.1 <| WithTop.add_ne_top.2
       ⟨h_ne (by finiteness) (le_self_add.trans h_loc), h_ne h_fin h_selT⟩
-  -- If O is ramified, each factor of ℓ accounts for several uniformizer steps. Normalising b₀
-  -- first gives the least power of ℓ whose valuation exceeds the length bound.
-  let m := ⌊(O.normLength b₀).toReal⌋₊ + 1
-  have h_prec : (b₀ : ℕ∞) < addVal O (ℓ ^ m : ↑O) := by
-    apply O.normLength_mono.reflect_lt
-    rw [normLength_addVal_pow]
-    apply (ENNReal.toReal_lt_toReal (by rw [CoeffRing.normLength_natCast]; finiteness) (by simp)).1
-    simpa only [ENNReal.toReal_natCast] using Nat.lt_succ_floor (O.normLength b₀).toReal
-  have h_main : length O (ribetCocyclesVanishingOn u T (QuotSpan (ℓ ^ m : ↑O))
+  have hℓ_ne : (ℓ : ↑O) ≠ 0 := ne_zero_pow one_ne_zero (NeZero.ne _)
+  have hℓ_unit : ¬IsUnit (ℓ : ↑O) := fun h ↦ by
+    simpa [IsDiscreteValuationRing.addVal_eq_zero_iff.2 h] using normLength_addVal_pow (O := O) 1
+  -- Only the level `ℓ ^ (b₀ + 1)` is needed to control all the divisible coefficients.
+  have h_main : length O (ribetCocyclesVanishingOn u T (QuotSpan (ℓ ^ (b₀ + 1) : ↑O))
       (.range (withConjInv τ)) γ) ≤ b₀ :=
-    ((length_ribetCocyclesVanishingOn_le hw hu_cont hu_unr hT_unr m γ).trans
-      (add_le_add (crystallineColength_le_sum_dualDefect hu_cl (fun v ↦ hT_cl v none) m)
-        (length_selmerCocycles_le_crystallineSelmerLength _ Q m γ))).trans_eq hb₀.symm
-  have h_eq := length_ribetCocyclesVanishingOn_divisibleQuot_eq_of_lt u T _ γ
-    (a := (ℓ ^ m : ↑O)) (NeZero.ne _) (h_main.trans_lt h_prec)
-  exact ⟨b₀, lossT, h_eq.trans_le h_main, hb₀, h_loc⟩
+    ((length_ribetCocyclesVanishingOn_le hw hu_cont hu_unr hT_unr (b₀ + 1) γ).trans
+      (add_le_add (crystallineColength_le_sum_dualDefect hu_cl (fun v ↦ hT_cl v none) (b₀ + 1))
+        (length_selmerCocycles_le_crystallineSelmerLength _ Q (b₀ + 1) γ))).trans_eq hb₀.symm
+  exact ⟨b₀, lossT, length_ribetCocyclesVanishingOn_divisibleQuot_le u T _ γ hℓ_ne hℓ_unit
+    h_main, hb₀, h_loc⟩
 
 /-- Ribet's element for conjugate self-dual representations, with `t' = V.rankDiff`, the difference
 `card n - card r` of the ranks of the descent pair `V`, and `r' = card r`. Let `V` with type
@@ -430,4 +425,4 @@ lemma ribet_columns {ν : ℕ} {w : K → FinPlace D.E} {τ φ : K → AbsGal D}
 
 end RibetColumns
 
-end New.Selmer
+end New.General.Selmer

@@ -5,9 +5,8 @@ public import TauCeti.Topology.Instances.Matrix
 import Mathlib.Algebra.Order.Star.Int
 import Mathlib.Dynamics.Ergodic.Action.Regular
 import Mathlib.MeasureTheory.Integral.Pi
-public import Lib.Adelic.AutomorphicForms.HeckeEigenforms
-public import Lib.Adelic.AutomorphicForms.RealConvolution
 public import New.Spanning.Bessel.LargeFunction
+public import New.UpperBound.Objects.TowerRows
 public import New.Spanning.Unfolding.Terms
 import Lib.DiscreteSeries.FlenstedJensen.PsiKTypes
 import New.Spanning.Unfolding.AmplitudeSums
@@ -61,6 +60,7 @@ subgroup and their unfolding. See `Lib.DiscreteSeries.Bruhat.FloorGroups`.
 -/
 
 @[expose] public section
+open New.Shape
 
 noncomputable section
 
@@ -68,7 +68,8 @@ section PoincareSeries
 
 open MeasureTheory Matrix Complex Subgroup Finset PiLp
 
-namespace New.Filling
+namespace New.Tower.Filling
+open New.Filling
 
 variable {E : Type} {𝔰 : Shape} {ε : 𝔰.BesselIndex → ℤˣ}
   [Field E] [CMType E] [HasPrimitiveRoot5040 E] [p : DiscreteSeries.UnitarySignFrame 𝔰 ε]
@@ -86,7 +87,7 @@ structure Fits (S : Filling E 𝔰) (V : Space E 𝔰.BesselIndex ε)
   isDiscreteSeriesBessel (v : NumberField.InfinitePlace E) :
     IsDiscreteSeriesBessel (S.besselSystem v) (l v) (kw v)
   /-- The grading `Y` labels the basis of `V` in the standard way, by `besselIndexEquiv`. -/
-  index_eq : Y.indexEquiv = 𝔰.besselIndexEquiv
+  index_eq : Y.indexEquiv = 𝔰.towerBesselIndexEquiv
   /-- The kernel `typeKernel l ε` is idempotent. -/
   isIdempotentKernel : IsIdempotentKernel (typeKernel l ε)
   /-- The finite part of the point of `V` is a finite idele times `toBesselH _ ↑S.N η` times
@@ -122,7 +123,7 @@ omit [HasPrimitiveRoot5040 E]
 /-- If V fits S, the Gram matrix of V is the rational Gram matrix of S. -/
 theorem J_eq_ratGram (X : S.Fits V l kw Y η) : V.J = S.ratGram := by
   -- Compare the two block matrices entry by entry; what is left is arithmetic of the indices.
-  simp [Y.gram_eq, X.index_eq, ← ext_iff, gradedGram, Shape.besselIndexEquiv, splitGram, middleGram,
+  simp [Y.gram_eq, X.index_eq, ← ext_iff, gradedGram, Shape.towerBesselIndexEquiv, splitGram, middleGram,
     Fin.rev, Matrix.one_apply, Nat.Prime.ne_zero]
   lia
 
@@ -142,8 +143,7 @@ def adelicEquiv : New.G E ε ≃* S.G (𝔸 E) :=
 group. -/
 theorem adelicEquiv_ratEquiv (γ : S.G E) : X.adelicEquiv (X.ratEquiv γ) = S.ratToAdelic γ := by
   -- The conjugations by the point of `V` in `X.adelicEquiv` and in `X.ratEquiv` cancel.
-  rw [adelicEquiv, MulEquiv.trans_apply]
-  exact congrArg _ (V.toRatCoords.apply_symm_apply _)
+  exact X.adelicEquiv.apply_symm_apply (S.ratToAdelic γ)
 
 /-- Let the hermitian space V fit the filling data S, and let x_v be the component of the point
 `V.x` at an infinite place v. Then x_vᴴ J x_v is the diagonal matrix of the signs ε, where J is the
@@ -151,7 +151,12 @@ Gram matrix of S over ℂ: ϱ hyperbolic pairs around the middle block `S.ratMid
 theorem gram_map_evalInf_point (X : S.Fits V l kw Y η) (v : NumberField.InfinitePlace E) :
     (GeneralLinearGroup.map (evalInf v) V.x).valᴴ * (S.ratMiddle ℂ).splitGram *
       (GeneralLinearGroup.map (evalInf v) V.x).val = signMatrix ε := by
-  simpa [X.J_eq_ratGram, map_splitGram_ratMiddle] using V.gram_map_evalInf v
+  have h_map : (V.x.valᴴ * V.J.map toAdele * V.x.val).map (evalInf v) =
+      (stdForm E ε).map (evalInf v) := by rw [V.gram_point]
+  have h_star : V.x.valᴴ.map (evalInf v) = (V.x.val.map (evalInf v))ᴴ :=
+    conjTranspose_map _ (by simp [Function.Semiconj])
+  simpa [X.J_eq_ratGram, stdForm, signMatrix, mul_assoc, map_splitGram_ratMiddle, h_star]
+    using h_map
 
 /-- The homeomorphism from G_∞ onto ∏_v G₁, g_v ↦ d_v⁻¹x_v g_v p⁻¹, with x the point of V,
 d_v = `New.Filling.basisScaleGL` and p the chosen unitary sign frame. -/
@@ -177,12 +182,10 @@ theorem realHomeomorph_mul (g' : New.G E ε) :
   refine Subtype.ext ?_
   have h_comp : (g.1 v).val = GeneralLinearGroup.map (evalInf v) (G.toUnitary g).val := rfl
   -- `X.adelicEquiv` is conjugation by the point of `V`, and `X.realHomeomorph` multiplies by `x`.
-  -- (By `rfl`: unfolding `adelicEquiv` in the `simp` below is slow to check in a kernel replay.)
-  have h_conj : (X.adelicEquiv g).val = V.x * (G.toUnitary g).val * V.x⁻¹ := rfl
   let x : GL 𝔰.BesselIndex ℂ := (S.basisScaleGL v)⁻¹ * GeneralLinearGroup.map (evalInf v) V.x
   change x * p.matrix⁻¹ * (p.matrix * (g * g').1 v * p.matrix⁻¹) =
     S.adelicToInf (X.adelicEquiv g) v * (x * p.matrix⁻¹ * (p.matrix * g'.1 v * p.matrix⁻¹))
-  simp [x, adelicToInf, U.map, h_conj, mul_assoc, h_comp]
+  simp [x, adelicToInf, adelicEquiv, U.map, Space.toRatCoords, mul_assoc, h_comp]
 
 /-- The isomorphism from the standard finite adelic unitary group onto that of S in the lattice
 basis: conjugate by the finite point of V, change to the lattice basis, then conjugate by the
@@ -457,7 +460,6 @@ theorem integral_typeKernel_mul_besselFn (x : GInf E ε) (i : S.BesselCoord) :
   have h_homeo (z : GInf E ε) (v : NumberField.InfinitePlace E) :
       X.realHomeomorph (x * z) v = X.realHomeomorph x v * DiscreteSeries.frameEquiv.symm (z v) := by
     simp [realHomeomorph, mul_assoc]
-    rfl
   -- The integrand is a product over the places, and the kernel at `v` fixes the local function.
   let F (v : NumberField.InfinitePlace E) (z : USign ε) : ℂ := (l v).dsKernel z *
     (S.besselSystem v).besselFn .full (X.realHomeomorph x v * DiscreteSeries.frameEquiv.symm z)
@@ -769,7 +771,7 @@ theorem petersson_poincare {S : Filling E 𝔰} {V : Space E 𝔰.BesselIndex ε
 
 end Fits
 
-end New.Filling
+end New.Tower.Filling
 
 end PoincareSeries
 
@@ -780,27 +782,30 @@ end PoincareSeries
   `New.Filling.Fits.adelicToInf_inclX`: the embeddings of U(X₀) agree.
 -/
 
+open New New.Shape
 open Matrix in
 /-- In the labelling `𝔰.besselIndexEquiv`, the matrix acting by m on κ and trivially on the string
 of length 2ϱ + 1 is the block matrix with m in the κ-block and the identity elsewhere. -/
-lemma New.Shape.submatrix_fromBlocks_besselIndexEquiv (𝔰 : Shape) {R : Type*} [Zero R] [One R]
+lemma _root_.New.Shape.submatrix_fromBlocks_besselIndexEquiv (𝔰 : Shape) {R : Type*} [Zero R] [One R]
     (m : Matrix 𝔰.κ 𝔰.κ R) :
-    (fromBlocks m 0 0 1).submatrix 𝔰.besselIndexEquiv.symm 𝔰.besselIndexEquiv.symm =
+    (fromBlocks m 0 0 1).submatrix 𝔰.towerBesselIndexEquiv.symm 𝔰.towerBesselIndexEquiv.symm =
       fromBlocks 1 0 0 (fromBlocks (fromBlocks m 0 0 1) 0 0 1) := by
   -- Compare entries block by block; what is left is arithmetic of the string indices.
   ext (i | (i | i) | i) (j | (j | j) | j) <;>
-    simp [besselIndexEquiv, Matrix.one_apply, Fin.ext_iff] <;> lia
+    simp [towerBesselIndexEquiv, Matrix.one_apply, Fin.ext_iff] <;> lia
 
+open New New.Shape
 open Matrix in
 /-- A Kronecker product acts on a product vector factor by factor. -/
-lemma New.kroneckerPi_mulVec_prod {T : Type} [Fintype T] [DecidableEq T] {I : T → Type}
+lemma New.Tower.kroneckerPi_mulVec_prod {T : Type} [Fintype T] [DecidableEq T] {I : T → Type}
     [∀ v : T, Fintype (I v)] (M : ∀ v : T, Matrix (I v) (I v) ℂ) (z : ∀ v : T, I v → ℂ)
     (i : ∀ v : T, I v) :
     (kroneckerPi M *ᵥ fun j : ∀ v : T, I v ↦ ∏ v : T, z v (j v)) i =
       ∏ v : T, (M v *ᵥ z v) (i v) := by
   simp [kroneckerPi, mulVec, dotProduct, Finset.prod_univ_sum, Finset.prod_mul_distrib]
 
-namespace New.Filling.Fits
+namespace New.Tower.Filling.Fits
+open New.Filling
 
 open Matrix Equiv Grading
 
@@ -814,7 +819,7 @@ variable {V : Space E 𝔰.BesselIndex ε} {Y : Grading V S.N 𝔰.κ (2 * 𝔰.
 lemma gradeOf_eq_two_mul_sub_level (X : S.Fits V l kw Y η) (i : 𝔰.BesselIndex) :
     Y.gradeOf i = 2 * (𝔰.ϱ - BesselIndex.level i) := by
   rcases i with i | (i | i) | i <;>
-    simp [X.index_eq, gradeOf, BesselIndex.level, Shape.besselIndexEquiv] <;> lia
+    simp [X.index_eq, gradeOf, BesselIndex.level, Shape.towerBesselIndexEquiv] <;> lia
 
 /-- Under `X.adelicEquiv`, the unipotent group of the grading Y corresponds to the Bessel unipotent
 group `besselU` of the adelic group of S. -/
@@ -840,7 +845,7 @@ lemma mem_besselGroup_iff_mem_besselS (X : S.Fits V l kw Y η) {g : New.G E ε} 
           (Floors.FloorGroups.floorOf j < 𝔰.n ∧ BesselIndex.level j < 𝔰.n ∨ 𝔰.n < 𝔰.n) := by
     simp only [X.gradeOf_eq_two_mul_sub_level]
     rcases j with j | (j | j) | j <;>
-      simp [X.index_eq, BesselIndex.level, Shape.besselIndexEquiv] <;> grind
+      simp [X.index_eq, BesselIndex.level, Shape.towerBesselIndexEquiv] <;> grind
   exact forall₂_congr fun i j ↦ imp_congr_left (h_entry i j)
 
 /-- The image of `Y.inclX a` under `X.adelicEquiv` is, as a matrix over the adeles, the block matrix
@@ -960,6 +965,6 @@ def sourceFormCoords (h : S.Fits V l kw Y η) :
     (fun _ ↦ h.weylBesselEquiv) ≪≫ₗ LinearEquiv.symm
       (WithLp.linearEquiv .. ≪≫ₗ LinearEquiv.curry ..)
 
-end New.Filling.Fits
+end New.Tower.Filling.Fits
 
 end

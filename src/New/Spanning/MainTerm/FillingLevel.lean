@@ -45,10 +45,13 @@ See `New.Spanning.MainTerm.EnergyEstimate` for related work.
 
 @[expose] public section
 
-namespace New.Filling
+open NumberField MeasureTheory Matrix ENNReal Fintype Function ComplexOrder
+  Measure Filter Complex Set
 
-open NumberField MeasureTheory Matrix ENNReal Fintype Floors FloorGroups Function
-  ComplexOrder SemilocalField Measure Filter Complex Set
+namespace New.Tower.Filling
+open New.Filling
+open _root_.New.Tower.Floors _root_.New.Floors.FloorGroups _root_.New.SemilocalField
+open _root_.New.Floors
 
 variable {E : Type} [Field E] [CMType E] {𝔰 : Shape}
 
@@ -70,20 +73,37 @@ noncomputable def cosetAmplitude (side : FullOrCut) (c : S.Classes) (s : S.Resid
   ∑' x : (S.ratMiddle E).besselU × (S.ratMiddle E).besselU,
     (S.termsOver c s c').indicator (S.amplitude side c c') (x.1.val * γ * x.2.val⁻¹)
 
-/-- The nonzero integers `δ` of `E` with `‖δ‖ ^ 2 ≤ b ^ (270 n ^ 2)` at every infinite place. The
-nonzero leading minors of a term with nonzero cut amplitude are such integers
+/-- The nonzero rationals `δ` of `E` whose `c_W ^ (2 S₁)`-multiple is an algebraic integer and
+which satisfy `‖Φ v δ‖ ^ 2 ≤ b ^ (270 n ^ 2)` at every infinite place (`S₁ = ∑_{a < ϱ} (ϱ - a)`).
+The nonzero leading minors of a term with nonzero cut amplitude lie in this set
 (`New.Filling.leadingMinor_mem_boundedNonzeroIntegers`). -/
 def boundedNonzeroIntegers : Set E :=
-  {δ : E | δ ≠ 0 ∧ IsIntegral ℤ δ ∧ ∀ v : InfinitePlace E, ‖Φ v δ‖ ^ 2 ≤ S.b ^ (270 * 𝔰.n ^ 2)}
+  {δ : E | δ ≠ 0 ∧
+    IsIntegral ℤ ((S.cW : E) ^ (2 * ∑ a ∈ Finset.range 𝔰.ϱ, (𝔰.ϱ - a)) * δ) ∧
+    ∀ v : InfinitePlace E, ‖Φ v δ‖ ^ 2 ≤ S.b ^ (270 * 𝔰.n ^ 2)}
 
-/-- The set `S.boundedNonzeroIntegers` is finite. It consists of the nonzero integers `δ` of `E`
-with `‖δ‖ ^ 2 ≤ b ^ (270 n ^ 2)` at every infinite place of `E`. -/
+/-- The set `S.boundedNonzeroIntegers` is finite. -/
 lemma finite_boundedNonzeroIntegers : S.boundedNonzeroIntegers.Finite := by
-  refine (Embeddings.finite_of_norm_le E ℂ √(S.b ^ (270 * 𝔰.n ^ 2))).subset ?_
-  rintro δ ⟨-, h_int, h_le⟩
-  refine ⟨h_int, fun φ ↦ Real.le_sqrt_of_sq_le ?_⟩
-  rw [← InfinitePlace.apply, ← mk_Φ (InfinitePlace.mk φ), InfinitePlace.apply]
-  exact h_le _
+  let S₁ : ℕ := ∑ a ∈ Finset.range 𝔰.ϱ, (𝔰.ϱ - a)
+  let c : E := (S.cW : E) ^ (2 * S₁)
+  have hc : c ≠ 0 := pow_ne_zero _ (Nat.cast_ne_zero.2 S.cW_pos.ne')
+  have h_fin : ((fun δ : E ↦ c * δ) '' S.boundedNonzeroIntegers).Finite := by
+    refine (Embeddings.finite_of_norm_le E ℂ
+        ((S.cW : ℝ) ^ (2 * S₁) * √(S.b ^ (270 * 𝔰.n ^ 2)))).subset ?_
+    rintro _ ⟨δ, ⟨-, h_int, h_le⟩, rfl⟩
+    refine ⟨h_int, fun φ ↦ ?_⟩
+    have h_le' : ‖φ δ‖ ≤ √(S.b ^ (270 * 𝔰.n ^ 2)) := by
+      refine Real.le_sqrt_of_sq_le ?_
+      rw [← InfinitePlace.apply, ← mk_Φ (InfinitePlace.mk φ), InfinitePlace.apply]
+      exact h_le _
+    have h_norm : ‖φ c‖ = (S.cW : ℝ) ^ (2 * S₁) := by
+      simp [c, map_pow, map_natCast]
+    calc
+      ‖φ (c * δ)‖ = ‖φ c‖ * ‖φ δ‖ := map_mul φ c δ ▸ norm_mul _ _
+      _ ≤ (S.cW : ℝ) ^ (2 * S₁) * √(S.b ^ (270 * 𝔰.n ^ 2)) := by
+          rw [h_norm]
+          exact mul_le_mul_of_nonneg_left h_le' (by positivity)
+  exact h_fin.of_finite_image ((mul_right_injective₀ hc).injOn)
 
 /-- There are finitely many quotients of two elements of `boundedNonzeroIntegers`. -/
 lemma finite_quotient_boundedNonzeroIntegers :
@@ -118,21 +138,24 @@ class IsFillingData [P : IntegralPlace (LocProd T)]
 lemma eventually_mem_integralOff (a : 𝔸f E) :
     ∀ᶠ T : Finset (FinPlace E) in Filter.atTop, a ∈ integralOff T := by
   -- It suffices that `T` contain the finitely many places where `a` is not integral.
-  obtain ⟨S, hS⟩ := IsDedekindDomain.FiniteAdeleRing.exists_finset_mem_sIntegralAdeles a
-  exact (eventually_ge_atTop S).mono fun _ hT ↦
-    IsDedekindDomain.FiniteAdeleRing.sIntegralAdeles_mono (𝓞 E) E (Finset.coe_subset.mpr hT) hS
+  have h_fin : {w : FinPlace E | a w ∉ LocInt w}.Finite := a.property
+  filter_upwards [eventually_ge_atTop h_fin.toFinset] with T hT
+  have h_int (w : FinPlace E) (hw : w ∉ T) : a w ∈ LocInt w :=
+    by_contra fun h_not ↦ hw (hT (h_fin.mem_toFinset.2 h_not))
+  simpa [integralOff] using h_int
 
 /-- For a finite set `T₀` of nonzero elements of `E` there is a finite set `T` of places, stable
 under conjugation, off which the elements of `T₀` are units and the following are integral: the
-inverse of the modulus `M`, the lattice basis with its inverse, and the inverse of the natural
-number `S.N`. Here `ratIntegralOff T` is the ring of `T`-integers of `E`. -/
+inverse of the modulus `M`, the lattice basis with its inverse, the inverse of `S.N`, and the
+inverse of `S.cW`. Here `ratIntegralOff T` is the ring of `T`-integers of `E`. -/
 theorem exists_places_integralOff (T₀ : Finset Eˣ) :
     ∃ T : Finset (FinPlace E),
       T.StarStable ∧
       (∀ t ∈ T₀, t.val ∈ ratIntegralOff T ∧ t⁻¹.val ∈ ratIntegralOff T) ∧
       Fact (S.ideleM⁻¹.val ∈ integralOff T) ∧
       S.latticeBasis ∈ intGL 𝔰.BesselIndex (integralOff T) ∧
-      (S.N : E)⁻¹ ∈ ratIntegralOff T := by
+      (S.N : E)⁻¹ ∈ ratIntegralOff T ∧
+      (S.cW : E)⁻¹ ∈ ratIntegralOff T := by
   classical
   -- Every `T` lies in the stable set `T ∪ star T`.
   have h_star : ∃ᶠ T : Finset (FinPlace E) in .atTop, T.StarStable := by
@@ -514,26 +537,34 @@ section
 
 omit [WeilData E]
 
-/-- The image in the finite adeles `𝔸f E` of `-ϖ⁻¹`, where `ϖ = S.deltaE`, is skew: its conjugate
-under `star` is its negative. -/
-lemma star_neg_inv_deltaE :
-    star ((-S.deltaE.val⁻¹ : E) : 𝔸f E) = -((-S.deltaE.val⁻¹ : E) : 𝔸f E) := by
-  simp [← coe_star_ringOfIntegers, S.star_deltaE]
+/-- The inverse `-δ_f⁻¹` of the finite-adelic different generator is skew: its conjugate under
+`star` is its negative. -/
+lemma star_neg_inv_deltaFin :
+    star (-S.deltaFin⁻¹.val) = -(-S.deltaFin⁻¹.val) := by
+  have h_prod : S.deltaFin.val * star S.deltaFin⁻¹.val = -(S.deltaFin.val * S.deltaFin⁻¹.val) := by
+    calc
+      S.deltaFin.val * star S.deltaFin⁻¹.val = -star S.deltaFin.val * star S.deltaFin⁻¹.val := by
+        simp [S.star_deltaFin]
+      _ = -star (S.deltaFin.val * S.deltaFin⁻¹.val) := by rw [neg_mul, star_mul']
+      _ = -(S.deltaFin.val * S.deltaFin⁻¹.val) := by simp
+  have h_inv : star S.deltaFin⁻¹.val = -S.deltaFin⁻¹.val :=
+    S.deltaFin.isUnit.mul_left_cancel (by simpa [mul_neg] using h_prod)
+  simp [h_inv]
 
 omit [T.StarStable] in
 /-- The character `S.charOnPlaces T` at `x` is `ψf E`, the standard character of the finite adeles,
-at `-ϖ⁻¹` times `adeleOfLocal T x`, the extension of `x` by zero. Here `ϖ = S.deltaE`. -/
+at `-δ_f⁻¹` times `adeleOfLocal T x`, the extension of `x` by zero. -/
 lemma charOnPlaces_apply_eq_ψf (x : LocProd T) :
-    S.charOnPlaces T x = (ψf E ((-S.deltaE.val⁻¹ : E) * adeleOfLocal T x) : ℂ) := rfl
+    S.charOnPlaces T x = (ψf E (-S.deltaFin⁻¹.val * adeleOfLocal T x) : ℂ) := rfl
 
 /-- The character `S.charOnPlaces T` is trivial on the traces `x + star x` for `x` in `LocProd T`.
 This is because it reads a fixed character of the finite adeles through multiplication by the skew
-element -ϖ⁻¹. -/
+element `-δ_f⁻¹`. -/
 lemma charOnPlaces_add_star (x : LocProd T) : S.charOnPlaces T (x + star x) = 1 := by
-  -- ϖ is skew and `ψf` takes the same value at conjugate adeles.
-  have h_neg : ψf E ((-S.deltaE.val⁻¹ : E) * star (adeleOfLocal T x)) =
-      ψf E (-((-S.deltaE.val⁻¹ : E) * adeleOfLocal T x)) := by
-    rw [← ψf_star, star_mul', star_star, star_neg_inv_deltaE, neg_mul]
+  -- `δ_f` is skew and `ψf` takes the same value at conjugate adeles.
+  have h_neg : ψf E (-S.deltaFin⁻¹.val * star (adeleOfLocal T x)) =
+      ψf E (-(-S.deltaFin⁻¹.val * adeleOfLocal T x)) := by
+    rw [← ψf_star, star_mul', star_star, star_neg_inv_deltaFin, neg_mul]
   rw [charOnPlaces_apply_eq_ψf, map_add, adeleOfLocal_star, mul_add, AddChar.map_add_eq_mul, h_neg,
     ← AddChar.map_add_eq_mul, add_neg_cancel, AddChar.map_zero_eq_one, Circle.coe_one]
 
@@ -572,4 +603,4 @@ theorem exists_isFillingData :
     · exact { toIsMulLeftInvariant := S.isMulLeftInvariant_haar_inv T }
   exact ⟨P, F, { psi_eq := hψ, levelUnit_eq := hg }⟩
 
-end New.Filling
+end New.Tower.Filling
