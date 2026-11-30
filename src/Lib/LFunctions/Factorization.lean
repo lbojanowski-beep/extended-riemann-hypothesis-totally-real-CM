@@ -545,7 +545,7 @@ private theorem galCharToHecke_isUnramifiedAt_iff {K L : Type} [Field K] [Number
 open Classical in
 /-- Exact local Euler coefficient of `galCharToHecke K L ρ` at `v` in terms of arithmetic Frobenius `σ`
 at a prime `w` above `v`. -/
-private theorem galCharToHecke_coeff_eq {K L : Type} [Field K] [NumberField K]
+theorem galCharToHecke_coeff_eq {K L : Type} [Field K] [NumberField K]
     [Field L] [NumberField L] [Algebra K L] [IsAbelianGalois K L]
     (ρ : Gal(L/K) →* ℂˣ) (v : HeightOneSpectrum (𝓞 K))
     (w : HeightOneSpectrum (𝓞 L)) [w.asIdeal.LiesOver v.asIdeal]

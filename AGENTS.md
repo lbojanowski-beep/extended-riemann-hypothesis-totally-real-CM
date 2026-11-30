@@ -17,9 +17,14 @@ Read [README.md](README.md) first.
 
 ## Rules
 
-- `Challenge.lean`, `src/Statements.lean`, `src/Lib/Unformalized.lean` and `comparator.json`
-  are the trust boundary: they define what is proved and what is assumed. Do not modify them, or
-  add or modify any `axiom`, without the maintainer's explicit approval; say so in the PR.
+- The trust boundary consists of the files:
+  - `Challenge.lean`
+  - `src/Statements.lean`
+  - `src/Lib/Unformalized.lean`
+  - `src/Lib/BrumerStark/AxiomDefs.lean`
+  - `comparator.json`
+- The trust boundary defines what is proved and what is assumed. Do not modify these files, or add
+  or modify any `axiom`, without the maintainer's explicit approval; say so in the PR.
 - Do not change `lean-toolchain`, `lake-manifest.json` or the Mathlib/Tau Ceti pins in
   `lakefile.toml` casually: the two pins move together, and any change invalidates every cache.
 - Prefer results from Mathlib or Tau Ceti over new proofs of the same facts. Cite literature only

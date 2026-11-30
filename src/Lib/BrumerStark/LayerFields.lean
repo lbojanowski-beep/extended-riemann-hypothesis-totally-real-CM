@@ -5,7 +5,6 @@ public import Lib.ClassField.Places.DecompositionCyclotomic
 public import Lib.General.NumberTheory.CMFields
 public import Lib.GaloisRep.Main.SelmerModules
 public import Mathlib.NumberTheory.RamificationInertia.Galois
-public import Mathlib.RingTheory.Polynomial.Cyclotomic.Roots
 public import TauCeti.NumberTheory.ClassFieldTheory.Global.AdmissibleModulus.Ramification
 public import TauCeti.NumberTheory.ClassFieldTheory.Global.AdmissibleModulus.Reciprocity
 public import TauCeti.NumberTheory.NumberField.RestrictedRamification.Roots
@@ -26,7 +25,6 @@ Builds the finite cyclotomic CM layers `layerField ℓ E b = E(μ_{ℓ^b}) ⊆ N
 * `Lib.BrumerStark.layerEpsChar`, `Lib.BrumerStark.layerCycChar`, `Lib.BrumerStark.layerRestrictE`:
   canonical decomposition `Gal(H_b / F) = ⟨c⟩ × Gal(H_b / E)` and generation of `Gal(H_b / E)` by
   the restriction of any topological generator `g₀` of `cyclotomicChar New.Ω ℓ`.
-* `Lib.BrumerStark.isSmoothPrime_of_lt_prime`: sufficient prime-size criterion for `IsSmoothPrime`.
 * `Lib.BrumerStark.isAdmissibleModulus_smoothingModulus` and
   `Lib.BrumerStark.rayClassArtinMap_rayClassAut`: admissibility of `smoothingModulus F H_b q` for
   everywhere-unramified abelian `L / H_b` and Galois equivariance of `rayClassArtinMap`.
@@ -799,80 +797,7 @@ theorem exists_cmConj_mul_pow_layerRestrictE {g₀ : Gal(New.Ω/E)}
 
 end LayerProps
 
-/-! ### Part 4: Smooth prime criterion (`IsSmoothPrime`) -/
-
-/-- If a finite place `q` of `F` lies over a rational prime `r > [H : ℚ] + 1`, then `q` is a smooth
-prime for `H / F` (`IsSmoothPrime F H q`). -/
-theorem isSmoothPrime_of_lt_prime {F H : Type} [Field F] [NumberField F] [Field H] [NumberField H]
-    [Algebra F H] {q : HeightOneSpectrum (𝓞 F)} {r : ℕ} (hr : r.Prime)
-    (hrq : (r : 𝓞 F) ∈ q.asIdeal) (hlt : Module.finrank ℚ H + 1 < r) :
-    IsSmoothPrime F H q := by
-  intro ζ hfin hcongr
-  by_contra hne1
-  have hm_pos : 0 < orderOf ζ := orderOf_pos_iff.mpr hfin
-  have hm_ne1 : orderOf ζ ≠ 1 := fun h1 ↦ hne1 (orderOf_eq_one_iff.mp h1)
-  obtain ⟨p, hp, hpm⟩ := Nat.exists_prime_and_dvd hm_ne1
-  let η : (𝓞 H)ˣ := ζ ^ (orderOf ζ / p)
-  have hη_ord : orderOf η = p := by
-    rw [orderOf_pow_of_dvd (Nat.div_ne_zero_iff.mpr ⟨hp.ne_zero, Nat.le_of_dvd hm_pos hpm⟩)
-      (Nat.div_dvd_of_dvd hpm), Nat.div_div_self hpm hm_pos.ne']
-  have hη_prim : IsPrimitiveRoot (η : 𝓞 H) p := by
-    rw [← hη_ord]
-    exact IsPrimitiveRoot.coe_units_iff.mpr (IsPrimitiveRoot.orderOf η)
-  obtain ⟨Q, hQ⟩ := HeightOneSpectrum.under_surjective (𝓞 F) (𝓞 H) q
-  have hζ_mem : (ζ : 𝓞 H) - 1 ∈ Q.asIdeal := hcongr Q hQ
-  have hη_mem : (η : 𝓞 H) - 1 ∈ Q.asIdeal := by
-    have hdvd : ((ζ : 𝓞 H) - 1) ∣ ((ζ : 𝓞 H) ^ (orderOf ζ / p) - 1) := by
-      simpa using sub_dvd_pow_sub_pow (ζ : 𝓞 H) 1 (orderOf ζ / p)
-    obtain ⟨c, hc⟩ := hdvd
-    change ((ζ : 𝓞 H) ^ (orderOf ζ / p) - 1) ∈ Q.asIdeal
-    rw [hc]
-    exact Q.asIdeal.mul_mem_right c hζ_mem
-  have hp_mem : (p : 𝓞 H) ∈ Q.asIdeal := by
-    have hsum0 : ∑ j ∈ Finset.range p, (η : 𝓞 H) ^ j = 0 := hη_prim.geom_sum_eq_zero hp.one_lt
-    have hp_eq : (p : 𝓞 H) = ∑ j ∈ Finset.range p, (1 - (η : 𝓞 H) ^ j) := by
-      rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range, nsmul_eq_mul, mul_one,
-          hsum0, sub_zero]
-    rw [hp_eq]
-    refine Q.asIdeal.sum_mem fun j _ ↦ ?_
-    have hdvd : (1 - (η : 𝓞 H)) ∣ (1 - (η : 𝓞 H) ^ j) := by
-      simpa using sub_dvd_pow_sub_pow (1 : 𝓞 H) (η : 𝓞 H) j
-    obtain ⟨c, hc⟩ := hdvd
-    rw [hc]
-    exact Q.asIdeal.mul_mem_right c (by simpa using Q.asIdeal.neg_mem hη_mem)
-  have hr_mem : (r : 𝓞 H) ∈ Q.asIdeal := by
-    have h1 : algebraMap (𝓞 F) (𝓞 H) (r : 𝓞 F) ∈ Q.asIdeal := by
-      rw [← Ideal.mem_comap]
-      have : Ideal.comap (algebraMap (𝓞 F) (𝓞 H)) Q.asIdeal = q.asIdeal :=
-        congrArg HeightOneSpectrum.asIdeal hQ
-      rwa [this]
-    simpa using h1
-  have hpr : p = r := by
-    by_contra hne
-    have hcop : IsCoprime (p : 𝓞 H) (r : 𝓞 H) := by
-      have hnat : IsCoprime (p : ℤ) (r : ℤ) :=
-        Int.isCoprime_iff_gcd_eq_one.mpr (by
-          simpa using (Nat.coprime_primes hp hr).mpr hne)
-      simpa using hnat.map (Int.castRingHom (𝓞 H))
-    obtain ⟨a, b, hab⟩ := hcop
-    have h1 : (1 : 𝓞 H) ∈ Q.asIdeal := by
-      rw [← hab]
-      exact Q.asIdeal.add_mem (Q.asIdeal.mul_mem_left a hp_mem) (Q.asIdeal.mul_mem_left b hr_mem)
-    exact Q.isMaximal.ne_top ((Ideal.eq_top_iff_one _).mpr h1)
-  subst hpr
-  have hηH : IsPrimitiveRoot ((η : 𝓞 H) : H) p :=
-    hη_prim.map_of_injective (FaithfulSMul.algebraMap_injective (𝓞 H) H)
-  have hdeg : p - 1 ≤ Module.finrank ℚ H := by
-    have : NeZero p := ⟨hp.ne_zero⟩
-    have hmin_eq : minpoly ℚ ((η : 𝓞 H) : H) = Polynomial.cyclotomic p ℚ :=
-      (hηH.minpoly_eq_cyclotomic_of_irreducible (Polynomial.cyclotomic.irreducible_rat hp.pos)).symm
-    have hmin_deg : (minpoly ℚ ((η : 𝓞 H) : H)).natDegree = p - 1 := by
-      rw [hmin_eq, Polynomial.natDegree_cyclotomic, Nat.totient_prime hp]
-    rw [← hmin_deg, ← IntermediateField.adjoin.finrank (Algebra.IsIntegral.isIntegral _)]
-    exact Submodule.finrank_le (IntermediateField.adjoin ℚ {((η : 𝓞 H) : H)}).toSubmodule
-  omega
-
-/-! ### Part 5: Admissibility of `smoothingModulus` and Galois equivariance of `rayClassArtinMap` -/
+/-! ### Part 4: Admissibility of `smoothingModulus` and Galois equivariance of `rayClassArtinMap` -/
 
 /-- For a CM field `H` over totally real `F`, any finite abelian extension `L / H` unramified at
 all finite places admits the smoothing modulus `smoothingModulus F H q`. -/

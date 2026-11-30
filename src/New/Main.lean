@@ -20,7 +20,7 @@ Assembles:
 
 to prove `TotallyRealDedekindZetaZerosOnLine` and `CMDedekindZetaZerosOnLine` (`Statements.lean`),
 depending only on the three standard axioms of Lean and the two results from the literature in
-`Lib.Unformalized` (`Lib.Unformalized.exists_brumerStark_unit` and
+`Lib.Unformalized` (`Lib.Unformalized.stickelberger_annihilates_classGroup_twoPrimary` and
 `Lib.Unformalized.stickelberger_mem_fittingIdeal`).
 -/
 

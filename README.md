@@ -17,14 +17,22 @@ A Lean 4 formalization of the Extended Riemann Hypothesis for the Dedekind zeta 
 Beyond `propext`, `Quot.sound` and `Classical.choice`, the proof uses exactly two external
 literature axioms (not yet formalized), both in `src/Lib/Unformalized.lean`:
 
-- `Lib.Unformalized.exists_brumerStark_unit`:
-  - *The Brumer–Stark conjecture over ℤ* by Samit Dasgupta, Mahesh Kakde, Jesse Silliman, Jiuya Wang
-  - Theorem 1.1, eq. (3)
-  - [arXiv:2310.16399v1](https://arxiv.org/abs/2310.16399v1)
+- `Lib.Unformalized.stickelberger_annihilates_classGroup_twoPrimary`:
+  - Brumer's conjecture over `ℤ` on the `2`-primary part for CM `2`-extensions `H / F`, unramified outside `2`.
+    - Namely, the Stickelberger element `Θ_{S,{q}}` annihilates every class of `2`-power order in `Cl(H)`.
+  - This is a corollary (via Chebotarev) of:
+    - *The Brumer–Stark conjecture over ℤ* by Samit Dasgupta, Mahesh Kakde, Jesse Silliman, Jiuya Wang
+    - Theorem 1.1, eq. (3)
+    - [arXiv:2310.16399v1](https://arxiv.org/abs/2310.16399v1)
 - `Lib.Unformalized.stickelberger_mem_fittingIdeal`:
   - *On the Brumer–Stark conjecture* by Samit Dasgupta, Mahesh Kakde
   - Theorem 1.3, eq. (6)
   - [*Annals of Mathematics* 197 (2023), 289–388](https://doi.org/10.4007/annals.2023.197.1.5)
+
+The entire trust boundary depends only on Mathlib, as:
+- the objects in the above axioms are defined in `src/Lib/BrumerStark/AxiomDefs.lean`
+- `src/Lib/BrumerStark/AxiomDefs.lean` only imports Mathlib.
+- `src/Lib/Unformalized.lean` only imports `src/Lib/BrumerStark/AxiomDefs.lean` and Mathlib.
 
 ## Provenance
 
@@ -34,8 +42,10 @@ literature axioms (not yet formalized), both in `src/Lib/Unformalized.lean`:
   real / CM (Aramata–Brauer, Galois-CM enlargement + Kronecker–Weber tower, Seysen reduction,
   effective split-prime counting, Mellin/Landau endgame).
 - **[AxiomMath/erh-totally-real](https://github.com/AxiomMath/erh-totally-real), Dasgupta–Kakde,
-  DKSW**: odd class-group bounds from Strong (odd ℓ) and Classical (ℓ = 2) Brumer–Stark, replacing
-  Liu's §10 Wiles–Kolyvagin/Rubin route.
+  DKSW**: odd class-group bounds from Strong Brumer–Stark (odd ℓ, Dasgupta–Kakde Theorem 1.3) and
+  Brumer's conjecture over `ℤ` on the `2`-primary part of `Cl(H)` for `2`-extensions unramified
+  outside `2` (ℓ = 2, corollary of DKSW
+  `arXiv:2310.16399v1` Theorem 1.1, eq. (3)), replacing Liu's §10 Wiles–Kolyvagin/Rubin route.
 - **Formalization simplifications**: elementary Q ≥ x⁴ large sieve (not Heath-Brown 1995),
   fixed-field Lagarias–Odlyzko PIT (not Siegel–Walfisz), relative-different discriminant
   (bypasses §19), direct Deligne–Ribet + Tau Ceti class-group bridge.
@@ -62,9 +72,9 @@ Run `lake exe cache get` before editing `src`, `lakefile.toml`, `lake-manifest.j
   theorems and the permitted axioms for
   [Comparator](https://github.com/leanprover/comparator), which checks that both sides state the
   same propositions, that only permitted axioms are used, and that Lean's kernel and nanoda accept
-  the proof. `Challenge.lean`, `src/Statements.lean`, `src/Lib/Unformalized.lean` and
-  `comparator.json` define what is proved and what is assumed. These files are the trust
-  boundary: review every change to them.
+  the proof. `Challenge.lean`, `src/Statements.lean`, `src/Lib/Unformalized.lean`,
+  `src/Lib/BrumerStark/AxiomDefs.lean` and `comparator.json` define what is proved and what is
+  assumed. These files are the trust boundary: review every change to them.
 - `python3 scripts/check-axioms.py` (after `lake build` and `lake build Challenge`) checks, from
   `comparator.json` alone, that each theorem is a theorem in both modules' Lean environments and
   depends only on permitted axioms.

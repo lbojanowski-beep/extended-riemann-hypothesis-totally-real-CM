@@ -5,13 +5,14 @@ public import Lib.BrumerStark.DeligneRibetPrime
 public import Lib.BrumerStark.DetectingPoints
 import Lib.ClassField.Global.ArtinMap
 import Lib.ClassField.Global.ArtinReciprocity
-import Mathlib.Analysis.SpecialFunctions.Complex.Circle
 import Mathlib.NumberTheory.Padics.PadicIntegers
+import TauCeti.RingTheory.DedekindDomain.Factorization
 
 /-!
 # Dyadic (`ℓ = 2`) Length Bound for `shaOdd` via the Brumer–Stark Conjecture over `ℤ`
 
-Consumes `Lib.Unformalized.exists_brumerStark_unit` (Dasgupta–Kakde–Silliman–Wang),
+Consumes `Lib.Unformalized.stickelberger_annihilates_classGroup_twoPrimary` (Brumer–Stark over
+`ℤ` in class-group form on the `2`-primary part, Dasgupta–Kakde–Silliman–Wang),
 `exists_universal_critVal_bound`
 (`DeligneRibetPrime`), and `exists_detecting_points_dyadic` + `exists_layer_unramified_descend`
 (`DetectingPoints`) to prove:
@@ -31,174 +32,11 @@ noncomputable section
 
 open Complex NumberField IsDedekindDomain IsDedekindDomain.HeightOneSpectrum
   New New.Selmer New.OddPart New.QZ Lib.BrumerStark Lib.Iwasawa
-open scoped NumberField MonoidAlgebra BigOperators Pointwise
+open scoped NumberField MonoidAlgebra BigOperators Pointwise nonZeroDivisors
 
 namespace Lib.BrumerStark
 
-/-! ### Part 1: Finite-abelian Fourier inversion for `G →* ℂˣ` -/
-
-private def qzToComplexUnitsHom : QZ →+ Additive ℂˣ where
-  toFun x :=
-    Additive.ofMul (Units.mk0 (Complex.exp (2 * Real.pi * I * (QZ.fracRep x : ℂ)))
-      (Complex.exp_ne_zero _))
-  map_zero' := by
-    apply Additive.toMul.injective
-    apply Units.ext
-    change Complex.exp (2 * Real.pi * I * (QZ.fracRep (0 : QZ) : ℂ)) = 1
-    have h0 : QZ.fracRep (0 : QZ) = 0 := by
-      have hmk : QZ.mk (QZ.fracRep (0 : QZ)) = 0 := QZ.mk_fracRep 0
-      have hmem := (QuotientAddGroup.eq_zero_iff _).mp hmk
-      rw [AddSubgroup.mem_zmultiples_iff] at hmem
-      obtain ⟨k, hk⟩ := hmem
-      have hkeq : (k : ℚ) = QZ.fracRep (0 : QZ) := by simpa [zsmul_eq_mul] using hk
-      have hge0 : (0 : ℚ) ≤ (k : ℚ) := hkeq.symm ▸ ((0 : QZ).equivIco 1 0).2.1
-      have hlt1 : (k : ℚ) < 1 := by
-        have h := ((0 : QZ).equivIco 1 0).2.2
-        change QZ.fracRep (0 : QZ) < 0 + 1 at h
-        linarith
-      have hk0 : k = 0 := by
-        have h1 : (0 : ℤ) ≤ k := by exact_mod_cast hge0
-        have h2 : k < 1 := by exact_mod_cast hlt1
-        omega
-      rw [← hkeq, hk0, Int.cast_zero]
-    simp [h0]
-  map_add' x y := by
-    apply Additive.toMul.injective
-    apply Units.ext
-    change Complex.exp (2 * Real.pi * I * (QZ.fracRep (x + y) : ℂ)) =
-      Complex.exp (2 * Real.pi * I * (QZ.fracRep x : ℂ)) *
-        Complex.exp (2 * Real.pi * I * (QZ.fracRep y : ℂ))
-    rw [← Complex.exp_add, ← mul_add, Complex.exp_eq_exp_iff_exists_int]
-    have hmk : QZ.mk (QZ.fracRep (x + y) - (QZ.fracRep x + QZ.fracRep y)) = 0 := by
-      rw [map_sub, map_add, QZ.mk_fracRep, QZ.mk_fracRep, QZ.mk_fracRep, sub_self]
-    have hmem := (QuotientAddGroup.eq_zero_iff _).mp hmk
-    rw [AddSubgroup.mem_zmultiples_iff] at hmem
-    obtain ⟨k, hk⟩ := hmem
-    refine ⟨k, ?_⟩
-    have hkQ : QZ.fracRep (x + y) - (QZ.fracRep x + QZ.fracRep y) = (k : ℚ) := by
-      simpa [zsmul_eq_mul] using hk.symm
-    have hkC : (QZ.fracRep (x + y) : ℂ) = (QZ.fracRep x : ℂ) + (QZ.fracRep y : ℂ) + (k : ℂ) := by
-      have h := congrArg (Rat.cast : ℚ → ℂ) hkQ
-      push_cast at h
-      linear_combination h
-    rw [hkC]; ring
-
-private lemma qzToComplexUnitsHom_injective : Function.Injective qzToComplexUnitsHom := by
-  intro x y hxy
-  have hexp : Complex.exp (2 * Real.pi * I * (QZ.fracRep x : ℂ)) =
-      Complex.exp (2 * Real.pi * I * (QZ.fracRep y : ℂ)) :=
-    congrArg (fun u : Additive ℂˣ ↦ ((Additive.toMul u : ℂˣ) : ℂ)) hxy
-  rw [Complex.exp_eq_exp_iff_exists_int] at hexp
-  obtain ⟨k, hk⟩ := hexp
-  have hpi : (2 * (Real.pi : ℂ) * I) ≠ 0 := by
-    refine mul_ne_zero (mul_ne_zero two_ne_zero ?_) Complex.I_ne_zero
-    exact Complex.ofReal_ne_zero.mpr Real.pi_ne_zero
-  have hdiffC : (QZ.fracRep x : ℂ) - (QZ.fracRep y : ℂ) = (k : ℂ) := by
-    apply mul_left_cancel₀ hpi
-    linear_combination hk
-  have hdiffQ : QZ.fracRep x - QZ.fracRep y = (k : ℚ) := by
-    exact_mod_cast hdiffC
-  have h0 : QZ.mk (QZ.fracRep x - QZ.fracRep y) = 0 := by
-    rw [hdiffQ]
-    exact (QuotientAddGroup.eq_zero_iff _).mpr
-      (AddSubgroup.mem_zmultiples_iff.mpr ⟨k, by simp [zsmul_eq_mul]⟩)
-  rw [map_sub, QZ.mk_fracRep, QZ.mk_fracRep, sub_eq_zero] at h0
-  exact h0
-
-private lemma exists_char_ne_one {G : Type*} [CommGroup G] [Finite G] {g : G} (hg : g ≠ 1) :
-    ∃ χ : G →* ℂˣ, χ g ≠ 1 := by
-  have hg_add : Additive.ofMul g ≠ (0 : Additive G) := fun h0 ↦ hg (Additive.ofMul.injective h0)
-  have hex : ∃ φ : Additive G →+ QZ, φ (Additive.ofMul g) ≠ 0 := by
-    by_contra hall; push Not at hall
-    exact hg_add (eq_zero_of_forall_hom_eq_zero hall)
-  obtain ⟨φ, hφ⟩ := hex
-  let ψ : G →* ℂˣ :=
-    { toFun := fun x ↦ Additive.toMul (qzToComplexUnitsHom (φ (Additive.ofMul x)))
-      map_one' := by
-        change Additive.toMul (qzToComplexUnitsHom (φ 0)) = 1
-        rw [map_zero, map_zero]; rfl
-      map_mul' := fun x y ↦ by
-        change Additive.toMul (qzToComplexUnitsHom (φ (Additive.ofMul x + Additive.ofMul y))) = _
-        rw [map_add, map_add]; rfl }
-  refine ⟨ψ, fun h1 ↦ hφ ?_⟩
-  apply qzToComplexUnitsHom_injective
-  rw [map_zero]
-  exact Additive.toMul.injective h1
-
-/-- Finite-abelian Fourier uniqueness: if `∑_σ χ(σ) a(σ) = ∑_σ χ(σ) b(σ)` for all
-characters `χ : G →* ℂˣ`, then `a = b`. -/
-private lemma eq_of_forall_char_sum_eq {G : Type*} [CommGroup G] [Fintype G]
-    (a b : G → ℂ)
-    (h : ∀ χ : G →* ℂˣ, ∑ σ : G, (χ σ : ℂ) * a σ = ∑ σ : G, (χ σ : ℂ) * b σ) :
-    a = b := by
-  classical
-  -- `G →* ℂˣ` is finite because every value is a `|G|`-th root of unity
-  have hfin_roots : Finite {z : ℂˣ // z ^ Fintype.card G = 1} := by
-    have hfin_set : ({z : ℂ | z ^ Fintype.card G = 1}).Finite := by
-      let P : Polynomial ℂ := Polynomial.X ^ Fintype.card G - 1
-      have hP : P ≠ 0 := by
-        intro h0
-        have hdeg : P.natDegree = Fintype.card G := by
-          dsimp only [P]
-          rw [← map_one Polynomial.C, Polynomial.natDegree_X_pow_sub_C]
-        have hpos : 0 < Fintype.card G := Fintype.card_pos
-        rw [h0, Polynomial.natDegree_zero] at hdeg
-        omega
-      refine (P.roots.toFinset.finite_toSet).subset fun z hz ↦ ?_
-      rw [Set.mem_ofPred_eq] at hz
-      rw [Finset.mem_coe, Multiset.mem_toFinset, Polynomial.mem_roots hP, Polynomial.IsRoot.def]
-      simp [P, hz]
-    let : Finite {z : ℂ // z ^ Fintype.card G = 1} := hfin_set.to_subtype
-    refine Finite.of_injective
-      (f := fun z : {z : ℂˣ // z ^ Fintype.card G = 1} ↦
-        (⟨(z.1 : ℂ), by rw [← Units.val_pow_eq_pow_val, z.2, Units.val_one]⟩ :
-          {z : ℂ // z ^ Fintype.card G = 1}))
-      (fun _ _ h ↦ Subtype.ext (Units.ext (congrArg Subtype.val h)))
-  have : Finite (G →* ℂˣ) :=
-    Finite.of_injective
-      (f := fun (χ : G →* ℂˣ) (g : G) ↦
-        (⟨χ g, by rw [← map_pow, pow_card_eq_one, map_one]⟩ : {z : ℂˣ // z ^ Fintype.card G = 1}))
-      (fun _ _ h ↦ MonoidHom.ext fun g ↦ congrArg Subtype.val (congrFun h g))
-  let : Fintype (G →* ℂˣ) := Fintype.ofFinite (G →* ℂˣ)
-  -- Character orthogonality: `∑_{χ : G →* ℂˣ} (χ g : ℂ) = if g = 1 then |G^∨| else 0`
-  have horth : ∀ g : G, (∑ χ : G →* ℂˣ, (χ g : ℂ)) = if g = 1 then (Fintype.card (G →* ℂˣ) : ℂ) else 0 := by
-    intro g
-    split_ifs with hg
-    · subst hg; simp
-    · obtain ⟨χ₀, hχ₀⟩ := exists_char_ne_one hg
-      have hreind : (∑ χ : G →* ℂˣ, (χ g : ℂ)) = (χ₀ g : ℂ) * ∑ χ : G →* ℂˣ, (χ g : ℂ) := by
-        rw [Finset.mul_sum]
-        refine (Fintype.sum_equiv (Equiv.mulLeft χ₀) _ _ fun χ ↦ ?_).symm
-        change (χ₀ g : ℂ) * (χ g : ℂ) = ((χ₀ * χ) g : ℂ)
-        rw [MonoidHom.mul_apply, Units.val_mul]
-      have hsub : ((χ₀ g : ℂ) - 1) * (∑ χ : G →* ℂˣ, (χ g : ℂ)) = 0 := by linear_combination -hreind
-      have hne : (χ₀ g : ℂ) - 1 ≠ 0 :=
-        sub_ne_zero.mpr (mt (fun h1 ↦ Units.ext (by simpa using h1)) hχ₀)
-      exact (mul_eq_zero.mp hsub).resolve_left hne
-  funext σ
-  have hsum_diff : ∀ χ : G →* ℂˣ, ∑ τ : G, (χ τ : ℂ) * (a τ - b τ) = 0 := fun χ ↦ by
-    simp only [mul_sub, Finset.sum_sub_distrib, h χ, sub_self]
-  have h0 : ∑ χ : G →* ℂˣ, (χ σ⁻¹ : ℂ) * ∑ τ : G, (χ τ : ℂ) * (a τ - b τ) = 0 :=
-    Finset.sum_eq_zero fun χ _ ↦ by rw [hsum_diff χ, mul_zero]
-  have hswap : (∑ χ : G →* ℂˣ, (χ σ⁻¹ : ℂ) * ∑ τ : G, (χ τ : ℂ) * (a τ - b τ)) =
-      ∑ τ : G, (∑ χ : G →* ℂˣ, (χ (σ⁻¹ * τ) : ℂ)) * (a τ - b τ) := by
-    simp_rw [Finset.mul_sum, Finset.sum_mul]
-    rw [Finset.sum_comm]
-    refine Finset.sum_congr rfl fun τ _ ↦ Finset.sum_congr rfl fun χ _ ↦ ?_
-    rw [map_mul, Units.val_mul]; ring
-  rw [hswap] at h0
-  simp_rw [horth] at h0
-  rw [Finset.sum_eq_single σ] at h0
-  · simp only [inv_mul_cancel, ↓reduceIte] at h0
-    have hcard_ne : (Fintype.card (G →* ℂˣ) : ℂ) ≠ 0 :=
-      Nat.cast_ne_zero.mpr Fintype.card_ne_zero
-    exact sub_eq_zero.mp ((mul_eq_zero.mp h0).resolve_left hcard_ne)
-  · intro τ _ hne
-    have hmul_ne : σ⁻¹ * τ ≠ 1 := fun h1 ↦ hne (inv_mul_eq_one.mp h1).symm
-    simp [hmul_ne]
-  · simp
-
-/-! ### Part 2: Splitting place action, Galois lift, and Brumer–Stark annihilation -/
+/-! ### Splitting place action and principal ideals from class-group annihilation -/
 
 /-- Auxiliary: a degree-1 prime `P` of `H_b` (`P.q` prime) unramified over `F = E⁺` splits
 completely in `H_b / F`, i.e., has trivial stabilizer under `actPlace`. -/
@@ -259,6 +97,73 @@ private lemma actPlace_eq_self_imp_one
   have hinv1 : σ⁻¹ = 1 := hinj (Subtype.ext hcomap_eq)
   exact inv_eq_one.mp hinv1
 
+/-- If `∏_σ (σ⁻¹ [P]) ^ n(σ) = 1` in `Cl(H)` and the primes `σ⁻¹ P` are pairwise distinct, then
+`∏_σ (σ⁻¹ P) ^ n(σ) = (u)` for some `u ∈ Hˣ`: `ord_{σ⁻¹ P}(u) = n(σ)`, and `u` is a unit at every
+other finite place. -/
+private lemma exists_unit_of_prod_galoisActClassGroup_eq_one
+    {F H : Type} [Field F] [NumberField F] [Field H] [NumberField H] [Algebra F H]
+    (P : FinPlace H) (n : (H ≃ₐ[F] H) → ℤ)
+    (hinj : Function.Injective fun σ : H ≃ₐ[F] H ↦ actPlace σ⁻¹ P)
+    (hann : ∏ σ : H ≃ₐ[F] H, galoisActClassGroup σ⁻¹
+        (ClassGroup.mk0 ⟨P.asIdeal, mem_nonZeroDivisors_iff_ne_zero.mpr P.ne_bot⟩) ^ n σ =
+          1) :
+    ∃ u : Hˣ,
+      (∀ w : FinPlace H, w ∉ Set.range (fun σ : H ≃ₐ[F] H ↦ actPlace σ⁻¹ P) →
+        w.valuation H (u : H) = 1) ∧
+      ∀ σ : H ≃ₐ[F] H, placeOrd (actPlace σ⁻¹ P) u = n σ := by
+  classical
+  let I : (H ≃ₐ[F] H) → (FractionalIdeal (𝓞 H)⁰ H)ˣ := fun σ ↦
+    FractionalIdeal.mk0 H ⟨(actPlace σ⁻¹ P).asIdeal,
+      mem_nonZeroDivisors_iff_ne_zero.mpr (actPlace σ⁻¹ P).ne_bot⟩
+  let J : (FractionalIdeal (𝓞 H)⁰ H)ˣ := ∏ σ, I σ ^ n σ
+  have hact : ∀ σ : H ≃ₐ[F] H, galoisActClassGroup σ⁻¹
+      (ClassGroup.mk0 ⟨P.asIdeal, mem_nonZeroDivisors_iff_ne_zero.mpr P.ne_bot⟩) =
+        ClassGroup.mk H (I σ) := by
+    intro σ
+    rw [ClassGroup.mk_mk0]
+    change ClassGroup.mulEquiv _ _ = _
+    rw [ClassGroup.mulEquiv_mk0]
+    congr 1
+    exact Subtype.ext (asIdeal_actPlace σ⁻¹ P).symm
+  have hJ : ClassGroup.mk H J = 1 := by
+    simp only [J, map_prod, map_zpow, ← hact]
+    exact hann
+  obtain ⟨a, ha⟩ := (ClassGroup.mk_eq_one_iff.mp hJ).principal
+  have hJa : (J : FractionalIdeal (𝓞 H)⁰ H) = FractionalIdeal.spanSingleton (𝓞 H)⁰ a := by
+    rw [← FractionalIdeal.coeToSubmodule_inj, FractionalIdeal.coeToSubmodule_spanSingleton]
+    exact ha
+  have ha0 : a ≠ 0 := by
+    rintro rfl
+    rw [map_zero] at hJa
+    exact J.ne_zero hJa
+  -- `count_w (u) = ∑_σ Θ(σ) count_w (σ⁻¹ P)`
+  have hcount : ∀ w : FinPlace H, -WithZero.log (w.valuation H a) =
+      ∑ σ : H ≃ₐ[F] H, n σ * if actPlace σ⁻¹ P = w then 1 else 0 := by
+    intro w
+    rw [← FractionalIdeal.count_spanSingleton_eq_neg_log_valuation H w a, ← hJa]
+    simp only [J, Units.coe_prod, Units.val_zpow_eq_zpow_val]
+    rw [FractionalIdeal.count_prod H w Finset.univ _ fun σ _ ↦ zpow_ne_zero _ (I σ).ne_zero]
+    refine Finset.sum_congr rfl fun σ _ ↦ ?_
+    rw [FractionalIdeal.count_zpow, FractionalIdeal.coe_mk0, FractionalIdeal.count_maximal]
+  have hval0 : ∀ w : FinPlace H, w.valuation H a ≠ 0 := fun w ↦
+    (Valuation.ne_zero_iff _).mpr ha0
+  refine ⟨Units.mk0 a ha0, fun w hw ↦ ?_, fun σ ↦ ?_⟩
+  · have hzero : ∑ σ : H ≃ₐ[F] H, n σ * (if actPlace σ⁻¹ P = w then 1 else 0) = 0 :=
+      Finset.sum_eq_zero fun σ _ ↦ by
+        simp only [show actPlace σ⁻¹ P ≠ w from fun h ↦ hw ⟨σ, h⟩, ↓reduceIte, mul_zero]
+    have hlog : WithZero.log (w.valuation H a) = 0 := by
+      have := hcount w
+      rw [hzero] at this
+      omega
+    change w.valuation H a = 1
+    rw [← WithZero.exp_log (hval0 w), hlog, WithZero.exp_zero]
+  · change -WithZero.log ((actPlace σ⁻¹ P).valuation H a) = n σ
+    rw [hcount, Finset.sum_eq_single σ (fun τ _ hτ ↦ by
+        simp only [show actPlace τ⁻¹ P ≠ actPlace σ⁻¹ P from fun h ↦ hτ (hinj h), ↓reduceIte,
+          mul_zero])
+      (fun h ↦ absurd (Finset.mem_univ σ) h)]
+    simp
+
 /-- **Main Dyadic (`ℓ = 2`) Length Bound for `shaOdd`**:
 for any CM number field `E` with `[CMFieldWithRoot5040 E]`, `e ≥ 1`, and universal integer `Y_e`
 from `exists_universal_critVal_bound`, the `O`-length of `shaOdd 2 E O e ν` is at most
@@ -298,38 +203,50 @@ theorem length_shaOdd_dyadic_le
   have hb_ν : ν ≤ b := (le_max_right _ _).trans hb_ge
   let H := layerField 2 E b
   let S := primesDividing F 2
-  have hS_ne : S.Nonempty := by
-    have : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
-    obtain ⟨Q, hQp, hQlo⟩ :=
-      (inferInstance : Nonempty ((Ideal.span {((2 : ℕ) : ℤ)} : Ideal ℤ).primesOver (𝓞 F)))
-    have hQne : Q ≠ ⊥ :=
-      Ideal.ne_bot_of_liesOver_of_ne_bot
-        (mt Ideal.span_singleton_eq_bot.mp (Int.natCast_ne_zero.mpr Nat.prime_two.ne_zero)) Q
-    refine ⟨⟨Q, hQp, hQne⟩, ?_⟩
-    rw [mem_primesDividing]
-    have hmemZ : ((2 : ℕ) : ℤ) ∈ Ideal.span {((2 : ℕ) : ℤ)} := Ideal.mem_span_singleton_self _
-    rw [Ideal.over_def Q (Ideal.span {((2 : ℕ) : ℤ)})] at hmemZ
-    simpa using hmemZ
-  obtain ⟨q, p_q, Θ_sharp, P_e, hpq, hpq_mem, hq_norm, hpq_gt, hq_notS, hΘ, hPe_ne, hPe_int,
+  obtain ⟨q, p_q, Θ_sharp, P_e, hpq, hpq_mem, -, hpq_gt, hq_notS, hΘ, hPe_ne, hPe_int,
     hPe_val, hPe_cong⟩ := hY b g₀ hg₀
-  have hq_DR : ∀ r : ℕ, r.Prime → (r : 𝓞 F) ∈ q.asIdeal → Module.finrank ℚ F + 1 < r := by
-    intro r hr hrq
-    have hr_eq : r = p_q := by
-      by_contra hne
-      have hcop : IsCoprime (r : 𝓞 F) (p_q : 𝓞 F) := by
-        have hnat : IsCoprime (r : ℤ) (p_q : ℤ) :=
-          Int.isCoprime_iff_gcd_eq_one.mpr (by simpa using (Nat.coprime_primes hr hpq).mpr hne)
-        simpa using hnat.map (Int.castRingHom (𝓞 F))
-      obtain ⟨u, v, huv⟩ := hcop
-      have h1 : (1 : 𝓞 F) ∈ q.asIdeal :=
-        huv ▸ q.asIdeal.add_mem (q.asIdeal.mul_mem_left u hrq) (q.asIdeal.mul_mem_left v hpq_mem)
-      exact q.isMaximal.ne_top ((Ideal.eq_top_iff_one _).mpr h1)
-    rw [hr_eq]
-    have hfin_le : Module.finrank ℚ F ≤ Module.finrank ℚ H := by
-      rw [← Module.finrank_mul_finrank ℚ F H]
-      exact Nat.le_mul_of_pos_right _ Module.finrank_pos
-    have hpq_H : Module.finrank ℚ H + 1 < p_q := lt_of_le_of_lt (le_max_right _ _) hpq_gt
-    omega
+  have hS_two : ∀ v ∈ S, (2 : 𝓞 F) ∈ v.asIdeal := fun v hv ↦ by
+    have : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
+    rw [mem_primesDividing] at hv
+    exact_mod_cast hv
+  have hS_ram : ∀ v : HeightOneSpectrum (𝓞 F), v ∉ S → Algebra.IsUnramifiedIn (𝓞 H) v.asIdeal :=
+    fun v hv ↦ isUnramifiedIn_layerField 2 b v hv
+  -- `Gal(H_b / F)` embeds in `Gal(E / F) × (ℤ / 2 ^ b)ˣ`, so it is a `2`-group
+  have hG_two : IsPGroup 2 (H ≃ₐ[F] H) := by
+    have : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
+    have hb_pos : 0 < b := lt_of_lt_of_le (Nat.succ_pos _) ((le_max_left _ _).trans hb_ge)
+    have hE2 : IsPGroup 2 (E ≃ₐ[F] E) := fun τ ↦ ⟨1, by
+      rcases eq_one_or_complexConj τ with rfl | rfl
+      · exact one_pow _
+      · rw [pow_one]
+        ext x
+        exact star_star x⟩
+    have hU2 : IsPGroup 2 (ZMod (2 ^ b))ˣ := IsPGroup.of_card (n := b - 1) (by
+      rw [Nat.card_eq_fintype_card, ZMod.card_units_eq_totient,
+        Nat.totient_prime_pow Nat.prime_two hb_pos]
+      simp)
+    have hprod : IsPGroup 2 ((E ≃ₐ[F] E) × (ZMod (2 ^ b))ˣ) := fun g ↦ by
+      obtain ⟨m, hm⟩ := hE2 g.1
+      obtain ⟨n, hn⟩ := hU2 g.2
+      refine ⟨m + n, Prod.ext ?_ ?_⟩
+      · rw [Prod.pow_fst, pow_add, pow_mul, hm, one_pow]
+        rfl
+      · rw [Prod.pow_snd, pow_add, mul_comm, pow_mul, hn, one_pow]
+        rfl
+    exact hprod.of_injective ((layerRestrictToE 2 b).prod (layerCycChar 2 b))
+      (layerRestrictToE_prod_layerCycChar_injective 2 b)
+  -- `Θ_sharp` interpolates `L_{S,{q}}(χ, 0)` in the sense of `IsSmoothedLValueAtZero`
+  have hΘ' : ∀ χ : (H ≃ₐ[F] H) →* ℂˣ, IsSmoothedLValueAtZero F H S q χ
+      (∑ σ : H ≃ₐ[F] H, (Θ_sharp.coeff σ : ℂ) * (χ σ : ℂ)) := fun χ ↦ by
+    rw [hΘ χ]
+    exact isSmoothedLValueAtZero_smoothedHeckeLZero F H S q hS_ram hq_notS χ
+  have hq_DR : ∃ r : ℕ, r.Prime ∧ (r : 𝓞 F) ∈ q.asIdeal ∧ Module.finrank ℚ F + 1 < r :=
+    ⟨p_q, hpq, hpq_mem, by
+      have hfin_le : Module.finrank ℚ F ≤ Module.finrank ℚ H := by
+        rw [← Module.finrank_mul_finrank ℚ F H]
+        exact Nat.le_mul_of_pos_right _ Module.finrank_pos
+      have hpq_H : Module.finrank ℚ H + 1 < p_q := lt_of_le_of_lt (le_max_right _ _) hpq_gt
+      omega⟩
   -- Convert `P_e` to `P_e_padic : ℤ_[2]` and show `P_e_padic ∣ 2 ^ (padicValNat 2 Y_e)`
   let P_e_padic : ℤ_[2] := ⟨(P_e : ℚ_[2]), hPe_int⟩
   have hPe_dvd_pow : P_e_padic ∣ (2 : ℤ_[2]) ^ (padicValNat 2 Y_e) := by
@@ -379,12 +296,6 @@ theorem length_shaOdd_dyadic_le
       intro x
       -- Show `algebraMap ℤ_[2] O P_e_padic • h_b x = 0` by testing against all `f : QuotSpan →+ QZ`
       have hPe_kill : (algebraMap ℤ_[2] O P_e_padic) • h_b x = 0 := by
-        refine eq_zero_of_forall_hom_eq_zero fun f ↦ ?_
-        let χ : QZChar Gal(New.Ω/H) :=
-          ⟨f ∘ h_b, (hlc_f.comp f).continuous, fun u v ↦ by
-            dsimp only [Function.comp_apply, h_b]
-            rw [hmul_f u v, map_add]
-            rfl⟩
         -- Apply `New.chebotarev` on `H` to `W := {g | h_b g = h_b x}` avoiding `{P | P.q ≤ max 2 p_q}`
         let W : Set Gal(New.Ω/H) := {g : Gal(New.Ω/H) | h_b g = h_b x}
         have hW_open : IsOpen W := hlc_f.isOpen_fiber (h_b x)
@@ -411,31 +322,43 @@ theorem length_shaOdd_dyadic_le
           have h2eq := (Nat.prime_dvd_prime_iff_eq hPq_prime Nat.prime_two).mp h2dvd
           have : 2 < P.q := lt_of_le_of_lt (le_max_left _ _) hPq_gt
           omega
-        have hp_neq : p ≠ q := fun heq ↦ by
-          have : P.q = p_q := by rw [← hp_norm, heq, hq_norm]
-          have : p_q < P.q := lt_of_le_of_lt (le_max_right _ _) hPq_gt
-          omega
         have hP_unram : Algebra.IsUnramifiedAt (𝓞 F) P.asIdeal :=
           isUnramifiedIn_layerField 2 b p hp_notS P.asIdeal P.isPrime ⟨rfl⟩
         have hP_split : ∀ σ : H ≃ₐ[F] H, actPlace σ P = P → σ = 1 :=
           actPlace_eq_self_imp_one P hPq_prime hP_unram
-        -- Invoke `Lib.Unformalized.exists_brumerStark_unit` (Brumer–Stark conjecture over `ℤ`).
-        obtain ⟨u, hu_unit, -, hu_char, -⟩ :=
-          Lib.Unformalized.exists_brumerStark_unit F H S hS_ne
-            (fun v hv ↦ isUnramifiedIn_layerField 2 b v hv) q hq_notS hq_DR p hp_notS hp_neq P rfl
-            hP_split
-        -- Deduce `placeOrd (actPlace σ⁻¹ P) u = Θ_sharp.coeff σ` by finite-abelian Fourier inversion
-        have hord_eq : ∀ σ : H ≃ₐ[F] H, placeOrd (actPlace σ⁻¹ P) u = Θ_sharp.coeff σ := by
-          let _ : CommGroup (H ≃ₐ[F] H) :=
-            { mul_comm := fun a b ↦ (IsMulCommutative.is_comm (M := H ≃ₐ[F] H)).comm a b }
-          have hfun := eq_of_forall_char_sum_eq
-            (fun σ : H ≃ₐ[F] H ↦ ((placeOrd (actPlace σ⁻¹ P) u : ℤ) : ℂ))
-            (fun σ : H ≃ₐ[F] H ↦ (Θ_sharp.coeff σ : ℂ))
-            fun ψ ↦ by
-              rw [hu_char ψ, ← hΘ ψ]
-              exact Finset.sum_congr rfl fun σ _ ↦ mul_comm _ _
-          intro σ
-          exact Int.cast_injective (congrFun hfun σ)
+        let w : (H ≃ₐ[F] H) → FinPlace H := fun σ ↦ actPlace σ⁻¹ P
+        have hw_inj : Function.Injective w := fun σ₁ σ₂ h12 ↦ by
+          have hact : actPlace (σ₂ * σ₁⁻¹) P = P := by
+            have h1 : actPlace σ₂ (actPlace σ₁⁻¹ P) = actPlace σ₂ (actPlace σ₂⁻¹ P) :=
+              congrArg (actPlace σ₂) h12
+            have hcomp : ∀ (τ₁ τ₂ : H ≃ₐ[F] H) (Q : FinPlace H),
+                actPlace τ₁ (actPlace τ₂ Q) = actPlace (τ₁ * τ₂) Q := fun τ₁ τ₂ Q ↦ by
+              apply HeightOneSpectrum.ext
+              rw [asIdeal_actPlace, asIdeal_actPlace, asIdeal_actPlace, Ideal.map_map]
+              congr 1
+            rw [hcomp, hcomp, mul_inv_cancel] at h1
+            have h1_id : actPlace (1 : H ≃ₐ[F] H) P = P := by
+              apply HeightOneSpectrum.ext
+              rw [asIdeal_actPlace]
+              have hid : (RingOfIntegers.mapRingEquiv (1 : H ≃ₐ[F] H).toRingEquiv).toRingHom =
+                  RingHom.id _ := RingHom.ext fun _ ↦ Subtype.ext rfl
+              rw [hid, Ideal.map_id]
+            rwa [h1_id] at h1
+          exact (mul_inv_eq_one.mp (hP_split _ hact)).symm
+        -- Split the order of the class `[P]` as `2 ^ k * m` with `m` odd; Brumer–Stark over `ℤ` for
+        -- the `2`-primary class `[P] ^ m`
+        -- (`Lib.Unformalized.stickelberger_annihilates_classGroup_twoPrimary`) gives
+        -- `∏_σ (σ⁻¹ P) ^ (m Θ_sharp(σ)) = (u)` with `u` a unit away from the `σ⁻¹ P`
+        let cP : ClassGroup (𝓞 H) :=
+          ClassGroup.mk0 ⟨P.asIdeal, mem_nonZeroDivisors_iff_ne_zero.mpr P.ne_bot⟩
+        obtain ⟨k, m, hm_odd, hordP⟩ := Nat.exists_eq_two_pow_mul_odd (orderOf_pos cP).ne'
+        have hcP : (cP ^ m) ^ (2 ^ k) = 1 := by
+          rw [← pow_mul, mul_comm, ← hordP, pow_orderOf_eq_one]
+        have hann := Lib.Unformalized.stickelberger_annihilates_classGroup_twoPrimary F H hG_two S
+          hS_two hS_ram q hq_notS hq_DR Θ_sharp hΘ' (cP ^ m) ⟨k, hcP⟩
+        obtain ⟨u, hu_unit, hord_eq⟩ := exists_unit_of_prod_galoisActClassGroup_eq_one P
+          (fun σ ↦ (m : ℤ) * Θ_sharp.coeff σ) hw_inj
+          (by simpa only [map_pow, zpow_mul, zpow_natCast] using hann)
         -- For each `σ : Gal(H/F)`, factor `σ = c^ε * (layerRestrictE 2 b g₀)^k` and build `(w σ, A_σ, s_σ)`
         choose ε_of k_of hfac_of using fun σ : H ≃ₐ[F] H ↦
           exists_cmConj_mul_pow_layerRestrictE 2 b hg₀ σ
@@ -456,25 +379,6 @@ theorem length_shaOdd_dyadic_le
           split_ifs
           · rw [cmConjAut_apply]; exact cmConj_algebraMap (E := H) _
           · simp
-        let w : (H ≃ₐ[F] H) → FinPlace H := fun σ ↦ actPlace σ⁻¹ P
-        have hw_inj : Function.Injective w := fun σ₁ σ₂ h12 ↦ by
-          have hact : actPlace (σ₂ * σ₁⁻¹) P = P := by
-            have h1 : actPlace σ₂ (actPlace σ₁⁻¹ P) = actPlace σ₂ (actPlace σ₂⁻¹ P) :=
-              congrArg (actPlace σ₂) h12
-            have hcomp : ∀ (τ₁ τ₂ : H ≃ₐ[F] H) (Q : FinPlace H),
-                actPlace τ₁ (actPlace τ₂ Q) = actPlace (τ₁ * τ₂) Q := fun τ₁ τ₂ Q ↦ by
-              apply HeightOneSpectrum.ext
-              rw [asIdeal_actPlace, asIdeal_actPlace, asIdeal_actPlace, Ideal.map_map]
-              congr 1
-            rw [hcomp, hcomp, mul_inv_cancel] at h1
-            have h1_id : actPlace (1 : H ≃ₐ[F] H) P = P := by
-              apply HeightOneSpectrum.ext
-              rw [asIdeal_actPlace]
-              have hid : (RingOfIntegers.mapRingEquiv (1 : H ≃ₐ[F] H).toRingEquiv).toRingHom =
-                  RingHom.id _ := RingHom.ext fun _ ↦ Subtype.ext rfl
-              rw [hid, Ideal.map_id]
-            rwa [h1_id] at h1
-          exact (mul_inv_eq_one.mp (hP_split _ hact)).symm
         let A_of : (H ≃ₐ[F] H) → ClosurePlace := fun σ ↦ (liftQ σ)⁻¹ • A
         have hA_over : ∀ σ : H ≃ₐ[F] H, IsPlaceOver (A_of σ) (w σ) := fun σ a ↦ by
           dsimp only [A_of, w]
@@ -635,82 +539,85 @@ theorem length_shaOdd_dyadic_le
             simpa only [mul_pow, ← pow_mul] using hkill_diff
           conv_rhs => rw [hε_val, mul_smul, heq_smul, ← mul_smul, ← mul_assoc, hsign_cancel]
           rw [mul_comm]
-        -- Apply `New.sum_ord_smul_frob_eq_zero` to `u ∈ Hˣ` and `χ = f ∘ h_b`!
-        have hχ_tors : 2 ^ ν • χ = 0 := by
-          apply Subtype.ext; funext g
-          change 2 ^ ν • f (h_b g) = 0
-          rw [← map_nsmul, nsmul_quot_eq_zero dvd_rfl, map_zero]
-        have hχ_art : QZChar.abelianLift χ (artinMap Gal(New.Ω/H) (principalIdele u)) = 1 :=
-          abelianLift_artinMap_principalIdele_eq_one χ u fun c hc ↦
-            (hc.false_of_isTotallyComplex (K := H)).elim
-        have hχ_unram : ∀ σ : H ≃ₐ[F] H, inertiaGroup Gal(New.Ω/H) (A_of σ) ≤ QZChar.ker χ :=
-          fun σ g hg ↦ by
-            change f (h_b g) = 0
-            dsimp only [h_b]
-            rw [hunr_f (w σ) (A_of σ) (hA_over σ) g hg, map_zero]
-        have hrec := sum_ord_smul_frob_eq_zero hχ_tors hχ_art hw_inj hA_over hs_frob hχ_unram
-          fun v hv ↦ Or.inl (by
-            have hv_notp : v.under (𝓞 F) ≠ p := by
-              intro hvp
-              obtain ⟨τ, hτ⟩ := FinPlace.exists_gal_comap_eq (K := F) (L := H) (u := P) (v := v) hvp.symm
-              have hv_w : w τ = v := by
-                apply HeightOneSpectrum.ext
-                dsimp only [w]
-                rw [asIdeal_actPlace, ← hτ]
-                change Ideal.map (RingOfIntegers.mapRingEquiv τ⁻¹.toRingEquiv).toRingHom P.asIdeal =
-                  Ideal.comap (RingOfIntegers.mapRingEquiv τ.toRingEquiv).toRingHom P.asIdeal
-                ext y
-                rw [Ideal.mem_comap, Ideal.mem_map_iff_of_surjective
-                  (RingOfIntegers.mapRingEquiv τ⁻¹.toRingEquiv).toRingHom
-                  (RingOfIntegers.mapRingEquiv τ⁻¹.toRingEquiv).surjective]
-                constructor
-                · rintro ⟨a, ha, rfl⟩
-                  have hinv : RingOfIntegers.mapRingEquiv τ.toRingEquiv
-                      (RingOfIntegers.mapRingEquiv τ⁻¹.toRingEquiv a) = a := by
-                    apply Subtype.ext; change τ (τ⁻¹ (a : H)) = (a : H); exact τ.apply_symm_apply _
-                  change RingOfIntegers.mapRingEquiv τ.toRingEquiv
-                    (RingOfIntegers.mapRingEquiv τ⁻¹.toRingEquiv a) ∈ P.asIdeal
-                  rwa [hinv]
-                · intro hy
-                  refine ⟨RingOfIntegers.mapRingEquiv τ.toRingEquiv y, hy, ?_⟩
-                  apply Subtype.ext; change τ⁻¹ (τ (y : H)) = (y : H); exact τ.symm_apply_apply _
-              exact hv ⟨τ, hv_w⟩
-            have hu_v : Valued.v (ideleAt v (principalIdele u)).val = 1 := by
-              simpa [ideleAt] using hu_unit v hv_notp
-            exact (New.IsPlaceOver.artinAt_units_trivial_iff_inertiaGroup_le
-              (h := v.isPlaceOver_placeOver) χ).mpr
-              (fun g hg ↦ by
-                change f (h_b g) = 0
-                dsimp only [h_b]
-                rw [hunr_f v (placeOver v) v.isPlaceOver_placeOver g hg, map_zero])
-              _ hu_v)
-        -- Rewrite `hrec` as `f (algebraMap ℤ_[2] O S_theta_Z2 • h_b x) = 0`, then pass to `P_e_padic`
-        have hrec_f : f ((algebraMap ℤ_[2] O S_theta_Z2) • h_b x) = 0 := by
-          rw [← hrec]
-          have hsum_eq : (algebraMap ℤ_[2] O S_theta_Z2) • h_b x =
-              ∑ σ : H ≃ₐ[F] H, (Θ_sharp.coeff σ) • h_b (s_of σ) := by
-            dsimp only [S_theta_Z2]
-            rw [map_sum, Finset.sum_smul]
+        have hmPe_kill : (algebraMap ℤ_[2] O ((m : ℤ_[2]) * P_e_padic)) • h_b x = 0 := by
+          refine eq_zero_of_forall_hom_eq_zero fun f ↦ ?_
+          let χ : QZChar Gal(New.Ω/H) :=
+            ⟨f ∘ h_b, (hlc_f.comp f).continuous, fun u v ↦ by
+              dsimp only [Function.comp_apply, h_b]
+              rw [hmul_f u v, map_add]
+              rfl⟩
+          -- Apply `New.sum_ord_smul_frob_eq_zero` to `u ∈ Hˣ` and `χ = f ∘ h_b`!
+          have hχ_tors : 2 ^ ν • χ = 0 := by
+            apply Subtype.ext; funext g
+            change 2 ^ ν • f (h_b g) = 0
+            rw [← map_nsmul, nsmul_quot_eq_zero dvd_rfl, map_zero]
+          have hχ_art : QZChar.abelianLift χ (artinMap Gal(New.Ω/H) (principalIdele u)) = 1 :=
+            abelianLift_artinMap_principalIdele_eq_one χ u fun c hc ↦
+              (hc.false_of_isTotallyComplex (K := H)).elim
+          have hχ_unram : ∀ σ : H ≃ₐ[F] H, inertiaGroup Gal(New.Ω/H) (A_of σ) ≤ QZChar.ker χ :=
+            fun σ g hg ↦ by
+              change f (h_b g) = 0
+              dsimp only [h_b]
+              rw [hunr_f (w σ) (A_of σ) (hA_over σ) g hg, map_zero]
+          have hrec := sum_ord_smul_frob_eq_zero hχ_tors hχ_art hw_inj hA_over hs_frob hχ_unram
+            fun v hv ↦ Or.inl (by
+              have hu_v : Valued.v (ideleAt v (principalIdele u)).val = 1 := by
+                simpa [ideleAt] using hu_unit v hv
+              exact (New.IsPlaceOver.artinAt_units_trivial_iff_inertiaGroup_le
+                (h := v.isPlaceOver_placeOver) χ).mpr
+                (fun g hg ↦ by
+                  change f (h_b g) = 0
+                  dsimp only [h_b]
+                  rw [hunr_f v (placeOver v) v.isPlaceOver_placeOver g hg, map_zero])
+                _ hu_v)
+          -- Rewrite `hrec` as `f (algebraMap ℤ_[2] O (m * S_theta_Z2) • h_b x) = 0`, then pass to
+          -- `m * P_e_padic`
+          have hrec_f : f ((algebraMap ℤ_[2] O ((m : ℤ_[2]) * S_theta_Z2)) • h_b x) = 0 := by
+            rw [← hrec]
+            have hsum_eq : (algebraMap ℤ_[2] O S_theta_Z2) • h_b x =
+                ∑ σ : H ≃ₐ[F] H, (Θ_sharp.coeff σ) • h_b (s_of σ) := by
+              dsimp only [S_theta_Z2]
+              rw [map_sum, Finset.sum_smul]
+              refine Finset.sum_congr rfl fun σ _ ↦ ?_
+              rw [h_hb_s σ, map_mul, map_mul, map_pow, map_pow, map_intCast, map_intCast, map_natCast,
+                mul_assoc, mul_smul, Int.cast_smul_eq_zsmul]
+            rw [map_mul, map_natCast, mul_smul, hsum_eq, Nat.cast_smul_eq_nsmul, ← natCast_zsmul,
+              map_zsmul, map_sum, Finset.smul_sum]
             refine Finset.sum_congr rfl fun σ _ ↦ ?_
-            rw [h_hb_s σ, map_mul, map_mul, map_pow, map_pow, map_intCast, map_intCast, map_natCast,
-              mul_assoc, mul_smul, Int.cast_smul_eq_zsmul]
-          rw [hsum_eq, map_sum]
-          refine Finset.sum_congr rfl fun σ _ ↦ ?_
-          rw [map_zsmul]
-          change (Θ_sharp.coeff σ) • f (h_b (s_of σ)) =
-            placeOrd (actPlace σ⁻¹ P) u • f (h_b (s_of σ))
-          rw [hord_eq σ]
-        have hdiff_kill : (algebraMap ℤ_[2] O S_theta_Z2 - algebraMap ℤ_[2] O P_e_padic) • h_b x = 0 := by
-          rw [← map_sub]
-          have hdvd_O : ((2 : O) ^ ν) ∣ algebraMap ℤ_[2] O (S_theta_Z2 - P_e_padic) := by
-            have h1 : ((2 : O) ^ ν) ∣ ((2 : O) ^ b) := pow_dvd_pow (2 : O) hb_ν
-            have h2 : ((2 : O) ^ b) ∣ algebraMap ℤ_[2] O (S_theta_Z2 - P_e_padic) := by
-              simpa [map_pow, map_ofNat] using map_dvd (algebraMap ℤ_[2] O) hcong_dvd
-            exact h1.trans h2
-          exact smul_quot_eq_zero_of_dvd hdvd_O (h_b x)
-        have hsmul_eq : (algebraMap ℤ_[2] O P_e_padic) • h_b x = (algebraMap ℤ_[2] O S_theta_Z2) • h_b x :=
-          (sub_eq_zero.mp (by rw [← sub_smul]; exact hdiff_kill)).symm
-        rw [hsmul_eq, hrec_f]
+            rw [map_zsmul, smul_smul]
+            change ((m : ℤ) * Θ_sharp.coeff σ) • f (h_b (s_of σ)) =
+              placeOrd (actPlace σ⁻¹ P) u • f (h_b (s_of σ))
+            rw [hord_eq σ]
+          have hdiff_kill : (algebraMap ℤ_[2] O ((m : ℤ_[2]) * S_theta_Z2) -
+              algebraMap ℤ_[2] O ((m : ℤ_[2]) * P_e_padic)) • h_b x = 0 := by
+            rw [← map_sub, ← mul_sub]
+            have hdvd_O : ((2 : O) ^ ν) ∣
+                algebraMap ℤ_[2] O ((m : ℤ_[2]) * (S_theta_Z2 - P_e_padic)) := by
+              have h1 : ((2 : O) ^ ν) ∣ ((2 : O) ^ b) := pow_dvd_pow (2 : O) hb_ν
+              have h2 := map_dvd (algebraMap ℤ_[2] O) (hcong_dvd.mul_left (m : ℤ_[2]))
+              rw [map_pow, map_ofNat] at h2
+              exact h1.trans h2
+            exact smul_quot_eq_zero_of_dvd hdvd_O (h_b x)
+          have hsmul_eq : (algebraMap ℤ_[2] O ((m : ℤ_[2]) * P_e_padic)) • h_b x =
+              (algebraMap ℤ_[2] O ((m : ℤ_[2]) * S_theta_Z2)) • h_b x :=
+            (sub_eq_zero.mp (by rw [← sub_smul]; exact hdiff_kill)).symm
+          rw [hsmul_eq, hrec_f]
+        -- `m` is odd and `2 ^ ν` kills `h_b x`, so `m` can be cancelled
+        obtain ⟨α, β, hαβ⟩ : IsCoprime (m : ℤ) ((2 : ℤ) ^ ν) := by
+          simpa using Nat.isCoprime_iff_coprime.mpr
+            (Nat.Coprime.pow_right ν (Nat.coprime_two_right.mpr hm_odd))
+        have hαβO : (α : O) * (m : O) + (β : O) * (2 : O) ^ ν = 1 := by
+          have h := congrArg (Int.cast : ℤ → O) hαβ
+          push_cast at h
+          exact h
+        have hy2 : (2 : O) ^ ν • ((algebraMap ℤ_[2] O P_e_padic) • h_b x) = 0 :=
+          smul_quot_eq_zero_of_dvd dvd_rfl _
+        have hym : (m : O) • ((algebraMap ℤ_[2] O P_e_padic) • h_b x) = 0 := by
+          rw [← hmPe_kill, smul_smul, map_mul, map_natCast]
+        calc (algebraMap ℤ_[2] O P_e_padic) • h_b x
+            = ((α : O) * (m : O) + (β : O) * (2 : O) ^ ν) •
+                ((algebraMap ℤ_[2] O P_e_padic) • h_b x) := by rw [hαβO, one_smul]
+          _ = 0 := by rw [add_smul, mul_smul, mul_smul, hym, hy2, smul_zero, smul_zero, add_zero]
       obtain ⟨c, hc⟩ := hPe_dvd_pow
       have hmap_c := congrArg (algebraMap ℤ_[2] O) hc
       simp only [map_pow, map_ofNat, map_mul] at hmap_c
