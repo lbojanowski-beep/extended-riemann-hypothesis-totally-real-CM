@@ -5,7 +5,7 @@
 A Lean 4 formalization of the Extended Riemann Hypothesis for the Dedekind zeta functions
 `ζ_F(s)` of all **totally real** number fields `F` and all **CM** number fields `E`, built with
 [Mathlib](https://github.com/leanprover-community/mathlib4) and
-[Tau Ceti](https://github.com/TauCetiProject/TauCeti).
+[Tau Ceti](https://github.com/TauCetiProject/TauCeti). Developed in collaboration with Joseph Richey (https://github.com/josephlr).
 
 ## Target theorems
 
