@@ -10,7 +10,7 @@
     "propext",
     "Quot.sound",
     "Classical.choice",
-    "Lib.Unformalized.exists_brumerStark_unit",
+    "Lib.Unformalized.stickelberger_annihilates_classGroup_twoPrimary",
     "Lib.Unformalized.stickelberger_mem_fittingIdeal"
   ],
   "enable_nanoda": true

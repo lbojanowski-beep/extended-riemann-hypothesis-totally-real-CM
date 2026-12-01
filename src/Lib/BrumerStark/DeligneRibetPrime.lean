@@ -25,8 +25,8 @@ import TauCeti.RingTheory.DedekindDomain.AdicValuation.RamificationIndex
 # Generalized `ℓ`-adic Deligne–Ribet Congruence, Integral `Θ_sharp`, and Universal `Y_e`
 
 Provides the analytic and `ℓ`-adic Stickelberger inputs needed by both `DyadicBound` (`ℓ = 2`,
-consuming `Lib.Unformalized.exists_brumerStark_unit`) and `OddFittingBound` (odd `ℓ`, consuming
-`Lib.Unformalized.stickelberger_mem_fittingIdeal`):
+consuming `Lib.Unformalized.stickelberger_annihilates_classGroup_twoPrimary`) and
+`OddFittingBound` (odd `ℓ`, consuming `Lib.Unformalized.stickelberger_mem_fittingIdeal`):
 
 1. **Generalized `ℓ`-adic Shintani congruence:** `exists_avoid_cong_prime_k_prime` generalizes
    `Lib.DeligneRibet.PadicLFunction.exists_avoid_cong_prime_k` from `2` to any prime `ℓ`.

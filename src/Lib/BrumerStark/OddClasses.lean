@@ -15,7 +15,8 @@ import Mathlib.NumberTheory.NumberField.Discriminant.Different
 Assembles:
 - `e = 0`: `New.length_shaOdd_zero_le_addVal_classNumber` (`Lib.Cyclotomic.OddSha`),
 - `1 ≤ e < t`, `ℓ = 2`: `Lib.BrumerStark.length_shaOdd_dyadic_le` (via
-  `Lib.Unformalized.exists_brumerStark_unit`, the Brumer–Stark conjecture over `ℤ`),
+  `Lib.Unformalized.stickelberger_annihilates_classGroup_twoPrimary`, the Brumer–Stark
+  conjecture over `ℤ` on the `2`-primary part of the class group),
 - `1 ≤ e < t`, odd `ℓ`: `Lib.BrumerStark.length_shaOdd_odd_le` (via
   `Lib.Unformalized.stickelberger_mem_fittingIdeal`, the strong Brumer–Stark conjecture away
   from `2`),
@@ -31,7 +32,8 @@ into the general, `d`-uniform, `HasEnoughRootsOfUnity`-free CM-field theorems:
    `(H-S)` formerly assumed as `New.OddClassHyp`)
    whenever `[E : ℚ] + Real.log |disc E| ≤ B ^ 4`.
 
-**Exact non-Lean axiom footprint:** strictly `{Lib.Unformalized.exists_brumerStark_unit,
+**Exact non-Lean axiom footprint:** strictly
+`{Lib.Unformalized.stickelberger_annihilates_classGroup_twoPrimary,
 Lib.Unformalized.stickelberger_mem_fittingIdeal}`.
 -/
 

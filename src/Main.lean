@@ -8,7 +8,8 @@ import New.Main
 
 The Riemann Hypothesis for the Dedekind zeta functions of all totally real number fields and all
 CM number fields. The proof uses, besides the three standard axioms of Lean, only the two results
-from the literature stated in `Lib.Unformalized`: `Lib.Unformalized.exists_brumerStark_unit` and
+from the literature stated in `Lib.Unformalized`:
+`Lib.Unformalized.stickelberger_annihilates_classGroup_twoPrimary` and
 `Lib.Unformalized.stickelberger_mem_fittingIdeal`.
 -/
 

@@ -4,6 +4,7 @@ public import Lib.Unformalized
 public import Lib.BrumerStark.DeligneRibetPrime
 public import Lib.BrumerStark.DetectingPoints
 import Mathlib.RingTheory.Length
+import TauCeti.Algebra.AddCircle
 import TauCeti.Algebra.Module.ValuationRing
 import TauCeti.RingTheory.FittingIdeal.BaseChange
 import TauCeti.RingTheory.FittingIdeal.Prod
@@ -26,7 +27,7 @@ noncomputable section
 
 open Complex NumberField IsDedekindDomain IsDedekindDomain.HeightOneSpectrum
   TauCeti.GlobalNumberFields TauCeti.ClassFieldTheory New New.Selmer Lib.BrumerStark Lib.Iwasawa
-open scoped NumberField MonoidAlgebra TensorProduct
+open scoped NumberField MonoidAlgebra AlgebraMonoidAlgebra TensorProduct
 
 namespace Lib.BrumerStark
 
@@ -37,11 +38,8 @@ private abbrev minusGroupRingMk (A G : Type*) [CommRing A] [CommGroup G] (c : G)
     MonoidAlgebra A G →+* minusGroupRing A G c :=
   Ideal.Quotient.mk _
 
-local instance minusGroupRingAlgebraInst {K G : Type*} [CommRing K] [CommGroup G] (c : G) :
-    Algebra (MonoidAlgebra ℤ G) (minusGroupRing K G c) :=
-  minusGroupRingAlgebra K G c
-
-local instance minusGroupRingSMulCommInst {K G : Type*} [CommRing K] [CommGroup G] (c : G) :
+local instance minusGroupRingSMulCommInst {K G : Type*} [CommRing K] [Algebra ℤ K]
+    [CommGroup G] (c : G) :
     SMulCommClass (MonoidAlgebra ℤ G) K (minusGroupRing K G c) :=
   ⟨fun z r x ↦ by simp only [Algebra.smul_def]; ring⟩
 
@@ -52,21 +50,13 @@ private lemma single_one_mul_eq_smul {K G : Type*} [CommRing K] [CommGroup G]
   simp [MonoidAlgebra.coeff_single_mul_apply]
 
 @[simp]
-private lemma minusGroupRingMap_single {K G : Type*} [CommRing K] [CommGroup G] (c : G)
-    (σ : G) (r : ℤ) :
-    minusGroupRingMap K G c (MonoidAlgebra.single σ r) =
+private lemma algebraMap_minusGroupRing_single {K G : Type*} [CommRing K] [Algebra ℤ K]
+    [CommGroup G] (c : G) (σ : G) (r : ℤ) :
+    algebraMap (MonoidAlgebra ℤ G) (minusGroupRing K G c) (MonoidAlgebra.single σ r) =
       minusGroupRingMk K G c (MonoidAlgebra.single σ (r : K)) := by
   change Ideal.Quotient.mk _
-      (MonoidAlgebra.lift ℤ (MonoidAlgebra K G) G (MonoidAlgebra.of K G)
-        (MonoidAlgebra.single σ r)) = _
-  rw [MonoidAlgebra.lift_single, MonoidAlgebra.of_apply, MonoidAlgebra.smul_single, zsmul_one]
-
-@[simp]
-private lemma algebraMap_minusGroupRing_single {K G : Type*} [CommRing K] [CommGroup G] (c : G)
-    (σ : G) (r : ℤ) :
-    algebraMap (MonoidAlgebra ℤ G) (minusGroupRing K G c) (MonoidAlgebra.single σ r) =
-      minusGroupRingMk K G c (MonoidAlgebra.single σ (r : K)) :=
-  minusGroupRingMap_single c σ r
+      (MonoidAlgebra.mapRingHom G (algebraMap ℤ K) (MonoidAlgebra.single σ r)) = _
+  rw [MonoidAlgebra.mapRingHom_single, eq_intCast]
 
 @[simp]
 private lemma algebraMap_base_minusGroupRing {K G : Type*} [CommRing K] [CommGroup G] (c : G)
@@ -82,22 +72,60 @@ private lemma smul_minusGroupRing_eq_mul {K G : Type*} [CommRing K] [CommGroup G
   rw [← algebraMap_base_minusGroupRing]
   exact Algebra.smul_def r x
 
-/-- `primesDividing F ℓ` is always nonempty for any number field `F` and prime `ℓ`. -/
-private lemma primesDividing_nonempty (F : Type) [Field F] [NumberField F]
-    (ℓ : ℕ) [Fact ℓ.Prime] : (primesDividing F ℓ).Nonempty := by
-  have hℓ : ℓ.Prime := Fact.out
-  obtain ⟨Q, hQp, hQlo⟩ :=
-    (inferInstance : Nonempty ((Ideal.span {(ℓ : ℤ)} : Ideal ℤ).primesOver (𝓞 F)))
-  have hQne : Q ≠ ⊥ :=
-    Ideal.ne_bot_of_liesOver_of_ne_bot
-      (mt Ideal.span_singleton_eq_bot.mp (Int.natCast_ne_zero.mpr hℓ.ne_zero)) Q
-  refine ⟨⟨Q, hQp, hQne⟩, ?_⟩
-  rw [mem_primesDividing]
-  have hmemZ : (ℓ : ℤ) ∈ Ideal.span {(ℓ : ℤ)} := Ideal.mem_span_singleton_self (ℓ : ℤ)
-  rw [Ideal.over_def Q (Ideal.span {(ℓ : ℤ)})] at hmemZ
-  simpa using hmemZ
+/-! ### Section 1: DVR Fitting Ideals, `MemFittingIdealZero` Bridge, and Exact-Sequence Length Transfer -/
 
-/-! ### Section 1: DVR Fitting Ideals and Exact-Sequence Length Transfer -/
+/-- `MemFittingIdealZero` is invariant under `R`-linear equivalences. -/
+private theorem memFittingIdealZero_congr {R M M' : Type*} [CommRing R]
+    [AddCommGroup M] [Module R M] [AddCommGroup M'] [Module R M']
+    (e : M ≃ₗ[R] M') {x : R} (hx : MemFittingIdealZero R M x) :
+    MemFittingIdealZero R M' x := by
+  obtain ⟨n, f, hf, hx⟩ := hx
+  refine ⟨n, e.toLinearMap.comp f, e.surjective.comp hf, ?_⟩
+  have hker : LinearMap.ker (e.toLinearMap.comp f) = LinearMap.ker f := by
+    ext v
+    simp
+  rwa [hker]
+
+/-- Pure-Mathlib `MemFittingIdealZero R M x` is equivalent in both directions to membership in
+`TauCeti.fittingIdeal R M 0` for any finitely generated `R`-module `M`. -/
+theorem memFittingIdealZero_iff {R M : Type*} [CommRing R]
+    [AddCommGroup M] [Module R M] [Module.Finite R M] (x : R) :
+    MemFittingIdealZero R M x ↔ x ∈ TauCeti.fittingIdeal R M 0 := by
+  rcases subsingleton_or_nontrivial R with _ | _
+  · constructor
+    · intro _; exact Subsingleton.elim x 0 ▸ zero_mem _
+    · intro _
+      obtain ⟨n, f, hf⟩ := Module.Finite.exists_fin' R M
+      exact ⟨n, f, hf, Subsingleton.elim (0 : R) x ▸ zero_mem _⟩
+  constructor
+  · rintro ⟨n, f, hf, hx⟩
+    rw [TauCeti.fittingIdeal_eq_minorsIdeal_ker hf, Module.finrank_fin_fun, Nat.sub_zero]
+    refine Ideal.span_le.mpr ?_ hx
+    rintro _ ⟨A, hA, rfl⟩
+    exact Submodule.det_mem_minorsIdeal (N := LinearMap.ker f)
+      (fun j : Fin n ↦ LinearMap.proj (R := R) j) (v := fun i : Fin n ↦ A i) hA
+  · intro hx
+    obtain ⟨n, f, hf⟩ := Module.Finite.exists_fin' R M
+    refine ⟨n, f, hf, ?_⟩
+    rw [TauCeti.fittingIdeal_eq_minorsIdeal_ker hf, Module.finrank_fin_fun, Nat.sub_zero] at hx
+    refine (Submodule.minorsIdeal_le_iff.mpr ?_) hx
+    intro g v hv
+    have hfac : (Matrix.of fun i j ↦ g j (v i)) =
+        (Matrix.of fun i k ↦ v i k) * (Matrix.of fun k j ↦ g j (Pi.single k 1)) := by
+      ext i j
+      simp only [Matrix.of_apply, Matrix.mul_apply]
+      conv_lhs => rw [show v i = ∑ k, v i k • Pi.single k (1 : R) by
+        ext l; simp [Finset.sum_apply, Pi.single_apply]]
+      simp [map_sum, map_smul]
+    rw [hfac, Matrix.det_mul]
+    exact Ideal.mul_mem_right _ _ (Ideal.subset_span ⟨Matrix.of fun i k ↦ v i k, hv, rfl⟩)
+
+/-- Pure-Mathlib `MemFittingIdealZero R M x` implies membership in `TauCeti.fittingIdeal R M 0`. -/
+theorem mem_fittingIdeal_of_memFittingIdealZero {R M : Type*} [CommRing R]
+    [AddCommGroup M] [Module R M] [Module.Finite R M] {x : R}
+    (hx : MemFittingIdealZero R M x) :
+    x ∈ TauCeti.fittingIdeal R M 0 :=
+  (memFittingIdealZero_iff x).mp hx
 
 /-- Over a discrete valuation ring `O`, every finitely generated torsion `O`-module `Q` has
 principal zeroth Fitting ideal `Ideal.span {d}` (`d ≠ 0`) with `Module.length O Q = addVal O d`. -/
@@ -554,29 +582,29 @@ end TensorCollapse
 
 /-! ### Section 3: Unramified Artin Descent `shaOdd → Hom(Cl^q(H), O / ℓ^ν)` -/
 
-/-- Action of `MonoidAlgebra.single σ 1` on `rayDualModule F H q`. -/
+/-- Action of `MonoidAlgebra.single σ 1` on `tauCetiRayDualModule F H q`. -/
 private lemma rayDualModule_single_one_smul {F H : Type} [Field F] [NumberField F]
     [Field H] [NumberField H] [Algebra F H] (q : HeightOneSpectrum (𝓞 F))
-    (v : rayDualModule F H q) (σ : H ≃ₐ[F] H)
+    (v : tauCetiRayDualModule F H q) (σ : H ≃ₐ[F] H)
     (y : Additive (RayClassGroup (smoothingModulus F H q))) :
-    (rayDualRep F H q).asModuleEquiv ((MonoidAlgebra.single σ (1 : ℤ)) • v) y =
-      (rayDualRep F H q).asModuleEquiv v
+    (tauCetiRayDualRep F H q).asModuleEquiv ((MonoidAlgebra.single σ (1 : ℤ)) • v) y =
+      (tauCetiRayDualRep F H q).asModuleEquiv v
         (Additive.ofMul (rayClassAut q σ⁻¹ (Additive.toMul y))) := by
   rw [Representation.asModuleEquiv_map_smul]
-  change ((rayDualRep F H q).asAlgebraHom (MonoidAlgebra.single σ (1 : ℤ))
-    ((rayDualRep F H q).asModuleEquiv v)) y = _
-  simp [Representation.asAlgebraHom_single, rayDualRep]
+  change ((tauCetiRayDualRep F H q).asAlgebraHom (MonoidAlgebra.single σ (1 : ℤ))
+    ((tauCetiRayDualRep F H q).asModuleEquiv v)) y = _
+  simp [Representation.asAlgebraHom_single, tauCetiRayDualRep]
 
-/-- Action of `MonoidAlgebra.single 1 n` on `rayDualModule F H q` is `n • v`. -/
+/-- Action of `MonoidAlgebra.single 1 n` on `tauCetiRayDualModule F H q` is `n • v`. -/
 private lemma rayDualModule_single_int_smul {F H : Type} [Field F] [NumberField F]
     [Field H] [NumberField H] [Algebra F H] (q : HeightOneSpectrum (𝓞 F))
-    (v : rayDualModule F H q) (n : ℤ) :
+    (v : tauCetiRayDualModule F H q) (n : ℤ) :
     (MonoidAlgebra.single (1 : H ≃ₐ[F] H) n) • v = n • v := by
-  apply (rayDualRep F H q).asModuleEquiv.injective
+  apply (tauCetiRayDualRep F H q).asModuleEquiv.injective
   rw [Representation.asModuleEquiv_map_smul, map_zsmul]
   apply AddMonoidHom.ext; intro y
-  change ((rayDualRep F H q).asAlgebraHom (MonoidAlgebra.single 1 n)
-    ((rayDualRep F H q).asModuleEquiv v)) y = _
+  change ((tauCetiRayDualRep F H q).asAlgebraHom (MonoidAlgebra.single 1 n)
+    ((tauCetiRayDualRep F H q).asModuleEquiv v)) y = _
   rw [Representation.asAlgebraHom_single, map_one, LinearMap.smul_apply]
   rfl
 
@@ -844,7 +872,7 @@ private lemma exists_rayClassHom_of_shaOdd
 /-! ### Section 4: Balanced Pairing on `O_G⁻ ⊗[ℤ[G]] V` and Injectivity into `ker T` -/
 
 /-- **Balanced pairing on `N = O_G⁻ ⊗[ℤ[G]] V`**: for each `y ∈ Cl^q(H)` and `ℤ_[ℓ]`-basis
-coordinate `k`, constructs an additive homomorphism `L_{y,k} : N →+ New.QZ` evaluating
+coordinate `k`, constructs an additive homomorphism `L_{y,k} : N →+ AddCircle (1 : ℚ)` evaluating
 `[x] ⊗ₜ v ↦ ∑ σ, (toZModPow M (coord k (x.coeff σ))).val • proj_ℓ (v(σ⁻¹ y) - v(c σ⁻¹ y))`. -/
 private lemma exists_balanced_pairing
     (ℓ : ℕ) [Fact ℓ.Prime]
@@ -853,35 +881,35 @@ private lemma exists_balanced_pairing
     (q : HeightOneSpectrum (𝓞 F))
     (O : Type) [CommRing O] [PadicIntegerRing O ℓ]
     {ι : Type*} (bO : Module.Basis ι ℤ_[ℓ] O)
-    (M : ℕ) [NeZero (ℓ ^ M)] (proj_ℓ : New.QZ →+ New.QZ)
-    (hproj_kill : ∀ (v : rayDualModule F H q)
+    (M : ℕ) [NeZero (ℓ ^ M)] (proj_ℓ : AddCircle (1 : ℚ) →+ AddCircle (1 : ℚ))
+    (hproj_kill : ∀ (v : tauCetiRayDualModule F H q)
         (y : Additive (RayClassGroup (smoothingModulus F H q))),
-      (ℓ ^ M) • proj_ℓ ((rayDualRep F H q).asModuleEquiv v y) = 0)
+      (ℓ ^ M) • proj_ℓ ((tauCetiRayDualRep F H q).asModuleEquiv v y) = 0)
     (y : Additive (RayClassGroup (smoothingModulus F H q))) (k : ι) :
     let G := H ≃ₐ[F] H
     let _ : CommGroup G := open scoped IsMulCommutative in inferInstance
     let c := cmConjAut F H
     let O_G := minusGroupRing O G c
-    let V := rayDualModule F H q
+    let V := tauCetiRayDualModule F H q
     let _ : Fintype G := Fintype.ofFinite G
-    ∃ L_yk : (O_G ⊗[MonoidAlgebra ℤ G] V) →+ New.QZ,
+    ∃ L_yk : (O_G ⊗[MonoidAlgebra ℤ G] V) →+ AddCircle (1 : ℚ),
       ∀ (x : MonoidAlgebra O G) (v : V),
         L_yk (minusGroupRingMk O G c x ⊗ₜ[MonoidAlgebra ℤ G] v) =
           ∑ σ : G, (PadicInt.toZModPow M (bO.coord k (x.coeff σ))).val •
-            proj_ℓ ((rayDualRep F H q).asModuleEquiv v
+            proj_ℓ ((tauCetiRayDualRep F H q).asModuleEquiv v
                 (Additive.ofMul (rayClassAut q σ⁻¹ (Additive.toMul y))) -
-              (rayDualRep F H q).asModuleEquiv v
+              (tauCetiRayDualRep F H q).asModuleEquiv v
                 (Additive.ofMul (rayClassAut q (c * σ⁻¹) (Additive.toMul y)))) := by
   classical
   let G := H ≃ₐ[F] H
   let _ : CommGroup G := open scoped IsMulCommutative in inferInstance
   let c := cmConjAut F H
   let O_G := minusGroupRing O G c
-  let V := rayDualModule F H q
+  let V := tauCetiRayDualModule F H q
   let _ : Fintype G := Fintype.ofFinite G
-  let eV := (rayDualRep F H q).asModuleEquiv
+  let eV := (tauCetiRayDualRep F H q).asModuleEquiv
   have hc_sq : c * c = 1 := cmConjAut_mul_self F H
-  let diff_v : V → G → New.QZ := fun v σ ↦
+  let diff_v : V → G → AddCircle (1 : ℚ) := fun v σ ↦
     proj_ℓ (eV v (Additive.ofMul (rayClassAut q σ⁻¹ (Additive.toMul y))) -
       eV v (Additive.ofMul (rayClassAut q (c * σ⁻¹) (Additive.toMul y))))
   have hdiff_kill : ∀ (v : V) (σ : G), (ℓ ^ M) • diff_v v σ = 0 := fun v σ ↦ by
@@ -906,7 +934,7 @@ private lemma exists_balanced_pairing
     rw [hact, hact, mul_inv_rev, mul_comm τ⁻¹ σ⁻¹]
     congr 3
     rw [mul_left_comm, mul_comm τ⁻¹ σ⁻¹]
-  have hmod_add : ∀ (a₁ a₂ : ℤ_[ℓ]) (w : New.QZ), (ℓ ^ M) • w = 0 →
+  have hmod_add : ∀ (a₁ a₂ : ℤ_[ℓ]) (w : AddCircle (1 : ℚ)), (ℓ ^ M) • w = 0 →
       (PadicInt.toZModPow M (a₁ + a₂)).val • w =
         (PadicInt.toZModPow M a₁).val • w + (PadicInt.toZModPow M a₂).val • w := fun a₁ a₂ w hw ↦ by
     rw [map_add, ← add_smul]
@@ -920,7 +948,7 @@ private lemma exists_balanced_pairing
       rw [ht, mul_comm, mul_smul, natCast_zsmul, hw, smul_zero]
     rw [sub_smul, natCast_zsmul, natCast_zsmul, sub_eq_zero] at hZ
     exact hZ
-  let raw : MonoidAlgebra O G → V → New.QZ := fun x v ↦
+  let raw : MonoidAlgebra O G → V → AddCircle (1 : ℚ) := fun x v ↦
     ∑ σ : G, (PadicInt.toZModPow M (bO.coord k (x.coeff σ))).val • diff_v v σ
   have hraw_add : ∀ (x₁ x₂ : MonoidAlgebra O G) (v : V),
       raw (x₁ + x₂) v = raw x₁ v + raw x₂ v := fun x₁ x₂ v ↦ by
@@ -976,7 +1004,7 @@ private lemma exists_balanced_pairing
     rw [hreidx, add_neg_cancel]
   let gen1c : MonoidAlgebra O G :=
     MonoidAlgebra.single (1 : G) (1 : O) + MonoidAlgebra.single c 1
-  let rawQ : O_G → V → New.QZ := fun qx v ↦
+  let rawQ : O_G → V → AddCircle (1 : ℚ) := fun qx v ↦
     Quotient.liftOn' qx (fun x ↦ raw x v) fun x₁ x₂ hrel ↦ by
       have hmem : x₁ - x₂ ∈ Ideal.span {gen1c} := by
         simpa [gen1c, Submodule.quotientRel_def] using hrel
@@ -994,11 +1022,11 @@ private lemma exists_balanced_pairing
       obtain ⟨a', rfl⟩ := Ideal.Quotient.mk_surjective a
       exact hraw_v_add a' w₁ w₂
   have hrawQ_zsmulL : ∀ (m : ℤ) (a : O_G) (w : V), rawQ (m • a) w = m • rawQ a w := fun m a w ↦ by
-    let homL : O_G →+ New.QZ :=
+    let homL : O_G →+ AddCircle (1 : ℚ) :=
       ⟨⟨fun u ↦ rawQ u w, by change raw 0 w = 0; simp [raw]⟩, fun u₁ u₂ ↦ hrawQ_addL u₁ u₂ w⟩
     exact map_zsmul homL m a
   have hrawQ_zsmulR : ∀ (m : ℤ) (a : O_G) (w : V), rawQ a (m • w) = m • rawQ a w := fun m a w ↦ by
-    let homR : V →+ New.QZ :=
+    let homR : V →+ AddCircle (1 : ℚ) :=
       ⟨⟨fun u ↦ rawQ a u, by
           obtain ⟨a', rfl⟩ := Ideal.Quotient.mk_surjective a
           change raw a' 0 = 0; simp [raw, diff_v]⟩,
@@ -1031,8 +1059,8 @@ private lemma exists_balanced_pairing
           n • (algebraMap (MonoidAlgebra ℤ G) O_G z * minusGroupRingMk O G c x) := by
         rw [zsmul_eq_mul, ← algebraMap_base_minusGroupRing, map_intCast]
       rw [halg, hrawQ_zsmulL]
-  -- Regular `ℤ[G]`-module `P_reg = (G → New.QZ)` so `F_bal` is `ℤ[G]`-bilinear, then eval at `1`
-  let regRep : Representation ℤ G (G → New.QZ) :=
+  -- Regular `ℤ[G]`-module `P_reg = (G → AddCircle (1 : ℚ))` so `F_bal` is `ℤ[G]`-bilinear, then eval at `1`
+  let regRep : Representation ℤ G (G → AddCircle (1 : ℚ)) :=
     { toFun := fun τ ↦
         { toFun := fun h σ ↦ h (σ * τ)
           map_add' := fun _ _ ↦ rfl
@@ -1103,7 +1131,7 @@ private lemma exists_balanced_pairing
           rw [add_smul, hrawQ_addR, h₁, h₂, map_add]; rfl
         | smul n z hz =>
           rw [smul_assoc, hrawQ_zsmulR, hz, map_zsmul]; rfl }
-  let eval1 : P_reg →+ New.QZ :=
+  let eval1 : P_reg →+ AddCircle (1 : ℚ) :=
     { toFun := fun h ↦ eP h (1 : G)
       map_zero' := by simp
       map_add' := fun _ _ ↦ by simp }
@@ -1139,7 +1167,7 @@ private lemma exists_inj_ker_T
     let c := cmConjAut F H
     let g_H := layerRestrictE ℓ b g₀
     let a_O : O := algebraMap ℤ_[ℓ] O ((New.cyclotomicChar New.Ω ℓ g₀).val ^ e)
-    let N := minusGroupRing O G c ⊗[MonoidAlgebra ℤ G] rayDualModule F H q
+    let N := minusGroupRing O G c ⊗[MonoidAlgebra ℤ G] tauCetiRayDualModule F H q
     let T : N →ₗ[O] N :=
       mulLeftOnTensor c (minusGroupRingMk O G c (MonoidAlgebra.single g_H 1 - MonoidAlgebra.single 1 a_O))
     ∃ Φ : shaOdd ℓ E O e ν →ₗ[O] LinearMap.ker T, Function.Injective Φ := by
@@ -1153,8 +1181,8 @@ private lemma exists_inj_ker_T
   let g_H := layerRestrictE ℓ b g₀
   let a_O : O := algebraMap ℤ_[ℓ] O ((New.cyclotomicChar New.Ω ℓ g₀).val ^ e)
   let O_G := minusGroupRing O G c
-  let V := rayDualModule F H q
-  let eV := (rayDualRep F H q).asModuleEquiv
+  let V := tauCetiRayDualModule F H q
+  let eV := (tauCetiRayDualRep F H q).asModuleEquiv
   let A_q := Additive (RayClassGroup (smoothingModulus F H q))
   let N := O_G ⊗[MonoidAlgebra ℤ G] V
   let T : N →ₗ[O] N :=
@@ -1186,8 +1214,8 @@ private lemma exists_inj_ker_T
           rw [Algebra.smul_def, map_pow, map_natCast]
         rw [hsmul, LinearMap.map_smul, smul_eq_mul, map_mul, map_pow, map_natCast,
           ← Nat.cast_pow, ZMod.natCast_self, zero_mul])
-  let coordQZ : ι → QuotSpan ((ℓ : O) ^ ν) →+ New.QZ := fun k ↦
-    (New.QZ.ofZMod (ℓ ^ ν)).comp (coordQuot k)
+  let coordQZ : ι → QuotSpan ((ℓ : O) ^ ν) →+ AddCircle (1 : ℚ) := fun k ↦
+    (ZMod.toRatAddCircle (ℓ ^ ν)).comp (coordQuot k)
   let vk : shaOdd ℓ E O e ν → ι → V := fun z k ↦ eV.symm ((coordQZ k).comp (φ z))
   have hvk_apply : ∀ (z : shaOdd ℓ E O e ν) (k : ι) (y : A_q),
       eV (vk z k) y = coordQZ k (φ z y) := fun z k y ↦ by
@@ -1198,7 +1226,7 @@ private lemma exists_inj_ker_T
     apply AddMonoidHom.ext; intro y
     change (ℓ ^ ν) • eV (vk z k) y = 0
     rw [hvk_apply]
-    change (ℓ ^ ν) • New.QZ.ofZMod (ℓ ^ ν) (coordQuot k (φ z y)) = 0
+    change (ℓ ^ ν) • ZMod.toRatAddCircle (ℓ ^ ν) (coordQuot k (φ z y)) = 0
     rw [← map_nsmul, nsmul_eq_mul, ZMod.natCast_self, zero_mul, map_zero]
   let Φ_fun : shaOdd ℓ E O e ν → N := fun z ↦
     ∑ k : ι, (minusGroupRingMk O G c (MonoidAlgebra.single 1 (bO k))) ⊗ₜ[MonoidAlgebra ℤ G] vk z k
@@ -1252,9 +1280,9 @@ private lemma exists_inj_ker_T
         ∑ i : ι, (PadicInt.toZModPow ν (bO.coord k (r * bO i))).val • coordQZ i u := by
     intro r u k
     obtain ⟨x, rfl⟩ := Ideal.Quotient.mk_surjective u
-    change New.QZ.ofZMod (ℓ ^ ν) (PadicInt.toZModPow ν (bO.coord k (r * x))) =
+    change ZMod.toRatAddCircle (ℓ ^ ν) (PadicInt.toZModPow ν (bO.coord k (r * x))) =
       ∑ i : ι, (PadicInt.toZModPow ν (bO.coord k (r * bO i))).val •
-        New.QZ.ofZMod (ℓ ^ ν) (PadicInt.toZModPow ν (bO.coord i x))
+        ZMod.toRatAddCircle (ℓ ^ ν) (PadicInt.toZModPow ν (bO.coord i x))
     have hx_sum : r * x = ∑ i : ι, (bO.coord i x) • (r * bO i) := by
       conv_lhs => rw [← bO.sum_repr x]
       rw [Finset.mul_sum]
@@ -1273,7 +1301,7 @@ private lemma exists_inj_ker_T
       apply eV.injective
       rw [map_sum]
       apply AddMonoidHom.ext; intro y
-      have hsum_eval : ∀ (s : Finset ι) (f : ι → A_q →+ New.QZ),
+      have hsum_eval : ∀ (s : Finset ι) (f : ι → A_q →+ AddCircle (1 : ℚ)),
           (∑ i ∈ s, f i) y = ∑ i ∈ s, f i y := fun s f ↦ by
         induction s using Finset.cons_induction with
         | empty => simp
@@ -1382,12 +1410,13 @@ private lemma exists_inj_ker_T
       ZMod.natCast_zmod_val _
     rw [h1]
     exact congrArg Units.val (inv_mul_cancel (ZMod.unitOfCoprime m' hcop_Mm'.symm))
-  let proj_ℓ : New.QZ →+ New.QZ := (u_inv * m') • AddMonoidHom.id New.QZ
+  let proj_ℓ : AddCircle (1 : ℚ) →+ AddCircle (1 : ℚ) :=
+    (u_inv * m') • AddMonoidHom.id (AddCircle (1 : ℚ))
   have hproj_kill : ∀ (v : V) (y : A_q), (ℓ ^ M) • proj_ℓ (eV v y) = 0 := fun v y ↦ by
     change (ℓ ^ M) • ((u_inv * m') • eV v y) = 0
     rw [← mul_smul, show ℓ ^ M * (u_inv * m') = u_inv * cardA by rw [← hcardA_eq]; ring,
       mul_smul, ← map_nsmul, card_nsmul_eq_zero, map_zero, smul_zero]
-  have hproj_fix : ∀ (w : New.QZ), (ℓ ^ ν) • w = 0 → cardA • w = 0 → proj_ℓ w = w := fun w hν hA ↦ by
+  have hproj_fix : ∀ (w : AddCircle (1 : ℚ)), (ℓ ^ ν) • w = 0 → cardA • w = 0 → proj_ℓ w = w := fun w hν hA ↦ by
     have hgcd_dvd : Nat.gcd (ℓ ^ ν) cardA ∣ ℓ ^ M := by
       have h1 : Nat.gcd (ℓ ^ ν) cardA ∣ ℓ ^ ν := Nat.gcd_dvd_left _ _
       obtain ⟨j, -, hj⟩ := (Nat.dvd_prime_pow hℓ).mp h1
@@ -1491,7 +1520,7 @@ private lemma exists_inj_ker_T
           natCast_zsmul, h2_kill, smul_zero, natCast_zsmul, hν_kill, smul_zero, add_zero]
       simpa using hZ
     rw [hvk_apply] at hv0
-    exact New.QZ.ofZMod_injective (hv0.trans (map_zero _).symm)
+    exact ZMod.toRatAddCircle_injective (ℓ ^ ν) (hv0.trans (map_zero _).symm)
   rw [← hx_O, Ideal.Quotient.eq_zero_iff_mem, Ideal.mem_span_singleton]
   have hdvd_coord : ∀ k : ι, ∃ w : ℤ_[ℓ], bO.coord k x_O = (ℓ : ℤ_[ℓ]) ^ ν * w := fun k ↦ by
     have hk0 : PadicInt.toZModPow ν (bO.coord k x_O) = 0 := by
@@ -1547,7 +1576,6 @@ theorem length_shaOdd_odd_le
   have hℓ : ℓ.Prime := Fact.out
   let F := maximalRealSubfield E
   let S := primesDividing F ℓ
-  have hS_ne : S.Nonempty := primesDividing_nonempty F ℓ
   -- Step 1: Uniform layer `b ≥ max (padicValNat ℓ Y_e + 1) ν` via `exists_layer_unramified_descend`
   obtain ⟨b, hb_ge, hdesc⟩ :=
     exists_layer_unramified_descend ℓ E O e ν (padicValNat ℓ Y_e + 1) he
@@ -1557,16 +1585,23 @@ theorem length_shaOdd_odd_le
   obtain ⟨g₀, hg₀⟩ := exists_generator_cycChar ℓ E
   obtain ⟨q, p_q, Θ_sharp, P_e, hpq, hpq_mem, -, hpq_gt, hq_notS, hΘ,
     hPe_ne, hPe_int, hPe_val, hPe_cong⟩ := hY b g₀ hg₀
-  have hq_smooth : IsSmoothPrime F H q :=
-    isSmoothPrime_of_lt_prime (F := F) (H := H) (q := q) (r := p_q) hpq hpq_mem
-      (lt_of_le_of_lt (le_max_right _ _) hpq_gt)
+  have hq_DR : ∃ r : ℕ, r.Prime ∧ (r : 𝓞 F) ∈ q.asIdeal ∧ Module.finrank ℚ F + 1 < r :=
+    ⟨p_q, hpq, hpq_mem, by
+      have hfin_le : Module.finrank ℚ F ≤ Module.finrank ℚ H := by
+        rw [← Module.finrank_mul_finrank ℚ F H]
+        exact Nat.le_mul_of_pos_right _ Module.finrank_pos
+      have hpq_H : Module.finrank ℚ H + 1 < p_q := lt_of_le_of_lt (le_max_right _ _) hpq_gt
+      omega⟩
   -- Steps 3–5: Unramified Artin descent `φ`
   obtain ⟨φ, hφ_add, hφ_smul, hφ_c, hφ_g_inv, hφ_inj⟩ :=
     exists_rayClassHom_of_shaOdd ℓ hℓ_odd E O he g₀ q hdesc
   -- Step 6: Invoke `Lib.Unformalized.stickelberger_mem_fittingIdeal` and set up `N`, `T`, `Q`
   open scoped IsMulCommutative in
-  have hE3 := Lib.Unformalized.stickelberger_mem_fittingIdeal F H S hS_ne
-    (fun v hv ↦ isUnramifiedIn_layerField ℓ b v hv) q hq_notS hq_smooth Θ_sharp hΘ
+  have hE3_raw := Lib.Unformalized.stickelberger_mem_fittingIdeal F H S
+    (fun v hv ↦ isUnramifiedIn_layerField ℓ b v hv) q hq_notS hq_DR Θ_sharp fun χ ↦ by
+      rw [hΘ χ]
+      exact isSmoothedLValueAtZero_smoothedHeckeLZero F H S q
+        (fun v hv ↦ isUnramifiedIn_layerField ℓ b v hv) hq_notS χ
   let G := H ≃ₐ[F] H
   let _ : CommGroup G := open scoped IsMulCommutative in inferInstance
   let c := cmConjAut F H
@@ -1575,8 +1610,8 @@ theorem length_shaOdd_odd_le
   let R := minusGroupRing (Localization.Away (2 : ℤ)) G c
   let O_G := minusGroupRing O G c
   let S_b := QuotSpan ((ℓ : O) ^ b)
-  let V := rayDualModule F H q
-  let eV := (rayDualRep F H q).asModuleEquiv
+  let V := tauCetiRayDualModule F H q
+  let eV := (tauCetiRayDualRep F H q).asModuleEquiv
   let A_q := Additive (RayClassGroup (smoothingModulus F H q))
   let N := O_G ⊗[MonoidAlgebra ℤ G] V
   let T : N →ₗ[O] N :=
@@ -1756,9 +1791,16 @@ theorem length_shaOdd_odd_le
       obtain ⟨f₁, hf₁⟩ := h₁
       obtain ⟨f₂, hf₂⟩ := h₂
       exact ⟨f₁ + f₂, by rw [map_add, hf₁, hf₂]⟩
-  have hβ_mem : β (minusGroupRingMap (Localization.Away (2 : ℤ)) G c Θ_sharp) ∈
+  have hE3 : algebraMap (MonoidAlgebra ℤ G) R Θ_sharp ∈
+      TauCeti.fittingIdeal R (R ⊗[MonoidAlgebra ℤ G] V) 0 :=
+    mem_fittingIdeal_of_memFittingIdealZero
+      (memFittingIdealZero_congr
+        (TensorProduct.AlgebraTensorModule.congr (LinearEquiv.refl R R)
+          (rayDualModuleEquivTauCeti F H q))
+        hE3_raw)
+  have hβ_mem : β (algebraMap (MonoidAlgebra ℤ G) R Θ_sharp) ∈
       Ideal.map πO (TauCeti.fittingIdeal O Q 0) := by
-    have h1 : β (minusGroupRingMap (Localization.Away (2 : ℤ)) G c Θ_sharp) ∈
+    have h1 : β (algebraMap (MonoidAlgebra ℤ G) R Θ_sharp) ∈
         Ideal.map (algebraMap R S_b) (TauCeti.fittingIdeal R (R ⊗[MonoidAlgebra ℤ G] V) 0) :=
       Ideal.mem_map_of_mem β hE3
     rw [← TauCeti.fittingIdeal_baseChange (R ⊗[MonoidAlgebra ℤ G] V) S_b 0,
@@ -1767,18 +1809,18 @@ theorem length_shaOdd_odd_le
   -- Identify `β(Θ_sharp) = πO P_e_O` using Deligne–Ribet mod-`ℓ^b` congruence `hPe_cong`
   let P_e_Zℓ : ℤ_[ℓ] := ⟨(P_e : ℚ_[ℓ]), hPe_int⟩
   let P_e_O : O := algebraMap ℤ_[ℓ] O P_e_Zℓ
-  have hβ_eq : β (minusGroupRingMap (Localization.Away (2 : ℤ)) G c Θ_sharp) = πO P_e_O := by
+  have hβ_eq : β (algebraMap (MonoidAlgebra ℤ G) R Θ_sharp) = πO P_e_O := by
     let S_Zℓ : ℤ_[ℓ] := ∑ σ : G, (Θ_sharp.coeff σ : ℤ_[ℓ]) *
       ((layerEpsChar ℓ b σ : ℤ) : ℤ_[ℓ]) ^ (e + 1) *
       (((layerCycChar ℓ b σ : ZMod (ℓ ^ b)).val : ℕ) : ℤ_[ℓ]) ^ e
-    have hβ_S : β (minusGroupRingMap (Localization.Away (2 : ℤ)) G c Θ_sharp) =
+    have hβ_S : β (algebraMap (MonoidAlgebra ℤ G) R Θ_sharp) =
         πO (algebraMap ℤ_[ℓ] O S_Zℓ) := by
       have hΘ_expand : Θ_sharp = ∑ σ : G, MonoidAlgebra.single σ (Θ_sharp.coeff σ) := by
         ext σ; simp [MonoidAlgebra.coeff_sum]
       conv_lhs => rw [hΘ_expand, map_sum, map_sum]
       rw [map_sum, map_sum]
       refine Finset.sum_congr rfl fun σ _ ↦ ?_
-      rw [minusGroupRingMap_single, minusGroupRingLift_mk_single]
+      rw [algebraMap_minusGroupRing_single, minusGroupRingLift_mk_single]
       have hloc : locAwayTwoLift h2_Sb ((Θ_sharp.coeff σ : ℤ) : Localization.Away (2 : ℤ)) =
           ((Θ_sharp.coeff σ : ℤ) : S_b) := by
         simp
