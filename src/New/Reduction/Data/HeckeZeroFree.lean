@@ -12,6 +12,10 @@ import Mathlib.NumberTheory.LSeries.Convolution
 import Mathlib.NumberTheory.LSeries.Deriv
 import Mathlib.NumberTheory.LSeries.Dirichlet
 import Mathlib.NumberTheory.LSeries.Positivity
+import TauCeti.Analysis.SpecialFunctions.Gamma.Reciprocal.Growth
+import TauCeti.NumberTheory.ArithmeticDirichletSeries.Convolution.Multiplicative
+import TauCeti.NumberTheory.ArithmeticDirichletSeries.EulerProduct.Logarithm.VonMangoldtCoeff
+import TauCeti.NumberTheory.LSeries.ThreeFourOne
 
 /-!
 # Zero-free region for finite-order Hecke L-functions
@@ -42,7 +46,7 @@ noncomputable section
 open Complex Real Set Filter Topology MeasureTheory Metric Asymptotics
   NumberField InfinitePlace IsDedekindDomain HadamardThreeLines
   GroundTheory.Global
-open scoped NumberField.AdeleRing ComplexConjugate Classical ComplexOrder
+open scoped NumberField.AdeleRing ComplexConjugate Classical ComplexOrder nonZeroDivisors
 
 namespace New.General
 open New
@@ -670,112 +674,6 @@ lemma norm_infiniteGamma_ratio_le_of_re_eq_neg_half {χ : HeckeCharacter K}
         ≤ 1 * ‖z + 3‖ * ‖z + 3‖ := by gcongr
       _ = ‖z + 3‖ ^ 2 := by ring
 
-/-- Auxiliary bound: `‖(Γ u)⁻¹‖ ≤ C * exp (π * |u.im|)` on `-1/2 ≤ u.re ≤ 5/2`, `|u.im| ≥ 1/2`. -/
-private lemma exists_norm_gamma_inv_le :
-    ∃ C : ℝ, 0 ≤ C ∧ ∀ u : ℂ, -(1 / 2 : ℝ) ≤ u.re → u.re ≤ 5 / 2 → 1 / 2 ≤ |u.im| →
-      ‖(Complex.Gamma u)⁻¹‖ ≤ C * Real.exp (Real.pi * |u.im|) := by
-  have hcont : ContinuousOn Real.Gamma (Set.Icc (1 / 2 : ℝ) (7 / 2)) := fun t ht ↦
-    (Real.differentiableAt_Gamma fun m ↦ by
-      linarith [ht.1, (Nat.cast_nonneg m : (0 : ℝ) ≤ m)]).continuousAt.continuousWithinAt
-  obtain ⟨M, hM⟩ := isCompact_Icc.exists_bound_of_continuousOn hcont
-  refine ⟨4 * max M 0 / Real.pi, by positivity, fun u hu1 hu2 him ↦ ?_⟩
-  have hu1_ne : u - 1 ≠ 0 := fun h0 ↦ by
-    have := congrArg Complex.im h0; simp at this
-    linarith [show |u.im| = 0 by simp [this]]
-  have hu2_ne : u - 2 ≠ 0 := fun h0 ↦ by
-    have := congrArg Complex.im h0; simp at this
-    linarith [show |u.im| = 0 by simp [this]]
-  have hshift : Complex.Gamma u = (u - 1) * (u - 2) * Complex.Gamma (u - 2) := by
-    conv_lhs => rw [show u = (u - 1) + 1 by ring]
-    rw [Complex.Gamma_add_one _ hu1_ne,
-      show u - 1 = (u - 2) + 1 by ring, Complex.Gamma_add_one _ hu2_ne]
-    ring
-  have hrefl : Complex.Gamma (u - 2) * Complex.Gamma (3 - u) =
-      (Real.pi : ℂ) / Complex.sin (Real.pi * (u - 2)) := by
-    simpa [show 1 - (u - 2) = 3 - u by ring] using Complex.Gamma_mul_Gamma_one_sub (u - 2)
-  have hsin_ne : Complex.sin (Real.pi * (u - 2)) ≠ 0 := by
-    rw [Ne, Complex.sin_eq_zero_iff]
-    rintro ⟨k, hk⟩
-    have := congrArg Complex.im hk
-    simp only [mul_im, ofReal_re, ofReal_im, sub_im, im_ofNat, sub_zero, zero_mul, mul_zero,
-      add_zero, intCast_im] at this
-    have : u.im = 0 := (mul_eq_zero.mp this).resolve_left Real.pi_ne_zero
-    simp [this] at him
-    norm_num at him
-  have hΓ2_ne : Complex.Gamma (u - 2) ≠ 0 := by
-    intro h0
-    rw [h0, zero_mul] at hrefl
-    exact div_ne_zero (ofReal_ne_zero.mpr Real.pi_ne_zero) hsin_ne hrefl.symm
-  have hΓ_ne : Complex.Gamma u ≠ 0 := by
-    rw [hshift]
-    exact mul_ne_zero (mul_ne_zero hu1_ne hu2_ne) hΓ2_ne
-  have hinv : (Complex.Gamma u)⁻¹ =
-      (u - 1)⁻¹ * (u - 2)⁻¹ * Complex.Gamma (3 - u) * Complex.sin (Real.pi * (u - 2)) / Real.pi := by
-    have h1 : Complex.Gamma (u - 2) * Complex.Gamma (3 - u) * Complex.sin (Real.pi * (u - 2)) =
-        (Real.pi : ℂ) := by
-      have := congrArg (· * Complex.sin (Real.pi * (u - 2))) hrefl
-      rwa [div_mul_cancel₀ _ hsin_ne] at this
-    have hpi : (Real.pi : ℂ) ≠ 0 := ofReal_ne_zero.mpr Real.pi_ne_zero
-    calc (Complex.Gamma u)⁻¹
-        = ((u - 1) * (u - 2) * Complex.Gamma (u - 2))⁻¹ := by rw [hshift]
-      _ = (u - 1)⁻¹ * (u - 2)⁻¹ * (Complex.Gamma (u - 2))⁻¹ := by rw [mul_inv, mul_inv]
-      _ = (u - 1)⁻¹ * (u - 2)⁻¹ *
-            (Complex.Gamma (3 - u) * Complex.sin (Real.pi * (u - 2)) / Real.pi) := by
-          congr 1
-          rw [eq_div_iff hpi, inv_mul_eq_iff_eq_mul₀ hΓ2_ne, ← mul_assoc, h1]
-      _ = _ := by ring
-  have h3u_re : (3 - u).re ∈ Set.Icc (1 / 2 : ℝ) (7 / 2) := by
-    simp only [Set.mem_Icc, sub_re, re_ofNat]
-    constructor <;> linarith
-  have h3u_pos : 0 < (3 - u).re := by linarith [h3u_re.1]
-  have hΓ3_le : ‖Complex.Gamma (3 - u)‖ ≤ max M 0 := by
-    have hle : ‖Complex.Gamma (3 - u)‖ ≤ Real.Gamma (3 - u).re := by
-      rw [Complex.Gamma_eq_integral h3u_pos, Real.Gamma_eq_integral h3u_pos,
-        Complex.GammaIntegral]
-      calc ‖∫ x in Ioi (0 : ℝ), Real.exp (-x) • (x : ℂ) ^ ((3 - u) - 1)‖
-          ≤ ∫ x in Ioi (0 : ℝ), ‖Real.exp (-x) • (x : ℂ) ^ ((3 - u) - 1)‖ :=
-            norm_integral_le_integral_norm _
-        _ = ∫ x in Ioi (0 : ℝ), Real.exp (-x) * x ^ ((3 - u).re - 1) := by
-            refine setIntegral_congr_fun measurableSet_Ioi fun x hx ↦ ?_
-            rw [norm_smul, Real.norm_eq_abs, abs_of_pos (Real.exp_pos _),
-              Complex.norm_cpow_eq_rpow_re_of_pos hx, sub_re, one_re]
-    have hM' := hM (3 - u).re h3u_re
-    rw [Real.norm_eq_abs] at hM'
-    exact hle.trans ((le_abs_self _).trans (hM'.trans (le_max_left _ _)))
-  have hsin_le : ‖Complex.sin (Real.pi * (u - 2))‖ ≤ Real.exp (Real.pi * |u.im|) := by
-    rw [Complex.sin]
-    have him_eq : (Real.pi * (u - 2)).im = Real.pi * u.im := by simp
-    calc ‖((Complex.exp (-(Real.pi * (u - 2)) * I) - Complex.exp (Real.pi * (u - 2) * I)) * I) / 2‖
-        = ‖Complex.exp (-(Real.pi * (u - 2)) * I) - Complex.exp (Real.pi * (u - 2) * I)‖ / 2 := by
-          rw [norm_div, norm_mul, Complex.norm_I, mul_one, Complex.norm_two]
-      _ ≤ (‖Complex.exp (-(Real.pi * (u - 2)) * I)‖ + ‖Complex.exp (Real.pi * (u - 2) * I)‖) / 2 := by
-          gcongr; exact norm_sub_le _ _
-      _ = (Real.exp (Real.pi * u.im) + Real.exp (-(Real.pi * u.im))) / 2 := by
-          simp only [Complex.norm_exp, mul_I_re, neg_im, him_eq, neg_neg]
-      _ ≤ (Real.exp (Real.pi * |u.im|) + Real.exp (Real.pi * |u.im|)) / 2 := by
-          have h1 : Real.pi * u.im ≤ Real.pi * |u.im| :=
-            mul_le_mul_of_nonneg_left (le_abs_self _) Real.pi_pos.le
-          have h2 : -(Real.pi * u.im) ≤ Real.pi * |u.im| := by
-            rw [← mul_neg]
-            exact mul_le_mul_of_nonneg_left (neg_le_abs _) Real.pi_pos.le
-          gcongr
-      _ = Real.exp (Real.pi * |u.im|) := by ring
-  have h1_inv : ‖(u - 1)⁻¹‖ ≤ 2 := by
-    rw [norm_inv]
-    have hge : (1 / 2 : ℝ) ≤ ‖u - 1‖ :=
-      him.trans (by simpa using Complex.abs_im_le_norm (u - 1))
-    exact (inv_le_comm₀ (by linarith) two_pos).mpr (by norm_num; exact hge)
-  have h2_inv : ‖(u - 2)⁻¹‖ ≤ 2 := by
-    rw [norm_inv]
-    have hge : (1 / 2 : ℝ) ≤ ‖u - 2‖ :=
-      him.trans (by simpa using Complex.abs_im_le_norm (u - 2))
-    exact (inv_le_comm₀ (by linarith) two_pos).mpr (by norm_num; exact hge)
-  rw [hinv, norm_div, norm_mul, norm_mul, norm_mul, Complex.norm_real, Real.norm_eq_abs,
-    abs_of_pos Real.pi_pos]
-  calc ‖(u - 1)⁻¹‖ * ‖(u - 2)⁻¹‖ * ‖Complex.Gamma (3 - u)‖ * ‖Complex.sin (Real.pi * (u - 2))‖ / Real.pi
-      ≤ 2 * 2 * max M 0 * Real.exp (Real.pi * |u.im|) / Real.pi := by gcongr
-    _ = 4 * max M 0 / Real.pi * Real.exp (Real.pi * |u.im|) := by ring
-
 /-- Qualitative vertical-strip growth of `regularLHecke χ` inside `-1/2 < Re z < 3/2` for
 `PhragmenLindelof.vertical_strip`. -/
 private lemma isBigO_regularLHecke_strip {χ : HeckeCharacter K} (hχ : IsFiniteOrderHecke χ) :
@@ -805,89 +703,60 @@ private lemma isBigO_regularLHecke_strip {χ : HeckeCharacter K} (hχ : IsFinite
         (le_add_of_nonneg_right (Real.rpow_nonneg hx.le _))
     · exact (Real.rpow_le_rpow_of_exponent_le hx1 (by linarith)).trans
         (le_add_of_nonneg_left (Real.rpow_nonneg hx.le _))
-  obtain ⟨CΓ, hCΓ_nonneg, hCΓ⟩ := exists_norm_gamma_inv_le
-  have hgamma_inv : ∃ AΓ : ℝ, 0 ≤ AΓ ∧ ∀ z : ℂ,
-      -(1 / 2 : ℝ) < z.re → z.re < 3 / 2 → 1 ≤ |z.im| →
-        ‖(χ.gammaFactor z)⁻¹‖ ≤ AΓ * Real.exp ((Module.finrank ℚ K : ℝ) * Real.pi * |z.im|) := by
-    let fac (w : InfinitePlace K) : ℝ :=
-      if w.IsReal then Real.pi ^ (5 / 4 : ℝ) * CΓ
-      else (2 * Real.pi) ^ (3 / 2 : ℝ) * CΓ
-    refine ⟨∏ w : InfinitePlace K, fac w, Finset.prod_nonneg fun w _ ↦ by
-      dsimp only [fac]; split_ifs <;> positivity, fun z hz1 hz2 him ↦ ?_⟩
+  let B : ℝ := (Fintype.card (InfinitePlace K) : ℝ) * 4320
+  have hgamma_inv : ∀ z : ℂ, -(1 / 2 : ℝ) < z.re → z.re < 3 / 2 → 1 ≤ |z.im| →
+      ‖(χ.gammaFactor z)⁻¹‖ ≤ Real.exp (B * Real.exp (1 * |z.im|)) := by
+    intro z hz1 hz2 him
+    have hz_norm : ‖z‖ ≤ 3 * |z.im| := by
+      have hre : |z.re| ≤ 3 / 2 := abs_le.mpr ⟨by linarith, by linarith⟩
+      linarith [Complex.norm_le_abs_re_add_abs_im z]
+    have hsq_exp : |z.im| ^ 2 ≤ 4 * Real.exp (1 * |z.im|) := by
+      have h1 : |z.im| / 2 ≤ Real.exp (|z.im| / 2) := by linarith [Real.add_one_le_exp (|z.im| / 2)]
+      have h2 : (|z.im| / 2) ^ 2 ≤ Real.exp (|z.im| / 2) ^ 2 :=
+        pow_le_pow_left₀ (by positivity) h1 2
+      rw [← Real.exp_natCast_mul] at h2
+      have h3 : ((2 : ℕ) : ℝ) * (|z.im| / 2) = 1 * |z.im| := by push_cast; ring
+      rw [h3] at h2
+      linarith
+    have hexp_bound (u : ℂ) (hu : ‖u‖ ≤ 4 * |z.im|) (C : ℝ) (hC0 : 0 ≤ C) (hC : C ≤ 36) :
+        C * (1 + ‖u‖) * Real.log (2 + ‖u‖) ≤ 4320 * Real.exp (1 * |z.im|) := by
+      have hlog : Real.log (2 + ‖u‖) ≤ 6 * |z.im| := by
+        linarith [Real.log_le_sub_one_of_pos (show (0 : ℝ) < 2 + ‖u‖ by positivity)]
+      have hlog_nn : 0 ≤ Real.log (2 + ‖u‖) := Real.log_nonneg (by linarith [norm_nonneg u])
+      calc C * (1 + ‖u‖) * Real.log (2 + ‖u‖)
+          ≤ 36 * (5 * |z.im|) * (6 * |z.im|) := by gcongr; linarith
+        _ = 1080 * |z.im| ^ 2 := by ring
+        _ ≤ 1080 * (4 * Real.exp (1 * |z.im|)) := by gcongr
+        _ = 4320 * Real.exp (1 * |z.im|) := by ring
     rw [HeckeCharacter.gammaFactor, ← Finset.prod_inv_distrib, norm_prod]
-    have hprod_exp : Real.exp ((Module.finrank ℚ K : ℝ) * Real.pi * |z.im|) =
-        ∏ w : InfinitePlace K, Real.exp ((w.mult : ℝ) * Real.pi * |z.im|) := by
-      rw [← Real.exp_sum, ← Finset.sum_mul, ← Finset.sum_mul,
-        ← NumberField.InfinitePlace.sum_mult_eq (K := K), Nat.cast_sum]
-    rw [hprod_exp, ← Finset.prod_mul_distrib]
-    gcongr with w _
-    unfold HeckeCharacter.infiniteGamma
-    rw [hχ.infiniteTau_eq_zero w]
-    simp only [ofReal_zero, zero_mul, add_zero]
-    by_cases hw : w.IsReal
-    · rw [ite_eq_left hw, InfinitePlace.mult, ite_eq_left hw, Gammaℝ_def, mul_inv, norm_mul,
-        ← cpow_neg, show -(-(z + (χ.infiniteWeight w : ℂ)) / 2) = (z + (χ.infiniteWeight w : ℂ)) / 2 by
-          ring,
-        Complex.norm_cpow_eq_rpow_re_of_pos Real.pi_pos]
-      dsimp only [fac]
-      rw [ite_eq_left hw]
-      have ha := χ.infiniteWeight_of_isReal hw
-      have hu_re1 : -(1 / 2 : ℝ) ≤ ((z + (χ.infiniteWeight w : ℂ)) / 2).re := by
-        simp; have : (0 : ℝ) ≤ χ.infiniteWeight w := by exact_mod_cast ha.1
-        linarith
-      have hu_re2 : ((z + (χ.infiniteWeight w : ℂ)) / 2).re ≤ 5 / 2 := by
-        simp; have : (χ.infiniteWeight w : ℝ) ≤ 1 := by
-          exact_mod_cast (show χ.infiniteWeight w ≤ 1 by omega)
-        linarith
-      have hu_im : 1 / 2 ≤ |((z + (χ.infiniteWeight w : ℂ)) / 2).im| := by
-        simp [abs_div]; linarith
-      have hpi_le : Real.pi ^ ((z + (χ.infiniteWeight w : ℂ)) / 2).re ≤ Real.pi ^ (5 / 4 : ℝ) := by
-        refine Real.rpow_le_rpow_of_exponent_le (by linarith [Real.pi_gt_three]) ?_
-        simp; have : (χ.infiniteWeight w : ℝ) ≤ 1 := by
-          exact_mod_cast (show χ.infiniteWeight w ≤ 1 by omega)
-        linarith
-      have hΓ_le := hCΓ _ hu_re1 hu_re2 hu_im
-      have him_le : Real.exp (Real.pi * |((z + (χ.infiniteWeight w : ℂ)) / 2).im|) ≤
-          Real.exp (((1 : ℕ) : ℝ) * Real.pi * |z.im|) := by
-        apply Real.exp_le_exp.mpr
-        simp only [add_im, intCast_im, add_zero, div_ofNat_im, abs_div, abs_two, Nat.cast_one,
-          one_mul]
-        nlinarith [Real.pi_pos, abs_nonneg z.im]
-      calc Real.pi ^ ((z + (χ.infiniteWeight w : ℂ)) / 2).re *
-              ‖(Complex.Gamma ((z + (χ.infiniteWeight w : ℂ)) / 2))⁻¹‖
-          ≤ Real.pi ^ (5 / 4 : ℝ) *
-              (CΓ * Real.exp (Real.pi * |((z + (χ.infiniteWeight w : ℂ)) / 2).im|)) := by gcongr
-        _ ≤ Real.pi ^ (5 / 4 : ℝ) * (CΓ * Real.exp (((1 : ℕ) : ℝ) * Real.pi * |z.im|)) := by gcongr
-        _ = Real.pi ^ (5 / 4 : ℝ) * CΓ * Real.exp (((1 : ℕ) : ℝ) * Real.pi * |z.im|) := by ring
-    · have hc := InfinitePlace.not_isReal_iff_isComplex.mp hw
-      rw [ite_eq_right hw, hχ.infiniteWeight_eq_zero_of_isComplex hc, InfinitePlace.mult,
-        ite_eq_right hw]
-      simp only [Int.natAbs_zero, Nat.cast_zero, zero_div, add_zero]
-      rw [Gammaℂ_def, mul_inv, mul_inv, norm_mul, norm_mul, norm_inv, Complex.norm_two,
-        ← cpow_neg, neg_neg, show (2 * (Real.pi : ℂ)) = ((2 * Real.pi : ℝ) : ℂ) by push_cast; rfl,
-        Complex.norm_cpow_eq_rpow_re_of_pos (by positivity)]
-      dsimp only [fac]
-      rw [ite_eq_right hw]
-      have h2pi_le : (2 * Real.pi) ^ z.re ≤ (2 * Real.pi) ^ (3 / 2 : ℝ) :=
-        Real.rpow_le_rpow_of_exponent_le (by linarith [Real.pi_gt_three]) hz2.le
-      have hΓ_le := hCΓ z hz1.le (by linarith) (by linarith)
-      have him_le : Real.exp (Real.pi * |z.im|) ≤
-          Real.exp (((2 : ℕ) : ℝ) * Real.pi * |z.im|) := by
-        apply Real.exp_le_exp.mpr
-        simp only [Nat.cast_ofNat]
-        nlinarith [Real.pi_pos, abs_nonneg z.im]
-      calc (2 : ℝ)⁻¹ * (2 * Real.pi) ^ z.re * ‖(Complex.Gamma z)⁻¹‖
-          ≤ 1 * (2 * Real.pi) ^ (3 / 2 : ℝ) * (CΓ * Real.exp (Real.pi * |z.im|)) := by
-            gcongr; norm_num
-        _ ≤ 1 * (2 * Real.pi) ^ (3 / 2 : ℝ) *
-              (CΓ * Real.exp (((2 : ℕ) : ℝ) * Real.pi * |z.im|)) := by gcongr
-        _ = (2 * Real.pi) ^ (3 / 2 : ℝ) * CΓ * Real.exp (((2 : ℕ) : ℝ) * Real.pi * |z.im|) := by
-            ring
-  obtain ⟨AΓ, hAΓ_nonneg, hAΓ⟩ := hgamma_inv
-  refine ⟨1, by linarith [Real.pi_gt_three], (Module.finrank ℚ K : ℝ) * Real.pi, ?_⟩
+    calc ∏ w : InfinitePlace K, ‖(χ.infiniteGamma w z)⁻¹‖
+        ≤ ∏ _w : InfinitePlace K, Real.exp (4320 * Real.exp (1 * |z.im|)) := by
+          gcongr with w _
+          unfold HeckeCharacter.infiniteGamma
+          rw [hχ.infiniteTau_eq_zero w]
+          simp only [ofReal_zero, zero_mul, add_zero]
+          by_cases hw : w.IsReal
+          · rw [ite_eq_left hw]
+            have ha := χ.infiniteWeight_of_isReal hw
+            have ha_le : ‖(χ.infiniteWeight w : ℂ)‖ ≤ 1 := by
+              rw [Complex.norm_intCast]
+              have : |χ.infiniteWeight w| ≤ 1 := abs_le.mpr ⟨by omega, by omega⟩
+              exact_mod_cast this
+            refine (Complex.norm_inv_Gammaℝ_le_exp_mul_log _).trans (Real.exp_le_exp.mpr ?_)
+            exact hexp_bound _ (by linarith [norm_add_le z (χ.infiniteWeight w : ℂ)]) 15
+              (by norm_num) (by norm_num)
+          · have hc := InfinitePlace.not_isReal_iff_isComplex.mp hw
+            rw [ite_eq_right hw, hχ.infiniteWeight_eq_zero_of_isComplex hc]
+            simp only [Int.natAbs_zero, Nat.cast_zero, zero_div, add_zero]
+            exact (Complex.norm_inv_Gammaℂ_le_exp_mul_log z).trans
+              (Real.exp_le_exp.mpr (hexp_bound z (by linarith) 36 (by norm_num) le_rfl))
+      _ = Real.exp (B * Real.exp (1 * |z.im|)) := by
+          rw [Finset.prod_const, Finset.card_univ, ← Real.exp_natCast_mul]
+          dsimp only [B]; ring_nf
+  refine ⟨1, by linarith [Real.pi_gt_three], B, ?_⟩
   let A_const : ℝ :=
     χ.discrNormConductor ^ (1 : ℝ) * (Real.pi ^ nrComplexPlaces K)⁻¹ *
-      (max M_mellin 0 + ‖P.f₀‖ + ‖P.g₀‖) * AΓ
+      (max M_mellin 0 + ‖P.f₀‖ + ‖P.g₀‖)
   have hA_nonneg : 0 ≤ A_const := by
     have := χ.discrNormConductor_pos.le
     dsimp only [A_const]; positivity
@@ -947,53 +816,40 @@ private lemma isBigO_regularLHecke_strip {χ : HeckeCharacter K} (hχ : IsFinite
         (Real.rpow_nonneg χ.discrNormConductor_pos.le _))
   have hcpow_cancel : χ.discrNormConductor ^ (-(z.re / 2)) * χ.discrNormConductor ^ (z.re / 2) = 1 := by
     rw [← Real.rpow_add χ.discrNormConductor_pos, neg_add_cancel, Real.rpow_zero]
-  have hnorm_cont : ‖χ.continuedLFunction z‖ ≤
-      A_const * Real.exp ((Module.finrank ℚ K : ℝ) * Real.pi * |z.im|) := by
+  have hnorm_cont : ‖χ.continuedLFunction z‖ ≤ A_const * Real.exp (B * Real.exp (1 * |z.im|)) := by
     rw [hcont_eq, HeckeCharacter.normalizedLFunction, norm_mul, norm_mul,
       Complex.norm_cpow_eq_rpow_re_of_pos χ.discrNormConductor_pos, neg_re, div_ofNat_re]
     have hdiscr1 : (1 : ℝ) ≤ χ.discrNormConductor ^ (1 : ℝ) := by
       rw [Real.rpow_one]; exact one_le_discrNormConductor χ
     have hD_neg_nn : 0 ≤ χ.discrNormConductor ^ (-(z.re / 2)) :=
       Real.rpow_nonneg χ.discrNormConductor_pos.le _
-    have hAΓ_exp_nn : 0 ≤ AΓ * Real.exp ((Module.finrank ℚ K : ℝ) * Real.pi * |z.im|) :=
-      mul_nonneg hAΓ_nonneg (Real.exp_pos _).le
-    have hstep1 : χ.discrNormConductor ^ (-(z.re / 2)) * ‖(χ.gammaFactor z)⁻¹‖ *
-          ‖χ.completedLFunction z‖ ≤
-        χ.discrNormConductor ^ (-(z.re / 2)) *
-          (AΓ * Real.exp ((Module.finrank ℚ K : ℝ) * Real.pi * |z.im|)) *
-          ((Real.pi ^ nrComplexPlaces K)⁻¹ * χ.discrNormConductor ^ (z.re / 2) *
-            (max M_mellin 0 + ‖P.f₀‖ + ‖P.g₀‖)) :=
-      mul_le_mul (mul_le_mul_of_nonneg_left (hAΓ z hz1 hz2 him') hD_neg_nn)
-        hcomp_le (norm_nonneg _) (mul_nonneg hD_neg_nn hAΓ_exp_nn)
-    have hnn_mid : 0 ≤ (Real.pi ^ nrComplexPlaces K)⁻¹ * (max M_mellin 0 + ‖P.f₀‖ + ‖P.g₀‖) * AΓ *
-        Real.exp ((Module.finrank ℚ K : ℝ) * Real.pi * |z.im|) := by
+    have hnn_mid : 0 ≤ (Real.pi ^ nrComplexPlaces K)⁻¹ * (max M_mellin 0 + ‖P.f₀‖ + ‖P.g₀‖) *
+        Real.exp (B * Real.exp (1 * |z.im|)) := by
       have : 0 ≤ max M_mellin 0 + ‖P.f₀‖ + ‖P.g₀‖ := by positivity
       positivity
     calc χ.discrNormConductor ^ (-(z.re / 2)) * ‖(χ.gammaFactor z)⁻¹‖ * ‖χ.completedLFunction z‖
         ≤ χ.discrNormConductor ^ (-(z.re / 2)) *
-            (AΓ * Real.exp ((Module.finrank ℚ K : ℝ) * Real.pi * |z.im|)) *
+            Real.exp (B * Real.exp (1 * |z.im|)) *
             ((Real.pi ^ nrComplexPlaces K)⁻¹ * χ.discrNormConductor ^ (z.re / 2) *
-              (max M_mellin 0 + ‖P.f₀‖ + ‖P.g₀‖)) := hstep1
+              (max M_mellin 0 + ‖P.f₀‖ + ‖P.g₀‖)) :=
+          mul_le_mul (mul_le_mul_of_nonneg_left (hgamma_inv z hz1 hz2 him') hD_neg_nn)
+            hcomp_le (norm_nonneg _) (mul_nonneg hD_neg_nn (Real.exp_pos _).le)
       _ = (χ.discrNormConductor ^ (-(z.re / 2)) * χ.discrNormConductor ^ (z.re / 2)) *
-            ((Real.pi ^ nrComplexPlaces K)⁻¹ * (max M_mellin 0 + ‖P.f₀‖ + ‖P.g₀‖) * AΓ *
-            Real.exp ((Module.finrank ℚ K : ℝ) * Real.pi * |z.im|)) := by ring
-      _ = 1 * ((Real.pi ^ nrComplexPlaces K)⁻¹ * (max M_mellin 0 + ‖P.f₀‖ + ‖P.g₀‖) * AΓ *
-            Real.exp ((Module.finrank ℚ K : ℝ) * Real.pi * |z.im|)) := by rw [hcpow_cancel]
+            ((Real.pi ^ nrComplexPlaces K)⁻¹ * (max M_mellin 0 + ‖P.f₀‖ + ‖P.g₀‖) *
+            Real.exp (B * Real.exp (1 * |z.im|))) := by ring
+      _ = 1 * ((Real.pi ^ nrComplexPlaces K)⁻¹ * (max M_mellin 0 + ‖P.f₀‖ + ‖P.g₀‖) *
+            Real.exp (B * Real.exp (1 * |z.im|))) := by rw [hcpow_cancel]
       _ ≤ χ.discrNormConductor ^ (1 : ℝ) *
-            ((Real.pi ^ nrComplexPlaces K)⁻¹ * (max M_mellin 0 + ‖P.f₀‖ + ‖P.g₀‖) * AΓ *
-            Real.exp ((Module.finrank ℚ K : ℝ) * Real.pi * |z.im|)) :=
+            ((Real.pi ^ nrComplexPlaces K)⁻¹ * (max M_mellin 0 + ‖P.f₀‖ + ‖P.g₀‖) *
+            Real.exp (B * Real.exp (1 * |z.im|))) :=
           mul_le_mul_of_nonneg_right hdiscr1 hnn_mid
-      _ = A_const * Real.exp ((Module.finrank ℚ K : ℝ) * Real.pi * |z.im|) := by
+      _ = A_const * Real.exp (B * Real.exp (1 * |z.im|)) := by
           dsimp only [A_const]; ring
   rw [norm_div, norm_pow, Real.norm_eq_abs, abs_of_pos (Real.exp_pos _)]
   calc ‖regularLHecke χ z‖ / ‖z + 3‖ ^ Module.finrank ℚ K
       ≤ ‖regularLHecke χ z‖ := div_le_self (norm_nonneg _) (one_le_pow₀ hz3_norm)
     _ ≤ ‖χ.continuedLFunction z‖ := norm_regularLHecke_le_norm_continued hz1.le hz_ne1
-    _ ≤ A_const * Real.exp ((Module.finrank ℚ K : ℝ) * Real.pi * |z.im|) := hnorm_cont
-    _ ≤ A_const * Real.exp ((Module.finrank ℚ K : ℝ) * Real.pi * Real.exp (1 * |z.im|)) := by
-        refine mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr ?_) hA_nonneg
-        rw [one_mul]
-        exact mul_le_mul_of_nonneg_left (by linarith [Real.add_one_le_exp |z.im|]) (by positivity)
+    _ ≤ A_const * Real.exp (B * Real.exp (1 * |z.im|)) := hnorm_cont
 
 /-- **Uniform polynomial vertical-strip bound:** for every finite-order Hecke character `χ` on `K`
 and every `z` with `Re z ≥ -1/2`,
@@ -1365,322 +1221,142 @@ lemma norm_deriv_regularLHecke_le {L₀ : ℝ}
   calc ‖deriv (regularLHecke χ) s‖ ≤ l ^ 2 / R := hcauchy
     _ = 2 * l ^ 3 := by dsimp only [R]; field_simp [show l ≠ 0 by linarith]
 
-/-! ### Section 4: Ideal convolution helper, `L(1, χ) ≠ 0` for quadratic `χ`, and `logDeriv` series -/
+/-! ### Section 4: TauCeti weight bridge, `L(1, χ) ≠ 0` for quadratic `χ`, and `logDeriv` series -/
 
-/-- The finite set of ideal divisors of a nonzero ideal `A` in `𝓞 K`. -/
-private def idealDivisorsFinset {A : Ideal (𝓞 K)} (hA : A ≠ ⊥) : Finset (Ideal (𝓞 K)) :=
-  ((Ring.HasFiniteQuotients.finite_absNorm_le (S := 𝓞 K) (Ideal.absNorm A)).subset
-    (t := {J : Ideal (𝓞 K) | J ∣ A}) fun _ hJ ↦
-      Nat.le_of_dvd (Nat.pos_of_ne_zero ((Ideal.absNorm_eq_zero_iff).not.mpr hA))
-        (map_dvd Ideal.absNorm hJ)).toFinset
+/-- Package a Tate-thesis Hecke character as a `TauCeti.UnitaryIdealWeight`. -/
+private def heckeWeight (χ : HeckeCharacter K) : TauCeti.UnitaryIdealWeight K :=
+  ⟨{ toMonoidWithZeroHom :=
+      { toFun := χ.coeff
+        map_zero' := χ.coeff_bot
+        map_one' := by rw [Ideal.one_eq_top]; exact χ.coeff_top
+        map_mul' := χ.coeff_mul }
+     finite_setOf_apply_eq_zero :=
+      (Ideal.finite_factors χ.conductor_ne_bot).subset fun v hv ↦ by
+        by_contra hdv
+        exact Circle.coe_ne_zero _ (by rw [← χ.coeff_asIdeal_of_not_dvd hdv]; exact hv) },
+   fun v hv ↦ by
+     have hdv : ¬ v.asIdeal ∣ χ.conductor := fun hd ↦
+       hv (TauCeti.MultiplicativeIdealWeight.mem_badPrimes.mpr (χ.coeff_asIdeal_of_dvd hd))
+     change ‖χ.coeff v.asIdeal‖ = 1
+     rw [χ.coeff_asIdeal_of_not_dvd hdv, Circle.norm_coe]⟩
 
-private lemma mem_idealDivisorsFinset {A : Ideal (𝓞 K)} (hA : A ≠ ⊥) {J : Ideal (𝓞 K)} :
-    J ∈ idealDivisorsFinset hA ↔ J ∣ A := by
-  simp [idealDivisorsFinset]
+private lemma heckeWeight_toIdealArithmeticFunction (χ : HeckeCharacter K) :
+    (heckeWeight χ).toIdealArithmeticFunction =
+      TauCeti.IdealArithmeticFunction.restrict χ.coeff :=
+  funext fun I ↦ by
+    rw [TauCeti.UnitaryIdealWeight.toIdealArithmeticFunction_apply,
+      TauCeti.IdealArithmeticFunction.restrict_apply]
+    rfl
 
-/-- Convolution of two ideal-norm Dirichlet series equals the ideal-divisor sum. -/
-private lemma convolution_idealSum (f g : Ideal (𝓞 K) → ℂ) (hf0 : f ⊥ = 0) (hg0 : g ⊥ = 0)
-    (n : ℕ) :
-    LSeries.convolution
-      (fun m ↦ ∑' I : {I : Ideal (𝓞 K) // Ideal.absNorm I = m}, f I.1)
-      (fun m ↦ ∑' J : {J : Ideal (𝓞 K) // Ideal.absNorm J = m}, g J.1) n =
-    ∑' A : {A : Ideal (𝓞 K) // Ideal.absNorm A = n},
-      ∑' p : {p : Ideal (𝓞 K) × Ideal (𝓞 K) // p.1 * p.2 = A.1}, f p.1.1 * g p.1.2 := by
+private lemma normCoeff_eq_tsum_absNorm (f : Ideal (𝓞 K) → ℂ) (hf0 : f ⊥ = 0) (n : ℕ) :
+    TauCeti.normCoeff K (TauCeti.IdealArithmeticFunction.restrict f) n =
+      ∑' I : {I : Ideal (𝓞 K) // Ideal.absNorm I = n}, f I.1 := by
+  have : Finite {I : Ideal (𝓞 K) // Ideal.absNorm I = n} :=
+    Ring.HasFiniteQuotients.finite_absNorm_eq (S := 𝓞 K) n
+  let _ : Fintype {I : Ideal (𝓞 K) // Ideal.absNorm I = n} := Fintype.ofFinite _
+  rw [tsum_fintype, TauCeti.normCoeff_eq_sum_normFiber]
   by_cases hn : n = 0
   · subst hn
-    rw [LSeries.convolution_map_zero]
-    symm
-    refine (tsum_congr fun A ↦ ?_).trans tsum_zero
-    have hA : A.1 = ⊥ := Ideal.absNorm_eq_zero_iff.mp A.2
-    refine (tsum_congr fun p ↦ ?_).trans tsum_zero
-    have hp : p.1.1 * p.1.2 = ⊥ := p.2.trans hA
-    rcases Ideal.mul_eq_bot.mp hp with h1 | h2
-    · rw [h1, hf0, zero_mul]
-    · rw [h2, hg0, mul_zero]
-  · rw [LSeries.convolution_def]
-    let LHS := Σ ab : n.divisorsAntidiagonal,
-      {I : Ideal (𝓞 K) // Ideal.absNorm I = ab.1.1} ×
-      {J : Ideal (𝓞 K) // Ideal.absNorm J = ab.1.2}
-    let RHS := Σ A : {A : Ideal (𝓞 K) // Ideal.absNorm A = n},
-      {p : Ideal (𝓞 K) × Ideal (𝓞 K) // p.1 * p.2 = A.1}
-    have hfinI (m : ℕ) : Finite {I : Ideal (𝓞 K) // Ideal.absNorm I = m} :=
-      Ring.HasFiniteQuotients.finite_absNorm_eq (S := 𝓞 K) m
-    have hfinP (A : {A : Ideal (𝓞 K) // Ideal.absNorm A = n}) :
-        Finite {p : Ideal (𝓞 K) × Ideal (𝓞 K) // p.1 * p.2 = A.1} := by
-      have hA : A.1 ≠ ⊥ := fun h ↦ hn (by rw [← A.2, h, Ideal.absNorm_bot])
-      refine Finite.of_injective
-        (fun p : {p : Ideal (𝓞 K) × Ideal (𝓞 K) // p.1 * p.2 = A.1} ↦
-          (⟨p.1.1, (mem_idealDivisorsFinset hA).mpr ⟨p.1.2, p.2.symm⟩⟩ :
-            idealDivisorsFinset hA)) ?_
-      rintro ⟨⟨I₁, J₁⟩, h₁⟩ ⟨⟨I₂, J₂⟩, h₂⟩ hEq
-      have hI : I₁ = I₂ := congrArg Subtype.val hEq
-      subst hI
-      have hI0 : I₁ ≠ 0 := fun h0 ↦ hA (by rw [← h₁, show I₁ = ⊥ from h0, Ideal.bot_mul])
-      have hJ : J₁ = J₂ := mul_left_cancel₀ hI0 (h₁.trans h₂.symm)
-      subst hJ
-      rfl
-    let phi : LHS → RHS := fun ⟨ab, I, J⟩ ↦
-      ⟨⟨I.1 * J.1, by rw [map_mul, I.2, J.2]; exact (Nat.mem_divisorsAntidiagonal.mp ab.2).1⟩,
-        ⟨(I.1, J.1), rfl⟩⟩
-    have hphi_bij : Function.Bijective phi := by
-      refine ⟨?_, ?_⟩
-      · rintro ⟨⟨⟨a₁, b₁⟩, hab₁⟩, ⟨I₁, hI₁⟩, ⟨J₁, hJ₁⟩⟩
-               ⟨⟨⟨a₂, b₂⟩, hab₂⟩, ⟨I₂, hI₂⟩, ⟨J₂, hJ₂⟩⟩ hEq
-        have hpair : (I₁, J₁) = (I₂, J₂) := by
-          have := congrArg (fun y : RHS ↦ y.2.1) hEq
-          simpa [phi] using this
-        obtain ⟨rfl, rfl⟩ := Prod.mk.inj hpair
-        have ha : a₁ = a₂ := hI₁.symm.trans hI₂
-        have hb : b₁ = b₂ := hJ₁.symm.trans hJ₂
-        subst ha; subst hb; rfl
-      · rintro ⟨⟨A, hA⟩, ⟨⟨I, J⟩, hp⟩⟩
-        dsimp only at hp
-        subst hp
-        have hab : (Ideal.absNorm I, Ideal.absNorm J) ∈ n.divisorsAntidiagonal :=
-          Nat.mem_divisorsAntidiagonal.mpr ⟨by rw [← map_mul, hA], hn⟩
-        exact ⟨⟨⟨(Ideal.absNorm I, Ideal.absNorm J), hab⟩, ⟨I, rfl⟩, ⟨J, rfl⟩⟩, rfl⟩
-    let e : LHS ≃ RHS := Equiv.ofBijective phi hphi_bij
-    let _ : Fintype {A : Ideal (𝓞 K) // Ideal.absNorm A = n} := Fintype.ofFinite _
-    let _ (A : {A : Ideal (𝓞 K) // Ideal.absNorm A = n}) :
-        Fintype {p : Ideal (𝓞 K) × Ideal (𝓞 K) // p.1 * p.2 = A.1} := Fintype.ofFinite _
-    let _ (m : ℕ) : Fintype {I : Ideal (𝓞 K) // Ideal.absNorm I = m} := Fintype.ofFinite _
-    rw [tsum_fintype]
-    simp_rw [tsum_fintype]
-    have hLHS : ∑ ab ∈ n.divisorsAntidiagonal,
-        (∑ I : {I : Ideal (𝓞 K) // Ideal.absNorm I = ab.1}, f I.1) *
-        (∑ J : {J : Ideal (𝓞 K) // Ideal.absNorm J = ab.2}, g J.1) =
-        ∑ x : LHS, f x.2.1.1 * g x.2.2.1 := by
-      rw [← Finset.sum_coe_sort, Fintype.sum_sigma]
-      refine Finset.sum_congr rfl fun ab _ ↦ ?_
-      rw [Fintype.sum_prod_type, Finset.sum_mul]
-      refine Finset.sum_congr rfl fun I _ ↦ ?_
-      rw [Finset.mul_sum]
-    have hRHS : ∑ A : {A : Ideal (𝓞 K) // Ideal.absNorm A = n},
-        ∑ p : {p : Ideal (𝓞 K) × Ideal (𝓞 K) // p.1 * p.2 = A.1}, f p.1.1 * g p.1.2 =
-        ∑ y : RHS, f y.2.1.1 * g y.2.1.2 :=
-      (Fintype.sum_sigma (fun y : RHS ↦ f y.2.1.1 * g y.2.1.2)).symm
-    rw [hLHS, hRHS]
-    exact Fintype.sum_equiv e _ _ (fun _ ↦ rfl)
+    rw [TauCeti.normFiber_zero, Finset.sum_empty]
+    exact (Finset.sum_eq_zero fun I _ ↦ by rw [Ideal.absNorm_eq_zero_iff.mp I.2, hf0]).symm
+  · let e : TauCeti.normFiber K n ≃ {I : Ideal (𝓞 K) // Ideal.absNorm I = n} :=
+      { toFun := fun I ↦ ⟨I.1.1, (TauCeti.mem_normFiber K).mp I.2⟩
+        invFun := fun I ↦ ⟨⟨I.1, mem_nonZeroDivisors_of_ne_zero fun h0 ↦
+            hn (by rw [← I.2, h0, Submodule.zero_eq_bot, Ideal.absNorm_bot])⟩,
+          (TauCeti.mem_normFiber K).mpr I.2⟩
+        left_inv := fun _ ↦ rfl
+        right_inv := fun _ ↦ rfl }
+    rw [← Finset.sum_coe_sort]
+    exact Fintype.sum_equiv e _ _ fun I ↦ TauCeti.IdealArithmeticFunction.restrict_apply f I.1
 
-/-- Bijection between factorizations `(I, J)` of `A ≠ ⊥` and ideal divisors `J ∣ A`. -/
-private def idealFactorEquivDivisors {A : Ideal (𝓞 K)} (hA : A ≠ ⊥) :
-    {p : Ideal (𝓞 K) × Ideal (𝓞 K) // p.1 * p.2 = A} ≃ idealDivisorsFinset hA :=
-  Equiv.ofBijective
-    (fun p ↦ ⟨p.1.2, (mem_idealDivisorsFinset hA).mpr ⟨p.1.1, by rw [mul_comm, p.2]⟩⟩)
-    ⟨fun ⟨⟨I₁, J₁⟩, h₁⟩ ⟨⟨I₂, J₂⟩, h₂⟩ hEq ↦ by
-      have hJ : J₁ = J₂ := congrArg Subtype.val hEq
-      subst hJ
-      have hJ0 : J₁ ≠ 0 := fun h0 ↦ hA (by rw [← h₁, show J₁ = ⊥ from h0, Ideal.mul_bot])
-      have hI : I₁ = I₂ := mul_right_cancel₀ hJ0 (h₁.trans h₂.symm)
-      subst hI; rfl,
-    fun ⟨J, hJ⟩ ↦ by
-      obtain ⟨I, hIJ⟩ := (mem_idealDivisorsFinset hA).mp hJ
-      exact ⟨⟨(I, J), by rw [mul_comm, ← hIJ]⟩, rfl⟩⟩
+private lemma normCoeff_heckeWeight (χ : HeckeCharacter K) :
+    ⇑(TauCeti.normCoeff K (heckeWeight χ).toIdealArithmeticFunction) = χ.LCoeff := by
+  rw [heckeWeight_toIdealArithmeticFunction]
+  exact funext fun n ↦ normCoeff_eq_tsum_absNorm χ.coeff χ.coeff_bot n
 
-private lemma idealFactorEquivDivisors_apply {A : Ideal (𝓞 K)} (hA : A ≠ ⊥)
-    (p : {p : Ideal (𝓞 K) × Ideal (𝓞 K) // p.1 * p.2 = A}) :
-    (idealFactorEquivDivisors hA p).1 = p.1.2 :=
-  rfl
+private lemma heckeWeight_one_toIdealArithmeticFunction :
+    (heckeWeight (1 : HeckeCharacter K)).toIdealArithmeticFunction = 1 :=
+  funext fun I ↦ by
+    rw [heckeWeight_toIdealArithmeticFunction, TauCeti.IdealArithmeticFunction.restrict_apply]
+    exact HeckeCharacter.coeff_one (mem_nonZeroDivisors_iff_ne_zero.mp I.2)
 
-/-- Multiplicativity of divisor sums on coprime ideals. -/
-private lemma idealDivisorsFinset_mul_of_isCoprime {B C : Ideal (𝓞 K)}
-    (hB : B ≠ ⊥) (hC : C ≠ ⊥) (hcop : IsCoprime B C)
-    (h : Ideal (𝓞 K) → ℂ) (hmul : ∀ I J, h (I * J) = h I * h J) :
-    ∑ D ∈ idealDivisorsFinset (show B * C ≠ ⊥ from fun h0 ↦
-      (Ideal.mul_eq_bot.mp h0).elim hB hC), h D =
-      (∑ D₁ ∈ idealDivisorsFinset hB, h D₁) * (∑ D₂ ∈ idealDivisorsFinset hC, h D₂) := by
-  have hBC : B * C ≠ ⊥ := fun h0 ↦ (Ideal.mul_eq_bot.mp h0).elim hB hC
-  let f : idealDivisorsFinset hB × idealDivisorsFinset hC → idealDivisorsFinset hBC :=
-    fun ⟨D₁, D₂⟩ ↦ ⟨D₁.1 * D₂.1, (mem_idealDivisorsFinset hBC).mpr
-      (mul_dvd_mul ((mem_idealDivisorsFinset hB).mp D₁.2) ((mem_idealDivisorsFinset hC).mp D₂.2))⟩
-  have hf_bij : Function.Bijective f := by
-    refine ⟨?_, ?_⟩
-    · rintro ⟨⟨D₁, hD₁⟩, ⟨D₂, hD₂⟩⟩ ⟨⟨E₁, hE₁⟩, ⟨E₂, hE₂⟩⟩ hEq
-      have hprod : D₁ * D₂ = E₁ * E₂ := congrArg Subtype.val hEq
-      have hD₁B := (mem_idealDivisorsFinset hB).mp hD₁
-      have hD₂C := (mem_idealDivisorsFinset hC).mp hD₂
-      have hE₁B := (mem_idealDivisorsFinset hB).mp hE₁
-      have hE₂C := (mem_idealDivisorsFinset hC).mp hE₂
-      have hcop12 : IsCoprime D₁ E₂ :=
-        IsCoprime.of_isCoprime_of_dvd_right (IsCoprime.of_isCoprime_of_dvd_left hcop hD₁B) hE₂C
-      have hcop21 : IsCoprime E₁ D₂ :=
-        IsCoprime.of_isCoprime_of_dvd_right (IsCoprime.of_isCoprime_of_dvd_left hcop hE₁B) hD₂C
-      have hd1 : D₁ ∣ E₁ := hcop12.dvd_of_dvd_mul_right ⟨D₂, hprod.symm⟩
-      have hd2 : E₁ ∣ D₁ := hcop21.dvd_of_dvd_mul_right ⟨E₂, hprod⟩
-      have h1 : D₁ = E₁ := le_antisymm (Ideal.le_of_dvd hd2) (Ideal.le_of_dvd hd1)
-      subst h1
-      have hD₁0 : D₁ ≠ 0 := fun h0 ↦ hB (by
-        obtain ⟨Q, hQ⟩ := hD₁B; rw [hQ, show D₁ = ⊥ from h0, Ideal.bot_mul])
-      have h2 : D₂ = E₂ := mul_left_cancel₀ hD₁0 hprod
-      subst h2; rfl
-    · rintro ⟨D, hD⟩
-      have hDBC := (mem_idealDivisorsFinset hBC).mp hD
-      let D₁ := D ⊔ B
-      let D₂ := D ⊔ C
-      have hD₁B : D₁ ∣ B := Ideal.dvd_iff_le.mpr le_sup_right
-      have hD₂C : D₂ ∣ C := Ideal.dvd_iff_le.mpr le_sup_right
-      have hD_eq : D₁ * D₂ = D := by
-        have hsup : B ⊔ C = ⊤ := Ideal.isCoprime_iff_sup_eq.mp hcop
-        have hle1 : D ≤ D₁ * D₂ := by
-          have : D = D * (B ⊔ C) := by rw [hsup, Ideal.mul_top]
-          rw [this, Ideal.mul_sup]
-          refine sup_le ?_ ?_
-          · rw [mul_comm D₁ D₂]
-            exact Ideal.mul_mono le_sup_left le_sup_right
-          · exact Ideal.mul_mono le_sup_left le_sup_right
-        have hle2 : D₁ * D₂ ≤ D := by
-          have h1 : D₁ * D₂ = (D * D ⊔ B * D) ⊔ (D * C ⊔ B * C) := by
-            simp only [D₁, D₂, Ideal.sup_mul, Ideal.mul_sup]
-          rw [h1]
-          exact sup_le
-            (sup_le Ideal.mul_le_left Ideal.mul_le_right)
-            (sup_le Ideal.mul_le_left (Ideal.le_of_dvd hDBC))
-        exact le_antisymm hle2 hle1
-      exact ⟨(⟨D₁, (mem_idealDivisorsFinset hB).mpr hD₁B⟩,
-        ⟨D₂, (mem_idealDivisorsFinset hC).mpr hD₂C⟩), Subtype.ext hD_eq⟩
-  let e := Equiv.ofBijective f hf_bij
-  calc ∑ D ∈ idealDivisorsFinset hBC, h D
-      = ∑ y : idealDivisorsFinset hBC, h y.1 := (Finset.sum_coe_sort _ _).symm
-    _ = ∑ x : idealDivisorsFinset hB × idealDivisorsFinset hC, h (x.1.1 * x.2.1) :=
-        (Fintype.sum_equiv e (fun x ↦ h (x.1.1 * x.2.1)) (fun y ↦ h y.1) (fun _ ↦ rfl)).symm
-    _ = ∑ D₁ : idealDivisorsFinset hB, ∑ D₂ : idealDivisorsFinset hC, h D₁.1 * h D₂.1 := by
-        rw [Fintype.sum_prod_type]
-        refine Finset.sum_congr rfl fun D₁ _ ↦ Finset.sum_congr rfl fun D₂ _ ↦ hmul D₁.1 D₂.1
-    _ = (∑ D₁ : idealDivisorsFinset hB, h D₁.1) * (∑ D₂ : idealDivisorsFinset hC, h D₂.1) := by
-        rw [Finset.sum_mul]
-        refine Finset.sum_congr rfl fun D₁ _ ↦ (Finset.mul_sum _ _ _).symm
-    _ = (∑ D₁ ∈ idealDivisorsFinset hB, h D₁) * (∑ D₂ ∈ idealDivisorsFinset hC, h D₂) := by
-        rw [Finset.sum_coe_sort, Finset.sum_coe_sort]
+private lemma idealVonMangoldt_eq_tauCeti (A : (Ideal (𝓞 K))⁰) :
+    (New.Tower.idealVonMangoldt K (A : Ideal (𝓞 K)) : ℂ) =
+      TauCeti.IdealArithmeticFunction.vonMangoldt A := by
+  by_cases hA : IsPrimePow (A : Ideal (𝓞 K))
+  · obtain ⟨P, k, hP, hk, hpow⟩ := hA
+    have hPmax : P.IsMaximal := (Ideal.isPrime_of_prime hP).isMaximal hP.ne_zero
+    rw [← hpow, New.Tower.idealVonMangoldt_prime_pow K hPmax hk,
+      TauCeti.IdealArithmeticFunction.vonMangoldt_apply_of_eq_prime_pow hP hk hpow]
+  · rw [TauCeti.IdealArithmeticFunction.vonMangoldt_eq_zero_of_not_isPrimePow hA]
+    suffices New.Tower.idealVonMangoldt K (A : Ideal (𝓞 K)) = 0 by simp [this]
+    unfold New.Tower.idealVonMangoldt
+    refine dite_eq_right fun ⟨P, k, hP, hk, hpow⟩ ↦ hA
+      ⟨P, k, Ideal.prime_of_isPrime (New.Tower.isMaximal_ne_bot K hP) hP.isPrime, hk, hpow.symm⟩
 
-/-- Divisors of a prime power `v.asIdeal ^ k` are exactly `v.asIdeal ^ j` for `0 ≤ j ≤ k`. -/
-private lemma sum_idealDivisorsFinset_prime_pow (v : HeightOneSpectrum (𝓞 K)) (k : ℕ)
-    (h : Ideal (𝓞 K) → ℂ) :
-    ∑ D ∈ idealDivisorsFinset (show v.asIdeal ^ k ≠ ⊥ from by
-      simpa [Submodule.zero_eq_bot] using pow_ne_zero k (show v.asIdeal ≠ 0 from v.ne_bot)),
-      h D = ∑ j ∈ Finset.range (k + 1), h (v.asIdeal ^ j) := by
-  have hvk : v.asIdeal ^ k ≠ ⊥ := by
-    simpa [Submodule.zero_eq_bot] using pow_ne_zero k (show v.asIdeal ≠ 0 from v.ne_bot)
-  have hprime : Prime v.asIdeal := HeightOneSpectrum.prime v
-  have hinj : Function.Injective (fun j : ℕ ↦ v.asIdeal ^ j) :=
-    pow_injective_of_not_isUnit (fun hu ↦ v.isPrime.ne_top (Ideal.isUnit_iff.mp hu))
-      (show v.asIdeal ≠ 0 from v.ne_bot)
-  have heq : idealDivisorsFinset hvk = (Finset.range (k + 1)).image (fun j ↦ v.asIdeal ^ j) := by
-    ext D
-    rw [mem_idealDivisorsFinset, Finset.mem_image]
-    constructor
-    · intro hD
-      obtain ⟨j, hj, hassoc⟩ := (dvd_prime_pow hprime k).mp hD
-      exact ⟨j, Finset.mem_range.mpr (Nat.lt_succ_of_le hj), (associated_iff_eq.mp hassoc).symm⟩
-    · rintro ⟨j, hj, rfl⟩
-      exact pow_dvd_pow _ (Nat.lt_succ_iff.mp (Finset.mem_range.mp hj))
-  rw [heq, Finset.sum_image fun _ _ _ _ he ↦ hinj he]
-
-/-- For a quadratic Hecke character `χ` (`χ ^ 2 = 1`), the divisor sum `∑_{J ∣ A} χ(J)` is a
+/-- For a quadratic Hecke character `χ` (`χ ^ 2 = 1`), the ideal convolution `(1 * χ)(A)` is a
 nonnegative real (in `ComplexOrder`) for every nonzero ideal `A`. -/
-private lemma zero_le_sum_idealDivisors_of_sq_eq_one {χ : HeckeCharacter K} (hsq : χ ^ 2 = 1)
-    {A : Ideal (𝓞 K)} (hA : A ≠ ⊥) :
-    (0 : ℂ) ≤ ∑ D ∈ idealDivisorsFinset hA, χ.coeff D := by
-  induction hn : Ideal.absNorm A using Nat.strong_induction_on generalizing A with
-  | ind m ih =>
-    by_cases htop : A = ⊤
-    · subst htop
-      have hdiv : idealDivisorsFinset (top_ne_bot (α := Ideal (𝓞 K))) = {⊤} := by
-        ext D
-        rw [mem_idealDivisorsFinset, Finset.mem_singleton, Ideal.dvd_iff_le]
-        exact ⟨fun h ↦ top_le_iff.mp h, fun h ↦ h ▸ le_rfl⟩
-      rw [hdiv, Finset.sum_singleton, HeckeCharacter.coeff_top]
-      exact zero_le_one
-    · obtain ⟨v, hv⟩ := exists_heightOneSpectrum_dvd hA htop
-      have hA0 : A ≠ 0 := by simpa [Submodule.zero_eq_bot] using hA
-      have hfin : FiniteMultiplicity v.asIdeal A :=
-        FiniteMultiplicity.of_not_isUnit (fun h ↦ v.isPrime.ne_top (Ideal.isUnit_iff.mp h)) hA0
-      set k := multiplicity v.asIdeal A
-      have hk_pos : 0 < k := by
-        by_contra hk0
-        have : k = 0 := by omega
-        exact hfin.not_pow_dvd_of_multiplicity_lt (by omega : k < 1) (by simpa using hv)
-      obtain ⟨B, hAB⟩ := pow_multiplicity_dvd v.asIdeal A
-      have hB : B ≠ ⊥ := fun h0 ↦ hA (by rw [hAB, h0, Ideal.mul_bot])
-      have hvB : ¬ v.asIdeal ∣ B := fun hd ↦
-        hfin.not_pow_dvd_of_multiplicity_lt (Nat.lt_succ_self k)
-          (by rw [pow_succ, hAB]; exact mul_dvd_mul_left _ hd)
-      have hcop : IsCoprime (v.asIdeal ^ k) B :=
-        ((isCoprime_asIdeal_iff v B).mpr hvB).pow_left
-      have hvk : v.asIdeal ^ k ≠ ⊥ := by
-        simpa [Submodule.zero_eq_bot] using pow_ne_zero k (show v.asIdeal ≠ 0 from v.ne_bot)
-      have hnormB : Ideal.absNorm B < m := by
-        rw [← hn, hAB, map_mul, map_pow]
-        have hv_gt : 1 < Ideal.absNorm v.asIdeal := by
-          have h1 : Ideal.absNorm v.asIdeal ≠ 0 := (Ideal.absNorm_eq_zero_iff).not.mpr v.ne_bot
-          have h2 : Ideal.absNorm v.asIdeal ≠ 1 :=
-            (Ideal.absNorm_eq_one_iff).not.mpr v.isPrime.ne_top
-          omega
-        have hB_pos : 0 < Ideal.absNorm B :=
-          Nat.pos_of_ne_zero ((Ideal.absNorm_eq_zero_iff).not.mpr hB)
-        exact lt_mul_of_one_lt_left hB_pos (one_lt_pow₀ hv_gt hk_pos.ne')
-      have hmul := idealDivisorsFinset_mul_of_isCoprime hvk hB hcop χ.coeff χ.coeff_mul
-      have hAB' : ∑ D ∈ idealDivisorsFinset hA, χ.coeff D =
-          (∑ D₁ ∈ idealDivisorsFinset hvk, χ.coeff D₁) *
-          (∑ D₂ ∈ idealDivisorsFinset hB, χ.coeff D₂) := by
-        convert hmul using 1
-        congr 1
-        ext D
-        rw [mem_idealDivisorsFinset, mem_idealDivisorsFinset, hAB]
-      rw [hAB']
-      refine mul_nonneg ?_ (ih (Ideal.absNorm B) hnormB hB rfl)
-      rw [sum_idealDivisorsFinset_prime_pow]
-      have hcoeff_pow : ∀ j, χ.coeff (v.asIdeal ^ j) = χ.coeff v.asIdeal ^ j := fun j ↦ by
-        induction j with
-        | zero => simp [Ideal.one_eq_top]
-        | succ r ihr => rw [pow_succ, pow_succ, χ.coeff_mul, ihr]
-      simp_rw [hcoeff_pow]
-      have hval : χ.coeff v.asIdeal = 0 ∨ χ.coeff v.asIdeal = 1 ∨ χ.coeff v.asIdeal = -1 := by
-        by_cases hdv : v.asIdeal ∣ χ.conductor
-        · exact Or.inl (χ.coeff_asIdeal_of_dvd hdv)
-        · right
-          have hsqv : χ.coeff v.asIdeal ^ 2 = 1 := by
-            rw [χ.coeff_asIdeal_of_not_dvd hdv]
-            obtain ⟨x, hx, hxeq⟩ := GroundTheory.Global.IdeleGroup.exists_mem_primeToLevel
-              (primeIdealUnit_mem_idealsPrimeTo hdv)
-            rw [χ.idealCharacter_apply hx _ hxeq, ← Circle.coe_pow]
-            have h2 : χ.toIdele x ^ 2 = 1 := by
-              have := DFunLike.congr_fun hsq (GroundTheory.Global.IdeleClassGroup.mk K x)
-              simpa [HeckeCharacter.toIdele_apply, sq] using this
-            rw [h2, Circle.coe_one]
-          exact sq_eq_one_iff.mp hsqv
-      rcases hval with h0 | h1 | hm1
-      · rw [h0, Finset.sum_range_succ']
-        simp
-      · rw [h1]
-        simp only [one_pow, Finset.sum_const, Finset.card_range, nsmul_eq_mul, mul_one]
-        exact_mod_cast Nat.cast_nonneg (k + 1)
-      · rw [hm1]
-        have hsum_neg : ∀ n : ℕ, (0 : ℂ) ≤ ∑ j ∈ Finset.range (n + 1), (-1 : ℂ) ^ j := by
-          intro n
-          rcases Nat.even_or_odd n with ⟨t, rfl⟩ | ⟨t, rfl⟩
-          · have : ∑ j ∈ Finset.range (t + t + 1), (-1 : ℂ) ^ j = 1 := by
-              induction t with
-              | zero => simp
-              | succ m ihm =>
-                rw [show (m + 1) + (m + 1) + 1 = (m + m + 1) + 1 + 1 by omega,
-                  Finset.sum_range_succ, Finset.sum_range_succ, ihm]
-                have ho : Odd (m + m + 1) := ⟨m, by omega⟩
-                rw [ho.neg_one_pow, show m + m + 1 + 1 = (m + 1) + (m + 1) by omega,
-                  (show Even ((m + 1) + (m + 1)) from ⟨m + 1, rfl⟩).neg_one_pow]
-                ring
-            rw [this]; exact zero_le_one
-          · have : ∑ j ∈ Finset.range (2 * t + 1 + 1), (-1 : ℂ) ^ j = 0 := by
-              induction t with
-              | zero => simp
-              | succ m ihm =>
-                rw [show 2 * (m + 1) + 1 + 1 = (2 * m + 1 + 1) + 1 + 1 by omega,
-                  Finset.sum_range_succ, Finset.sum_range_succ, ihm]
-                have he : Even (2 * m + 1 + 1) := ⟨m + 1, by omega⟩
-                have ho : Odd (2 * m + 1 + 1 + 1) := ⟨m + 1, by omega⟩
-                rw [he.neg_one_pow, ho.neg_one_pow]
-                ring
-            rw [this]
-        exact hsum_neg k
+private lemma zero_le_one_convolution_heckeWeight {χ : HeckeCharacter K} (hsq : χ ^ 2 = 1)
+    (A : (Ideal (𝓞 K))⁰) :
+    (0 : ℂ) ≤ ((1 : TauCeti.IdealArithmeticFunction K).convolution
+      (heckeWeight χ).toIdealArithmeticFunction) A := by
+  have hmul : ((1 : TauCeti.IdealArithmeticFunction K).convolution
+      (heckeWeight χ).toIdealArithmeticFunction).IsMultiplicative := by
+    rw [TauCeti.UnitaryIdealWeight.toIdealArithmeticFunction_eq_val]
+    exact TauCeti.IdealArithmeticFunction.isMultiplicative_one.convolution
+      (heckeWeight χ).val.isMultiplicative_toIdealArithmeticFunction
+  obtain ⟨S, e, hA⟩ := Ideal.exists_eq_prod_pow (mem_nonZeroDivisors_iff_ne_zero.mp A.2)
+  rw [hmul.map_prod_pow S e A hA]
+  refine Finset.prod_nonneg fun v _ ↦ ?_
+  set k := e v
+  set P : (Ideal (𝓞 K))⁰ := ⟨v.asIdeal, mem_nonZeroDivisors_of_ne_zero v.ne_bot⟩
+  have hPk : (⟨v.asIdeal ^ k, mem_nonZeroDivisors_of_ne_zero (pow_ne_zero k v.ne_bot)⟩ :
+      (Ideal (𝓞 K))⁰) = P ^ k := Subtype.ext (by simp [P])
+  rw [hPk, TauCeti.IdealArithmeticFunction.convolution_apply]
+  have hsum : ∑ p ∈ TauCeti.Ideal.divisorsAntidiagonal (P ^ k),
+      (1 : TauCeti.IdealArithmeticFunction K) p.1 * (heckeWeight χ).toIdealArithmeticFunction p.2 =
+      ∑ j ∈ Finset.range (k + 1), χ.coeff v.asIdeal ^ j := by
+    symm
+    refine Finset.sum_nbij (fun j ↦ (P ^ (k - j), P ^ j))
+      (fun j hj ↦ TauCeti.Ideal.mem_divisorsAntidiagonal.mpr <| by
+        rw [← pow_add, Nat.sub_add_cancel (Nat.lt_succ_iff.mp (Finset.mem_range.mp hj))])
+      (fun j₁ _ j₂ _ hEq ↦ pow_injective_of_not_isUnit
+        (fun hu ↦ v.isPrime.ne_top (Ideal.isUnit_iff.mp hu)) v.ne_bot
+        (by simpa [P] using congrArg (fun p : (Ideal (𝓞 K))⁰ × (Ideal (𝓞 K))⁰ ↦ (p.2 : Ideal (𝓞 K))) hEq))
+      (fun p hp ↦ ?_)
+      (fun j _ ↦ by
+        simp only [Pi.one_apply, one_mul, TauCeti.UnitaryIdealWeight.toIdealArithmeticFunction_apply]
+        change χ.coeff v.asIdeal ^ j = (heckeWeight χ).val.toMonoidWithZeroHom (P ^ j : (Ideal (𝓞 K))⁰)
+        rw [SubmonoidClass.coe_pow, map_pow]; rfl)
+    obtain ⟨j, hj, hassoc⟩ := (dvd_prime_pow (HeightOneSpectrum.prime v) k).mp
+      (by simpa [P] using TauCeti.Ideal.snd_dvd_of_mem_divisorsAntidiagonal hp)
+    have hp2 : p.2 = P ^ j := Subtype.ext (by simpa [P] using associated_iff_eq.mp hassoc)
+    have hp1 : p.1 = P ^ (k - j) := mul_right_cancel (b := P ^ j) <| by
+      rw [← hp2, TauCeti.Ideal.mem_divisorsAntidiagonal.mp hp, hp2, ← pow_add, Nat.sub_add_cancel hj]
+    exact ⟨j, Finset.mem_range.mpr (Nat.lt_succ_of_le hj), Prod.ext hp1.symm hp2.symm⟩
+  rw [hsum]
+  have hval : χ.coeff v.asIdeal = 0 ∨ χ.coeff v.asIdeal = 1 ∨ χ.coeff v.asIdeal = -1 := by
+    by_cases hdv : v.asIdeal ∣ χ.conductor
+    · exact Or.inl (χ.coeff_asIdeal_of_dvd hdv)
+    · right
+      refine sq_eq_one_iff.mp ?_
+      rw [χ.coeff_asIdeal_of_not_dvd hdv]
+      obtain ⟨x, hx, hxeq⟩ := GroundTheory.Global.IdeleGroup.exists_mem_primeToLevel
+        (primeIdealUnit_mem_idealsPrimeTo hdv)
+      rw [χ.idealCharacter_apply hx _ hxeq, ← Circle.coe_pow]
+      have h2 : χ.toIdele x ^ 2 = 1 := by
+        simpa [HeckeCharacter.toIdele_apply, sq] using
+          DFunLike.congr_fun hsq (GroundTheory.Global.IdeleClassGroup.mk K x)
+      rw [h2, Circle.coe_one]
+  rcases hval with h0 | h1 | hm1
+  · rw [h0, Finset.sum_range_succ']; simp
+  · rw [h1]
+    simp only [one_pow, Finset.sum_const, Finset.card_range, nsmul_eq_mul, mul_one]
+    exact_mod_cast Nat.cast_nonneg (k + 1)
+  · rw [hm1, geom_sum_eq (by norm_num : (-1 : ℂ) ≠ 1)]
+    rcases Nat.even_or_odd k with hk | hk
+    · rw [(hk.add_one).neg_one_pow]; norm_num
+    · rw [(hk.add_odd odd_one).neg_one_pow]; norm_num
 
 /-- **Nonvanishing at `s = 1`** for trivial or quadratic finite-order Hecke characters. -/
 theorem entireLHecke_one_ne_zero_of_sq_eq_one {χ : HeckeCharacter K} (hsq : χ ^ 2 = 1) :
@@ -1722,41 +1398,25 @@ theorem entireLHecke_one_ne_zero_of_sq_eq_one {χ : HeckeCharacter K} (hsq : χ 
         have hz1 : z - 1 ≠ 0 := sub_ne_zero.mpr hz
         field_simp [hz1]
     let a : ℕ → ℂ := LSeries.convolution (1 : HeckeCharacter K).LCoeff χ.LCoeff
+    let g : TauCeti.IdealArithmeticFunction K :=
+      (1 : TauCeti.IdealArithmeticFunction K).convolution (heckeWeight χ).toIdealArithmeticFunction
+    have ha_eq : a = ⇑(TauCeti.normCoeff K g) := by
+      funext n
+      rw [TauCeti.normCoeff_convolution, ArithmeticFunction.mul_apply,
+        ← heckeWeight_one_toIdealArithmeticFunction, normCoeff_heckeWeight, normCoeff_heckeWeight]
+      by_cases hn : n = 0
+      · subst hn; simp [a]
+      · simp [a, LSeries.convolution_def]
     have ha₀ : (0 : ℕ → ℂ) ≤ a := fun n ↦ by
       change (0 : ℂ) ≤ a n
-      rw [show a n = ∑' A : {A : Ideal (𝓞 K) // Ideal.absNorm A = n},
-          ∑' p : {p : Ideal (𝓞 K) × Ideal (𝓞 K) // p.1 * p.2 = A.1},
-            (1 : HeckeCharacter K).coeff p.1.1 * χ.coeff p.1.2 from
-        convolution_idealSum _ _ (1 : HeckeCharacter K).coeff_bot χ.coeff_bot n]
-      have : Finite {A : Ideal (𝓞 K) // Ideal.absNorm A = n} :=
-        Ring.HasFiniteQuotients.finite_absNorm_eq (S := 𝓞 K) n
-      let _ : Fintype {A : Ideal (𝓞 K) // Ideal.absNorm A = n} := Fintype.ofFinite _
-      rw [tsum_fintype]
-      refine Finset.sum_nonneg fun A _ ↦ ?_
-      by_cases hA : A.1 = ⊥
-      · refine (tsum_congr fun p ↦ ?_).trans tsum_zero |>.ge
-        rcases Ideal.mul_eq_bot.mp (p.2.trans hA) with h1 | h2
-        · rw [h1, HeckeCharacter.coeff_bot, zero_mul]
-        · rw [h2, HeckeCharacter.coeff_bot, mul_zero]
-      · have hfinP : Finite {p : Ideal (𝓞 K) × Ideal (𝓞 K) // p.1 * p.2 = A.1} :=
-          Finite.of_equiv _ (idealFactorEquivDivisors hA).symm
-        let _ : Fintype {p : Ideal (𝓞 K) × Ideal (𝓞 K) // p.1 * p.2 = A.1} := Fintype.ofFinite _
-        rw [tsum_fintype, Fintype.sum_equiv (idealFactorEquivDivisors hA) _
-          (fun D ↦ χ.coeff D.1) fun p ↦ ?_, Finset.sum_coe_sort]
-        · exact zero_le_sum_idealDivisors_of_sq_eq_one hsq hA
-        · have hp1 : p.1.1 ≠ ⊥ := fun h0 ↦ hA (by rw [← p.2, h0, Ideal.bot_mul])
-          rw [idealFactorEquivDivisors_apply, HeckeCharacter.coeff_one hp1, one_mul]
+      rw [ha_eq, TauCeti.normCoeff_eq_sum_normFiber]
+      exact Finset.sum_nonneg fun A _ ↦ zero_le_one_convolution_heckeWeight hsq A
     have ha₁ : (0 : ℂ) < a 1 := by
-      have h1 : a 1 = (1 : HeckeCharacter K).LCoeff 1 * χ.LCoeff 1 := by
-        simp [a, LSeries.convolution_def]
-      have hL1 (ψ : HeckeCharacter K) : ψ.LCoeff 1 = 1 := by
-        rw [HeckeCharacter.LCoeff]
-        let _ : Unique {I : Ideal (𝓞 K) // Ideal.absNorm I = 1} :=
-          { default := ⟨⊤, Ideal.absNorm_top⟩
-            uniq := fun ⟨I, hI⟩ ↦ Subtype.ext (Ideal.absNorm_eq_one_iff.mp hI) }
-        rw [tsum_fintype, Fintype.sum_unique]
-        exact ψ.coeff_top
-      rw [h1, hL1, hL1, mul_one]
+      rw [ha_eq, TauCeti.normCoeff_apply_one]
+      dsimp only [g]
+      rw [TauCeti.UnitaryIdealWeight.toIdealArithmeticFunction_eq_val,
+        (TauCeti.IdealArithmeticFunction.isMultiplicative_one.convolution
+          (heckeWeight χ).val.isMultiplicative_toIdealArithmeticFunction).map_one]
       exact zero_lt_one
     have habs : LSeries.abscissaOfAbsConv a ≤ 1 := by
       refine (LSeries.abscissaOfAbsConv_convolution_le _ _).trans ?_
@@ -1773,7 +1433,6 @@ theorem entireLHecke_one_ne_zero_of_sq_eq_one {χ : HeckeCharacter K} (hsq : χ 
           (χ.LSeriesSummable_LCoeff hs)]
     have hpos : (0 : ℂ) < f (-2 : ℝ) :=
       LSeries.positive_of_differentiable_of_eqOn ha₀ ha₁ hf_diff habs hfeq (-2)
-    have hneg2_ne0 : ((-2 : ℝ) : ℂ) ≠ 0 := by norm_num
     have hneg2_ne1 : ((-2 : ℝ) : ℂ) ≠ 1 := by norm_num
     have hΓneg2 : (1 : HeckeCharacter K).gammaFactor ((-2 : ℝ) : ℂ) = 0 := by
       refine Finset.prod_eq_zero (Finset.mem_univ (Classical.arbitrary (InfinitePlace K))) ?_
@@ -1799,238 +1458,44 @@ theorem entireLHecke_one_ne_zero_of_sq_eq_one {χ : HeckeCharacter K} (hsq : χ 
 def heckeVonMangoldtCoeff (χ : HeckeCharacter K) (n : ℕ) : ℂ :=
   ∑' I : {I : Ideal (𝓞 K) // Ideal.absNorm I = n}, χ.coeff I.1 * (New.Tower.idealVonMangoldt K I.1 : ℂ)
 
-private lemma idealVonMangoldt_bot : New.Tower.idealVonMangoldt K ⊥ = 0 := by
-  unfold New.Tower.idealVonMangoldt
-  refine dite_eq_right ?_
-  rintro ⟨P, k, hP, hk, hbot⟩
-  have hP0 : P ≠ 0 := by simpa [Submodule.zero_eq_bot] using New.Tower.isMaximal_ne_bot K hP
-  exact pow_ne_zero k hP0 (by simpa [Submodule.zero_eq_bot] using hbot.symm)
-
-private lemma sum_idealDivisors_idealVonMangoldt {A : Ideal (𝓞 K)} (hA : A ≠ ⊥) :
-    ∑ D ∈ idealDivisorsFinset hA, (New.Tower.idealVonMangoldt K D : ℂ) =
-      Complex.log (Ideal.absNorm A : ℂ) := by
-  have hreal : ∑ D ∈ idealDivisorsFinset hA, New.Tower.idealVonMangoldt K D =
-      Real.log (Ideal.absNorm A) := by
-    induction hn : Ideal.absNorm A using Nat.strong_induction_on generalizing A with
-    | ind m ih =>
-      by_cases htop : A = ⊤
-      · subst htop
-        have hdiv : idealDivisorsFinset (top_ne_bot (α := Ideal (𝓞 K))) = {⊤} := by
-          ext D
-          rw [mem_idealDivisorsFinset, Finset.mem_singleton, Ideal.dvd_iff_le]
-          exact ⟨fun h ↦ top_le_iff.mp h, fun h ↦ h ▸ le_rfl⟩
-        rw [← hn, hdiv, Finset.sum_singleton, Ideal.absNorm_top, Nat.cast_one, Real.log_one]
-        unfold New.Tower.idealVonMangoldt
-        refine dite_eq_right ?_
-        rintro ⟨P, k, hP, hk, htop'⟩
-        have hle : P ^ k ≤ P := Ideal.pow_le_self hk.ne'
-        exact hP.ne_top (top_le_iff.mp (htop' ▸ hle))
-      · obtain ⟨v, hv⟩ := exists_heightOneSpectrum_dvd hA htop
-        have hA0 : A ≠ 0 := by simpa [Submodule.zero_eq_bot] using hA
-        have hfin : FiniteMultiplicity v.asIdeal A :=
-          FiniteMultiplicity.of_not_isUnit (fun h ↦ v.isPrime.ne_top (Ideal.isUnit_iff.mp h)) hA0
-        set k := multiplicity v.asIdeal A
-        have hk_pos : 0 < k := by
-          by_contra hk0
-          have : k = 0 := by omega
-          exact hfin.not_pow_dvd_of_multiplicity_lt (by omega : k < 1) (by simpa using hv)
-        obtain ⟨B, hAB⟩ := pow_multiplicity_dvd v.asIdeal A
-        have hB : B ≠ ⊥ := fun h0 ↦ hA (by rw [hAB, h0, Ideal.mul_bot])
-        have hvB : ¬ v.asIdeal ∣ B := fun hd ↦
-          hfin.not_pow_dvd_of_multiplicity_lt (Nat.lt_succ_self k)
-            (by rw [pow_succ, hAB]; exact mul_dvd_mul_left _ hd)
-        have hnormB : Ideal.absNorm B < m := by
-          rw [← hn, hAB, map_mul, map_pow]
-          have hv_gt : 1 < Ideal.absNorm v.asIdeal := by
-            have h1 : Ideal.absNorm v.asIdeal ≠ 0 := (Ideal.absNorm_eq_zero_iff).not.mpr v.ne_bot
-            have h2 : Ideal.absNorm v.asIdeal ≠ 1 :=
-              (Ideal.absNorm_eq_one_iff).not.mpr v.isPrime.ne_top
-            omega
-          have hB_pos : 0 < Ideal.absNorm B :=
-            Nat.pos_of_ne_zero ((Ideal.absNorm_eq_zero_iff).not.mpr hB)
-          exact lt_mul_of_one_lt_left hB_pos (one_lt_pow₀ hv_gt hk_pos.ne')
-        have hdisj : Disjoint ((Finset.Icc 1 k).image fun j ↦ v.asIdeal ^ j)
-            (idealDivisorsFinset hB) := by
-          rw [Finset.disjoint_left]
-          intro D hD1 hD2
-          obtain ⟨j, hj, rfl⟩ := Finset.mem_image.mp hD1
-          have hj1 : 1 ≤ j := (Finset.mem_Icc.mp hj).1
-          exact hvB (dvd_trans (dvd_pow_self _ (by omega)) ((mem_idealDivisorsFinset hB).mp hD2))
-        have hsub : ((Finset.Icc 1 k).image fun j ↦ v.asIdeal ^ j) ∪ idealDivisorsFinset hB ⊆
-            idealDivisorsFinset hA := by
-          intro D hD
-          rw [mem_idealDivisorsFinset]
-          rcases Finset.mem_union.mp hD with h1 | h2
-          · obtain ⟨j, hj, rfl⟩ := Finset.mem_image.mp h1
-            rw [hAB]
-            exact dvd_mul_of_dvd_left (pow_dvd_pow _ (Finset.mem_Icc.mp hj).2) B
-          · rw [hAB]
-            exact dvd_mul_of_dvd_right ((mem_idealDivisorsFinset hB).mp h2) _
-        have hzero_out : ∀ D ∈ idealDivisorsFinset hA,
-            D ∉ ((Finset.Icc 1 k).image fun j ↦ v.asIdeal ^ j) ∪ idealDivisorsFinset hB →
-              New.Tower.idealVonMangoldt K D = 0 := by
-          intro D hD hnot
-          unfold New.Tower.idealVonMangoldt
-          refine dite_eq_right ?_
-          rintro ⟨P, r, hP, hr, rfl⟩
-          have hPr_dvd : P ^ r ∣ v.asIdeal ^ k * B := hAB ▸ (mem_idealDivisorsFinset hA).mp hD
-          have hP_dvd : P ∣ v.asIdeal ^ k * B := dvd_trans (dvd_pow_self P hr.ne') hPr_dvd
-          have hP_prime : Prime P :=
-            Ideal.prime_of_isPrime (New.Tower.isMaximal_ne_bot K hP) hP.isPrime
-          rcases hP_prime.dvd_or_dvd hP_dvd with hPv | hPB
-          · have hPv' : P ∣ v.asIdeal := hP_prime.dvd_of_dvd_pow hPv
-            have hP_eq : P = v.asIdeal :=
-              associated_iff_eq.mp (hP_prime.associated_of_dvd (HeightOneSpectrum.prime v) hPv')
-            subst hP_eq
-            have hr_le : r ≤ k := by
-              by_contra hgt
-              have : v.asIdeal ^ (k + 1) ∣ A :=
-                dvd_trans (pow_dvd_pow _ (by omega : k + 1 ≤ r))
-                  ((mem_idealDivisorsFinset hA).mp hD)
-              exact hfin.not_pow_dvd_of_multiplicity_lt (Nat.lt_succ_self k) this
-            exact hnot (Finset.mem_union_left _
-              (Finset.mem_image.mpr ⟨r, Finset.mem_Icc.mpr ⟨hr, hr_le⟩, rfl⟩))
-          · have hcopPB : IsCoprime (v.asIdeal ^ k) (P ^ r) := by
-              refine ((isCoprime_asIdeal_iff v P).mpr ?_).pow_left.pow_right
-              intro hvP
-              have : v.asIdeal = P :=
-                associated_iff_eq.mp ((HeightOneSpectrum.prime v).associated_of_dvd hP_prime hvP)
-              exact hvB (this ▸ hPB)
-            exact hnot (Finset.mem_union_right _
-              ((mem_idealDivisorsFinset hB).mpr (hcopPB.symm.dvd_of_dvd_mul_left hPr_dvd)))
-        rw [← Finset.sum_subset hsub hzero_out, Finset.sum_union hdisj, ih _ hnormB hB rfl]
-        have hinj : Function.Injective (fun j : ℕ ↦ v.asIdeal ^ j) :=
-          pow_injective_of_not_isUnit (fun hu ↦ v.isPrime.ne_top (Ideal.isUnit_iff.mp hu))
-            (show v.asIdeal ≠ 0 from v.ne_bot)
-        rw [Finset.sum_image fun _ _ _ _ he ↦ hinj he]
-        have hterm : ∀ j ∈ Finset.Icc 1 k,
-            New.Tower.idealVonMangoldt K (v.asIdeal ^ j) = Real.log (Ideal.absNorm v.asIdeal) :=
-          fun j hj ↦ New.Tower.idealVonMangoldt_prime_pow K v.isMaximal (Finset.mem_Icc.mp hj).1
-        rw [Finset.sum_congr rfl hterm, Finset.sum_const, Nat.card_Icc,
-          show k + 1 - 1 = k by omega, nsmul_eq_mul, ← hn, hAB, map_mul, map_pow, Nat.cast_mul,
-          Nat.cast_pow, Real.log_mul
-            (pow_ne_zero k (Nat.cast_ne_zero.mpr ((Ideal.absNorm_eq_zero_iff).not.mpr v.ne_bot)))
-            (Nat.cast_ne_zero.mpr ((Ideal.absNorm_eq_zero_iff).not.mpr hB)),
-          Real.log_pow]
-  have hpos : (0 : ℝ) < Ideal.absNorm A :=
-    Nat.cast_pos.mpr (Nat.pos_of_ne_zero ((Ideal.absNorm_eq_zero_iff).not.mpr hA))
-  rw [← Complex.ofReal_natCast, ← Complex.ofReal_log hpos.le, ← hreal, Complex.ofReal_sum]
-
-lemma norm_heckeVonMangoldtCoeff_le (χ : HeckeCharacter K) (n : ℕ) :
-    ‖heckeVonMangoldtCoeff χ n‖ ≤ (Module.finrank ℚ K : ℝ) * ArithmeticFunction.vonMangoldt n := by
-  have : Finite {I : Ideal (𝓞 K) // Ideal.absNorm I = n} :=
-    Ring.HasFiniteQuotients.finite_absNorm_eq (S := 𝓞 K) n
-  let _ : Fintype {I : Ideal (𝓞 K) // Ideal.absNorm I = n} := Fintype.ofFinite _
-  rw [heckeVonMangoldtCoeff, tsum_fintype]
-  have h1 : ‖∑ I : {I : Ideal (𝓞 K) // Ideal.absNorm I = n},
-      χ.coeff I.1 * (New.Tower.idealVonMangoldt K I.1 : ℂ)‖ ≤
-      ∑ I : {I : Ideal (𝓞 K) // Ideal.absNorm I = n}, New.Tower.idealVonMangoldt K I.1 := by
-    refine (norm_sum_le _ _).trans (Finset.sum_le_sum fun I _ ↦ ?_)
-    rw [norm_mul, Complex.norm_real, Real.norm_eq_abs,
-      abs_of_nonneg (New.Tower.idealVonMangoldt_nonneg K I.1)]
-    exact mul_le_of_le_one_left (New.Tower.idealVonMangoldt_nonneg K I.1) (χ.norm_coeff_le I.1)
-  have h2 : ∑ I : {I : Ideal (𝓞 K) // Ideal.absNorm I = n}, New.Tower.idealVonMangoldt K I.1 =
-      ∑ᶠ (I : Ideal (𝓞 K)) (_ : I ≠ ⊥ ∧ Ideal.absNorm I = n), New.Tower.idealVonMangoldt K I := by
-    have hfin : {I : Ideal (𝓞 K) | I ≠ ⊥ ∧ Ideal.absNorm I = n}.Finite :=
-      (Ring.HasFiniteQuotients.finite_absNorm_eq (S := 𝓞 K) n).subset fun _ h ↦ h.2
-    rw [show (∑ᶠ (I : Ideal (𝓞 K)) (_ : I ≠ ⊥ ∧ Ideal.absNorm I = n), New.Tower.idealVonMangoldt K I) =
-        ∑ᶠ I ∈ {I : Ideal (𝓞 K) | I ≠ ⊥ ∧ Ideal.absNorm I = n}, New.Tower.idealVonMangoldt K I from rfl,
-      finsum_mem_eq_finite_toFinset_sum _ hfin]
-    by_cases hn : n = 0
-    · subst hn
-      have hemp : hfin.toFinset = ∅ := by
-        ext I; simp only [Set.Finite.mem_toFinset, Set.mem_ofPred_eq, Finset.notMem_empty, iff_false]
-        rintro ⟨hI, hN⟩; exact hI (Ideal.absNorm_eq_zero_iff.mp hN)
-      rw [hemp, Finset.sum_empty]
-      refine Finset.sum_eq_zero fun I _ ↦ ?_
-      rw [Ideal.absNorm_eq_zero_iff.mp I.2, idealVonMangoldt_bot]
-    · let e : {I : Ideal (𝓞 K) // Ideal.absNorm I = n} ≃ hfin.toFinset :=
-        { toFun := fun I ↦ ⟨I.1, hfin.mem_toFinset.mpr
-            ⟨fun h0 ↦ hn (by rw [← I.2, h0, Ideal.absNorm_bot]), I.2⟩⟩
-          invFun := fun I ↦ ⟨I.1, (hfin.mem_toFinset.mp I.2).2⟩
-          left_inv := fun _ ↦ rfl
-          right_inv := fun _ ↦ rfl }
-      exact (Fintype.sum_equiv e (fun I ↦ New.Tower.idealVonMangoldt K I.1)
-        (fun I ↦ New.Tower.idealVonMangoldt K I.1) (fun _ ↦ rfl)).trans (Finset.sum_coe_sort _ _)
-  exact h1.trans (h2.symm ▸ New.Tower.sum_idealVonMangoldt_le_finrank_mul_vonMangoldt K n)
+private lemma normCoeff_heckeWeight_vonMangoldt (χ : HeckeCharacter K) :
+    ⇑(TauCeti.normCoeff K (heckeWeight χ).toIdealArithmeticFunction.vonMangoldtTransform) =
+      heckeVonMangoldtCoeff χ := by
+  have hfun : (heckeWeight χ).toIdealArithmeticFunction.vonMangoldtTransform =
+      TauCeti.IdealArithmeticFunction.restrict
+        (fun I ↦ χ.coeff I * (New.Tower.idealVonMangoldt K I : ℂ)) :=
+    funext fun A ↦ by
+      rw [TauCeti.IdealArithmeticFunction.vonMangoldtTransform_apply,
+        heckeWeight_toIdealArithmeticFunction, TauCeti.IdealArithmeticFunction.restrict_apply,
+        TauCeti.IdealArithmeticFunction.restrict_apply, ← idealVonMangoldt_eq_tauCeti]
+  rw [hfun]
+  exact funext fun n ↦ normCoeff_eq_tsum_absNorm _ (by simp [HeckeCharacter.coeff_bot]) n
 
 lemma LSeriesSummable_heckeVonMangoldtCoeff (χ : HeckeCharacter K) {s : ℂ} (hs : 1 < s.re) :
     LSeriesSummable (heckeVonMangoldtCoeff χ) s := by
-  have hvm : Summable (fun n ↦ ‖LSeries.term (fun m : ℕ ↦ (ArithmeticFunction.vonMangoldt m : ℂ)) s n‖) :=
-    (ArithmeticFunction.LSeriesSummable_vonMangoldt hs).norm
-  refine Summable.of_norm_bounded (hvm.mul_left (Module.finrank ℚ K : ℝ)) fun n ↦ ?_
-  rw [LSeries.norm_term_eq, LSeries.norm_term_eq]
-  split_ifs
-  · simp
-  · rw [Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg ArithmeticFunction.vonMangoldt_nonneg,
-      ← mul_div_assoc]
-    exact div_le_div_of_nonneg_right (norm_heckeVonMangoldtCoeff_le χ n) (by positivity)
+  rw [← normCoeff_heckeWeight_vonMangoldt]
+  exact (heckeWeight χ).LSeriesSummable_normCoeff_vonMangoldtTransform hs
 
 theorem LSeriesHasSum_hecke_mul_idealVonMangoldt {χ : HeckeCharacter K}
     (hχ : IsFiniteOrderHecke χ) {s : ℂ} (hs : 1 < s.re) :
     LSeriesHasSum (heckeVonMangoldtCoeff χ) s
       ((if χ = 1 then (1 : ℂ) else 0) / (s - 1) - logDeriv (entireLHecke χ) s) := by
-  have hsum := LSeriesSummable_heckeVonMangoldtCoeff χ hs
-  refine LSeriesHasSum_iff.mpr ⟨hsum, ?_⟩
-  have hconv : LSeries.convolution (heckeVonMangoldtCoeff χ) χ.LCoeff =
-      LSeries.logMul χ.LCoeff := by
-    funext n
-    change LSeries.convolution
-      (fun m ↦ ∑' I : {I : Ideal (𝓞 K) // Ideal.absNorm I = m},
-        χ.coeff I.1 * (New.Tower.idealVonMangoldt K I.1 : ℂ))
-      (fun m ↦ ∑' J : {J : Ideal (𝓞 K) // Ideal.absNorm J = m}, χ.coeff J.1) n =
-      LSeries.logMul χ.LCoeff n
-    rw [convolution_idealSum (f := fun I ↦ χ.coeff I * (New.Tower.idealVonMangoldt K I : ℂ))
-      (g := χ.coeff) (by simp [HeckeCharacter.coeff_bot]) χ.coeff_bot n,
-      LSeries.logMul, HeckeCharacter.LCoeff]
-    by_cases hn : n = 0
-    · subst hn
-      simp only [Nat.cast_zero, Complex.log_zero, zero_mul]
-      refine (tsum_congr fun A ↦ ?_).trans tsum_zero
-      have hA : A.1 = ⊥ := Ideal.absNorm_eq_zero_iff.mp A.2
-      refine (tsum_congr fun p ↦ ?_).trans tsum_zero
-      rcases Ideal.mul_eq_bot.mp (p.2.trans hA) with h1 | h2
-      · rw [h1, HeckeCharacter.coeff_bot, zero_mul, zero_mul]
-      · rw [h2, HeckeCharacter.coeff_bot, mul_zero]
-    · have : Finite {A : Ideal (𝓞 K) // Ideal.absNorm A = n} :=
-        Ring.HasFiniteQuotients.finite_absNorm_eq (S := 𝓞 K) n
-      let _ : Fintype {A : Ideal (𝓞 K) // Ideal.absNorm A = n} := Fintype.ofFinite _
-      rw [tsum_fintype, tsum_fintype, Finset.mul_sum]
-      refine Finset.sum_congr rfl fun A _ ↦ ?_
-      have hA : A.1 ≠ ⊥ := fun h0 ↦ hn (by rw [← A.2, h0, Ideal.absNorm_bot])
-      let e := idealFactorEquivDivisors hA
-      have hfinP : Finite {p : Ideal (𝓞 K) × Ideal (𝓞 K) // p.1 * p.2 = A.1} :=
-        Finite.of_equiv _ e.symm
-      let _ : Fintype {p : Ideal (𝓞 K) × Ideal (𝓞 K) // p.1 * p.2 = A.1} := Fintype.ofFinite _
-      let e' : {p : Ideal (𝓞 K) × Ideal (𝓞 K) // p.1 * p.2 = A.1} ≃ idealDivisorsFinset hA :=
-        (Equiv.subtypeEquiv (Equiv.prodComm _ _) fun p ↦ by simp [mul_comm]).trans e
-      rw [tsum_fintype, Fintype.sum_equiv e' _ (fun D ↦ χ.coeff A.1 * (New.Tower.idealVonMangoldt K D.1 : ℂ))
-        fun p ↦ by
-          have : χ.coeff p.1.1 * (New.Tower.idealVonMangoldt K p.1.1 : ℂ) * χ.coeff p.1.2 =
-              χ.coeff (p.1.1 * p.1.2) * (New.Tower.idealVonMangoldt K p.1.1 : ℂ) := by
-            rw [χ.coeff_mul]; ring
-          rw [this, p.2]; rfl,
-        Finset.sum_coe_sort (idealDivisorsFinset hA)
-          (fun D ↦ χ.coeff A.1 * (New.Tower.idealVonMangoldt K D : ℂ)),
-        ← Finset.mul_sum, sum_idealDivisors_idealVonMangoldt hA, A.2, mul_comm]
-  have hderiv : deriv χ.LFunction s = -LSeries (LSeries.logMul χ.LCoeff) s := by
-    have habs : LSeries.abscissaOfAbsConv χ.LCoeff < s.re :=
-      χ.abscissaOfAbsConv_LCoeff_le.trans_lt (by exact_mod_cast hs)
-    exact LSeries_deriv habs
-  have hmul := LSeries_convolution' hsum (χ.LSeriesSummable_LCoeff hs)
-  rw [hconv] at hmul
-  have hL_ne : χ.LFunction s ≠ 0 := χ.LFunction_ne_zero hs
-  have hseries : LSeries (heckeVonMangoldtCoeff χ) s = -deriv χ.LFunction s / χ.LFunction s := by
-    rw [GroundTheory.Global.HeckeCharacter.LFunction] at hL_ne
-    rw [hderiv, neg_neg, hmul, GroundTheory.Global.HeckeCharacter.LFunction,
-      mul_div_cancel_right₀ _ hL_ne]
+  have habs : TauCeti.idealAbscissaOfAbsConv K (heckeWeight χ).val.toIdealArithmeticFunction < s.re :=
+    TauCeti.idealAbscissaOfAbsConv_lt_re_of_bounded (C := 1)
+      (fun I ↦ by simpa using (heckeWeight χ).norm_le_one (I : Ideal (𝓞 K))) hs
+  have htau := (heckeWeight χ).val.LSeriesHasSum_normCoeff_vonMangoldtTransform habs
+  rw [← TauCeti.UnitaryIdealWeight.toIdealArithmeticFunction_eq_val,
+    normCoeff_heckeWeight_vonMangoldt, normCoeff_heckeWeight] at htau
+  convert htau using 1
+  symm
   have hhp : {z : ℂ | 1 < z.re} ∈ 𝓝 s :=
     (isOpen_lt continuous_const Complex.continuous_re).mem_nhds hs
   have hcont_eq : χ.continuedLFunction =ᶠ[𝓝 s] χ.LFunction := by
     filter_upwards [hhp] with z hz using χ.continuedLFunction_eq hz
   have hderiv_cont : deriv χ.continuedLFunction s = deriv χ.LFunction s := hcont_eq.deriv_eq
   have hs1 : s ≠ 1 := fun h0 ↦ by simp [h0] at hs
-  rw [hseries, ← χ.continuedLFunction_eq hs, ← hderiv_cont, logDeriv_apply]
+  change -logDeriv χ.LFunction s = _
+  rw [logDeriv_apply, ← χ.continuedLFunction_eq hs, ← hderiv_cont, logDeriv_apply]
   by_cases hχ1 : χ = 1
   · subst hχ1
     rw [ite_eq_left rfl]
@@ -2052,22 +1517,13 @@ theorem LSeriesHasSum_hecke_mul_idealVonMangoldt {χ : HeckeCharacter K}
       simpa [one_mul] using ((hasDerivAt_id' s |>.sub_const 1).fun_mul hdiff_c.hasDerivAt).deriv
     rw [entireLHecke_one_of_ne hs1, hd]
     have hLc_ne : (1 : HeckeCharacter K).continuedLFunction s ≠ 0 := by
-      rwa [(1 : HeckeCharacter K).continuedLFunction_eq hs]
+      rw [(1 : HeckeCharacter K).continuedLFunction_eq hs]
+      exact (1 : HeckeCharacter K).LFunction_ne_zero hs
     field_simp [sub_ne_zero.mpr hs1, hLc_ne]
     ring
-  · rw [ite_eq_right hχ1, entireLHecke_of_ne_one hχ1, zero_div, zero_sub, neg_div]
+  · rw [ite_eq_right hχ1, entireLHecke_of_ne_one hχ1, zero_div, zero_sub]
 
 /-! ### Section 5: 3-4-1 inequality and zero-free region for `entireLHecke` -/
-
-private lemma one_le_finset_prod {ι : Type*} (S : Finset ι) (f : ι → ℝ)
-    (hf : ∀ i ∈ S, 1 ≤ f i) : 1 ≤ ∏ i ∈ S, f i := by
-  classical
-  induction S using Finset.induction_on with
-  | empty => simp
-  | insert a s ha ih =>
-    rw [Finset.prod_insert ha]
-    exact one_le_mul_of_one_le_of_one_le (hf a (Finset.mem_insert_self a s))
-      (ih fun i hi ↦ hf i (Finset.mem_insert_of_mem hi))
 
 /-- **3-4-1 Euler product inequality** for Hecke L-functions (handles possibly imprimitive `χ ^ 2`). -/
 theorem norm_LFunction_product_ge_one (χ : HeckeCharacter K) {σ : ℝ} (hσ : 1 < σ) (t : ℝ) :
@@ -2082,7 +1538,8 @@ theorem norm_LFunction_product_ge_one (χ : HeckeCharacter K) {σ : ℝ} (hσ : 
   have hp3 := ((χ ^ 2).LFunction_hasProd_all h3).norm
   have hprod := (hp1.mul hp2).mul hp3
   refine ge_of_tendsto hprod (Filter.Eventually.of_forall fun S ↦ ?_)
-  refine one_le_finset_prod S _ fun v _ ↦ ?_
+  refine (Finset.prod_const_one (s := S) (M := ℝ)).symm.trans_le
+    (Finset.prod_le_prod₀ (fun _ _ ↦ zero_le_one) fun v _ ↦ ?_)
   set r : ℝ := (Ideal.absNorm v.asIdeal : ℝ) ^ (-σ)
   have hv_gt : (1 : ℝ) < Ideal.absNorm v.asIdeal := by
     have h1' : Ideal.absNorm v.asIdeal ≠ 0 := (Ideal.absNorm_eq_zero_iff).not.mpr v.ne_bot
@@ -2166,56 +1623,18 @@ theorem norm_LFunction_product_ge_one (χ : HeckeCharacter K) {σ : ℝ} (hσ : 
         Complex.cpow_add _ _ hne, Complex.cpow_add _ _ hne, hcpow1]
       dsimp only [u]; ring
     rw [h1fac, hfac2, hfac3]
-    have hlog_eq (w : ℂ) (hw : ‖w‖ < 1) :
-        HasSum (fun k : ℕ ↦ (w ^ (k + 1) / (k + 1 : ℂ)).re) (Real.log ‖(1 - w)⁻¹‖) := by
-      have hhs := Complex.hasSum_taylorSeries_neg_log hw
-      have hre := Complex.hasSum_re hhs
-      have hval : (-Complex.log (1 - w)).re = Real.log ‖(1 - w)⁻¹‖ := by
-        rw [neg_re, Complex.log_re, norm_inv, Real.log_inv]
-      rw [hval] at hre
-      have hshift : HasSum (fun k : ℕ ↦ ((w ^ (k + 1) / ((k + 1 : ℕ) : ℂ)).re))
-          (Real.log ‖(1 - w)⁻¹‖) := by
-        have h1 := (hasSum_nat_add_iff' (f := fun n : ℕ ↦ (w ^ n / (n : ℂ)).re) 1).mpr hre
-        simpa [Finset.sum_range_one] using h1
-      simpa [Nat.cast_add, Nat.cast_one] using hshift
-    have hr1 : ‖(r : ℂ)‖ < 1 := by simpa [abs_of_pos hr_pos] using hr_lt1
-    have hru1 : ‖(r : ℂ) * u‖ < 1 := by rw [norm_mul, hu_norm, mul_one]; exact hr1
-    have hru2 : ‖(r : ℂ) * u ^ 2‖ < 1 := by
-      rw [norm_mul, norm_pow, hu_norm, one_pow, mul_one]; exact hr1
-    have hS1 := (hlog_eq (r : ℂ) hr1).mul_left 3
-    have hS2 := (hlog_eq ((r : ℂ) * u) hru1).mul_left 4
-    have hS3 := hlog_eq ((r : ℂ) * u ^ 2) hru2
-    have hS := (hS1.add hS2).add hS3
-    have hnonneg : 0 ≤ 3 * Real.log ‖(1 - (r : ℂ))⁻¹‖ + 4 * Real.log ‖(1 - (r : ℂ) * u)⁻¹‖ +
-        Real.log ‖(1 - (r : ℂ) * u ^ 2)⁻¹‖ := by
-      refine hS.nonneg fun k ↦ ?_
-      set m := k + 1
-      have hm_pos : (0 : ℝ) < m := by positivity
-      have hre_div (z : ℂ) : (z / (m : ℂ)).re = z.re / m := by
-        rw [← Complex.ofReal_natCast, Complex.div_ofReal_re]
-      have hrm : ((r : ℂ) ^ m).re = r ^ m := by
-        rw [← Complex.ofReal_pow, Complex.ofReal_re]
-      have hrum : (((r : ℂ) * u) ^ m).re = r ^ m * (u ^ m).re := by
-        rw [mul_pow, ← Complex.ofReal_pow, Complex.re_ofReal_mul]
-      have hru2m : (((r : ℂ) * u ^ 2) ^ m).re = r ^ m * (u ^ (2 * m)).re := by
-        rw [mul_pow, ← pow_mul, ← Complex.ofReal_pow, Complex.re_ofReal_mul]
-      have hsq_u : (u ^ (2 * m)).re = 2 * (u ^ m).re ^ 2 - 1 := by
-        have hnorm_um : (u ^ m).re ^ 2 + (u ^ m).im ^ 2 = 1 := by
-          have h1 : ‖u ^ m‖ ^ 2 = 1 := by rw [norm_pow, hu_norm, one_pow, one_pow]
-          rwa [Complex.sq_norm, normSq_apply, ← sq, ← sq] at h1
-        rw [show 2 * m = m + m by ring, pow_add, mul_re]
-        nlinarith
-      simp only [show ((k : ℂ) + 1) = (m : ℂ) by push_cast [m]; rfl, hre_div, hrm, hrum, hru2m,
-        hsq_u]
-      have : 3 * (r ^ m / m) + 4 * (r ^ m * (u ^ m).re / m) +
-          r ^ m * (2 * (u ^ m).re ^ 2 - 1) / m =
-          2 * (r ^ m / m) * (1 + (u ^ m).re) ^ 2 := by ring
-      rw [this]
-      positivity
+    have hnonneg := TauCeti.LSeries.threeFourOne_re_neg_log_one_sub_nonneg hr_pos.le hr_lt1 hu_norm.le
+    have hlog (w : ℂ) : (-Complex.log (1 - w)).re = Real.log ‖(1 - w)⁻¹‖ := by
+      rw [neg_re, Complex.log_re, norm_inv, Real.log_inv]
+    simp only [hlog] at hnonneg
     have h1r_norm : ‖(1 - (r : ℂ))⁻¹‖ = (1 - r)⁻¹ := by
       rw [norm_inv, show (1 : ℂ) - (r : ℂ) = ((1 - r : ℝ) : ℂ) by push_cast; rfl,
         Complex.norm_real, Real.norm_eq_abs, abs_of_pos (sub_pos.mpr hr_lt1)]
     have hpos1 : 0 < (1 - r)⁻¹ := inv_pos.mpr (sub_pos.mpr hr_lt1)
+    have hru1 : ‖(r : ℂ) * u‖ < 1 := by
+      rw [norm_mul, hu_norm, mul_one]; simpa [abs_of_pos hr_pos] using hr_lt1
+    have hru2 : ‖(r : ℂ) * u ^ 2‖ < 1 := by
+      rw [norm_mul, norm_pow, hu_norm, one_pow, mul_one]; simpa [abs_of_pos hr_pos] using hr_lt1
     have hpos2 : 0 < ‖(1 - (r : ℂ) * u)⁻¹‖ :=
       norm_pos_iff.mpr (inv_ne_zero (IsUnit.one_sub_of_norm_lt_one hru1).ne_zero)
     have hpos3 : 0 < ‖(1 - (r : ℂ) * u ^ 2)⁻¹‖ :=
