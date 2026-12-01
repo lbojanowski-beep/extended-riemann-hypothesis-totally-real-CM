@@ -7,7 +7,7 @@ import New.Analytic.Endgame
 import New.Reduction.OneSidedBound
 
 /-!
-# RH for the Dedekind zeta functions of totally real and CM fields
+# Extended Riemann Hypothesis for totally real and CM fields
 
 Assembles:
 * `Lib.GaloisCMClosure.exists_fieldSetup` (constructs fixed `New.General.FieldData` with

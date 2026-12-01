@@ -1,6 +1,6 @@
 # Extended Riemann Hypothesis for Dedekind zeta functions of totally real and CM fields
 
-[![CI](https://github.com/liubaiying101/riemann-hypothesis-totally-real-CM/actions/workflows/ci.yml/badge.svg)](https://github.com/liubaiying101/riemann-hypothesis-totally-real-CM/actions/workflows/ci.yml)
+[![CI](https://github.com/liubaiying101/extended-riemann-hypothesis-totally-real-CM/actions/workflows/ci.yml/badge.svg)](https://github.com/liubaiying101/extended-riemann-hypothesis-totally-real-CM/actions/workflows/ci.yml)
 
 A Lean 4 formalization of the Extended Riemann Hypothesis for the Dedekind zeta functions
 `ζ_F(s)` of all **totally real** number fields `F` and all **CM** number fields `E`, built with
@@ -56,8 +56,8 @@ Needs [elan](https://github.com/leanprover/elan), git, Python ≥ 3.11 and curl 
 credentials.
 
 ```sh
-git clone https://github.com/liubaiying101/riemann-hypothesis-totally-real-CM
-cd riemann-hypothesis-totally-real-CM
+git clone https://github.com/liubaiying101/extended-riemann-hypothesis-totally-real-CM
+cd extended-riemann-hypothesis-totally-real-CM
 lake exe cache get   # Mathlib, then Tau Ceti, then the community riemann-hypothesis cache
 lake build
 ```

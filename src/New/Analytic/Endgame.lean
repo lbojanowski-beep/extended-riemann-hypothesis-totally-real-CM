@@ -377,7 +377,7 @@ private theorem exists_galois_cm_extension (F : Type) [Field F] [NumberField F]
 
 /-! ## Section 5: Endgame Assembly for `Statements.lean` -/
 
-/-- Under `AramataBrauerHyp`, RH for all Galois CM number fields implies
+/-- Under `AramataBrauerHyp`, ERH for all Galois CM number fields implies
 `TotallyRealDedekindZetaZerosOnLine`. -/
 theorem totallyRealDedekindZetaZerosOnLine_of_galoisCM (hAB : AramataBrauerHyp)
     (hCM : ∀ (K : Type) [Field K] [NumberField K] [IsGalois ℚ K] [IsCMField K],
@@ -387,7 +387,7 @@ theorem totallyRealDedekindZetaZerosOnLine_of_galoisCM (hAB : AramataBrauerHyp)
   obtain ⟨L, _, _, _, _, _, _⟩ := exists_galois_cm_extension F (.inl inferInstance)
   exact dedekindZetaZerosOnLine_of_isGalois hAB F L (hCM L)
 
-/-- Under `AramataBrauerHyp`, RH for all Galois CM number fields implies
+/-- Under `AramataBrauerHyp`, ERH for all Galois CM number fields implies
 `CMDedekindZetaZerosOnLine`. -/
 theorem cmDedekindZetaZerosOnLine_of_galoisCM (hAB : AramataBrauerHyp)
     (hCM : ∀ (K : Type) [Field K] [NumberField K] [IsGalois ℚ K] [IsCMField K],
@@ -397,7 +397,7 @@ theorem cmDedekindZetaZerosOnLine_of_galoisCM (hAB : AramataBrauerHyp)
   obtain ⟨K, _, _, _, _, _, _⟩ := exists_galois_cm_extension E (.inr inferInstance)
   exact dedekindZetaZerosOnLine_of_isGalois hAB E K (hCM K)
 
-/-- **Enlargement-tolerant Dedekind zeta RH (Totally Real)**: if for every Galois CM field `K`
+/-- **Enlargement-tolerant ERH (Totally Real)**: if for every Galois CM field `K`
 there exists a finite Galois CM enlargement `L / K` (e.g. `K(ζ_{q₀})`)
 satisfying `NatOSB (dedekindZetaRieszRemainder L) (1 / 2)`, then
 `TotallyRealDedekindZetaZerosOnLine` holds verbatim. -/
@@ -411,7 +411,7 @@ theorem totallyRealDedekindZetaZerosOnLine_of_enlargement_natOSB (hAB : AramataB
     obtain ⟨L, _, _, _, _, _, _, hL⟩ := hEnl K
     exact dedekindZetaZerosOnLine_of_isGalois hAB K L (dedekindZetaZerosOnLine_of_natOSB L hL)
 
-/-- **Enlargement-tolerant Dedekind zeta RH (CM)**: if for every Galois CM field `K` there exists
+/-- **Enlargement-tolerant ERH (CM)**: if for every Galois CM field `K` there exists
 a finite Galois CM enlargement `L / K` satisfying `NatOSB (dedekindZetaRieszRemainder L) (1 / 2)`,
 then `CMDedekindZetaZerosOnLine` holds verbatim. -/
 theorem cmDedekindZetaZerosOnLine_of_enlargement_natOSB (hAB : AramataBrauerHyp)

@@ -65,7 +65,7 @@ theorem dedekindZeta_continuation_eq_dedekindZetaC (K : Type) [Field K] [NumberF
   exact hf.analyticOnNhd hopen |>.eqOn_of_preconnected_of_eventuallyEq
     (hcont.1.analyticOnNhd hopen) hconn hz hgerm
 
-/-- Half-plane nonvanishing (`Re s > 1/2`, `s ≠ 1`) implies full critical-line RH for `ζ_K`. -/
+/-- Half-plane nonvanishing (`Re s > 1/2`, `s ≠ 1`) implies full critical-line ERH for `K`. -/
 theorem dedekindZetaZerosOnLine_of_nonvanishingRightOfHalf (K : Type) [Field K] [NumberField K]
     (h : DedekindZetaNonvanishingRightOfHalf K) : DedekindZetaZerosOnLine K := by
   rcases h with ⟨f, hf, heq, hne⟩
