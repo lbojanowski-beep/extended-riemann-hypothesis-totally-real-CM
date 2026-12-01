@@ -95,7 +95,7 @@ lemma GL.schur_conjTranspose_weylGram_schur (hF : FitsRanks n n' κ)
     simp [D, rowSubst_rowSubst, h_det]
   -- Rewritten by `vecMul_schur_eq_iff` and `nablaCombination_weylGramOver_mulVec`, the two sides
   -- applied to `ξ` are the two sides of `h_sub` (with `rowSubst` of the product split).
-  simpa [conjTranspose, hF, transpose_map, vecMul_schur_eq_iff,
+  simpa [conjTranspose, hF, transpose_map, -Matrix.transpose_map_starRingEnd, vecMul_schur_eq_iff,
     nablaCombination_weylGramOver_mulVec, ← mulVec_mulVec, mulVec_transpose, smul_mulVec] using
     h_sub
 

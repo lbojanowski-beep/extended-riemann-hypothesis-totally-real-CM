@@ -346,15 +346,12 @@ lemma one_le_sublatticeDiscriminant (h_left_inv : H' * H = 1) (V : Submodule E (
     (h_int : ∀ m : Matrix κ (Fin (finrank E V)) (𝔸f E),
       IsIntMatrix (Ô E) (H * m) → IsIntMatrix (Ô E) (mᴴ * m)) :
     1 ≤ sublatticeDiscriminant h_left_inv V := by
-  have h_pos : 0 < sublatticeDiscriminant h_left_inv V := by
-    simpa [discriminant_saturatedLattice] using
-      (isLatticeOfRank_saturatedLattice h_left_inv V).discriminant_pos
-  set m : Matrix κ (Fin (finrank E V)) (𝔸f E) := (sublatticeBasis h_left_inv V).val with hm
-  rw [sublatticeDiscriminant, ← hm] at h_pos ⊢
-  have h_unit : IsUnit (mᴴ * m).det := genIndex.apply_ne_zero_iff.1 (Real.sqrt_pos.1 h_pos).ne'
-  have h_gram_int : IsIntMatrix (Ô E) (mᴴ * m) :=
-    h_int m (isPrimitiveMatrix_mul_sublatticeBasis h_left_inv V).left
-  exact Real.one_le_sqrt.2 (one_le_genIndex h_gram_int.det_mem h_unit)
+  rw [← discriminant_saturatedLattice, discriminant]
+  refine (isLatticeOfRank_iff_tauCeti.1
+    (isLatticeOfRank_saturatedLattice h_left_inv V)).one_le_latticeDiscriminant fun B hB i j ↦ ?_
+  convert (integralAdelesEquiv ⟨_, h_int B (colLattice_le_preimageLattice_iff.1
+    (colLattice_le fun l ↦ saturatedLattice_le h_left_inv V (hB l))) i j⟩).2
+  simp [Matrix.mul_apply, star_eq_finiteAdeleConj, integralAdelesEquiv]
 
 /-- Every lattice `L` of rank `r` mapped by `H` into integral vectors has basis `S * A` with `S`
 the saturated basis of a subspace `W` of dimension `r` and `A` integral and invertible over `𝔸f E`. -/

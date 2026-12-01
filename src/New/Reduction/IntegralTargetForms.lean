@@ -73,10 +73,26 @@ def targetLattice : TwistedLattice D.targetForms D.MFoldTwist where
     (lastLevelChar ϑ.toTameChar) D.columnsY (D.lastEntry D.m)
   lift := D.Θ
   IsAllowed (l : ℕ) (ϑ : D.MFoldTwist) := l.Coprime ϑ.normQ
-  lattice (_ : D.MFoldTwist) (ι : PrimePadicIso) := integralForms ι.place
+  lattice (ϑ : D.MFoldTwist) (ι : PrimePadicIso) :=
+    let M : Submodule (embValRing (ι := ι.place))
+        ((D.levelPlaces ϑ.toTameChar).LevelForm (lastResidueLevel ϑ.toTameChar)
+          (lastLevelChar ϑ.toTameChar) D.columnsY (D.lastEntry D.m)) :=
+      integralForms ι.place
+    ({ carrier := M.carrier
+       add_mem' := M.add_mem'
+       zero_mem' := M.zero_mem'
+       smul_mem' c x hx := by
+         have hc : (c : ℂ) ∈ embValRing (ι := ι.place) := by
+           change ‖ι.place.ιₚ (c : ℂ)‖ ≤ 1
+           rw [ι.norm_place]
+           exact TauCeti.PrimePadicIso.mem_integers.1 c.2
+         exact M.smul_mem' ⟨(c : ℂ), hc⟩ hx } : Submodule ι.integers _)
   norm_inner_le_one {ϑ} ι _ φ hφ φ' hφ' := by
     -- The place of `ῑ` is that of `ι` composed with complex conjugation.
-    have hφ_conj : φ ∈ integralForms ⟨ι.place.ιₚ.comp (starRingEnd ℂ)⟩ := hφ
+    have hφ_conj : φ ∈ integralForms ⟨ι.place.ιₚ.comp (starRingEnd ℂ)⟩ := by
+      have hφ₁ : φ ∈ integralForms ι.conj.place := hφ
+      rw [ι.conj_def] at hφ₁
+      exact hφ₁
     have h_card (g : Gf D.E (D.Y D.m)) : Nat.card (classAut stdRatPoints
         (levelOf (D.levelPlaces ϑ.toTameChar).placeAt (lastResidueLevel ϑ.toTameChar)) g) ∣ 1 := by
       rw [classAut_lastResidueLevel_eq_bot, Subgroup.card_bot]

@@ -1,6 +1,8 @@
 module
 
+import TauCeti.Analysis.InnerProductSpace.WeakOperatorTopology.Realization
 import TauCeti.LinearAlgebra.Matrix.Charpoly.Newton
+import TauCeti.RepresentationTheory.HeckeAlgebra.Spherical
 import Mathlib.Data.Rat.Cast.OfScientific
 import Mathlib.LinearAlgebra.PID
 import Mathlib.Topology.Connected.Separation
@@ -75,6 +77,7 @@ lemma exists_isPrimitivePolynomial
   obtain ⟨-, -, w, h_prim⟩ := Finset.mem_filter.1 (hc 0)
   exact ⟨⟨0, w⟩, h_prim⟩
 
+open scoped Pointwise in
 /-- Let `γ` be a finite point of the unitary group whose component is `1` at each place
 `D.chosenPlace x`. There is a spherical Hecke operator `p` away from these places with
 `⟪z, p y⟫ = ⟪z, γ y⟫` for every space `W` and all forms `z`, `y` on `W` of principal level. -/
@@ -83,11 +86,9 @@ lemma exists_heckeAlgebra_inner_eq_inner_translate {γ : Gf D.E D.RowIndex}
     ∃ p : D.heckeAlgebra, ∀ {s : D.RowIndex → ℤˣ} (W : Space D.E D.RowIndex s)
       (z y : D.principalForms W),
       inner ℂ z (p.val W y) = inner ℂ z.val (W.formRep (typeKernel D.paramW s) γ y) := by
-  -- The operator is the mean of the translations by `k γ` over the cosets `k H` in
-  -- `K = K₀ ∩ G^M`. The group `H = K ∩ γ K γ⁻¹` is open in the compact group `K`.
+  -- Average the translate over `K / (K ∩ γ K γ⁻¹)` for `K = K₀ ∩ G^M`, which is compact open.
   let g : D.offLevelGroup := ⟨γ, hγ⟩
   let K : Subgroup D.offLevelGroup := (stdLevel D.E D.RowIndex).subgroupOf D.offLevelGroup
-  let H : Subgroup K := (K.comap (MulAut.conj g⁻¹).toMonoidHom).subgroupOf K
   have h_closed : IsClosed (D.offLevelGroup : Set (Gf D.E D.RowIndex)) := by
     have h_eq : (D.offLevelGroup : Set (Gf D.E D.RowIndex)) =
         ⋂ w ∈ Set.range D.chosenPlace, {k | k.atPlace w = 1} := Set.ext fun k ↦ by
@@ -99,36 +100,26 @@ lemma exists_heckeAlgebra_inner_eq_inner_translate {γ : Gf D.E D.RowIndex}
   have h_open : IsOpen (K.comap (MulAut.conj g⁻¹).toMonoidHom : Set D.offLevelGroup) :=
     (IsTopologicalGroup.continuous_conj g⁻¹).isOpen_preimage _
       (isOpen_stdLevel.preimage continuous_subtypeVal)
-  let h_fin := H.fintypeOfIndexNeZero (h_compact.relIndex_ne_zero h_open)
-  let a : ℂ[D.offLevelGroup] := ∑ q : K ⧸ H, .single (q.out * g) 1
-  have h_act {M : Type} [AddCommGroup M] [Module ℂ M] (ρ : Representation ℂ D.offLevelGroup M)
-      (y : M) : ρ.asAlgebraHom a y = ∑ q : K ⧸ H, ρ (q.out * g) y := by
-    simp [a]
-  -- As `k γ y` depends only on the coset `k H`, left translation by `K` permutes the terms.
-  have ha : a ∈ D.sphericalAlgebra := by
-    refine D.mem_sphericalAlgebra_of_mem_universalLevelAlgebra (mem_universalLevelAlgebra.2
-      fun M _ _ ρ ↦ mem_levelAlgebra.2 fun y hy ↦ ?_)
-    have h_inv (k h : K) (hh : h ∈ H) : ρ ((k * h).val * g) y = ρ (k.val * g) y := by
-      have h_mem : g⁻¹ * h * g ∈ K := by simpa [H, Subgroup.mem_subgroupOf] using hh
-      have h_fix : ρ (g⁻¹ * h * g) y = y := by simpa using mem_levelSpace.1 hy ⟨g⁻¹ * h * g, h_mem⟩
-      have h_mul : (k * h).val * g = k.val * g * (g⁻¹ * h * g) := by simp [mul_assoc]
-      rw [h_mul, map_mul, mul_apply_eq_comp, h_fix]
-    rw [h_act]
-    simpa using sum_mul_out H (fun k : K ↦ ρ (k * g) y) h_inv
-  -- The operator `p` acts as `a` on the forms of every space.
+  have h_conj : ConjAct.toConjAct g • K = K.comap (MulAut.conj g⁻¹).toMonoidHom := by
+    ext x
+    simp [Subgroup.mem_pointwise_smul_iff_inv_smul_mem, ConjAct.smul_def]
+  obtain ⟨a, -, ha_prop⟩ := K.exists_spherical_lift_of_translate (R := ℂ) g <| by
+    rw [h_conj]
+    exact Ne.isUnit (Nat.cast_ne_zero.mpr (h_compact.relIndex_ne_zero h_open))
+  have ha : a ∈ D.sphericalAlgebra :=
+    D.mem_sphericalAlgebra_of_mem_universalLevelAlgebra (mem_universalLevelAlgebra.2
+      fun M _ _ ρ ↦ mem_levelAlgebra.2 fun y hy ↦ mem_levelSpace.2 fun k ↦ by
+        simpa using (ha_prop ρ (by simpa using mem_levelSpace.1 hy)).1 k)
   obtain ⟨p, hp⟩ := D.exists_heckeAlgebra_eq_asAlgebraHom ha
-  refine ⟨(h_fin.card : ℂ)⁻¹ • p, fun {s} W z y ↦ ?_⟩
-  -- All terms have the same inner product with `z`, as `K` acts unitarily and fixes `z`.
+  refine ⟨p, fun {s} W z y ↦ ?_⟩
   set π := W.formRep (typeKernel D.paramW s)
-  have h_term (k : K) (u : W.Form (typeKernel D.paramW s)) :
-      inner ℂ z.val (π k.val u) = inner ℂ z.val u := by
-    have h_fix : π k.val z.val = z.val := mem_levelSpace_iff_forall_apply_eq.1 z.prop _
-      (inf_trivialOn_le_levelOf ⟨k.prop, k.val.prop⟩)
-    rw [← W.inner_formRep k.val z.val u, h_fix]
-  have h_sum : inner ℂ z (p.val W y) = h_fin.card * inner ℂ z.val (π γ y) := by
-    rw [coe_inner, hp, asAlgebraHom_mapDomain, h_act, inner_sum]
-    simp [π, g, h_term]
-  exact (inner_smul_right z (p.val W y) _).trans <| by simp [h_sum, Fintype.card_ne_zero]
+  have h_fix {u : D.principalForms W} (k : K) : π k.val u.val = u.val :=
+    mem_levelSpace_iff_forall_apply_eq.1 u.prop _ (inf_trivialOn_le_levelOf ⟨k.prop, k.val.prop⟩)
+  rw [coe_inner, hp, asAlgebraHom_mapDomain]
+  exact (ha_prop (π.comp D.offLevelGroup.subtype) h_fix).2 (innerₛₗ ℂ z.val) fun k u ↦ by
+    change inner ℂ z.val (π k.val u) = inner ℂ z.val u
+    rw [← W.inner_formRep k.val z.val u]
+    exact congrArg (inner ℂ · _) (h_fix k).symm
 
 /-- A term `D.rallisTerm ϑ j W z y i` of Rallis' inner product formula is a vacuum coefficient of
 the Weil representation times `⟪z, γ y⟫`, for a representative `γ` of `i`, over the number of
@@ -177,43 +168,29 @@ lemma exists_heckeAlgebra_eq_mul_inner_of_hasSum_rallisTerm
     ∃ p : D.heckeAlgebra,
       (∀ z y : D.principalForms V, B z y = a * inner ℂ z (p.val V y)) ∧
       ∀ z y : D.principalForms V', B' z y = a' * inner ℂ z (p.val V' y) := by
-  -- The pairs `(a ⟪z, p y⟫, a' ⟪z, p y⟫)` of functions of `z`, `y` with one `p` in `D.heckeAlgebra`
-  -- make a finite-dimensional, hence closed, subspace `N`; it contains every pair of terms of the
-  -- two series, so it contains the pair of sums.
-  -- `matrixCoeff W` sends an operator `T` to its matrix coefficients `(z, y) ↦ ⟪z, T y⟫`.
-  let matrixCoeff {s : D.RowIndex → ℤˣ} (W : Space D.E D.RowIndex s) :
-      End ℂ (D.principalForms W) →ₗ[ℂ] D.principalForms W → D.principalForms W → ℂ :=
-    .pi fun z ↦ .pi fun y ↦ innerₛₗ ℂ z ∘ₗ applyₗ y
   let ev {s : D.RowIndex → ℤˣ} (W : Space D.E D.RowIndex s) :
       D.heckeAlgebra →ₗ[ℂ] End ℂ (D.principalForms W) :=
     { toFun p := p.val W, map_add' _ _ := rfl, map_smul' _ _ := rfl }
-  let pairs := range ((ev V).prod (ev V'))
-  let N := pairs.map ((a • matrixCoeff V).prodMap (a' • matrixCoeff V'))
-  -- Finiteness is given explicitly, as instance search for it is too slow on these types.
-  have : Module.Finite ℂ (End ℂ (D.principalForms V)) := Module.Finite.linearMap ℂ ℂ _ _
-  have : Module.Finite ℂ (End ℂ (D.principalForms V')) := Module.Finite.linearMap ℂ ℂ _ _
-  have : Module.Finite ℂ pairs := FiniteDimensional.finiteDimensional_submodule pairs
-  have : Module.Finite ℂ N := Module.Finite.map pairs _
-  have h_term (i : Gf D.E D.RowIndex ⧸ localLevel D.RowIndex
-    (D.twistModulus ϑ 1).places.conjClosureᶜ) :
-      (fun z y ↦ a * D.rallisTerm ϑ j V z y i, fun z y ↦ a' * D.rallisTerm ϑ j V' z y i) ∈ N := by
-    obtain ⟨p, hp⟩ := D.exists_rallisTerm_eq_inner ϑ j i
-    refine mem_map.2 ⟨(p.val V, p.val V'), mem_range.2 ⟨p, by simp [ev]⟩, ?_⟩
-    ext <;> simp [matrixCoeff, hp]
-  have h_sum : HasSum (fun i ↦ (fun z y ↦ a * D.rallisTerm ϑ j V z y i,
-      fun z y ↦ a' * D.rallisTerm ϑ j V' z y i)) (B, B') :=
-    (Pi.hasSum.2 fun z ↦ Pi.hasSum.2 (hB z)).prodMk (Pi.hasSum.2 fun z ↦ Pi.hasSum.2 (hB' z))
-  have h_mem : (B, B') ∈ N := N.isClosed_of_finiteDimensional.mem_of_tendsto h_sum
-    (.of_forall fun t ↦ sum_mem fun i _ ↦ h_term i)
-  obtain ⟨T, h_hecke, h_image⟩ := h_mem
-  obtain ⟨p, hp⟩ : ∃ p : D.heckeAlgebra, (ev V).prod (ev V') p = T := mem_range.1 h_hecke
-  obtain ⟨hB_eq, hB'_eq⟩ :
-      a • matrixCoeff V (p.val V) = B ∧ a' • matrixCoeff V' (p.val V') = B' := by
-    rw [← hp] at h_image
-    simpa [ev] using h_image
+  let E : Bool → Type := fun | false => D.principalForms V | true => D.principalForms V'
+  let _ : ∀ b, NormedAddCommGroup (E b) := fun | false => inferInstance | true => inferInstance
+  let _ : ∀ b, InnerProductSpace ℂ (E b) := fun | false => inferInstance | true => inferInstance
+  let _ : ∀ b, FiniteDimensional ℂ (E b) := fun | false => inferInstance | true => inferInstance
+  let ρ : D.heckeAlgebra →ₗ[ℂ] ∀ b : Bool, E b →ₗ[ℂ] E b :=
+    LinearMap.pi fun | false => a • ev V | true => a' • ev V'
+  choose q hq using D.exists_rallisTerm_eq_inner ϑ j
+  let B_all : ∀ b : Bool, E b → E b → ℂ := fun | false => fun y z ↦ B z y | true => fun y z ↦ B' z y
+  have hB_all : ∀ b x y, HasSum (fun i ↦ inner ℂ y (ρ (q i) b x)) (B_all b x y) := by
+    rintro (_ | _) x y
+    · simpa only [ρ, ev, B_all, LinearMap.pi_apply, LinearMap.smul_apply, LinearMap.coe_mk,
+        AddHom.coe_mk, inner_smul_right, hq] using hB y x
+    · simpa only [ρ, ev, B_all, LinearMap.pi_apply, LinearMap.smul_apply, LinearMap.coe_mk,
+        AddHom.coe_mk, inner_smul_right, hq] using hB' y x
+  obtain ⟨p, hp⟩ := LinearMap.exists_of_hasSum_inner_apply ρ hB_all
   refine ⟨p, fun z y ↦ ?_, fun z y ↦ ?_⟩
-  · simp [← hB_eq, matrixCoeff]
-  · simp [← hB'_eq, matrixCoeff]
+  · simpa only [ρ, ev, B_all, LinearMap.pi_apply, LinearMap.smul_apply, LinearMap.coe_mk,
+      AddHom.coe_mk, inner_smul_right] using (hp false y z).symm
+  · simpa only [ρ, ev, B_all, LinearMap.pi_apply, LinearMap.smul_apply, LinearMap.coe_mk,
+      AddHom.coe_mk, inner_smul_right] using (hp true y z).symm
 
 open scoped Classical in
 /-- Let the parameter `D.paramW` have gap `D.gap` for the signs of `V`. As `e₀` projects onto the

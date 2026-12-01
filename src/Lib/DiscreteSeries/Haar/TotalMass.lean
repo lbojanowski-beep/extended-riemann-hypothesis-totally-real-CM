@@ -8,14 +8,14 @@ import Mathlib.Topology.Algebra.Group.Units
 import Mathlib.Topology.ExtremallyDisconnected
 import Mathlib.Topology.Separation.CompletelyRegular
 import Mathlib.Topology.Separation.Connected
-import TauCeti.Analysis.Normed.Module.CoveringNumber
+import TauCeti.Analysis.Matrix.IndefiniteUnitaryGroup.NormBall
+import TauCeti.MeasureTheory.Measure.Lebesgue.HalfSqRadius
 import TauCeti.Topology.Instances.Matrix
 public import Lib.DiscreteSeries.Haar.CayleyChart
 public import Lib.DiscreteSeries.Haar.GramCoordinates
 import Lib.Adelic.Witt.WittTheorem
 import Lib.DiscreteSeries.Haar.GramPolar
 import Lib.General.Analysis.GaussianIntegral
-import Lib.General.Measure.IntegralOperators
 
 /-!
 # Haar measure on U(J): U(n) has mass one, covering bounds for norm balls
@@ -92,46 +92,20 @@ lemma exists_unitary_mulVec_eq [DecidableEq κ]
   have hv : v ≠ 0 := fun hv ↦ hω (by simpa [hv] using h_norm)
   exact witt_vec ⟨I, by simp⟩ conjTranspose_one isUnit_one hω hv (by simpa using h_norm)
 
-/-- For nonempty `κ` with `k` elements, the set `|ω|² < a` in `ℂ ^ κ` is the ball of radius `√a`, of
-volume `(√a) ^ (2 k) π ^ k / k!`. -/
-lemma volume_map_normSq_Iio [Nonempty κ] (a : ℝ) :
-    volume.map (fun ω : κ → ℂ ↦ ‖star ω ⬝ᵥ ω‖) (Iio a) =
-      ENNReal.ofReal √a ^ (2 * card κ) * ENNReal.ofReal (π ^ card κ / (card κ).factorial) := by
-  have h_volume : volume {ω : κ → ℂ | (∑ i : κ, ‖ω i‖ ^ (2 : ℝ)) ^ (1 / (2 : ℝ)) < √a} =
-      ENNReal.ofReal √a ^ (2 * card κ) * ENNReal.ofReal (π ^ card κ / (card κ).factorial) := by
-    rw [Complex.volume_sum_rpow_lt κ one_le_two √a]
-    simp [Real.Gamma_nat_eq_factorial, one_add_one_eq_two]
-  rw [← h_volume]
-  -- ↓ keeps simp from rewriting inside the square root and the dot product first
-  simp (disch := first | positivity | measurability) [preimage, ↓← sqrt_eq_rpow,
-    ↓Fock.star_dotProduct_self_eq_norm_sq, EuclideanSpace.norm_sq_eq]
-
-/-- For `k > 0` the integral of `sphereDensity k r / 2` over `[0, a]` is `a ^ k π ^ k / k!`. -/
-lemma integral_sphereDensity_div_two {k : ℕ} (hk : 0 < k) (a : ℝ) :
-    ∫ r : ℝ in 0..a, sphereDensity k r / 2 = a ^ k * (π ^ k / k.factorial) := by
-  obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' hk
-  simp [Nat.factorial_succ, field]
-
 /-- For nonempty `κ` with `k` elements, the map `ω ↦ |ω|²` carries Lebesgue measure on `ℂ ^ κ` to
 the measure on `r > 0` with density `sphereDensity k r / 2 = π ^ k r ^ (k - 1) / (k - 1)!`. -/
 lemma measurePreserving_normSq_sphereDensity [Nonempty κ] :
     MeasurePreserving (fun ω : κ → ℂ ↦ ‖star ω ⬝ᵥ ω‖) volume
       ((volume.restrict (Ioi 0)).withDensity fun r : ℝ ↦
         ENNReal.ofReal (sphereDensity (card κ) r / 2)) := by
-  -- Both measures give the half-line `Iio a` the volume of the ball of radius `√a`.
-  refine ⟨by fun_prop, ext_of_generateFrom_of_iUnion _ (fun n : ℕ ↦ Iio (n : ℝ))
-    (borel_eq_generateFrom_Iio ℝ) isPiSystem_Iio (iUnion_eq_univ_iff.2 exists_nat_gt) (by simp)
-    (fun n ↦ ?_) (forall_mem_range.2 fun a ↦ ?_)⟩
-  · rw [volume_map_normSq_Iio]
-    finiteness
-  have h_inter : Iio a ∩ Ioi 0 = Ioo 0 (√a ^ 2) := by grind
-  have h_nonneg : ∀ᵐ r : ℝ ∂volume.restrict (Ioc 0 (√a ^ 2)), 0 ≤ sphereDensity (card κ) r / 2 :=
-    ae_restrict_of_forall_mem measurableSet_Ioc fun r ⟨_, _⟩ ↦ by positivity
-  rw [volume_map_normSq_Iio, withDensity_apply', restrict_restrict measurableSet_Iio, h_inter,
-    restrict_Ioo_eq_restrict_Ioc,
-    ← ofReal_integral_eq_lintegral_ofReal (Continuous.integrableOn_Ioc (by fun_prop)) h_nonneg,
-    ← intervalIntegral.integral_of_le (sq_nonneg _), integral_sphereDensity_div_two card_pos,
-    ENNReal.ofReal_mul (by positivity), ← pow_mul, ENNReal.ofReal_pow (by positivity)]
+  convert TauCeti.measurePreserving_sum_norm_sq (ι := κ) using 1
+  · ext ω
+    simp [Fock.star_dotProduct_self_eq_norm_sq, EuclideanSpace.norm_sq_eq]
+  · congr 1
+    ext r
+    congr 1
+    simp [sphereDensity]
+    ring
 
 /-- The real coordinates of the hermitian matrix `w wᴴ` of rank at most one, in the same convention
 as `New.gramCoords`. -/
@@ -402,44 +376,13 @@ theorem measure_ball_le_covering (ν : Measure S) [MeasurableMul S] [ν.IsMulRig
     (j : S →* U J) (y : U J) {D R K : ℝ} (hD : 1 ≤ D) (hR : 1 ≤ R) (hK : 3 * D * R ^ 2 ≤ K) :
     ν {s : S | ‖((j s * y : U J) : Matrix n n ℂ)‖ ≤ R} ≤
       ENNReal.ofReal (K ^ (2 * card n ^ 2)) * ν {s : S | ‖(j s : Matrix n n ℂ) - 1‖ ≤ D⁻¹} := by
-  let f (s : S) : Matrix n n ℂ := ((j s * y : U J) : Matrix n n ℂ)
-  let T := {s : S | ‖f s‖ ≤ R}
-  let B := {s : S | ‖(j s : Matrix n n ℂ) - 1‖ ≤ D⁻¹}
-  -- Choose a finite net inside the matrix image, so each center lifts to an element of T.
-  have hε : 0 < D⁻¹ / R := by positivity
-  have hA : f '' T ⊆ Metric.closedBall 0 R.toNNReal := by
-    rintro _ ⟨s, hs, rfl⟩
-    simpa [T, Real.coe_toNNReal _ (zero_le_one.trans hR)] using hs
-  obtain ⟨N, hN, hcov, hcard⟩ := TauCeti.exists_finset_isCover_of_subset_closedBall
-    (ε := (D⁻¹ / R).toNNReal) (by rwa [ne_eq, Real.toNNReal_eq_zero, not_le]) hA
-  choose! k hk hkf using fun c (hc : c ∈ N) ↦ hN hc
-  have h_cover : T ⊆ ⋃ c ∈ N, (· * (k c)⁻¹) ⁻¹' B := by
-    intro s hs
-    obtain ⟨c, hc, hsc⟩ := Set.mem_iUnion₂.1 <| Metric.isCover_iff_subset_iUnion_closedBall.1
-      hcov (Set.mem_image_of_mem f hs)
-    refine Set.mem_iUnion₂.2 ⟨c, hc, ?_⟩
-    have hdist : ‖f s - f (k c)‖ ≤ D⁻¹ / R := by
-      simpa [hkf c hc, dist_eq_norm, Real.coe_toNNReal _ hε.le] using hsc
-    calc ‖(j (s * (k c)⁻¹) : Matrix n n ℂ) - 1‖
-        = ‖(f s - f (k c)) * (((j (k c) * y)⁻¹ : U J) : Matrix n n ℂ)‖ := by
-            simp [f, sub_mul, mul_assoc]
-      _ ≤ D⁻¹ / R * R := (norm_mul_le ..).trans <| mul_le_mul hdist
-        ((U.norm_inv (j (k c) * y)).trans_le (show ‖f (k c)‖ ≤ R from hk c hc))
-        (norm_nonneg _) hε.le
-      _ = D⁻¹ := div_mul_cancel₀ _ (by positivity)
-  have h_base : 1 + 2 * R / (D⁻¹ / R) ≤ K :=
-    calc _ = 1 + 2 * D * R ^ 2 := by field
-         _ ≤ K := by linarith [show 1 ≤ D * R ^ 2 by bound]
-  calc ν T ≤ ∑ c ∈ N, ν ((· * (k c)⁻¹) ⁻¹' B) :=
-        (measure_mono h_cover).trans (measure_biUnion_finset_le _ _)
-    _ = N.card * ν B := by simp [measure_preimage_mul_right]
-    _ ≤ ENNReal.ofReal (K ^ (2 * card n ^ 2)) * ν B := by
-      gcongr
-      rw [← ENNReal.ofReal_natCast]
-      refine ENNReal.ofReal_le_ofReal (hcard.trans ?_)
-      simpa [Real.coe_toNNReal _ hε.le, Real.coe_toNNReal _ (zero_le_one.trans hR),
-        Module.finrank_matrix, ← sq, mul_comm 2] using
-        pow_le_pow_left₀ (by positivity) h_base (Module.finrank ℝ (Matrix n n ℂ))
+  refine (Matrix.unitaryGroupOf.measure_setOf_norm_mul_le_le_of_isMulRightInvariant ν
+    IsHermitianInvolution.mem_unitary j y (inv_pos.2 (zero_lt_one.trans_le hD))).trans ?_
+  gcongr
+  rw [Module.finrank_matrix, Complex.finrank_real_complex, ← sq, mul_comm _ 2]
+  gcongr
+  rw [div_inv_eq_mul, mul_right_comm]
+  nlinarith [one_le_pow₀ (n := 2) hR]
 
 /-- For a proper homomorphism `j` to `U J` and a measure `ν` that is finite on compact sets, the
 ball `‖j s - 1‖ ≤ R` in the operator norm has finite measure. -/
@@ -460,35 +403,36 @@ theorem integral_decay_le (ν : Measure S) [MeasurableMul S] [ν.IsMulRightInvar
     Integrable (fun s : S ↦ (2 / ‖((j s * y : U J) : Matrix n n ℂ)‖) ^ c) ν ∧
       ∫ s : S, (2 / ‖((j s * y : U J) : Matrix n n ℂ)‖) ^ c ∂ν ≤
         16 ^ c * ν.real {s : S | ‖(j s : Matrix n n ℂ) - 1‖ ≤ 1} := by
-  -- By `measure_ball_le_covering` with `D = 1`, the set `‖j s * y‖ ≤ R` has measure at most
-  -- `(3 R²) ^ (2 n²)` times that of `‖j s - 1‖ ≤ 1`. As `‖j s * y‖ ≥ 1` and `c ≤ 3 (c - 4 n²)`,
-  -- integration by layers gives the factor `3 ^ (2 n²) * 3`.
-  let N (s : S) : ℝ := ‖((j s * y : U J) : Matrix n n ℂ)‖
-  have h_layers (R : ℝ) (hR : 1 ≤ R) : ν {s : S | N s ≤ R} ≤
-      ENNReal.ofReal ((3 * 1 * R ^ 2) ^ (2 * card n ^ 2)) *
-        ν {s : S | ‖(j s : Matrix n n ℂ) - 1‖ ≤ 1⁻¹} :=
-    measure_ball_le_covering ν j y le_rfl hR le_rfl
-  have hc_real : 8 * (card n : ℝ) ^ 2 < c := mod_cast hc
-  have h_exp : (2 : ℕ) * (2 * card n ^ 2 : ℕ) < (c : ℝ) := mod_cast by lia
-  have h_factor : (c : ℝ) ≤ 3 * (c - (2 : ℕ) * (2 * card n ^ 2 : ℕ)) := by grind
-  obtain ⟨h_int, h_le⟩ : Integrable (fun s : S ↦ N s ^ (-c : ℝ)) ν ∧
-      ∫ s : S, N s ^ (-c : ℝ) ∂ν ≤
-        (3 * 1) ^ (2 * card n ^ 2) * 3 * ν.real {s : S | ‖(j s : Matrix n n ℂ) - 1‖ ≤ 1⁻¹} :=
-    integral_rpow_neg_le_of_measure_le (Continuous.measurable (by fun_prop)) (fun _ ↦ one_le_norm _)
-      (by norm_num) (measure_ball_ne_top_of_isProperMap ν hj 1⁻¹) h_layers h_exp h_factor
+  have hdim : Module.finrank ℝ (Matrix n n ℂ) = 2 * card n ^ 2 := by
+    rw [Module.finrank_matrix, Complex.finrank_real_complex, ← sq, mul_comm]
+  have hA : 2 * (Module.finrank ℝ (Matrix n n ℂ) : ℝ) < c := by
+    rw [hdim]; exact_mod_cast (by lia : 2 * (2 * card n ^ 2) < c)
   have h_split (s : S) :
-      (2 / ‖((j s * y : U J) : Matrix n n ℂ)‖) ^ c = 2 ^ c * N s ^ (-c : ℝ) := by
+      (2 / ‖((j s * y : U J) : Matrix n n ℂ)‖) ^ c =
+        2 ^ c * ‖((j s * y : U J) : Matrix n n ℂ)‖ ^ (-c : ℝ) := by
     rw [Real.rpow_neg (norm_nonneg _), Real.rpow_natCast, div_pow, div_eq_mul_inv]
-  have h_const : (2 : ℝ) ^ c * (3 ^ (2 * card n ^ 2) * 3) ≤ 16 ^ c :=
-    calc _ ≤ (2 : ℝ) ^ c * 3 ^ c := by
-          grw [← pow_succ, pow_le_pow_right₀ (by norm_num) (show 2 * card n ^ 2 + 1 ≤ c by lia)]
-      _ ≤ 16 ^ c := by grw [← mul_pow, show (2 * 3 : ℝ) ≤ 16 by norm_num]
-  simp only [h_split]
-  refine ⟨h_int.const_mul _, ?_⟩
-  calc ∫ s : S, 2 ^ c * N s ^ (-c : ℝ) ∂ν
-      ≤ 2 ^ c * (3 ^ (2 * card n ^ 2) * 3) * ν.real {s : S | ‖(j s : Matrix n n ℂ) - 1‖ ≤ 1} := by
-        grw [integral_const_mul, h_le, mul_one, inv_one, ← mul_assoc]
-    _ ≤ 16 ^ c * ν.real {s : S | ‖(j s : Matrix n n ℂ) - 1‖ ≤ 1} := by gcongr
+  have h_int : Integrable (fun s : S ↦ (2 / ‖((j s * y : U J) : Matrix n n ℂ)‖) ^ c) ν := by
+    simp_rw [h_split]
+    exact (Matrix.unitaryGroupOf.integrable_norm_mul_rpow_neg_of_isMulRightInvariant ν
+      IsHermitianInvolution.mem_unitary hj.continuous
+      (measure_ball_ne_top_of_isProperMap ν hj 1) y hA).const_mul _
+  refine ⟨h_int, ?_⟩
+  rw [← ENNReal.ofReal_le_ofReal_iff (by positivity),
+    ofReal_integral_eq_lintegral_ofReal h_int (.of_forall fun s ↦ by positivity),
+    ENNReal.ofReal_mul (by positivity),
+    ofReal_measureReal (measure_ball_ne_top_of_isProperMap ν hj 1)]
+  simp_rw [h_split, ENNReal.ofReal_mul (by positivity : (0 : ℝ) ≤ 2 ^ c)]
+  rw [lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+  refine (mul_le_mul_right
+    (Matrix.unitaryGroupOf.lintegral_norm_mul_rpow_neg_le_of_isMulRightInvariant
+      ν IsHermitianInvolution.mem_unitary j y hA) _).trans ?_
+  rw [← mul_assoc, ← ENNReal.ofReal_mul (by positivity)]
+  gcongr
+  rw [hdim, mul_div_assoc]
+  have h_ratio : (c : ℝ) / (c - 2 * (2 * card n ^ 2 : ℕ)) ≤ 3 := by
+    rw [div_le_iff₀] <;> push_cast <;> linarith [show 8 * (card n : ℝ) ^ 2 < c from mod_cast hc]
+  grw [h_ratio, ← pow_succ, pow_le_pow_right₀ (by norm_num) (show 2 * card n ^ 2 + 1 ≤ c by lia),
+    ← mul_pow, show (2 * 3 : ℝ) ≤ 16 by norm_num]
 
 /-- The bound of `integral_decay_le` for the lower Lebesgue integral: for a proper `j : S →* U J`,
 `ν` right invariant and finite on compact sets, `n ≥ 1` and `c > 8 n²`, the integral of

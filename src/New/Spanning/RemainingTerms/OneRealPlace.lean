@@ -1,10 +1,10 @@
 module
 
+import TauCeti.Analysis.Matrix.HuaIntegral
 import TauCeti.Analysis.Matrix.OstrowskiTaussky
 import Mathlib.Algebra.Order.Star.Real
 public import New.Spanning.RemainingTerms.BorderedDeterminant
 import Lib.Cohomology.Etale.Basic
-import Lib.General.Analysis.HolomorphicIntegrals
 import Lib.General.LinearAlgebra.PolarDecomposition
 import Lib.Shimura.ComplexTheta.AppellHumbertData
 
@@ -951,12 +951,11 @@ theorem RealPlace.exists_majorant_volumeRatio_inv_pow (hi_le : i ≤ 𝔰.ϱ) {�
   let G : Matrix 𝔰.κ 𝔰.κ ℂ := 1 + vecMulVec (v₀.col (last i)) (star (v₀.col (last i)))
   let C : ℝ := (2 ^ (i + 1) * ‖L.det‖ ^ 2 / ‖(subframeBlock hi_le Z).det‖) ^ (𝔰.k + i)
   let φ (A : Fin i → 𝔰.κ → ℂ) : ENNReal :=
-    .ofReal (C * ‖(G + (L₁ᴴ * of A + c)ᴴ * (L₁ᴴ * of A + c)).det‖⁻¹ ^ (𝔰.k + i))
+    .ofReal C * .ofReal (‖(G + (L₁ᴴ * of A + c)ᴴ * (L₁ᴴ * of A + c)).det‖⁻¹ ^ (𝔰.k + i))
   have hG : G.PosDef := PosDef.one.add_posSemidef (posSemidef_vecMulVec_self_star _)
   have h_zero (l : Fin i) : L l.castSucc (last i) = 0 := h.triangular _ _ (castSucc_lt_last l)
-  refine ⟨φ, ?_, ?_, fun γ A hZ hγ h_shift ↦ ENNReal.ofReal_mono ?_⟩
-  · exact (((measurable_det_add_conjTranspose_mul L₁ᴴ c G).norm.inv.pow_const _).const_mul
-      _).ennreal_ofReal
+  refine ⟨φ, ((Continuous.measurable (by fun_prop)).inv.pow_const _).ennreal_ofReal.const_mul _, ?_,
+    fun γ A hZ hγ h_shift ↦ (ENNReal.ofReal_mono ?_).trans_eq (ENNReal.ofReal_mul (by positivity))⟩
   · -- The integral is Hua's; it remains to bound `det L` and the last column.
     have h_det : ‖L.det‖ = ‖L₁.det‖ * ‖L (last i) (last i)‖ := h.norm_det_eq_mul_norm_last
     obtain ⟨hL₁, hL_last⟩ : L₁.det ≠ 0 ∧ L (last i) (last i) ≠ 0 := by
@@ -964,11 +963,11 @@ theorem RealPlace.exists_majorant_volumeRatio_inv_pow (hi_le : i ≤ 𝔰.ϱ) {�
     have h_last_ratio : ‖L (last i) (last i)‖ ^ 2 / ‖G.det‖ ≤ θ ^ (2 * (j - i)) :=
       div_le_of_le_mul₀ (norm_nonneg _) ((even_two_mul _).pow_nonneg θ)
         (h.norm_last_sq_le hZ₀ hγ₀ hj hij hδ hθ)
-    have h_hua : ∫⁻ A, φ A ≤
-        ENNReal.ofReal (C * (‖L₁.det‖⁻¹ ^ (2 * 𝔰.k) * ‖G.det‖⁻¹ ^ 𝔰.k)) := by
-      have hC : 0 ≤ C := by positivity
-      have hL₁_star : L₁ᴴ.det ≠ 0 := by simpa using hL₁
-      simpa [φ] using lintegral_norm_det_add_inv_pow_le hL₁_star c hG hC (by simpa using hk)
+    have h_hua : ∫⁻ A, φ A ≤ ENNReal.ofReal (C * (‖L₁.det‖⁻¹ ^ (2 * 𝔰.k) * ‖G.det‖⁻¹ ^ 𝔰.k)) := by
+      rw [lintegral_const_mul' _ _ ENNReal.ofReal_ne_top, ENNReal.ofReal_mul (by positivity)]
+      gcongr
+      simpa using hG.lintegral_norm_det_add_conjTranspose_mul_inv_pow_le_of_seven_le_card
+        (S := L₁ᴴ) (by simpa using hL₁) c (by simpa using hk)
     refine h_hua.trans (ENNReal.ofReal_le_ofReal ?_)
     calc
       _ = (2 ^ (i + 1) * ‖L.det‖ ^ 2) ^ i *

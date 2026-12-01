@@ -4,7 +4,7 @@ import TauCeti.Analysis.Analytic.ContinuousMap
 import TauCeti.Analysis.Complex.CauchyIntegralPolydisc
 import TauCeti.Analysis.Complex.ParametricIntegralHolomorphy
 import TauCeti.Analysis.Complex.WeaklyHolomorphic
-import TauCeti.Analysis.Matrix.HuaIntegral
+import TauCeti.MeasureTheory.Integral.Bochner.PointwiseOperator
 public import Mathlib.Analysis.CStarAlgebra.ContinuousMap
 import TauCeti.Analysis.SpecialFunctions.Pow.Bounds
 public import Mathlib.Analysis.LocallyConvex.AbsConvexOpen
@@ -13,8 +13,6 @@ import Mathlib.AlgebraicTopology.FundamentalGroupoid.SimplyConnected
 import Mathlib.Analysis.Calculus.LineDeriv.Basic
 import Mathlib.Analysis.Complex.Schwarz
 import Mathlib.Analysis.Convex.Contractible
-import Mathlib.Analysis.Matrix.Order
-import Mathlib.Analysis.Real.Pi.Bounds
 import Mathlib.MeasureTheory.Function.LpSpace.ContinuousFunctions
 import Mathlib.RingTheory.Coalgebra.IsFrobenius
 import Mathlib.RingTheory.Complex
@@ -23,21 +21,18 @@ import Mathlib.RingTheory.PiTensorProduct
 import Mathlib.RingTheory.SimpleRing.Principal
 import Mathlib.RingTheory.TotallySplit
 import TauCeti.Analysis.MvPolynomial.Jacobian
-import TauCeti.Topology.Instances.Matrix
 public import Lib.Speed
-import Lib.General.Groups.CongruenceSubgroups
-import Lib.General.Measure.HaarNormalisation
 import Lib.General.Topology
 
 /-!
-# Strong operator integrals, analyticity of parameter integrals, and Hua's integral bound
+# Strong operator integrals and analyticity of parameter integrals
 
 In the strong integral, operator-valued functions are integrated vector by vector, so no
 measurability in the operator norm is needed. In the results on analytic families, E is a
 finite-dimensional complex normed space, K a compact space and f : E → K → ℂ a family of
 functions on K with parameter in E. The file also contains the Schwarz lemma in normed spaces,
-holomorphy of dominated parameter integrals, a uniqueness result for analytic functions along
-submersions, and Hua's bound for negative powers of determinants.
+holomorphy of dominated parameter integrals, and a uniqueness result for analytic functions along
+submersions.
 
 ## Main definitions and results
 
@@ -50,15 +45,6 @@ submersions, and Hua's bound for negative powers of determinants.
   that is differentiable near p is analytic at p.
 * `New.analyticAt_integral`: an integral of holomorphic functions of a parameter in
   a finite-dimensional space, dominated by an integrable function, is holomorphic.
-* `New.lintegral_norm_det_add_inv_pow_le`: Hua's bound for the integral of a negative power of
-  `|det (G + Yᴴ Y)|`, where `Y = S X + c`, for at least seven columns; a corollary of Tau Ceti's
-  `TauCeti.lintegral_norm_det_add_conjTranspose_mul_inv_pow_le`.
-
-## Relation to the literature
-
-Known result: an upper bound for Hua's determinant integral. The integral is bounded only from
-above, with an affine change of the rows, instead of being computed exactly. Source: Hua, Harmonic
-Analysis of Functions of Several Complex Variables in the Classical Domains, AMS 1963.
 -/
 
 @[expose] public section
@@ -103,28 +89,8 @@ integrable for every `x`, the map `x ↦ ∫ y, F y x ∂μ` is a bounded operat
 norms of the `F y` is assumed: the closed graph theorem gives the boundedness. -/
 lemma New.exists_continuousLinearMap_apply_eq_integral [CompleteSpace X] [CompleteSpace Z]
     (h_int : ∀ x : X, Integrable (fun y : Y ↦ F y x) μ) :
-    ∃ A : X →L[ℂ] Z, ∀ x : X, A x = ∫ y : Y, F y x ∂μ := by
-  -- The linear map `T : X → L¹(μ, Z)`, `x ↦ fun y ↦ F y x`, has a closed graph, so it is bounded.
-  let T : X →ₗ[ℂ] Lp Z 1 μ :=
-    { toFun := fun x ↦ (h_int x).toL1
-      map_add' := fun v w ↦ by
-        simpa only [map_add, Pi.add_def] using Integrable.toL1_add _ _ (h_int v) (h_int w)
-      map_smul' := fun c v ↦ by
-        simpa only [map_smul, RingHom.id_apply] using Integrable.toL1_smul _ (h_int v) c }
-  have h_closed (u : ℕ → X) (x : X) (g : Lp Z 1 μ) (hu : Filter.Tendsto u .atTop (nhds x))
-      (hg : Filter.Tendsto (T ∘ u) .atTop (nhds g)) : g = T x := by
-    -- Along a subsequence `F y (u n)` tends to `g y` for almost every `y`; it tends to `F y x`
-    -- for every `y`.
-    have h_measure : TendstoInMeasure μ (fun (n : ℕ) (y : Y) ↦ F y (u n)) .atTop g :=
-      (tendstoInMeasure_of_tendsto_Lp hg).congr_left fun n ↦ (h_int (u n)).coeFn_toL1
-    obtain ⟨φ, hφ, h_ae⟩ := h_measure.exists_seq_tendsto_ae'
-    have h_limit : (fun y : Y ↦ F y x) =ᵐ[μ] g :=
-      h_ae.mono fun y hy ↦ tendsto_nhds_unique ((F y).cont.seqContinuous (hu.comp hφ)) hy
-    exact Lp.ext ((h_int x).coeFn_toL1.trans h_limit).symm
-  -- Compose with the integral on `L¹`.
-  refine ⟨L1.integralCLM' ℂ ∘L .ofSeqClosedGraph h_closed, fun v : X ↦ ?_⟩
-  change L1.integralCLM' ℂ ((h_int v).toL1) = ∫ y : Y, F y v ∂μ
-  rw [integral_eq _ (h_int v), L1.integral_eq' ℂ]
+    ∃ A : X →L[ℂ] Z, ∀ x : X, A x = ∫ y : Y, F y x ∂μ :=
+  ContinuousLinearMap.exists_apply_eq_integral h_int
 
 /-- For Banach spaces `X`, `Z` and a family `F` of bounded operators such that `y ↦ F y x` is
 integrable for every `x`, the strong integral sends `x` to `∫ y, F y x ∂μ`. -/
@@ -384,52 +350,3 @@ lemma New.eq_zero_of_submersion {E F : Type*} [NormedAddCommGroup E] [NormedSpac
   have h_near : ∀ᶠ z in nhds (f a), G z = 0 := by
     rwa [← hf.map_nhds_eq_of_surj hf', Filter.eventually_map]
   exact congrFun (hG.eq_of_eventuallyEq analyticOnNhd_const h_near) y
-
-/-!
-## Hua's integral bound
-
-The integrals are lower Lebesgue integrals with values in `[0, ∞]`.
--/
-
-section HuaIntegral
-
-open ComplexOrder Fintype Function Matrix MatrixOrder MeasureTheory Real
-
-/-- The volume `π ^ k / k!` of the unit ball of `ℂ ^ k` is at most `1` for `k ≥ 7`. -/
-lemma New.pi_pow_div_factorial_le_one {k : ℕ} (hk : 7 ≤ k) : π ^ k / k.factorial ≤ 1 := by
-  rw [div_le_one (by positivity)]
-  induction k, hk using Nat.le_induction with
-  | base =>
-    grw [pi_lt_d2]
-    norm_num [Nat.factorial]
-  | succ k hk ih =>
-    have h_le : π ≤ k + 1 := by linarith [pi_le_four, (Nat.ofNat_le_cast.2 hk : (7 : ℝ) ≤ k)]
-    rw [pow_succ', Nat.factorial_succ, Nat.cast_mul, Nat.cast_succ]
-    gcongr
-
-/-- For fixed matrices `S`, `c`, `G` the map `A ↦ det (G + (S A + c)ᴴ (S A + c))` is measurable. -/
-lemma New.measurable_det_add_conjTranspose_mul {ι κ : Type} [Fintype ι] [Fintype κ]
-    [DecidableEq κ] (S : Matrix ι ι ℂ) (c : Matrix ι κ ℂ) (G : Matrix κ κ ℂ) :
-    Measurable fun A : ι → κ → ℂ ↦ (G + (S * of A + c)ᴴ * (S * of A + c)).det :=
-  Continuous.measurable (by fun_prop)
-
-/-- Hua's bound over matrices. Let `v = S A + c` with `S` invertible, where the rows of `A`
-run through `ℂ ^ κ` and `#κ ≥ 7`, and let `G` be positive definite. The integral of
-`C |det (G + vᴴ v)| ^ (-(#κ + #ι))` is at most `C |det S| ^ (-2 #κ) |det G| ^ (-#κ)`. -/
-lemma New.lintegral_norm_det_add_inv_pow_le {ι κ : Type} [Fintype ι] [DecidableEq ι] [Fintype κ]
-    [DecidableEq κ] {S : Matrix ι ι ℂ} (hS : S.det ≠ 0) (c : Matrix ι κ ℂ) {G : Matrix κ κ ℂ}
-    (hG : G.PosDef) {C : ℝ} (hC : 0 ≤ C) (hκ : 7 ≤ card κ) :
-    ∫⁻ A : ι → κ → ℂ,
-        ENNReal.ofReal (C * ‖(G + (S * of A + c)ᴴ * (S * of A + c)).det‖⁻¹ ^ (card κ + card ι)) ≤
-      ENNReal.ofReal (C * (‖S.det‖⁻¹ ^ (2 * card κ) * ‖G.det‖⁻¹ ^ card κ)) := by
-  -- Tau Ceti's two-sided bound with `T = 1` and `r = #κ`, and `π ^ #κ / #κ! ≤ 1`
-  have h := TauCeti.lintegral_norm_det_add_conjTranspose_mul_inv_pow_le hS (T := 1) (by simp) c hG
-    (r := card κ) le_rfl
-  simp only [Matrix.mul_one, det_one, norm_one, inv_one, one_pow, one_mul] at h
-  simp_rw [ENNReal.ofReal_mul hC]
-  rw [lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
-  gcongr
-  refine h.trans (ENNReal.ofReal_le_ofReal ?_)
-  grw [pi_pow_div_factorial_le_one hκ, one_pow, one_mul]
-
-end HuaIntegral

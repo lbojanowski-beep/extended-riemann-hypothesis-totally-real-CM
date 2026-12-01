@@ -12,11 +12,11 @@ import Mathlib.RingTheory.PicardGroup
 import Mathlib.Topology.Baire.BaireMeasurable
 import TauCeti.AlgebraicGeometry.Morphisms.Smooth.StandardSmooth
 import TauCeti.Analysis.Analytic.Uniqueness
+import TauCeti.FieldTheory.IsAlgClosed.Embedding
 public import Lib.LocalGL.Green.FaithfulCharacter
 public import Lib.Shimura.Uniformisation.HolomorphicFamilies
 public import Lib.Cohomology.Etale.Basic
 public import Lib.General.Geometry.DenseComplexPoints
-import Lib.General.Algebra.ComplexEmbeddings
 import Lib.General.Geometry.GeometricPoints
 import Lib.General.Geometry.PointsOfProperSchemes
 import Lib.PadicComparison.Descent.TestCategory
@@ -382,9 +382,11 @@ lemma isGaloisCovering_of_complex_points {R : CommRingCat} {W Z : Over (Spec R)}
   set j : Spec (residueField _ z) ⟶ pullback c.left c.left := fromSpecResidueField _ z
   have : CharZero (residueField _ z) := φ.charZero
   -- `R` maps injectively to the countable residue field and to `ℂ`, so `ψ` exists.
-  obtain ⟨ψ, hψ⟩ : ∃ ψ : residueField _ z →+* ℂ,
-      ψ.comp (Spec.preimage (j ≫ p₁ ≫ W.hom)).hom = algebraMap R ℂ :=
-    exists_ringHom_complex_extend (hR _ _) (hR ℂ _) (by simp [Cardinal.aleph0_le_continuum.trans'])
+  obtain ⟨ψ, -, hψ⟩ : ∃ ψ : residueField _ z →+* ℂ,
+      Function.Injective ψ ∧ ψ.comp (Spec.preimage (j ≫ p₁ ≫ W.hom)).hom = algebraMap R ℂ :=
+    TauCeti.IsAlgClosed.exists_ringHom_extend_of_cardinal_le
+      (Cardinal.mk_complex.symm ▸ Cardinal.aleph0_lt_continuum) (hR _ _) (hR ℂ _)
+      (by simp [Cardinal.aleph0_le_continuum.trans'])
   -- Both projections of `specMap ψ ≫ j` are complex points over `R` with the same image in `Z`.
   have h_fibre : p₁ ≫ c.left = p₂ ≫ c.left := condition
   have h₁ : (specMap ψ ≫ j ≫ p₁) ≫ W.hom = (specOver R ℂ).hom := by simp [← hψ]

@@ -33,8 +33,8 @@ four steps:
 * `New.Columns.HeckeEdges.heckeSplit_apply_rep`: The Hecke operator as a sum over edges.
 
 Notions from other files:
-* `New.IsOntoUpToColength`: The endomorphism `y` keeps `M`, and for some natural number `i ≤ c` the
-  sum `y (M) + p ^ j₀ • M` has index dividing `p ^ i` in `M` (in the sense of `New.ColengthDvd`):
+* `Module.End.IsOntoUpToColength`: The endomorphism `y` keeps `M`, and for some natural number `i ≤ c` the
+  sum `y (M) + p ^ j₀ • M` has index dividing `p ^ i` in `M` (in the sense of `Submodule.ColengthDvd`):
   `y` is onto on `M` modulo `p ^ j₀` up to an index `p ^ i`.
 * `New.Data.IsMarked`: a marked set `Λ` of primes of `E` is disjoint from its complex conjugate,
   each of its primes is induced by an a-place (an element of `D.aPlaces`), `p` is exceptional
@@ -787,7 +787,7 @@ lemma isOntoUpToColength_scaledHeckeOperator_of_frobeniusCycle {P : Parameters} 
       T.embedding i x = (if T.isEven i then Φ (t i).val else (Φ (t i)).comp conj) x)
     (h_exponent : heckeScalingExponent l = D.a * #{i : ZMod N | T.isEven i})
     (h_size : T.IsLargeDegree D.k D.a (D.ceilLogLifts p) θ) (j₀ : ℕ) :
-    IsOntoUpToColength (T.p : embValRing) D.integralSourceForms j₀ (hΛ.scaledHeckeOperator ⟨l, hlΛ⟩)
+    (hΛ.scaledHeckeOperator ⟨l, hlΛ⟩).IsOntoUpToColength D.integralSourceForms (T.p : embValRing) j₀
       ((3 * T.divisorConstant D.k D.a (D.ceilLogLifts p) + θ * j₀) * Module.finrank ℂ
         D.SourceForm) := by
   -- Evaluation at representatives of the classes turns integral source forms into families of

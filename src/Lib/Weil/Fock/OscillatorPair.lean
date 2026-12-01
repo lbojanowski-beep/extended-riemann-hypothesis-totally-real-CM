@@ -343,7 +343,7 @@ lemma norm_pairHom_le (g : USign ε') (h : USign ε) :
   let left : Matrix R R ℂ →⋆ₐ[ℂ] Matrix (R × C) (R × C) ℂ := k.comp ⟨includeLeft, by simp⟩
   let right : (Matrix C C ℂ)ᵐᵒᵖ →⋆ₐ[ℂ] Matrix (R × C) (R × C) ℂ :=
     k.comp ⟨includeRight.comp (transposeAlgEquiv C ℂ ℂ).symm.toAlgHom, fun x ↦ by
-      simp [star_eq_conjTranspose, conjTranspose, transpose_map]⟩
+      simp [star_eq_conjTranspose, conjTranspose, transpose_map, -Matrix.transpose_map_starRingEnd]⟩
   have h_prod : (pairHom ε ε' (g, h) : Matrix (R × C) (R × C) ℂ) =
       right (.op (g⁻¹ : USign ε')) * left h := by
     change _ = (1 ⊗ₖ ((g⁻¹ : USign ε') : Matrix C C ℂ)ᵀ) * ((h : Matrix R R ℂ) ⊗ₖ 1)

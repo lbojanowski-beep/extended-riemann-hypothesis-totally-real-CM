@@ -15,6 +15,8 @@ import Mathlib.RingTheory.TotallySplit
 import Mathlib.Tactic.Linter.Style
 import Mathlib.Topology.Separation.CompletelyRegular
 import TauCeti.Analysis.Matrix.IndefiniteUnitaryGroup
+import TauCeti.LinearAlgebra.Complex.Module
+import TauCeti.LinearAlgebra.Matrix.Hermitian.Congruence
 import TauCeti.Topology.Algebra.Group.Units
 public import Lib.General.LinearAlgebra.HermitianMatrices
 public import Lib.General.Measure.HaarNormalisation
@@ -198,35 +200,25 @@ theorem abs_det_skew_congruence (e : Matrix n n ℝ ≃ₗ[ℝ] V) (C : Matrix n
     (L : V →ₗ[ℝ] Matrix n n ℝ) :
     |(e.toLinearMap ∘ₗ skewCoords ∘ₗ mulLeftRight ℝ (Cᴴ, C) ∘ₗ skewOfReal (n := n) ∘ₗ L).det| =
       ‖C.det‖ ^ (2 * card n) * |(e.toLinearMap ∘ₗ L).det| := by
-  -- `T` is the congruence on skew-hermitian matrices. Every matrix is `s + I • s'` with `s`, `s'`
-  -- skew-hermitian, so `X ↦ Cᴴ * X * C` is conjugate to `T × T` and its determinant is `det T ^ 2`.
-  set T : End ℝ (Matrix n n ℝ) := skewCoords ∘ₗ mulLeftRight ℝ (Cᴴ, C) ∘ₗ skewOfReal
-  have h_inj : Function.Injective ((skewOfReal (n := n)).coprod (I • skewOfReal)) := by
-    refine (injective_iff_map_eq_zero _).2 fun ⟨s, s'⟩ hs ↦ ?_
-    replace hs : skewOfReal s + I • skewOfReal s' = 0 := by simpa using hs
-    have hs_star : -skewOfReal s + I • skewOfReal s' = 0 := by
-      simpa using congrArg conjTranspose hs
-    have hs_zero : skewOfReal s = 0 := by
-      linear_combination (norm := module) (2⁻¹ : ℂ) • hs - (2⁻¹ : ℂ) • hs_star
-    have hs'_zero : skewOfReal s' = 0 := by simpa [hs_zero] using hs
-    exact Prod.ext (by simpa using congrArg skewCoords hs_zero)
-      (by simpa using congrArg skewCoords hs'_zero)
-  let φ : (Matrix n n ℝ × Matrix n n ℝ) ≃ₗ[ℝ] Matrix n n ℂ :=
-    linearEquivOfInjective _ h_inj (by simp +arith [finrank_matrix])
-  set M : End ℝ (Matrix n n ℂ) := mulRightLinearMap n ℝ C ∘ₗ mulLeftLinearMap n ℝ Cᴴ
-  have h_conj : φ.toLinearMap ∘ₗ T.prodMap T ∘ₗ φ.symm.toLinearMap = M := by
-    rw [← LinearMap.comp_assoc, LinearEquiv.comp_toLinearMap_symm_eq]
-    simp [φ, T, M, skewOfReal_skewCoords, mul_add, conjTranspose_skewOfReal, mul_assoc, add_mul,
-      DFunLike.ext_iff]
-  -- `X ↦ Cᴴ * X * C` has real determinant `‖det Cᴴ‖ ^ (2 n) * ‖det C‖ ^ (2 n)`.
-  have h_det_sq : T.det * T.det = (‖C.det‖ ^ (2 * card n)) ^ 2 := by
-    rw [← det_prodMap, ← LinearMap.det_conj _ φ, h_conj, det_mulLeft_mulRight_real Cᴴ C]
-    simp [pow_two]
-  have h_factor : e.toLinearMap ∘ₗ skewCoords ∘ₗ mulLeftRight ℝ (Cᴴ, C) ∘ₗ skewOfReal ∘ₗ L =
-      (e.toLinearMap ∘ₗ T ∘ₗ e.symm.toLinearMap) * (e.toLinearMap ∘ₗ L) := by
-    simp [T, DFunLike.ext_iff]
-  rw [h_factor, map_mul, abs_mul, LinearMap.det_conj T e, ← sqrt_mul_self_eq_abs, h_det_sq,
-    sqrt_sq (by positivity)]
+  let ψ : Matrix n n ℝ ≃ₗ[ℝ] skewAdjoint.submodule ℝ (Matrix n n ℂ) :=
+    { toLinearMap := (skewOfReal (n := n)).codRestrict _ fun y ↦
+        skewAdjoint.mem_iff.2 (conjTranspose_skewOfReal y)
+      invFun := fun S ↦ skewCoords S.val
+      left_inv := skewCoords_skewOfReal
+      right_inv := fun S ↦ Subtype.ext (skewOfReal_skewCoords (skewAdjoint.mem_iff.1 S.property)) }
+  have h_conj : e.toLinearMap ∘ₗ skewCoords ∘ₗ mulLeftRight ℝ (Cᴴ, C) ∘ₗ skewOfReal (n := n) ∘ₗ L =
+      ((ψ.symm.trans e).toLinearMap ∘ₗ skewAdjointConjugate ℝ Cᴴ ∘ₗ
+        (ψ.symm.trans e).symm.toLinearMap) * (e.toLinearMap ∘ₗ L) := by
+    ext v
+    change e (skewCoords (Cᴴ * skewOfReal (L v) * C)) =
+      e (skewCoords (skewAdjointConjugate ℝ Cᴴ (ψ (e.symm (e (L v))))))
+    simp only [LinearEquiv.symm_apply_apply, coe_skewAdjointConjugate_apply,
+      conjTranspose_conjTranspose]
+    rfl
+  rw [h_conj, map_mul, abs_mul, LinearMap.det_conj,
+    det_skewAdjointConjugate Complex.mem_range_algebraMap_of_isSelfAdjoint
+      Complex.val_mk0_I_mem_skewAdjoint]
+  simp [Algebra.norm_complex_apply, Complex.normSq_eq_norm_sq, ← pow_mul, mul_comm 2]
 
 /-- The determinant of a block lower triangular map `T` of `V × W` is the product of the
 determinants of its diagonal blocks: `A` gives the first component of `T (v, w)` from `v` alone,

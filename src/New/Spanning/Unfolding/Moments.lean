@@ -4,6 +4,7 @@ import Mathlib.Algebra.Order.Star.Int
 import Mathlib.Algebra.Order.Star.Real
 import Mathlib.Analysis.InnerProductSpace.Trace
 import Mathlib.RingTheory.Coalgebra.CoassocSimps
+import TauCeti.Algebra.MonoidAlgebra.Parseval
 import TauCeti.Analysis.Normed.Ring.Ultra
 import TauCeti.NumberTheory.NumberField.Countable
 public import New.Spanning.SecondMoment.FewTranslates
@@ -95,8 +96,7 @@ lemma _root_.New.IsCentralProj.towerIsSymmetricProjection {H : Type} [Group H] [
     {ρ : Representation ℂ H V} (hρ : ∀ (s : H) (x y : V), ⟪ρ s x, ρ s y⟫_ℂ = ⟪x, y⟫_ℂ)
     {z : MonoidAlgebra ℂ H} (hz : IsCentralProj z) :
     (ρ.asAlgebraHom z).IsSymmetricProjection :=
-  have h_idem : IsIdempotentElem z := hz.1
-  ⟨h_idem.map ρ.asAlgebraHom, hz.self_adjoint ρ 1 (innerₛₗ ℂ) hρ⟩
+  hz.isSymmetricProjection hρ
 
 open scoped Classical in
 variable (S) in
@@ -695,12 +695,9 @@ variable {E : Type} [Field E] [CMType E] [WeilData E] {𝔰 : Shape}
 `MonoidAlgebra ℂ G` (`IsCentralProj x`), `∑ s, ‖x.coeff s‖² = (x.coeff 1).re`. -/
 lemma sum_norm_sq_coeff_of_isCentralProj {G : Type*} [Group G] [Fintype G] {x : MonoidAlgebra ℂ G}
     (hx : IsCentralProj x) :
-    ∑ s : G, ‖x.coeff s‖ ^ 2 = (x.coeff 1).re := by
-  -- `x s⁻¹ = conj (x s)` as `|G| x` is a character; compare the coefficients of `1` in `x * x = x`.
-  have h_inv (s : G) : x.coeff s⁻¹ = starRingEnd ℂ (x.coeff s) := by
-    simpa using hx.isChar_card_mul_coeff.apply_inv s
-  simpa [h_inv, x.coeff_mul_apply_left, Complex.sq_norm, Finsupp.sum_fintype, mul_conj] using
-    congr_arg (fun y ↦ (y.coeff 1).re) hx.1
+    ∑ s : G, ‖x.coeff s‖ ^ 2 = (x.coeff 1).re :=
+  IsStarProjection.sum_sq_norm_coeff_eq_re_coeff_one
+    ⟨hx.1, by ext s; simpa using (hx.isChar_card_mul_coeff.apply_inv s⁻¹).symm⟩
 
 omit ok in
 omit [WeilData E] in

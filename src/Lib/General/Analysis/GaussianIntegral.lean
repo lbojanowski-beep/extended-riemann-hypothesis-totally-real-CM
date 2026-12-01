@@ -1,7 +1,7 @@
 module
 
 import TauCeti.Analysis.Matrix.Accretive
-import TauCeti.Analysis.SpecialFunctions.Gaussian.Accretive
+import TauCeti.Analysis.SpecialFunctions.Gaussian.Accretive.Basic
 import TauCeti.Analysis.Matrix.L2OpNorm
 public import Mathlib.Analysis.CStarAlgebra.Matrix
 import Mathlib.Algebra.Algebra.Field

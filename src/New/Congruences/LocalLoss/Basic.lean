@@ -2,6 +2,7 @@ module
 
 import Mathlib.Algebra.Azumaya.Basic
 import Mathlib.RingTheory.TotallySplit
+import TauCeti.RepresentationTheory.Homological.GroupCohomology.Cocycle.Ribet
 public import Lib.GaloisRep.Main.LocalConditions
 public import Lib.General.NumberTheory.PadicLimitsValuation
 public import New.Reduction.Data.GeneralAdmissibleData
@@ -158,30 +159,12 @@ lemma comp_fieldRange_eq_of_normal {L K : Type*} [Field L] [Field K]
     [Algebra ℚ L] [Algebra ℚ K] [FiniteDimensional ℚ L] [Normal ℚ L]
     (g : K ≃ₐ[ℚ] K) (ψ : L →ₐ[ℚ] K) :
     (g.toAlgHom.comp ψ).fieldRange = ψ.fieldRange := by
-  have hle (h : K ≃ₐ[ℚ] K) (y : L) : h (ψ y) ∈ ψ.fieldRange := by
-    have hsplit : ((minpoly ℚ y).map (algebraMap ℚ L)).Splits :=
-      Normal.splits (F := ℚ) inferInstance y
-    have hne : (minpoly ℚ y).map (algebraMap ℚ L) ≠ 0 :=
-      Polynomial.map_ne_zero (minpoly.ne_zero (Algebra.IsIntegral.isIntegral (R := ℚ) y))
-    have hcomp : ψ.toRingHom.comp (algebraMap ℚ L) = algebraMap ℚ K :=
-      RingHom.ext fun q ↦ ψ.commutes q
-    have hroot : (((minpoly ℚ y).map (algebraMap ℚ L)).map ψ.toRingHom).IsRoot (h (ψ y)) := by
-      rw [Polynomial.IsRoot.def, Polynomial.map_map, hcomp, Polynomial.eval_map,
-        ← Polynomial.aeval_def, ← AlgEquiv.coe_toAlgHom, Polynomial.aeval_algHom_apply,
-        Polynomial.aeval_algHom_apply, minpoly.aeval, map_zero, map_zero]
-    obtain ⟨r, hr⟩ := hsplit.mem_range_of_isRoot hne hroot
-    exact ⟨r, hr⟩
-  ext z
-  constructor
-  · rintro ⟨y, rfl⟩
-    exact hle g y
-  · rintro ⟨y, rfl⟩
-    obtain ⟨r, hr⟩ := hle g⁻¹ y
-    refine ⟨r, ?_⟩
-    change g (ψ r) = ψ y
-    change ψ r = g⁻¹ (ψ y) at hr
-    rw [hr]
-    exact g.apply_symm_apply (ψ y)
+  have h {F : Type} [Field F] [Algebra F L] [Algebra F K] [Normal F L]
+      (g : K ≃ₐ[F] K) (ψ : L →ₐ[F] K) : (g.toAlgHom.comp ψ).fieldRange = ψ.fieldRange := by
+    have : Normal F ψ.fieldRange := .of_algEquiv ψ.equivFieldRange
+    rw [← AlgHom.map_fieldRange, ← IntermediateField.fieldRange_comp_val]
+    exact AlgHom.fieldRange_of_normal _
+  exact h g ψ
 
 /-- If `ℓ ∤ D.cyclotomicConductor` (`= q₁ d`), then `ℓ` is unramified in `P.E_gal D.towerExp`, so
 every element `g` of `inertiaGroup (Gp ℓ) (intQpBar ℓ)` fixes `e x` for every embedding
@@ -560,44 +543,12 @@ lemma ribetCocycles.exists_graph_subrepresentation [Finite X] [IsNoetherianRing 
       (actionRep O (d → QuotSpan a) ρ))),
       Function.Injective (fun y : Y.toSubmodule ↦ y.val.fst) ∧
       ∀ (g : G) (v : X → Matrix σ σ O), ((fun x : X ↦ u x g - 1) + a ^ k • v, c g) ∈ Y := by
-  -- `Y` is the graph of the map that sends `u g - 1` to `c g`, extended by zero to `a ^ (k + 1)`
-  -- times everything. By Artin–Rees, for a suitable `k` the span of the `u g - 1` meets these
-  -- multiples inside `a` times the span, where the map vanishes as `a` kills its values.
-  let L : (G →₀ O) →ₗ[O] X → Matrix σ σ O := linearCombination O fun g x ↦ u x g - 1
-  let C : (G →₀ O) →ₗ[O] d → QuotSpan a := linearCombination O c
-  obtain ⟨h_coc, h_ker : ∀ θ : G →₀ O, L θ = 0 → C θ = 0⟩ := mem_ribetCocycles.1 hc
-  obtain ⟨k, hk⟩ : ∃ k : ℕ, ∀ n ≥ k, a ^ n • (⊤ : Submodule O (X → Matrix σ σ O)) ⊓ L.range =
-      a ^ (n - k) • (a ^ k • ⊤ ⊓ L.range) := by
-    simpa only [span_singleton_pow, ideal_span_singleton_smul] using
-      (span {a}).exists_pow_inf_eq_pow_smul L.range
-  -- `N (θ, v) = (L θ + a ^ (k + 1) • v, C θ)`, and `Y` is its range
-  let N : (G →₀ O) × (X → Matrix σ σ O) →ₗ[O] (X → Matrix σ σ O) × (d → QuotSpan a) :=
-    (L.prod C).coprod (a ^ (k + 1) • inl O (X → Matrix σ σ O) (d → QuotSpan a))
-  -- the action of `g` on the target of `N` is induced by a linear map `shift g` of the source
-  let shift (g : G) : End O ((G →₀ O) × (X → Matrix σ σ O)) :=
-    prodMap (lsum O fun h ↦ lsingle (g * h) - lsingle g) (mulLeft O fun x ↦ u x g)
-  have h_shift (g : G) :
-      ((actionRep O (X → Matrix σ σ O) (MonoidHom.pi u)).prod (actionRep O (d → QuotSpan a) ρ)) g
-        ∘ₗ N = N ∘ₗ shift g := by
-    -- both components are checked on the generators, by the cocycle rule and `mul_sub`
-    ext <;> simp [N, L, C, shift, h_coc, mul_sub]
-  refine ⟨k + 1, ⟨N.range, ?_⟩, ?_, fun g v ↦ ?_⟩
-  · rintro g _ ⟨z, rfl⟩
-    exact ⟨shift g z, (LinearMap.congr_fun (h_shift g) z).symm⟩
-  · -- a point `N (θ, v)` of `Y` with first component zero is zero
-    refine (injective_iff_map_eq_zero
-      (domRestrict (fst O (X → Matrix σ σ O) (d → QuotSpan a)) N.range)).2 ?_
-    rintro ⟨_, ⟨θ, v⟩, rfl⟩ (h_fst : (N (θ, v)).fst = 0)
-    have hv : L θ = a ^ (k + 1) • -v := by simpa [N, add_eq_zero_iff_eq_neg] using h_fst
-    -- by `hk`, `L θ = L (a • η)` for some `η`; so `C θ = a • C η = 0`
-    have h_mem : L θ ∈ a ^ (k + 1) • (⊤ : Submodule O (X → Matrix σ σ O)) ⊓ L.range :=
-      ⟨⟨-v, Submodule.mem_top, hv.symm⟩, L.mem_range_self θ⟩
-    rw [hk (k + 1) k.le_succ] at h_mem
-    obtain ⟨w, ⟨-, η, hw : L η = w⟩, hη : a ^ (k + 1 - k) • w = L θ⟩ := h_mem
-    have h_aη : a • C η = 0 := funext fun i : d ↦ smul_quot_eq_zero_of_dvd dvd_rfl (C η i)
-    have h_snd : C θ = 0 := by simpa [h_aη] using h_ker (a • η - θ) (by simp [← hη, hw])
-    exact Subtype.ext (Prod.ext h_fst (by simpa [N] using h_snd))
-  · exact ⟨(.single g 1, v), by simp [N, L, C]⟩
+  obtain ⟨h_coc, h_rel⟩ := mem_ribetCocycles.1 hc
+  obtain ⟨k, Y, h_stable, h_inj, h_mem⟩ :=
+    TauCeti.exists_submodule_injOn_fst_of_mem_ribetCocycles_matrix (u := fun x g ↦ u x g)
+      (fun x g h ↦ map_mul (u x) g h) (ρ := fun g ↦ ρ g) (T := ∅) (a := a)
+      (TauCeti.mem_ribetCocycles_iff.2 ⟨h_coc, by simp, h_rel⟩)
+  exact ⟨k, ⟨Y, fun g y hy ↦ h_stable g y hy⟩, fun y₁ y₂ h ↦ Subtype.ext (h_inj y₁.2 y₂.2 h), h_mem⟩
 
 end Cocycles
 

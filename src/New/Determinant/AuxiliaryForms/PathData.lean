@@ -678,7 +678,7 @@ namespace GridPath
 /-- The edges in the grid `z` of a monotone path from the node `(a₀, b₀)` to `(a, b)`: a step `down`
 from `(a, b + 1)` to `(a, b)` gives `columnEdge z a b`, and a step `right` from `(a, b)` to
 `(a + 1, b)` gives `rowEdge z a b`. -/
-def _root_.New.GridPath.edges (z : Bool) : ∀ {a b : ℕ}, GridPath a₀ b₀ a b → Finset (GridNode × GridNode)
+def _root_.TauCeti.GridPath.edges (z : Bool) : ∀ {a b : ℕ}, GridPath a₀ b₀ a b → Finset (GridNode × GridNode)
   | _, _, nil => ∅
   | a, b, down p => insert (columnEdge z a b) (p.edges z)
   | _, b, right (a := a) p => insert (rowEdge z a b) (p.edges z)
@@ -686,39 +686,39 @@ def _root_.New.GridPath.edges (z : Bool) : ∀ {a b : ℕ}, GridPath a₀ b₀ a
 /-- The composite of the maps by the matrices of `S` along a path in the grid `z`: a transposed lift
 when the second index drops, a lift when the first index grows. It moves conjugate forms in the grid
 of the `Y` and forms in the grid of the `Ỹ`. -/
-def _root_.New.GridPath.formMap (S : EdgeTuple ϑ) (z : Bool) :
+def _root_.TauCeti.GridPath.formMap (S : EdgeTuple ϑ) (z : Bool) :
     ∀ {a b : ℕ}, GridPath a₀ b₀ a b → D.GridForm z a₀ b₀ →ₗ[ℂ] D.GridForm z a b
   | _, _, nil => .id
   | a, b, down p => transposedMove (S (columnEdge z a b)) ∘ₗ p.formMap S z
   | _, b, right (a := a) p => liftMove (S (rowEdge z a b)) ∘ₗ p.formMap S z
 
-lemma _root_.New.GridPath.edges_append (p : GridPath a₀ b₀ a b) (q : GridPath a b a' b') :
+lemma _root_.TauCeti.GridPath.edges_append (p : GridPath a₀ b₀ a b) (q : GridPath a b a' b') :
     (p.append q).edges z = p.edges z ∪ q.edges z := by
   induction q with
-  | nil => simp [append, edges]
-  | down q ih | right q ih => simp [append, edges, ih]
+  | nil => simp [TauCeti.GridPath.edges]
+  | down q ih | right q ih => simp [TauCeti.GridPath.edges, ih]
 
 /-- The map on forms along a concatenation of two paths is the composite of the two maps. -/
-lemma _root_.New.GridPath.formMap_append (p : GridPath a₀ b₀ a b) (q : GridPath a b a' b') :
+lemma _root_.TauCeti.GridPath.formMap_append (p : GridPath a₀ b₀ a b) (q : GridPath a b a' b') :
     (p.append q).formMap S z = q.formMap S z ∘ₗ p.formMap S z := by
   induction q with
-  | nil => simp [append, formMap]
-  | down q ih | right q ih => simp [append, formMap, ih, LinearMap.comp_assoc]
+  | nil => simp [TauCeti.GridPath.formMap]
+  | down q ih | right q ih => simp [TauCeti.GridPath.formMap, ih, LinearMap.comp_assoc]
 
 /-- The map on forms along a path depends only on the matrices at the edges of the path. -/
-lemma _root_.New.GridPath.formMap_congr (p : GridPath a₀ b₀ a b) (h_edges : ∀ e ∈ p.edges z, S e = S' e) :
+lemma _root_.TauCeti.GridPath.formMap_congr (p : GridPath a₀ b₀ a b) (h_edges : ∀ e ∈ p.edges z, S e = S' e) :
     p.formMap S z = p.formMap S' z := by
   induction p with
   | nil => rfl
   | down p ih | right p ih =>
-    simp only [edges, Finset.forall_mem_insert] at h_edges
+    simp only [TauCeti.GridPath.edges, Finset.forall_mem_insert] at h_edges
     obtain ⟨h_last, h_old⟩ := h_edges
-    rw [formMap, formMap, h_last, ih h_old]
+    rw [TauCeti.GridPath.formMap, TauCeti.GridPath.formMap, h_last, ih h_old]
 
 /-- Both ends of an edge `(u, v)` of a path from `(a₀, b₀)` to `(a, b)` lie in the grid `z` of the
 path and in the rectangle spanned by its ends: the pairs of indices satisfy
 `(a₀, b) ≤ u.2 ≤ v.2 ≤ (a, b₀)` in the componentwise order. -/
-lemma _root_.New.GridPath.eq_and_le_of_mem_edges {p : GridPath a₀ b₀ a b} {u v : GridNode} (he : (u, v) ∈ p.edges z) :
+lemma _root_.TauCeti.GridPath.eq_and_le_of_mem_edges {p : GridPath a₀ b₀ a b} {u v : GridNode} (he : (u, v) ∈ p.edges z) :
     u.1 = z ∧
       v.1 = z ∧
       (a₀, b) ≤ u.2 ∧
@@ -726,7 +726,7 @@ lemma _root_.New.GridPath.eq_and_le_of_mem_edges {p : GridPath a₀ b₀ a b} {u
       v.2 ≤ (a, b₀) := by
   -- The edge is the last step, bounded by `GridPath.le_and_le`, or an edge of the shorter path.
   induction p with
-  | nil => simp [edges] at he
+  | nil => simp [TauCeti.GridPath.edges] at he
   | @down a b p ih =>
     obtain ⟨ha, hb⟩ : a₀ ≤ a ∧ b + 1 ≤ b₀ := p.le_and_le
     rcases mem_insert.1 he with h_last | h_old
@@ -744,18 +744,18 @@ lemma _root_.New.GridPath.eq_and_le_of_mem_edges {p : GridPath a₀ b₀ a b} {u
 
 /-- A path from `(a₀, b₀)` to `(a, b)` has at most `(a - a₀) + (b₀ - b)` edges, stated without
 subtraction. -/
-lemma _root_.New.GridPath.card_edges_le (p : GridPath a₀ b₀ a b) : #(p.edges z) + a₀ + b ≤ a + b₀ := by
+lemma _root_.TauCeti.GridPath.card_edges_le (p : GridPath a₀ b₀ a b) : #(p.edges z) + a₀ + b ≤ a + b₀ := by
   induction p with
-  | nil => simp [edges]
+  | nil => simp [TauCeti.GridPath.edges]
   | down p ih | right p ih =>
-    grw [edges, card_insert_le]
+    grw [TauCeti.GridPath.edges, card_insert_le]
     omega
 
 end GridPath
 
 /-- The edges of a path `Γ` through the two grids: those of its halves `Γ.half z`, each a path in
 the grid `z` from the node `(0, m)` to the diagonal node `(Γ.diagonalIndex, Γ.diagonalIndex)`. -/
-def _root_.New.TwoGridPath.edges (Γ : TwoGridPath m) : Finset (GridNode × GridNode) :=
+def _root_.TauCeti.TwoGridPath.edges (Γ : TwoGridPath m) : Finset (GridNode × GridNode) :=
   (Γ.half false).edges false ∪ (Γ.half true).edges true
 
 namespace Data
@@ -767,8 +767,9 @@ lemma card_tuplesOn_edges_le (Γ : TwoGridPath D.m) :
     #(tuplesOn ϑ Γ.edges) ≤ edgeMatrixCountBound ϑ ^ (2 * D.m) := by
   refine (card_tuplesOn_le ?_).trans (Nat.pow_le_pow_right (pow_pos Fintype.card_pos _) ?_)
   · intro p q hpq
-    obtain ⟨z, hz⟩ : ∃ z, (p, q) ∈ (Γ.half z).edges z := by simpa [TwoGridPath.edges] using hpq
-    obtain ⟨-, -, -, hp, hq⟩ := GridPath.eq_and_le_of_mem_edges hz
+    obtain ⟨z, hz⟩ : ∃ z, (p, q) ∈ (Γ.half z).edges z := by
+      simpa [TauCeti.TwoGridPath.edges] using hpq
+    obtain ⟨-, -, -, hp, hq⟩ := TauCeti.GridPath.eq_and_le_of_mem_edges hz
     have hq' : q.2 ≤ (D.m, D.m) := hq.trans ⟨Γ.diagonalIndex_le, le_rfl⟩
     exact ⟨hp.trans hq', hq'⟩
   · have := (Γ.half false).card_edges_le (z := false)
@@ -829,5 +830,14 @@ def IsProportional (Γ : TwoGridPath D.m) (Ψ : ∀ ϑ : D.MFoldTwist, EdgeTuple
 end Data
 
 end New.General
+
+namespace New.GridPath
+export TauCeti.GridPath (edges formMap edges_append formMap_append formMap_congr
+  eq_and_le_of_mem_edges card_edges_le)
+end New.GridPath
+
+namespace New.TwoGridPath
+export TauCeti.TwoGridPath (edges)
+end New.TwoGridPath
 
 end

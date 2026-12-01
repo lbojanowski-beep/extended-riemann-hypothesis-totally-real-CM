@@ -228,11 +228,6 @@ lemma analyticOrderAt_entireL_ne_top (s : ℂ) : analyticOrderAt (entireL χ) s 
   exact fun h_top ↦ entireL_ne_zero χ le_rfl
     (congrFun ((analyticOrderAt_eq_top_iff_eq_zero s (by fun_prop)).1 h_top) 1)
 
-lemma analyticOrderNatAt_entireL_eq_zero_iff (s : ℂ) :
-    analyticOrderNatAt (entireL χ) s = 0 ↔ entireL χ s ≠ 0 := by
-  rw [← (analyticAt_entireL χ s).analyticOrderAt_eq_zero,
-    ← Nat.cast_analyticOrderNatAt (analyticOrderAt_entireL_ne_top χ s), Nat.cast_eq_zero]
-
 /-- The logarithmic derivative of `entireL χ`, which is `L(s, χ)`, or `(s - 1) L(s, χ)` for
 principal `χ`, has at most a simple pole at `s`. Its residue is the order of vanishing of
 `entireL χ` at `s`. -/

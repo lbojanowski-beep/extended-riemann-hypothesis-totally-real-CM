@@ -1,6 +1,7 @@
 module
 
 public import Mathlib.RingTheory.PicardGroup
+public import TauCeti.RingTheory.Idempotents.Radical
 public import Lib.Adelic.TraceFormula.TestFunction
 public import Lib.LocalGL.Green.LabelCharacters
 
@@ -64,20 +65,23 @@ lemma upperRightBlock_surjective (T : Finset n) :
   exact ⟨Z, by simp [upperRightBlock, h_block]⟩
 
 omit [Finite k] in
-/-- The element `radicalHom _ (ofAdd Z)` of the radical of `T` has the similarity class of the block
-triangular endomorphism with identity blocks on the diagonal and the upper right block of `Z` off
-it. -/
+/-- The element `(isIdempotentElem_coordProjector T).radicalHom (ofAdd Z)` of the radical of `T` has
+the similarity class of the block triangular endomorphism with identity blocks on the diagonal and
+the upper right block of `Z` off it. -/
 lemma simClassOf_radicalHom (T : Finset n) (Z : Matrix n n k) :
-    simClassOf (toLin' (radicalHom (isIdempotentElem_coordProjector T) (ofAdd Z)).val) =
+    simClassOf (toLin' ((isIdempotentElem_coordProjector T).radicalHom (ofAdd Z)).val) =
       simClassOf (blockTriangularEnd 1 1 (upperRightBlock T Z)) := by
   let e : {i // i ∉ T} ⊕ {i // ¬i ∉ T} ≃ n := Equiv.sumCompl (· ∉ T)
-  have h_entry (i j : n) : (radicalHom (isIdempotentElem_coordProjector T) (ofAdd Z)).val i j =
+  have h_entry (i j : n) :
+      ((isIdempotentElem_coordProjector T).radicalHom (ofAdd Z)).val i j =
       (1 : Matrix n n k) i j + if i ∈ T ∧ j ∉ T then Z i j else 0 := by
     by_cases hi : i ∈ T <;> by_cases hj : j ∈ T <;>
-      simp [coe_radicalHom, coordProjector, mul_sub, hi, hj]
-  have h_blocks : (radicalHom (isIdempotentElem_coordProjector T) (ofAdd Z)).val.submatrix e e =
+      simp [coordProjector, mul_sub, hi, hj]
+  have h_blocks :
+      ((isIdempotentElem_coordProjector T).radicalHom (ofAdd Z)).val.submatrix e e =
       fromBlocks 1 0 (Z.submatrix Subtype.val Subtype.val) 1 := by
-    ext (⟨i, hi⟩ | ⟨i, hi⟩) (⟨j, hj⟩ | ⟨j, hj⟩) <;> simp [h_entry, e, Matrix.one_apply] <;> grind
+    ext (⟨i, hi⟩ | ⟨i, hi⟩) (⟨j, hj⟩ | ⟨j, hj⟩) <;>
+      simp [h_entry, e, Matrix.one_apply, -IsIdempotentElem.coe_radicalHom] <;> grind
   rw [← simClassOf_submatrix e, h_blocks]
   -- splitting a vector into its coordinates outside and in `T` intertwines the two endomorphisms
   refine simClassOf_eq_iff.2
@@ -101,7 +105,7 @@ evaluated on `GL n k`, has mean zero on the unipotent radical of the parabolic s
 lemma finMean_labelChar_radicalHom {c : k[X]} (hc_monic : c.Monic) (hc_irr : Irreducible c)
     {T : Finset n} (hT_empty : T ≠ ∅) (hT_univ : T ≠ univ) :
     finMean (fun Z : Matrix n n k ↦ (labelChar (faithfulChar k) c).evalGL
-      (radicalHom (isIdempotentElem_coordProjector T) (ofAdd Z))) = 0 := by
+      ((isIdempotentElem_coordProjector T).radicalHom (ofAdd Z))) = 0 := by
   let V : Type := {i // ¬i ∉ T} → k
   let W : Type := {i // i ∉ T} → k
   let χ : Hall k := greenTau (faithfulChar k) c
@@ -110,7 +114,8 @@ lemma finMean_labelChar_radicalHom {c : k[X]} (hc_monic : c.Monic) (hc_irr : Irr
   have hW : Module.finrank k W ≠ 0 := by
     simpa [W, Nat.sub_eq_zero_iff_le, card_lt_iff_ne_univ] using hT_univ
   calc _ = finMean fun Z : Matrix n n k ↦ f (upperRightBlock T Z) := by
-        simp [f, χ, labelChar_eq_greenTau _ hc_irr hc_monic, Hall.evalGL, simClassOf_radicalHom]
+        simp [f, χ, labelChar_eq_greenTau _ hc_irr hc_monic, Hall.evalGL, simClassOf_radicalHom,
+          -IsIdempotentElem.coe_radicalHom]
     _ = χ.blockAverage (simClassOf (1 : Module.End k V)) (simClassOf (1 : Module.End k W)) :=
       (finMean_comp_upperRightBlock T f).trans (Hall.blockAverage_simClassOf χ 1 1).symm
     _ = 0 := by apply isCuspidal_greenTau <;> rwa [dim_simClassOf]
@@ -125,11 +130,12 @@ of e_c at `y (1 + ε Z (1 - ε)) z` sum to zero as `Z` runs over all `n × n` ma
 lemma sum_coeff_labelIdem_radicalHom {c : k[X]} (hc : IsLabel (Fintype.card n) c)
     (hc_irr : Irreducible c) {T : Finset n} (hT_empty : T ≠ ∅) (hT_univ : T ≠ univ) (y z : GL n k) :
     ∑ᶠ Z : Matrix n n k,
-      (labelIdem n c).coeff (y * (radicalHom (isIdempotentElem_coordProjector T) (ofAdd Z) * z)) =
+      (labelIdem n c).coeff (y * ((isIdempotentElem_coordProjector T).radicalHom (ofAdd Z) * z)) =
         0 := by
   let _ : Fintype (Matrix n n k) := .ofFinite _
   let χ : GL n k → ℂ := (labelChar (faithfulChar k) c).evalGL
-  let U : Multiplicative (Matrix n n k) →* GL n k := radicalHom (isIdempotentElem_coordProjector T)
+  let U : Multiplicative (Matrix n n k) →* GL n k :=
+    (isIdempotentElem_coordProjector T).radicalHom
   -- The radical fixes no nonzero vector of the representation with character `χ`, so `χ` has sum
   -- zero over each coset.
   have h_mean : finMean (χ ∘ U *
@@ -214,7 +220,7 @@ lemma sum_coeff_tupleIdem_radicalHom {k : ι → Type} [∀ i : ι, Field (k i)]
     {T : Finset n} (hT_empty : T ≠ ∅) (hT_univ : T ≠ univ)
     (s : ∀ i : ι, GL n (k i)) (t : GL n (k x)) :
     ∑ᶠ Z : Matrix n n (k x), (tupleIdem n c).coeff
-      (s * Pi.mulSingle x (radicalHom (isIdempotentElem_coordProjector T) (ofAdd Z) * t)) = 0 := by
+      (s * Pi.mulSingle x ((isIdempotentElem_coordProjector T).radicalHom (ofAdd Z) * t)) = 0 := by
   -- The coefficient is a product over `ι`, and only the factor at `x` depends on `Z`.
   have h_coeff (u : GL n (k x)) : (tupleIdem n c).coeff (s * Pi.mulSingle x u) =
       (labelIdem n (c x)).coeff (s x * u) * ∏ i ∈ {x}ᶜ, (labelIdem n (c i)).coeff (s i) := by
@@ -251,13 +257,13 @@ theorem isCuspidalAt_convIndicator_tupleIdem [hw : IsConjApart w]
     lift g to stdLevel E n using hg
     have h_red (Z : Matrix n n (ResField (w x))) : stdLevel.reduceFamily w (g * u Z) =
         stdLevel.reduceFamily w g *
-          Pi.mulSingle x (radicalHom (isIdempotentElem_coordProjector T) (ofAdd Z) * t) := by
+          Pi.mulSingle x ((isIdempotentElem_coordProjector T).radicalHom (ofAdd Z) * t) := by
       rw [map_mul, ← h_lift, ← reduceFamily_ofSplitPlace x (lift Z)]
     calc ∑ᶠ Z : Matrix n n (ResField (w x)), (convIndicator hK_open hK_compact
             (mapDomain (fun s : ∀ i : ι, GL n (ResField (w i)) ↦ (liftResidue s).val)
               (tupleIdem n c))).val (g * u Z : stdLevel E n)
         = ∑ᶠ Z : Matrix n n (ResField (w x)), (tupleIdem n c).coeff (stdLevel.reduceFamily w g *
-            Pi.mulSingle x (radicalHom (isIdempotentElem_coordProjector T) (ofAdd Z) * t)) :=
+            Pi.mulSingle x ((isIdempotentElem_coordProjector T).radicalHom (ofAdd Z) * t)) :=
           finsum_congr fun Z ↦ by rw [convIndicator_mapDomain_liftResidue, h_red]
       _ = 0 := sum_coeff_tupleIdem_radicalHom hc hc_irr hT_empty hT_univ (stdLevel.reduceFamily w g)
         t

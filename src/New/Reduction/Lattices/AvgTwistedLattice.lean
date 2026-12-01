@@ -2,6 +2,7 @@ module
 
 public import New.Reduction.Lattices.TwistedLattice
 public import New.Reduction.Lattices.AvgHeights
+public import TauCeti.Algebra.Module.Submodule.ColengthDvd
 import Lib.General.LinearAlgebra.MinorProducts
 import TauCeti.Analysis.Matrix.PosSemidef.Determinant
 import TauCeti.Analysis.Normed.Ring.Ultra
@@ -245,10 +246,10 @@ lemma exists_carriesC_of_colengthDvd_smul {n : ℕ} {y : Fin n → V} {ι : Prim
     {c : ℂ} {e b : ℝ} {j : ℕ} {M : Submodule ι.integers V}
     (hc : c ≠ 0) (hc_norm : ‖ι.iso c‖ ≤ ((ι.prime : ℕ) : ℝ) ^ b) (hj : (j : ℝ) ≤ e)
     (hy : ∀ i : Fin n, c⁻¹ • y i ∈ M)
-    (h_colength : ColengthDvd M (L.integralVectors ι) ((ι.prime : ℕ) ^ j)) :
+    (h_colength : Submodule.ColengthDvd M (L.integralVectors ι) ((ι.prime : ℕ) ^ j)) :
     ∃ u : Matrix (Fin n) (Fin n) ℂ,
       CarriesC ι u y (L.integralVectors ι) (e + n * b) := by
-  obtain ⟨m, hm_dvd, hm_mem⟩ := h_colength n (fun i ↦ c⁻¹ • y i) hy
+  obtain ⟨m, hm_dvd, hm_mem⟩ := Submodule.colengthDvd_iff.1 h_colength n (fun i ↦ c⁻¹ • y i) hy
   set l : ℕ := (ι.prime : ℕ)
   have hm_carries : ι.Carries m (fun i ↦ c⁻¹ • y i) (L.integralVectors ι) e := by
     refine ⟨?_, hm_mem⟩
@@ -277,7 +278,7 @@ lemma avgIndexLe_of_colengthDvd_smul {n : ℕ} {y : Fin n → V} {δ δ' : ℝ}
       ‖ι.iso (c ι)‖ ≤ ((ι.prime : ℕ) : ℝ) ^ (b ι.toPrimes (restrictTo k' ι.iso)))
     (h_local : ∀ ι : PrimePadicIso, ∃ (j : ℕ) (M : Submodule ι.integers V),
       (j : ℝ) ≤ e ι.toPrimes (restrictTo k ι.iso) ∧ (∀ i : Fin n, (c ι)⁻¹ • y i ∈ M) ∧
-      ColengthDvd M (L.integralVectors ι) ((ι.prime : ℕ) ^ j)) :
+      Submodule.ColengthDvd M (L.integralVectors ι) ((ι.prime : ℕ) ^ j)) :
     L.AvgIndexLe y (δ + n * δ') := by
   let K : IntermediateField ℚ ℂ := k ⊔ k'
   let i₁ : k →ₐ[ℚ] K := inclusion le_sup_left
@@ -480,7 +481,7 @@ lemma norm_pow_mul_det_gram_le_avg {n n' : ℕ} {y : Fin n → V} {z : Fin n' �
       exp ((a + a') * log ι.prime) := by
   obtain ⟨v, hv_det, hv_mem⟩ := exists_matrix_elim_mem_lattice_complex hξ hu.sum_smul_mem hz
   obtain ⟨v', hv'_det, hv'_mem⟩ :=
-    exists_matrix_elim_mem_lattice_complex (ι := ι.conj) hξ hu'.sum_smul_mem hz'
+    exists_matrix_elim_mem_lattice_complex (ι := ι.conj) (by simpa using hξ) hu'.sum_smul_mem hz'
   set Gram : ℂ := (gram ℂ (L.lift ξ ∘ Sum.elim y z)).det
   have h_integral_gram : ‖ι.conj.iso v'.det‖ * ‖ι.iso Gram‖ * ‖ι.iso v.det‖ ≤ 1 :=
     norm_det_mul_det_gram_le_one hξ hv_mem hv'_mem
@@ -491,7 +492,8 @@ lemma norm_pow_mul_det_gram_le_avg {n n' : ℕ} {y : Fin n → V} {z : Fin n' �
   have h_exp' : exp (-β') = ((ι.prime : ℕ) : ℝ) ^ (-a') := by
     rw [rpow_def_of_pos (mod_cast (Fact.out : ι.prime.Prime).pos), mul_neg, mul_comm, hβ']
   have h_det : exp (-β) ≤ ‖ι.iso u.det‖ := h_exp.trans_le hu.le_norm_det
-  have h_det' : exp (-β') ≤ ‖ι.conj.iso u'.det‖ := h_exp'.trans_le hu'.le_norm_det
+  have h_det' : exp (-β') ≤ ‖ι.conj.iso u'.det‖ :=
+    h_exp'.trans_le (by simpa only [ι.conj_prime] using hu'.le_norm_det)
   calc ‖ι.iso (((‖γ‖ : ℂ) ^ 2) ^ n' * Gram)‖
       = ‖ι.conj.iso γ‖ ^ n' * ‖ι.iso Gram‖ * ‖ι.iso γ‖ ^ n' := by
         simp [← Complex.conj_mul', mul_pow, mul_right_comm]
@@ -542,11 +544,13 @@ lemma heightLe_pow_mul_det_gram_avg {n n' : ℕ} {y : Fin n → V} {z : Fin n' �
   · obtain ⟨⟨u, hu⟩, ⟨u', hu'⟩⟩ := h_carries ι, h_carries ι.conj
     have h_id1 : (restrictTo K ι.iso).comp i₁ = restrictTo k ι.iso :=
       (restrictTo_eq_comp_inclusion le_sup_left ι.iso).symm
+    have h_bound := norm_pow_mul_det_gram_le_avg (hθ ι) hu hu' (hz ι) (hz' ι)
+    rw [ι.conj_def] at h_bound
     have h_id2 : ((restrictTo K ι.iso).comp i₂).comp (conjFieldEquiv k).toAlgHom =
-        restrictTo k ι.conj.iso := by
+        restrictTo k (Complex.conjAe.toRingEquiv.trans ι.iso) := by
       rw [← restrictTo_eq_comp_inclusion le_sup_right ι.iso]
       exact (restrictTo_conj k ι.iso).symm
-    simpa [e, h_id1, h_id2] using norm_pow_mul_det_gram_le_avg (hθ ι) hu hu' (hz ι) (hz' ι)
+    simpa [e, h_id1, h_id2] using h_bound
 
 end
 

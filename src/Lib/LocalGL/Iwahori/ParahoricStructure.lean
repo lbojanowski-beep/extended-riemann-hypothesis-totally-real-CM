@@ -19,6 +19,9 @@ public import Lib.General.Groups.BesselGroups
 public import Lib.General.Topology
 import Lib.Adelic.Unitary.Defs
 import Lib.General.LinearAlgebra.HermiteForm
+import TauCeti.LinearAlgebra.Matrix.GeneralLinearGroup.UpperTriangular.IwasawaBruhat
+import TauCeti.LinearAlgebra.Matrix.GeneralLinearGroup.UpperTriangular.TwistedConjugacy
+import TauCeti.Topology.Algebra.Matrix.GeneralLinearGroup.Iwahori
 import TauCeti.RepresentationTheory.Subrepresentation
 
 /-!
@@ -331,72 +334,6 @@ lemma v_diag_eq_one_of_mem_proIwahori (hg : g ∈ proIwahori) (j : n) : v (g j j
 
 /-! ### Decompositions -/
 
-/-- Row reduction from the last row upwards, for `g` in `GL n F`, where `n` is a finite linearly
-ordered index type and `F` is a field with a `ℤᵐ⁰`-valued valuation `v`. For every set s of rows
-there is m with g m⁻¹ upper unitriangular, m in the pro-`p` Iwahori subgroup `proIwahori` if g is,
-and a pivot column p i for each row i in s: the pivot is non-zero, it is the first entry of largest
-valuation in its row, and m vanishes above it. -/
-lemma exists_row_reduction (g : GL n F) (s : Finset n) :
-    ∃ m : GL n F,
-      g / m ∈ unitriangular id F ∧
-      (g ∈ proIwahori → m ∈ proIwahori) ∧
-      ∃ p : n → n, ∀ i ∈ s,
-        m i (p i) ≠ 0 ∧
-        (∀ l : n, v (m i l) < v (m i (p i)) ∨ v (m i l) = v (m i (p i)) ∧ p i ≤ l) ∧
-        ∀ r < i, m r (p i) = 0 := by
-  -- Induct on s, adding a row a above all rows of s.
-  induction s using Finset.induction_on_min with
-  | empty => exact ⟨g, by simp, fun hg ↦ hg, id, nofun⟩
-  | insert a s ha ih =>
-    obtain ⟨m, hm_tri, hm_K, p, hp⟩ := ih
-    -- The pivot of row a: the first column j where the valuation is largest.
-    obtain ⟨j, hj⟩ : ∃ j : n, ∀ l : n, v (m a l) < v (m a j) ∨ v (m a l) = v (m a j) ∧ j ≤ l := by
-      have h_nonempty : Nonempty n := ⟨a⟩
-      simpa [Prod.Lex.le_iff] using Finite.exists_max fun l ↦ toLex (v (m a l), OrderDual.toDual l)
-    have h_max (l : n) : v (m a l) ≤ v (m a j) := by grind
-    -- The pivot is non-zero, as otherwise row `a` vanishes.
-    have h_pivot : m a j ≠ 0 := fun h_zero ↦
-      m.det_ne_zero (det_eq_zero_of_row_eq_zero a fun l ↦ by simpa [h_zero] using h_max l)
-    -- The row operation e subtracts multiples of row a from the rows above it, clearing column j.
-    let col (r : n) : F := if r < a then -m r j / m a j else if r = a then 1 else 0
-    have h_det_unit : IsUnit (updateCol 1 a col).det := by simp [col, ← cramer_apply]
-    let e : GL n F := .mk'' (updateCol 1 a col) h_det_unit
-    have he_tri : e ∈ unitriangular id F := by
-      simp [e, col, updateCol_apply, Matrix.one_apply]
-      grind
-    have he_mul (r l : n) :
-        (e * m) r l = if r < a then m r l - m r j / m a j * m a l else m r l := by
-      simp [e, col, updateCol_apply, Matrix.mul_apply, Finset.sum_ite, Finset.filter_eq',
-        Matrix.one_apply]
-      grind
-    have he_mem (hg : g ∈ proIwahori) : e ∈ proIwahori := by
-      obtain ⟨hm_int, -, -⟩ := mem_proIwahori.mp (hm_K hg)
-      -- For m in `proIwahori` the pivot has valuation 1: it is the largest in row `a`, which
-      -- has valuation 1 on the diagonal and at most 1 elsewhere.
-      have h_pivot_one : v (m a j) = 1 := le_antisymm (hm_int a j)
-        ((v_diag_eq_one_of_mem_proIwahori (hm_K hg) a).ge.trans (h_max a))
-      -- So the multiples `-m r j / m a j` in column `a` of `e` are integral.
-      simp [e, col, updateCol_apply, apply_ite v, Matrix.one_apply]
-      grind [div_one, zero_le, one_pos]
-    refine ⟨e * m, ?_, fun hg ↦ mul_mem (he_mem hg) (hm_K hg), Function.update p a j, ?_⟩
-    · rw [div_mul_eq_div_div_swap]
-      exact div_mem hm_tri he_tri
-    · intro i hi
-      rcases Finset.mem_insert.mp hi with h_eq | hi_s
-      · -- the new row `a` is unchanged by `e`, and `e` clears column `j` above it
-        have h_row (l : n) : (e * m) a l = m a l := by simp [he_mul]
-        simp only [h_eq, Function.update_self, h_row]
-        refine ⟨h_pivot, hj, fun r hr ↦ ?_⟩
-        rw [he_mul, ite_eq_left hr, div_mul_cancel₀ _ h_pivot, sub_self]
-      · -- a row `i` of `s` lies below `a`, so it and its pivot are unchanged
-        have h_a_lt : a < i := ha i hi_s
-        have h_row (l : n) : (e * m) i l = m i l := by simp [he_mul, lt_asymm h_a_lt]
-        obtain ⟨hp_ne, hp_first, hp_above⟩ := hp i hi_s
-        simp only [Function.update_of_ne h_a_lt.ne', h_row]
-        refine ⟨hp_ne, hp_first, fun r hr ↦ ?_⟩
-        -- above row `i`, `e` subtracts multiples of row `a`, which is zero in column `p i`
-        rw [he_mul, hp_above r hr, hp_above a h_a_lt, mul_zero, sub_zero, ite_self]
-
 /-- Iwasawa–Bruhat decomposition and Iwahori factorisation with the same `u`. Let `n` be a finite
 linearly ordered index type and `F` a field with a `ℤᵐ⁰`-valued valuation. For `g` in `GL n F` there
 is an upper unitriangular `u` over `F` such that (a) `g = u t σ k` with `t` diagonal, `σ` a
@@ -408,44 +345,32 @@ lemma exists_iwasawa_bruhat (g : GL n F) :
       (∃ (t : n → Fˣ) (σ : Perm n), (diagGL t * permGL σ)⁻¹ * (u⁻¹ * g) ∈ proIwahori) ∧
       -- (b)
       (g ∈ proIwahori → u ∈ proIwahori ∧ ∀ i j : n, i < j → (u⁻¹ * g) i j = 0) := by
-  -- Reduce all rows; u = g m⁻¹, so u⁻¹ g = m.
-  obtain ⟨m, hm_tri, hm_K, p, hp⟩ := exists_row_reduction g .univ
-  -- The pivot facts for every row: non-zero, first of largest valuation, zeros above it.
-  obtain ⟨h_pivot_ne, hp_first, hp_above⟩ : (∀ i : n, m i (p i) ≠ 0) ∧
-      (∀ i l : n, v (m i l) < v (m i (p i)) ∨ v (m i l) = v (m i (p i)) ∧ p i ≤ l) ∧
-      ∀ i : n, ∀ r < i, m r (p i) = 0 := by
-    simpa only [Finset.mem_univ, true_implies, forall_and] using hp
-  -- The pivot columns are distinct, since m vanishes above each non-zero pivot.
-  have hp_inj : p.Injective := .of_lt_imp_ne fun i j h_lt h_eq ↦
-    h_pivot_ne i (by simpa [h_eq] using hp_above j i h_lt)
-  lift p to Perm n using Finite.injective_iff_bijective.mp hp_inj
-  let t (i : n) : Fˣ := .mk0 (m i (p i)) (h_pivot_ne i)
-  have h_um : (g / m)⁻¹ * g = m := by rw [inv_div, div_mul_cancel]
-  refine ⟨g / m, hm_tri, ⟨t, p⁻¹, ?_⟩, fun hg ↦ ⟨div_mem hg (hm_K hg), ?_⟩⟩
-  · -- Dividing each row by its pivot and moving the pivots to the diagonal gives an element of
-    -- `proIwahori`: entries left of a pivot have smaller valuation, the others at most the same.
-    -- Row `i` of the product is row `p⁻¹ i` of `m` divided by its pivot, which is in column `i`.
-    have h_entry (i j : n) : ((diagGL t * permGL p⁻¹)⁻¹ * m) i j =
-        (m (p.symm i) i)⁻¹ * m (p.symm i) j := by simp [t, ← map_inv, mul_assoc, toMatrix_mul_apply]
-    have h_row (i l : n) : v (m (p.symm i) l) < v (m (p.symm i) i) ∨
-        v (m (p.symm i) l) = v (m (p.symm i) i) ∧ i ≤ l := by simpa using hp_first (p.symm i) l
-    have h_ne (i : n) : m (p.symm i) i ≠ 0 := by simpa using h_pivot_ne (p.symm i)
-    have h_pos (i : n) : 0 < v (m (p.symm i) i) := v.pos_iff.mpr (h_ne i)
-    rw [h_um, mem_proIwahori]
-    simp only [h_entry, map_mul, map_inv₀]
-    refine ⟨fun i j ↦ ?_, fun i j h_lt ↦ ?_, fun i ↦ by simp [h_ne i]⟩
-    · rw [inv_mul_le_one₀ (h_pos i)]
-      exact (h_row i j).elim le_of_lt fun ⟨h_eq, _⟩ ↦ h_eq.le
-    · rw [inv_mul_lt_one₀ (h_pos i)]
-      exact (h_row i j).resolve_right fun ⟨_, h_le⟩ ↦ h_le.not_gt h_lt
-  · -- For m in `proIwahori` the pivot of row `i` is the diagonal entry, so m vanishes above it.
-    have h_pivot_diag (i : n) : p i = i := by
-      -- row `i` has valuation `1` on the diagonal, less than `1` left of it, at most `1` right
-      obtain ⟨hm_int, hm_below, -⟩ := mem_proIwahori.mp (hm_K hg)
-      have h_diag_one : v (m i i) = 1 := v_diag_eq_one_of_mem_proIwahori (hm_K hg) i
-      grind
-    intro i j h_lt
-    simpa [h_um, h_pivot_diag j] using hp_above j i h_lt
+  obtain rfl := Subsingleton.elim ‹DecidableEq n› LinearOrder.toDecidableEq
+  have h_iw_eq : (proIwahori : Subgroup (GL n F)) =
+      (TauCeti.iwahoriOne n (Valued.v (R := F)).valuationSubring).map
+        (GeneralLinearGroup.map (algebraMap _ F)) :=
+    Subgroup.ext fun x ↦ by rw [mem_proIwahori, TauCeti.mem_map_iwahoriOne_iff_valued]
+  obtain ⟨u, hu, t, σ, k, hk, hg, h_iw⟩ :=
+    TauCeti.exists_eq_mul_diagGL_mul_permutationGL_mul_and_isLowerTriangular
+      (Valued.v (R := F)).valuationSubring g
+  have hu' : u ∈ unitriangular id F := by
+    intro i j hji
+    have hut := TauCeti.UpperUnitriangularGroup.mem_iff.mp hu
+    rcases hji.lt_or_eq with hlt | rfl
+    · have hne : i ≠ j := hlt.ne'
+      simpa [Matrix.one_apply_ne hne] using hut.isUpperTriangular hlt
+    · simpa [id, Matrix.one_apply] using hut.apply_diag j
+  have h_diag : TauCeti.diagGL t = diagGL t :=
+    Units.ext (Matrix.ext fun i j ↦ by simp [diagGL, Matrix.diagonal_apply])
+  have h_perm : TauCeti.permutationGL σ = permGL σ :=
+    Units.ext (by rw [TauCeti.permutationGL_coe (k := F), permGL, MonoidHom.coe_toHomUnits,
+      permMatrixHom_apply])
+  have hk' : (diagGL t * permGL σ)⁻¹ * (u⁻¹ * g) = k := by
+    rw [hg, h_diag, h_perm]
+    group
+  refine ⟨u, hu', ⟨t, σ, by rwa [hk', h_iw_eq]⟩, fun hgp ↦ ?_⟩
+  obtain ⟨hu1, hlow⟩ := h_iw (h_iw_eq ▸ hgp)
+  exact ⟨h_iw_eq.symm ▸ hu1, fun i j hij ↦ hlow hij⟩
 
 /-! ### Conjugation by the torus and the operators `U_t` -/
 
@@ -687,145 +612,48 @@ lemma eventually_pow_mul_mem_dominantTorus (ht : StrictMono fun i : Fin N ↦ v 
   filter_upwards [eventually_v_mul_pow_le_one ht fun i j ↦ s i / s j] with k hk
   simpa [dominantTorus, monotone_iff_forall_lt, field, pos_iff_ne_zero] using hk
 
-/-- For a diagonal `t` and an integer `j`, the subgroup `diag(t)⁻ʲ I₁ diag(t)ʲ` of the `x` with
-`diag(t) ^ j * x * diag(t) ^ (-j)` in the pro-`p` Iwahori subgroup `I₁`. -/
-private abbrev conjProIwahori (t : Fin N → Fˣ) (j : ℤ) : Subgroup (GL (Fin N) F) :=
-  (MulAut.conj (diagGL t) ^ j).comapSubgroup proIwahori
-
-/-- For `k` in the pro-`p` Iwahori subgroup, the twisted conjugate `k⁻¹ * g * σ(k)` of `g`, divided
-on the left by `diag(t)`. -/
-private abbrev twistedConj (t : Fin N → Fˣ) (g : GL (Fin N) F) (σ : F →+* F)
-    (k : (proIwahori : Subgroup (GL (Fin N) F))) : GL (Fin N) F :=
-  (diagGL t)⁻¹ * ((k : GL (Fin N) F)⁻¹ * g * GeneralLinearGroup.map σ (k : GL (Fin N) F))
-
-/-- If `σ` keeps the valuation, then applying `σ` entrywise keeps `x` in `diag(t)⁻ʲ I₁ diag(t)ʲ` and
-out of it. -/
-private lemma map_mem_conjProIwahori_iff {σ : F →+* F} (hσ : ∀ x : F, v (σ x) = v x) {j : ℤ}
-    {x : GL (Fin N) F} :
-    GeneralLinearGroup.map σ x ∈ conjProIwahori t j ↔ x ∈ conjProIwahori t j := by
-  -- membership is a condition on the valuations of the entries, which `σ` keeps
-  simp [← map_inv, ← hσ (x _ _ - 1), mul_left_comm (_ ^ j), hσ, ← map_zpow, mul_assoc,
-    mem_proIwahori, zpow_ne_zero]
-
-/-- Let `v (t i)` increase strictly, let `σ` keep the valuation and act surjectively on
-`GL (Fin N) F`, and let `g` lie in `I₁ diag(t) I₁`. Then for all `a b : ℕ` some `k` in `I₁` has
-`diag(t)⁻¹ * (k⁻¹ * g * σ(k))` in `diag(t)⁻ʲ I₁ diag(t)ʲ` for every integer `j` with
-`-a ≤ j ≤ b`. -/
-private lemma exists_twistedConj_mem_conjProIwahori (ht : StrictMono fun i : Fin N ↦ v (t i : F))
-    {σ : F →+* F} (hσ : ∀ x : F, v (σ x) = v x)
-    (hσ_surj : Function.Surjective (GeneralLinearGroup.map (n := Fin N) σ))
-    (hg : g ∈ iwahoriDoubleCoset t) (a b : ℕ) :
-    ∃ k : proIwahori, ∀ j : ℤ, -a ≤ j → j ≤ b → twistedConj t g σ k ∈ conjProIwahori t j := by
-  -- Start the range at `[0, 0]`, widen it at the top and shift it downwards.
-  -- Start: for `g = k t k'` the element `twistedConj t g σ k = k' σ(k)` lies in `I₁`.
-  have h_start : ∃ k : proIwahori, twistedConj t g σ k ∈ conjProIwahori t 0 := by
-    obtain ⟨k, hk, k', hk', rfl⟩ : ∃ k ∈ proIwahori, ∃ k' ∈ proIwahori, g = k * diagGL t * k' :=
-      mem_doubleCoset.mp hg
-    exact ⟨⟨k, hk⟩, by simpa [twistedConj, mul_assoc] using
-      (conjProIwahori t 0).mul_mem hk' ((map_mem_conjProIwahori_iff hσ).mpr hk)⟩
-  -- Widening, from `[0, b]` to `[0, b + 1]`.
-  have h_widen (b : ℕ) (k : proIwahori)
-      (hk : ∀ j : ℤ, 0 ≤ j → j ≤ b → twistedConj t g σ k ∈ conjProIwahori t j) :
-      ∃ k' : proIwahori, ∀ j : ℤ, 0 ≤ j → j ≤ b + 1 →
-        twistedConj t g σ k' ∈ conjProIwahori t j := by
-    -- Write `twistedConj t g σ k = u σ(z)` with `u` upper unitriangular in `I₁` and `σ(z)` in
-    -- `diag(t) I₁ diag(t)⁻¹`.
-    obtain ⟨u, hu, hu_conj⟩ : ∃ u ∈ unitriangular id F ⊓ proIwahori,
-        (diagGL t)⁻¹ * (u⁻¹ * twistedConj t g σ k) * diagGL t ∈ proIwahori :=
-      exists_unipotent_conj_mem_proIwahori ht.monotone (hk 0 le_rfl (by lia))
-    obtain ⟨z, hz⟩ : ∃ z : GL (Fin N) F, GeneralLinearGroup.map σ z = u⁻¹ * twistedConj t g σ k :=
-      hσ_surj _
-    have hu_mem (j : ℕ) : u ∈ conjProIwahori t j := by
-      simpa [← map_pow] using conj_unitriangular_mem_proIwahori (pow_mem ht.monotone j) hu
-    have hz_mem (j : ℕ) (hj : j ≤ b + 1) : z ∈ conjProIwahori t (j + -1) := by
-      rw [← map_mem_conjProIwahori_iff hσ, hz]
-      cases j with
-      | zero =>
-        -- for the index `-1`, membership is conjugation by `diag(t)⁻¹`, which is `hu_conj`
-        simpa [_root_.zpow_neg_one] using hu_conj
-      | succ j =>
-        -- `σ(z) = u⁻¹ * twistedConj t g σ k` and both factors lie in `diag(t)⁻ʲ I₁ diag(t)ʲ`
-        rw [Nat.cast_succ, add_neg_cancel_right]
-        exact mul_mem (inv_mem (hu_mem j)) (hk j (by lia) (by lia))
-    -- For `k' = k z⁻¹` one has `twistedConj t g σ k' = (t⁻¹ z t) u`.
-    refine ⟨k * ⟨z, hz_mem 1 (by lia)⟩⁻¹, fun j hj₀ hj ↦ ?_⟩
-    lift j to ℕ using hj₀
-    simpa [hz, mul_assoc, _root_.zpow_add] using proIwahori.mul_mem (hz_mem j (by lia)) (hu_mem j)
-  -- Shifting, from `[-a, b + 1]` to `[-a - 1, b]`: `y = t (twistedConj t g σ k) t⁻¹` lies in `I₁`,
-  -- and `twistedConj t g σ (k y) = σ(y)`.
-  have h_shift (a b : ℕ) (k : proIwahori)
-      (hk : ∀ j : ℤ, -a ≤ j → j ≤ b + 1 → twistedConj t g σ k ∈ conjProIwahori t j) :
-      ∃ k' : proIwahori, ∀ j : ℤ, -(a + 1) ≤ j → j ≤ b →
-        twistedConj t g σ k' ∈ conjProIwahori t j := by
-    let y : proIwahori :=
-      ⟨(MulAut.conj (diagGL t) ^ (1 : ℤ)) (twistedConj t g σ k), hk 1 (by lia) (by lia)⟩
-    refine ⟨k * y, fun j hj₀ hj ↦ ?_⟩
-    have hy : (y : GL (Fin N) F) ∈ conjProIwahori t j := by
-      simpa [y, _root_.zpow_add] using hk (j + 1) (by lia) (by lia)
-    simpa [y, mul_assoc] using (map_mem_conjProIwahori_iff hσ).mpr hy
-  induction a generalizing b with
-  | succ a ih => exact (ih (b + 1)).elim (h_shift a b)
-  | zero =>
-    induction b with
-    | succ b ih => exact ih.elim (h_widen b)
-    | zero => exact h_start.imp fun k hk j hj₀ hj ↦ by rwa [show j = 0 by lia]
-
-/-- If `v (t i)` increases strictly and `x` lies in `diag(t)⁻ʲ I₁ diag(t)ʲ` for every integer `j`,
-then `x` is a diagonal matrix. -/
-private lemma isDiag_of_forall_mem_conjProIwahori (ht : StrictMono fun i : Fin N ↦ v (t i : F))
-    {x : GL (Fin N) F} (hx : ∀ j : ℤ, x ∈ conjProIwahori t j) :
-    (x : Matrix (Fin N) (Fin N) F).IsDiag := by
-  intro i j hij
-  by_contra h_ne
-  -- Every integer multiple of the difference of the two log valuations is bounded above.
-  have h_bound (m : ℤ) : m • ((v (t i : F)).log - (v (t j : F)).log) ≤ -(v (x i j)).log := by
-    obtain ⟨h_int, -, -⟩ := mem_proIwahori.mp (hx m)
-    simpa [zsmul_eq_mul, le_neg_iff_add_nonpos_left, ← map_inv, ← log_le_log, h_ne, mul_add,
-      sub_eq_add_neg, add_left_comm, ← map_zpow, mul_assoc, zpow_ne_zero] using h_int i j
-  have hne : (v (t i : F)).log ≠ (v (t j : F)).log := fun h ↦
-    hij (ht.injective (by simpa using congrArg exp h))
-  obtain ⟨m, hm⟩ := TauCeti.exists_lt_zsmul (sub_ne_zero.mpr hne) (-(v (x i j)).log)
-  exact hm.not_ge (h_bound m)
-
 /-- Let `σ` be a continuous endomorphism of the local field `F` that keeps the valuation and whose
 entrywise action on `GL_n(F)` is surjective, and let `t` be diagonal with `v (t i)` strictly
 increasing in `i`. Let `K = proIwahori` be the pro-`p` Iwahori subgroup. Every `g` in `K t K`
 satisfies `k⁻¹ g σ(k) = t d` for some `k ∈ K` and some `d` diagonal in `K`. -/
 lemma exists_inv_mul_mul_map_eq_diagGL_mul [CompactSpace 𝒪[F]]
     (ht : StrictMono fun i : Fin N ↦ v (t i : F)) (σ : F →+* F)
-    (hσ : ∀ x : F, v (σ x) = v x) (hσ_cont : Continuous σ)
+    (hσ : ∀ x : F, v (σ x) = v x) (_hσ_cont : Continuous σ)
     (hσ_surj : Function.Surjective (GeneralLinearGroup.map (n := Fin N) σ))
     (hg : g ∈ iwahoriDoubleCoset t) :
     ∃ k ∈ proIwahori, ∃ d : Fin N → Fˣ,
       diagGL d ∈ proIwahori ∧
       k⁻¹ * g * k.map σ = diagGL (t * d) := by
-  -- Put `X k = t⁻¹ k⁻¹ g σ(k)` (`twistedConj`) and `H j = t⁻ʲ K tʲ` (`conjProIwahori`) with
-  -- `K = proIwahori`. For every finite range of `j`, some `k` in `K` has `X k` in `H j` on that
-  -- range; a cluster point in the compact `K` has it for all `j`, and only diagonal matrices lie in
-  -- all `H j`.
-  choose f hf using exists_twistedConj_mem_conjProIwahori ht hσ hσ_surj hg
-  obtain ⟨k, hk⟩ : ∃ k : proIwahori, ClusterPt k (atTop.map fun m ↦ f m m) :=
-    exists_clusterPt_of_compactSpace _
-  have h_all (j : ℤ) : twistedConj t g σ k ∈ conjProIwahori t j := by
-    have h_cont :
-        Continuous fun k : proIwahori ↦ (MulAut.conj (diagGL t) ^ j) (twistedConj t g σ k) := by
-      -- `simp` writes the conjugation by `diagGL t ^ j` as a product, which `fun_prop` handles
-      simp only [← map_zpow, MulAut.conj_apply]
-      fun_prop
-    have h_closed : IsClosed (twistedConj t g σ ⁻¹' conjProIwahori t j) :=
-      (proIwahori.isClosed_of_isOpen isOpen_proIwahori).preimage h_cont
-    refine h_closed.mem_of_mapClusterPt hk ?_
-    filter_upwards [mem_atTop j.natAbs] with m hm using hf m m j (by lia) (by lia)
-  -- The diagonal entries are `≡ 1`, so have valuation `1`, as `X k` lies in `K = H 0`.
-  have hX_mem : twistedConj t g σ k ∈ proIwahori := by simpa using h_all 0
-  have h_unit (i : Fin N) : twistedConj t g σ k i i ≠ 0 :=
-    v.pos_iff.mp (one_pos.trans_eq (v_diag_eq_one_of_mem_proIwahori hX_mem i).symm)
-  let d (i : Fin N) : Fˣ := .mk0 (twistedConj t g σ k i i) (h_unit i)
-  have hX : diagGL d = twistedConj t g σ k :=
-    Units.ext (isDiag_of_forall_mem_conjProIwahori ht h_all).diagonal_diag
-  obtain ⟨-, -, hX_diag⟩ := mem_proIwahori.mp hX_mem
-  refine ⟨k, k.prop, d, diagGL_mem_proIwahori.mpr hX_diag, ?_⟩
-  rw [map_mul, hX, twistedConj, mul_inv_cancel_left]
+  cases N with
+  | zero => exact ⟨1, one_mem _, 1, one_mem _, Subsingleton.elim _ _⟩
+  | succ N =>
+    have hσ_surj' : Function.Surjective σ := fun x ↦ by
+      by_cases hx : x = 0
+      · exact ⟨0, by rw [hx, map_zero]⟩
+      · obtain ⟨M, hM⟩ := hσ_surj (diagGL fun _ : Fin (N + 1) ↦ Units.mk0 x hx)
+        exact ⟨M 0 0, by simpa [diagGL] using congrArg (fun A : GL (Fin (N + 1)) F ↦ A 0 0) hM⟩
+    have : MulArchimedean (ℤᵐ⁰)ˣ :=
+      ⟨fun x y hy ↦ by
+        obtain ⟨n, hn⟩ := MulArchimedean.arch (x : ℤᵐ⁰) (show (1 : ℤᵐ⁰) < y from hy)
+        exact ⟨n, by exact_mod_cast hn⟩⟩
+    have : CompactSpace (Valued.v (R := F)).valuationSubring :=
+      isCompact_iff_compactSpace.mp (isCompact_iff_compactSpace.mpr (inferInstance : CompactSpace 𝒪[F]))
+    have h_iw_eq : (proIwahori : Subgroup (GL (Fin (N + 1)) F)) =
+        (TauCeti.iwahoriOne (Fin (N + 1)) (Valued.v (R := F)).valuationSubring).map
+          (GeneralLinearGroup.map (algebraMap _ F)) :=
+      Subgroup.ext fun x ↦ by rw [mem_proIwahori, TauCeti.mem_map_iwahoriOne_iff_valued]
+    have h_diag (s : Fin (N + 1) → Fˣ) : TauCeti.diagGL s = diagGL s :=
+      Units.ext (Matrix.ext fun i j ↦ by simp [diagGL, Matrix.diagonal_apply])
+    have hg' : g ∈ DoubleCoset.doubleCoset (TauCeti.diagGL t)
+        ((TauCeti.iwahoriOne (Fin (N + 1)) (Valued.v (R := F)).valuationSubring).map
+          (GeneralLinearGroup.map (algebraMap _ F)))
+        ((TauCeti.iwahoriOne (Fin (N + 1)) (Valued.v (R := F)).valuationSubring).map
+          (GeneralLinearGroup.map (algebraMap _ F))) := by
+      simpa only [iwahoriDoubleCoset, h_iw_eq, h_diag] using hg
+    obtain ⟨k, hk, d, hd, hconj⟩ :=
+      TauCeti.exists_inv_mul_mul_map_eq_diagGL_mul ht σ hσ hσ_surj' hg'
+    exact ⟨k, h_iw_eq.symm ▸ hk, d,
+      by rwa [h_iw_eq, ← h_diag], by rwa [← h_diag]⟩
 
 end New
 

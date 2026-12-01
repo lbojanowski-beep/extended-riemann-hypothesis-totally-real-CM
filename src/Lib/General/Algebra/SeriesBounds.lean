@@ -164,21 +164,6 @@ lemma norm_coeff_subst_le {σ : Type} {g : MvPowerSeries σ ℂ_[p]} {l : ℕ} {
     (fun _ ↦ zero_le_one) (.of_constantCoeff_zero hg_zero)
     (fun k hk ↦ by simpa using hg k ((Finsupp.degree_mono hk).trans hm)) hf
 
-/-- Let `g(0) = 0`. If the coefficients of `g` in degrees `≤ l` have norm at most
-`p ^ (-1 / (p - 1))`, that is, valuation at least `1 / (p - 1)`, then `exp g`, written `expSubst g`,
-is integral in these degrees.
-
-A consequence of the upper bound `v(j!) ≤ j / (p - 1)` given by Legendre's formula, applied to the
-terms `g ^ j / j!` of the exponential series: the case of radius `1` of Tau Ceti's weighted bound.
--/
-lemma norm_coeff_expSubst_le_one {σ : Type} {g : MvPowerSeries σ ℂ_[p]}
-    (hg_zero : g.constantCoeff = 0) {l : ℕ}
-    (hg : ∀ m : σ →₀ ℕ, m.degree ≤ l → ‖g.coeff m‖ ≤ p ^ (-(1 / (p - 1)) : ℝ))
-    {m : σ →₀ ℕ} (hm : m.degree ≤ l) : ‖(expSubst g).coeff m‖ ≤ 1 := by
-  simpa using PowerSeries.norm_coeff_subst_exp_mul_prod_le_one (p := p) (c := fun _ ↦ 1)
-    (fun _ ↦ zero_le_one) hg_zero
-    (fun k hk ↦ by simpa using hg k ((Finsupp.degree_mono hk).trans hm))
-
 end Bounds
 
 /-- If the coefficients of the series `g` in one variable below the degree `l` have norm at most

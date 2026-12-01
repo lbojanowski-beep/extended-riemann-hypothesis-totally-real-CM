@@ -2,7 +2,7 @@ module
 
 import Mathlib.Data.Rat.Cast.OfScientific
 public import New.Reduction.Data.GeneralAdmissibleData
-import Lib.General.NumberTheory.SUnitsAndClassNumber
+import TauCeti.NumberTheory.EffectiveBounds.ClassNumber.RootDiscr
 import New.Reduction.Data.LevelAndTwists
 
 /-!
@@ -128,16 +128,10 @@ lemma q₂_le : (P.q₂ D.towerExp : ℝ) ≤ D.x ^ (4 + 33 * P.q₀) := by
 /-- The class number `h_E` of the CM field `E` of admissible data satisfies `log h_E ≤ x ^ 30`,
 where `x = exp logX` is the length of the prime sum. -/
 lemma log_classNumber_le : log (NumberField.classNumber D.E) ≤ D.x ^ 30 := by
-  -- `h_E ≤ (2 ^ n |d_E|) ^ (n + 1)` with degree `n = 2 f` and `|d_E| = rd_E ^ (2 f)`.
-  have h_discr : ((NumberField.discr D.E).natAbs : ℝ) = (D.rootDisc ^ D.f) ^ 2 := by
-    rw [Nat.cast_natAbs, Int.cast_abs, abs_discr_eq_rootDiscr_pow]
-  have h_bound : (NumberField.classNumber D.E : ℝ) ≤
-      (2 ^ (2 * D.f) * (D.rootDisc ^ D.f) ^ 2) ^ (2 * D.f + 1) := by
-    rw [f, ← finrank_eq_two_mul_card_infinitePlace, ← h_discr]
-    exact_mod_cast classNumber_le D.E
-  -- The last step compares sizes: `f ≤ x¹²` and `log rd_E ≤ 12 log x`.
-  calc _ ≤ log ((2 ^ (2 * D.f) * (D.rootDisc ^ D.f) ^ 2) ^ (2 * D.f + 1)) :=
-        log_le_log (mod_cast NumberField.classNumber_pos D.E) h_bound
+  calc log (NumberField.classNumber D.E)
+      ≤ (Module.finrank ℚ D.E : ℝ) * log (4 * D.rootDisc) :=
+        NumberField.log_classNumber_le_finrank_mul_log_of_rootDiscr_le D.E le_rfl
+    _ = (2 * D.f : ℕ) * log (4 * D.rootDisc) := by rw [f, finrank_eq_two_mul_card_infinitePlace]
     _ ≤ D.x ^ 30 := D.le_of_hasLogBound
 
 /-! ### Weights

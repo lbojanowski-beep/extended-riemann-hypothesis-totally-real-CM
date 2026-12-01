@@ -1,6 +1,8 @@
 module
 
 public import Lib.DiscreteSeries.Bruhat.FloorGroups
+import TauCeti.LinearAlgebra.Matrix.DotProduct
+import TauCeti.LinearAlgebra.Matrix.GramSize.Determinant
 
 /-!
 # Sizes, lengths and balanced frames
@@ -473,11 +475,23 @@ lemma IsHead.star_head (hp : S.IsHead j p) : S.IsHead j (star p) := by
   have h := S.neg_mem_iff_and_star_mem_iff.right.mpr (hp l hl)
   rwa [← Units.coe_star, star_inv, star_prod] at h
 
+private def toGramSize (S : Size T) : TauCeti.GramSize T.splitGram where
+  ofSize := S.ofSize
+  mul_mem' := S.mul_mem_ofSize
+  multiset_sum_mem' s hs h := by
+    rcases s with ⟨l⟩
+    simpa [Fin.sum_univ_getElem] using S.sum_mem_ofSize (f := fun a : Fin l.length ↦ l[a])
+      (by simpa using hs) fun a ↦ h _ (by simp)
+  neg_mem_iff' := S.neg_mem_iff_and_star_mem_iff.1
+  star_mem_iff' := S.neg_mem_iff_and_star_mem_iff.2
+  zero_mem' i := (S.zero_one_mem_ofSize i).1
+  one_mem' i := (S.zero_one_mem_ofSize i).2
+  gram_mem' := S.splitGram_and_inv_mem.1
+  gram_inv_mem' := S.splitGram_and_inv_mem.2
+
 /-- A number of size i has every larger size. -/
-lemma mem_ofSize_mono (h : α ∈ S.ofSize i) (hij : i ≤ j := by lia) : α ∈ S.ofSize j := by
-  have h_mul : α * 1 ∈ S.ofSize (i + (j - i)) :=
-    S.mul_mem_ofSize h (S.zero_one_mem_ofSize (j - i)).right
-  rwa [mul_one, Nat.add_sub_of_le hij] at h_mul
+lemma mem_ofSize_mono (h : α ∈ S.ofSize i) (hij : i ≤ j := by lia) : α ∈ S.ofSize j :=
+  S.toGramSize.mem_of_le h hij
 
 /-- The negative of a number of size i has size i. -/
 lemma neg_mem_ofSize (h : α ∈ S.ofSize i) : -α ∈ S.ofSize i :=
@@ -496,34 +510,21 @@ lemma neg_one_pow_mul_mem_ofSize (h : α ∈ S.ofSize i) (k : ℕ) : (-1) ^ k * 
 
 /-- A sum of at most ϱ + 1 terms of size i has size i + 1. -/
 lemma sum_fin_mem_ofSize {f : Fin j → A} (hj : j ≤ 𝔰.ϱ + 1) (hf : ∀ a : Fin j, f a ∈ S.ofSize i) :
-    ∑ a : Fin j, f a ∈ S.ofSize (i + 1) := by
-  -- the rank `𝔰.r` is the number of basis indices
-  have h_card : Fintype.card (Fin j) ≤ 𝔰.r + 1 := by
-    simp only [Fintype.card_sum, Fintype.card_fin]
-    omega
-  exact S.sum_mem_ofSize h_card hf
+    ∑ a : Fin j, f a ∈ S.ofSize (i + 1) :=
+  S.toGramSize.sum_mem _ _ (by simp only [Finset.card_univ, Fintype.card_sum, Fintype.card_fin]; omega)
+    fun a _ ↦ hf a
 
 /-- The difference of two numbers of size i has size i + 1. -/
-lemma sub_mem_ofSize (hα : α ∈ S.ofSize i) (hβ : β ∈ S.ofSize i) : α - β ∈ S.ofSize (i + 1) := by
-  have h_terms : ∀ a : Fin 2, ![α, -β] a ∈ S.ofSize i :=
-    Fin.forall_fin_two.2 ⟨hα, neg_mem_ofSize hβ⟩
-  have h_card : Fintype.card (Fin 2) ≤ 𝔰.r + 1 := by
-    simp only [Fintype.card_sum, Fintype.card_fin, Fintype.card_unique]
-    omega
-  have h_sum := S.sum_mem_ofSize h_card h_terms
-  rwa [Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one,
-    ← sub_eq_add_neg] at h_sum
+lemma sub_mem_ofSize (hα : α ∈ S.ofSize i) (hβ : β ∈ S.ofSize i) : α - β ∈ S.ofSize (i + 1) :=
+  S.toGramSize.sub_mem hα hβ
 
 /-- A matrix of size i has every larger size. -/
 lemma HasMatrixSize.mono (h : S.HasMatrixSize i X) (hij : i ≤ j := by lia) : S.HasMatrixSize j X :=
   fun a b ↦ S.mem_ofSize_mono (h a b) hij
 
 /-- The identity matrix has every size. -/
-lemma HasMatrixSize.one : S.HasMatrixSize i (1 : Matrix 𝔰.BesselIndex 𝔰.BesselIndex A) := by
-  intro a b
-  rw [Matrix.one_apply]
-  split_ifs
-  exacts [(S.zero_one_mem_ofSize i).2, (S.zero_one_mem_ofSize i).1]
+lemma HasMatrixSize.one : S.HasMatrixSize i (1 : Matrix 𝔰.BesselIndex 𝔰.BesselIndex A) :=
+  S.toGramSize.mem_matsOfSize.1 (S.toGramSize.one_mem_matsOfSize i)
 
 /-- The difference of two matrices of size i has size i + 1. -/
 lemma HasMatrixSize.sub (hX : S.HasMatrixSize i X) (hZ : S.HasMatrixSize i Z) :
@@ -553,9 +554,9 @@ lemma HasMatrixSize.mulVec (hX : S.HasMatrixSize i X) (hv : v ∈ S.vecsOfSize j
 /-- The product of matrices of sizes i and j has size i + j + 1. -/
 lemma HasMatrixSize.mul {Y : Matrix 𝔰.BesselIndex n A} (hX : S.HasMatrixSize i X)
     (hY : S.HasMatrixSize j Y) : S.HasMatrixSize (i + j + 1) (X * Y) :=
-  fun a b ↦ by
-    rw [mul_apply']
-    exact dotProduct_mem_ofSize (fun m _ ↦ hX a m) fun m ↦ hY m b
+  S.toGramSize.mem_matsOfSize.1 <|
+    S.toGramSize.mul_mem_matsOfSize (S.toGramSize.mem_matsOfSize.2 hX)
+      (S.toGramSize.mem_matsOfSize.2 hY)
 
 /-- A vector of size i has every larger size. -/
 lemma mem_vecsOfSize_mono {v : n → A} (h : v ∈ S.vecsOfSize i) (hij : i ≤ j := by lia) :
@@ -574,11 +575,8 @@ lemma sub_mem_vecsOfSize {v w : n → A} (hv : v ∈ S.vecsOfSize i) (hw : w ∈
 
 /-- The basis vectors have every size. -/
 lemma single_mem_vecsOfSize (k : 𝔰.BesselIndex) :
-    (Pi.single k 1 : 𝔰.BesselIndex → A) ∈ S.vecsOfSize i := by
-  intro a
-  rw [Pi.single_apply]
-  split_ifs
-  exacts [(S.zero_one_mem_ofSize i).2, (S.zero_one_mem_ofSize i).1]
+    (Pi.single k 1 : 𝔰.BesselIndex → A) ∈ S.vecsOfSize i :=
+  S.toGramSize.mem_vecsOfSize.1 (S.toGramSize.single_one_mem_vecsOfSize i k)
 
 /-- At the point 1, having length at most L^i means having size i. -/
 lemma lengthLeAt_one_iff : S.LengthLeAt 1 i v ↔ v ∈ S.vecsOfSize i := by
@@ -597,9 +595,9 @@ lemma lengthLeAt_mulVec_iff : S.LengthLeAt g i (g.val.val *ᵥ v) ↔ v ∈ S.ve
 /-- If v has size i and w has size j, then the product ⟨v, w⟩ for the form `T.splitGram` has size
 i + j + 3. -/
 lemma form_mem_ofSize (hv : v ∈ S.vecsOfSize i) (hw : w ∈ S.vecsOfSize j) :
-    star v ⬝ᵥ T.splitGram *ᵥ w ∈ S.ofSize (i + j + 3) := by
-  have h_gram : T.splitGram *ᵥ w ∈ S.vecsOfSize (1 + j + 1) := hasMatrixSize_splitGram.mulVec hw
-  exact mem_ofSize_mono (dotProduct_mem_ofSize (fun a _ ↦ star_mem_ofSize (hv a)) h_gram) (by omega)
+    star v ⬝ᵥ T.splitGram *ᵥ w ∈ S.ofSize (i + j + 3) :=
+  S.toGramSize.star_dotProduct_mulVec_mem (S.toGramSize.mem_vecsOfSize.2 hv)
+    (S.toGramSize.mem_vecsOfSize.2 hw)
 
 /-- The form respects closeness modulo r. Write ⟨v, w⟩ for the form with Gram matrix `T.splitGram`.
 Let r be a self-adjoint unit of size 1. If v and (v - v') / r have size i, and w and (w - w') / r
@@ -610,45 +608,22 @@ lemma form_sub_form_mem_ofSize {v' w' : 𝔰.BesselIndex → A} (hr_star : star 
     (hw' : r⁻¹.val • (w - w') ∈ S.vecsOfSize j) :
     r⁻¹.val * (star v' ⬝ᵥ T.splitGram *ᵥ w' - star v ⬝ᵥ T.splitGram *ᵥ w) ∈
       S.ofSize (i + j + 6) := by
-  have hv'_eq : v' = v - r.val • r⁻¹.val • (v - v') := by
-    rw [smul_smul, Units.mul_inv, one_smul, sub_sub_cancel]
-  have hv'_size : v' ∈ S.vecsOfSize (1 + i + 1) := by
-    rw [hv'_eq]
-    exact sub_mem_vecsOfSize (mem_vecsOfSize_mono hv (by omega)) (smul_mem_vecsOfSize hr_size hv')
-  have hr_inv : star r⁻¹.val = r⁻¹.val := by
-    rw [← inverse_star_unit, hr_star, Ring.inverse_unit]
-  have h_terms : r⁻¹.val * (star v' ⬝ᵥ T.splitGram *ᵥ w' - star v ⬝ᵥ T.splitGram *ᵥ w) =
-      -(star v' ⬝ᵥ T.splitGram *ᵥ (r⁻¹.val • (w - w'))) -
-        star (r⁻¹.val • (v - v')) ⬝ᵥ T.splitGram *ᵥ w := by
-    simp only [star_smul, hr_inv, star_sub, mulVec_smul, mulVec_sub, dotProduct_smul,
-      smul_dotProduct, dotProduct_sub, sub_dotProduct, smul_eq_mul]
-    ring
-  have h_left : star v' ⬝ᵥ T.splitGram *ᵥ (r⁻¹.val • (w - w')) ∈ S.ofSize (i + j + 5) :=
-    mem_ofSize_mono (form_mem_ofSize hv'_size hw') (by omega)
-  have h_right : star (r⁻¹.val • (v - v')) ⬝ᵥ T.splitGram *ᵥ w ∈ S.ofSize (i + j + 5) :=
-    mem_ofSize_mono (form_mem_ofSize hv' hw) (by omega)
-  rw [h_terms]
-  exact sub_mem_ofSize (neg_mem_ofSize h_left) h_right
+  have hv'_size : v' ∈ S.vecsOfSize (i + 2) := by
+    simpa [smul_smul] using mem_vecsOfSize_mono
+      (sub_mem_vecsOfSize (mem_vecsOfSize_mono hv (by omega)) (smul_mem_vecsOfSize hr_size hv'))
+      (by omega)
+  rw [← neg_sub (star v ⬝ᵥ _), mul_neg, star_dotProduct_mulVec_sub_eq hr_star,
+    Units.inv_mul_cancel_left]
+  exact neg_mem_ofSize <| S.toGramSize.add_mem (mem_ofSize_mono (form_mem_ofSize hv' hw))
+    (mem_ofSize_mono (form_mem_ofSize hv'_size hw'))
 
 /-- For the sizes `S` (a matrix has size i if all its entries do): if `Z` is a square matrix of
 order `j ≤ 𝔰.ϱ`, with ϱ the number of hyperbolic planes, and `Z` has size 7, then `Z.det` has size
 `8 * j`. -/
 lemma det_mem_ofSize (Z : Matrix (Fin j) (Fin j) A) (hj : j ≤ 𝔰.ϱ) (hZ : S.HasMatrixSize 7 Z) :
     Z.det ∈ S.ofSize (8 * j) := by
-  induction j with
-  | zero =>
-    rw [Matrix.det_isEmpty]
-    exact (S.zero_one_mem_ofSize _).2
-  | succ j ih =>
-    -- Expand along the first row: each term has size 7 + 8 j, and the sum costs one more.
-    have h_minor (b : Fin (j + 1)) : S.HasMatrixSize 7 (Z.submatrix Fin.succ b.succAbove) :=
-      fun a c ↦ hZ a.succ (b.succAbove c)
-    have h_term (b : Fin (j + 1)) :
-        (-1) ^ (b : ℕ) * Z 0 b * (Z.submatrix Fin.succ b.succAbove).det ∈ S.ofSize (7 + 8 * j) :=
-      S.mul_mem_ofSize (neg_one_pow_mul_mem_ofSize (hZ 0 b) b)
-        (ih _ (Nat.le_of_succ_le hj) (h_minor b))
-    rw [det_succ_row_zero]
-    exact mem_ofSize_mono (sum_fin_mem_ofSize (Nat.le_succ_of_le hj) h_term) (by omega)
+  simpa [toGramSize, mul_comm] using
+    S.toGramSize.det_mem (M := Z) (i := 7) (by simp; omega) (S.toGramSize.mem_matsOfSize.2 hZ)
 
 /-- For the sizes `S`: let `Z` be a square matrix of order `j + 1`, where `j ≤ 𝔰.ϱ` and ϱ is the
 number of hyperbolic planes. If the last row `Z (last j)` has size 9 and the other rows have size 7,

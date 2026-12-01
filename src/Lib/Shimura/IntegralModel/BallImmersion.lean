@@ -2,10 +2,10 @@ module
 
 import Mathlib.Algebra.Order.Star.Rat
 import Mathlib.AlgebraicTopology.FundamentalGroupoid.SimplyConnected
+import TauCeti.FieldTheory.IsAlgClosed.Embedding
 import TauCeti.NumberTheory.NumberField.Countable
 public import Lib.Shimura.IntegralModel.UniversalFamily
 import Lib.Adelic.Adeles.StrongApproximation
-import Lib.General.Algebra.ComplexEmbeddings
 import Lib.General.Geometry.SerreTheorem
 import Lib.Shimura.TraceFormula.DefiniteTrace
 import Lib.Shimura.Uniformisation.ModelExists
@@ -396,8 +396,9 @@ lemma exists_arc_centre_eq (C : U.GraphClosure γ ν)
   -- `V`, whose cardinality is at most that of `ℂ`.
   obtain ⟨s, φ₀, hφ₀, h_countable⟩ := exists_countable_residue_point C.scheme.hom t.left
   obtain ⟨V, α, b, ρ, h_centre_ρ, h_arc⟩ := C.exists_arc s
-  obtain ⟨φ, rfl⟩ := exists_ringHom_complex_extend ρ.injective φ₀.injective
-    (mk_quotient_le.trans (mk_set_le _) : #(ResidueField V) ≤ #ℂ)
+  obtain ⟨φ, -, rfl⟩ := TauCeti.IsAlgClosed.exists_ringHom_extend_of_cardinal_le
+    (Cardinal.mk_complex.symm ▸ Cardinal.aleph0_lt_continuum) ρ.injective φ₀.injective
+    (Cardinal.lift_le.2 (mk_quotient_le.trans (mk_set_le _) : #(ResidueField V) ≤ #ℂ))
   -- Through `φ`, the closed point of `α` is that of the residue field of `s`, which is `t`.
   refine ⟨V, α, b, φ, ?_, h_arc⟩
   calc specMap (φ.comp (residue V)) ≫ α = specMap φ ≫ specMap (residue V) ≫ α := by

@@ -1,10 +1,13 @@
 module
 
-public import TauCeti.RingTheory.MvPolynomial.JetPairing
+public import TauCeti.RingTheory.MvPolynomial.JetPairing.Basic
 public import New.Derivatives.Divisibility.NullFrames
 public import New.Derivatives.FormalGroup.ThetaProducts
 import Lib.GLn.SchurModule.SchurMatrix
 import Lib.General.Algebra.SeriesCongruences
+import Mathlib.RingTheory.Valuation.Integral
+import TauCeti.RingTheory.IntegralClosure.AbsolutelyIntegrallyClosed
+import TauCeti.RingTheory.MvPolynomial.Evaluation.Valuation
 
 /-!
 # Divisibility of the jets of a series with the normal form along products of minors
@@ -727,44 +730,6 @@ section SchurEntries
 variable {p : ℕ} [Fact p.Prime] {Φ n n' R : Type} [Fintype Φ] [DecidableEq Φ] [Fintype n]
   [DecidableEq n] [Fintype n'] [DecidableEq n'] [CommRing R] {κ : Φ → ℕ → ℕ}
 
-/-- If polynomials `b t` over the valuation ring of `ℂ_[p]` stay linearly independent over the
-residue field, then for all numbers `α t` there is an integral point `y` at which
-`∑ α t * b t (y)` has norm at least that of a given `α t₁`. -/
-lemma exists_norm_le_norm_sum_mul_eval {ι σ : Type} [Fintype ι]
-    {b : ι → MvPolynomial σ (valRingCp p)}
-    (hb : LinearIndependent (IsLocalRing.ResidueField (valRingCp p))
-      fun t : ι ↦ (b t).map (IsLocalRing.residue (valRingCp p)))
-    (α : ι → ℂ_[p]) (t₁ : ι) :
-    ∃ y : σ → valRingCp p, ‖α t₁‖ ≤ ‖∑ t : ι, α t * (eval y (b t) : valRingCp p)‖ := by
-  have : Nonempty ι := ⟨t₁⟩
-  obtain ⟨t₀, h_max⟩ := Finite.exists_max fun t ↦ ‖α t‖
-  by_cases h_zero : α t₀ = 0
-  · exact ⟨0, (h_max t₁).trans (by simp [h_zero])⟩
-  -- Divide by `α t₀` and reduce: the polynomial is not zero, so it has a non-zero value over the
-  -- residue field, which is algebraically closed and hence infinite.
-  let β (t : ι) : valRingCp p :=
-    ⟨α t / α t₀, (norm_div _ _).trans_le (div_le_one_of_le₀ (h_max t) (norm_nonneg _))⟩
-  have hβ : β t₀ = 1 := Subtype.ext (div_self h_zero)
-  have h_ne : (∑ t, β t • b t).map (IsLocalRing.residue (valRingCp p)) ≠ 0 := fun h_map ↦ by
-    simpa [hβ] using Fintype.linearIndependent_iff.1 hb
-      (fun t ↦ IsLocalRing.residue (valRingCp p) (β t))
-      (by simpa only [map_sum, smul_eq_C_mul, map_mul, map_C] using h_map) t₀
-  have : IsAlgClosed (IsLocalRing.ResidueField (valRingCp p)) :=
-    ((Variety.IsAbsIntegrallyClosed.of_isIntegrallyClosedIn ℂ_[p]).of_surjective
-      IsLocalRing.residue_surjective).isAlgClosed
-  obtain ⟨x, hx⟩ : ∃ x : σ → IsLocalRing.ResidueField (valRingCp p),
-      eval x ((∑ t, β t • b t).map (IsLocalRing.residue (valRingCp p))) ≠ 0 := by
-    contrapose! h_ne
-    exact MvPolynomial.funext fun x ↦ by rw [h_ne x, map_zero]
-  obtain ⟨y, rfl⟩ := IsLocalRing.residue_surjective.comp_left x
-  have h_unit : IsUnit (eval y (∑ t, β t • b t)) := by
-    rwa [← IsLocalRing.residue_ne_zero_iff_isUnit, map_eval]
-  have h_eq : ∑ t, α t * (eval y (b t) : valRingCp p) =
-      α t₀ * (eval y (∑ t, β t • b t) : valRingCp p) := by
-    simp [β, mul_sum, smul_eval, ← mul_assoc, mul_div_cancel₀ _ h_zero]
-  refine ⟨y, (h_max t₁).trans_eq ?_⟩
-  rw [h_eq, norm_mul, isUnit_integer_iff_norm_eq_one.1 h_unit, mul_one]
-
 /-- Expansion of the product of minors `P_y(z) = minorProd i' y`: the entries of row `i'` of the
 Schur matrix of the variables `z_τ` are its coefficients in the family `nablaBasis i * detPow`
 evaluated at `y`. Here `nablaBasis i` is the product of minors for the filling `i`, and `detPow` is
@@ -806,22 +771,29 @@ lemma exists_norm_schurJet_le_norm_jet_minorProd
     ∃ y : Φ → n → ℕ → valRingCp p,
       ‖schurJet κ F i' i‖ ≤ ‖jetPairing
         (minorProd i' fun (τ : Φ) (a : n) (k : ℕ) ↦ (y τ a k : ℂ_[p])) F‖ := by
-  let b (t : WeylIndex n κ) : MatrixPoly (Σ _ : Φ, n) (valRingCp p) :=
-    nablaBasis (valRingCp p) (fun _ ↦ n) κ t *
-      detPow (valRingCp p) (fun _ ↦ n) (schurDetExp (fun _ ↦ n) (fun _ ↦ n') κ)
-  have hb : LinearIndependent (IsLocalRing.ResidueField (valRingCp p))
-      fun t ↦ (b t).map (IsLocalRing.residue (valRingCp p)) := by
+  let v := NormedField.valuation (K := ℂ_[p])
+  let : IsIntegrallyClosed v.valuationSubring :=
+    (ValuationRing.integers v.valuationSubring ℂ_[p]).isIntegrallyClosed
+  let : TauCeti.IsAbsolutelyIntegrallyClosed v.valuationSubring :=
+    TauCeti.IsAbsolutelyIntegrallyClosed.of_isIntegrallyClosed_of_isAlgClosed ℂ_[p]
+  let b (t : WeylIndex n κ) : MatrixPoly (Σ _ : Φ, n) v.valuationSubring :=
+    nablaBasis v.valuationSubring (fun _ ↦ n) κ t *
+      detPow v.valuationSubring (fun _ ↦ n) (schurDetExp (fun _ ↦ n) (fun _ ↦ n') κ)
+  have hb : LinearIndependent (IsLocalRing.ResidueField v.valuationSubring)
+      fun t ↦ (b t).map (IsLocalRing.residue v.valuationSubring) := by
     simpa only [b, map_mul, map_nablaBasis, map_detPow] using
       GL.linearIndependent_nablaBasis_mul_detPow (schurDetExp (fun _ ↦ n) (fun _ ↦ n') κ)
-  obtain ⟨y, hy⟩ : ∃ y : (Σ _ : Φ, n) × ℕ → valRingCp p,
-      ‖schurJet κ F i' i‖ ≤ ‖∑ t, schurJet κ F i' t * (eval y (b t) : valRingCp p)‖ :=
-    exists_norm_le_norm_sum_mul_eval hb (schurJet κ F i') i
-  have h_eval (t : WeylIndex n κ) : ((eval y (b t) : valRingCp p) : ℂ_[p]) =
-      eval (fun x ↦ (y x : ℂ_[p])) ((b t).map (valRingCp p).subtype) :=
-    map_eval (valRingCp p).subtype y (b t)
+  obtain ⟨y, -, hy⟩ :=
+    v.exists_isUnit_eval_and_map_sum_mul_eval_eq_sup b hb 1 (by simp) (schurJet κ F i')
+  have h_le : ‖schurJet κ F i' i‖ ≤ ‖∑ t, schurJet κ F i' t * (eval y (b t) : ℂ_[p])‖ := by
+    have h := (Finset.le_sup (f := fun t ↦ v (schurJet κ F i' t)) (mem_univ i)).trans_eq hy.symm
+    exact_mod_cast h
+  have h_eval (t : WeylIndex n κ) : (eval y (b t) : ℂ_[p]) =
+      eval (fun x ↦ (y x : ℂ_[p])) ((b t).map v.valuationSubring.subtype) :=
+    map_eval v.valuationSubring.subtype y (b t)
   have h_entry (t : WeylIndex n κ) : schurJet κ F i' t =
       jetPairing (schur κ (fun τ : Φ ↦ of fun (r : n') (a : n) ↦ X (τ, r, a)) i' t) F := rfl
-  refine ⟨fun τ a k ↦ y (⟨τ, a⟩, k), hy.trans_eq ?_⟩
+  refine ⟨fun τ a k ↦ ⟨(y (⟨τ, a⟩, k) : ℂ_[p]), (y (⟨τ, a⟩, k)).property⟩, h_le.trans_eq ?_⟩
   rw [minorProd_eq_sum hκ i' fun x ↦ (y x : ℂ_[p]), map_sum, LinearMap.sum_apply]
   refine congrArg norm (sum_congr rfl fun t _ ↦ ?_)
   rw [LinearMap.map_smul₂, smul_eq_mul, mul_comm, h_entry, h_eval, map_mul, map_nablaBasis,

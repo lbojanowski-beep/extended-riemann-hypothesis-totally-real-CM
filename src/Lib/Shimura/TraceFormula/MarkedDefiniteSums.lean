@@ -3,7 +3,7 @@ module
 import Mathlib.Algebra.Polynomial.Eval.Irreducible
 import Mathlib.RingTheory.PiTensorProduct
 import TauCeti.Analysis.Normed.Ring.Ultra
-public import Lib.General.LinearAlgebra.IdempotentRadical
+public import TauCeti.RingTheory.Idempotents.Radical
 public import Lib.Adelic.TraceFormula.ChangingSigns
 import Lib.General.Combinatorics
 import Lib.General.LinearAlgebra.MatrixPolynomials
@@ -256,7 +256,7 @@ lemma splittingIdempotent_conj (b g : GL n F) :
 /-- The parametrisation `Y ↦ 1 + e Y (1 - e)` of the unipotent radical attached to the idempotent
 `e = splittingIdempotent g`. Its range is called the radical of `g`. -/
 def splittingRadical (g : GL n F) : Multiplicative (Matrix n n F) →* GL n F :=
-  radicalHom (isIdempotentElem_splittingIdempotent g)
+  (isIdempotentElem_splittingIdempotent g).radicalHom
 
 /-- Conjugating `g` conjugates its radical: if `a` lies in the radical of `g`, then `b⁻¹ a b` lies
 in the radical of `b⁻¹ g b`. -/
@@ -264,7 +264,8 @@ lemma mem_range_splittingRadical_conj {b g a : GL n F} (ha : a ∈ (splittingRad
     b⁻¹ * a * b ∈ (splittingRadical (b⁻¹ * g * b)).range := by
   obtain ⟨Y, rfl⟩ := ha
   refine ⟨ofAdd (b⁻¹.val * Y.toAdd * b.val), Units.ext ?_⟩
-  simp only [splittingRadical, Units.val_mul, coe_radicalHom, splittingIdempotent_conj, toAdd_ofAdd]
+  simp only [splittingRadical, Units.val_mul, IsIdempotentElem.coe_radicalHom,
+    splittingIdempotent_conj, toAdd_ofAdd]
   simp [mul_add, add_mul, mul_sub, sub_mul, mul_assoc]
 
 /-- An element `a` of the radical of `g` is recovered from the conjugate `a⁻¹ g a`: its parameter
@@ -275,9 +276,9 @@ lemma splittingRadical_aeval_conj {g a : GL n F} (ha : a ∈ (splittingRadical g
   obtain ⟨Y, rfl⟩ := ha
   have he := isIdempotentElem_splittingIdempotent g
   rw [aeval_units_conj, ← splittingIdempotent, ← map_inv, splittingRadical,
-    coe_radicalHom_mul_idempotent]
+    he.coe_radicalHom_mul_self]
   apply Units.ext
-  simp [coe_radicalHom, toAdd_ofAdd, mul_add, mul_assoc, he.mul_self_mul,
+  simp [toAdd_ofAdd, mul_add, mul_assoc, he.mul_self_mul,
     he.one_sub.eq, he.mul_one_sub_self]
 
 /-- A translate `j g` of `g` by an element `j` of its radical is conjugate to `g` under the
@@ -286,14 +287,14 @@ lemma exists_splittingRadical_conj {g j : GL n F} (hj : j ∈ (splittingRadical 
     ∃ D : Multiplicative (Matrix n n F),
       (splittingRadical g D)⁻¹ * g * splittingRadical g D = j * g := by
   -- With `x = j g` and `p(g)` the idempotent of `g`, the parameter `D = p(x) - p(g)` works, by
-  -- `semiconjBy_radicalHom_aeval_sub` for the factorisation `x = j g 1`.
+  -- `IsIdempotentElem.semiconjBy_radicalHom_aeval_sub` for the factorisation `x = j g 1`.
   obtain ⟨Y, rfl⟩ := hj
   have he : IsIdempotentElem (splittingIdempotent g) := isIdempotentElem_splittingIdempotent g
   set p : F[X] := splittingPoly g.val.charpoly
   set x : GL n F := splittingRadical g Y * g
   set D : Multiplicative (Matrix n n F) := ofAdd (aeval x.val p - aeval g.val p)
   have h_semiconj : SemiconjBy (splittingRadical g D) x g :=
-    semiconjBy_radicalHom_aeval_sub he (h_range := he.eq) (h_fix := he.eq) Y 1
+    he.semiconjBy_radicalHom_aeval_sub (h_range := he.eq) (h_fix := he.eq) Y 1
       (by simp [x, splittingRadical])
   exact ⟨D, by rw [mul_assoc, ← h_semiconj.eq, inv_mul_cancel_left]⟩
 
@@ -327,7 +328,7 @@ lemma IsCuspidalType.exists_mem_range_splittingRadical {F : Type*} {n : Type} [F
   obtain ⟨j, Y, hj, hχj⟩ : ∃ (j : J) (Y : Matrix n n F),
       1 + splittingIdempotent g * Y * (1 - splittingIdempotent g) = j.val ∧ χ j ≠ 1 :=
     hχ _ (isIdempotentElem_splittingIdempotent g) h_ne_zero h_ne_one
-  exact ⟨j, ⟨ofAdd Y, Units.ext hj⟩, hχj⟩
+  exact ⟨j, ⟨ofAdd Y, Units.ext (by simpa [splittingRadical] using hj)⟩, hχj⟩
 
 /-! ### The blocks of triples -/
 
@@ -584,7 +585,8 @@ lemma finite_tripleBlock_inter_support (h𝔑 : 𝔑 ≠ 0)
   rw [tripleBlock_eq_range_blockPoint]
   refine finite_range_inter_support (F := fun q ↦ countTerm ε f u ⟦q⟧) ?_ blockPoint_eq_iff
     h_compact fun Y hY ↦ ?_
-  · exact (isOpen_comap_conjAtSplit h𝔑).preimage (continuous_radicalHom _)
+  · exact (isOpen_comap_conjAtSplit h𝔑).preimage
+      (isIdempotentElem_splittingIdempotent g).continuous_radicalHom
   set a : GL n (LocField w₀.val) := splittingRadical g Y
   have h_int : (a⁻¹ * g * a).val ∈ (LocInt w₀.val : Set (LocField w₀.val)).matrix := by
     rw [countTerm_mul_conjAtSplit h_sign] at hY

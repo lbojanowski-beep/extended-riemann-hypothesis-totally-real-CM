@@ -3,7 +3,7 @@ module
 import Mathlib.Data.Rat.Cast.OfScientific
 import Mathlib.Topology.MetricSpace.Ultra.Pi
 public import New.UpperBound.Size.Estimates
-public import New.Reduction.Lattices.Colength
+public import TauCeti.Algebra.Module.Submodule.ColengthDvd
 public import New.UpperBound.Divisibility.MarkedPrimes
 public import New.UpperBound.Kernels.ThetaLiftGauge
 import New.UpperBound.Divisibility.ChainDatumExpansion
@@ -56,9 +56,9 @@ row, the exponents below are built from the following numbers.
 
 Notions from other files:
 * `New.GaugeLe d c φ`: for every `g`, the p-adic gauge of the value `φ g` at `g * d` is at most `c`.
-* `New.ColengthDvd M N z`: the index of `N` in `M` divides `z`, that is, each finite family in `M`
+* `Submodule.ColengthDvd M N z`: the index of `N` in `M` divides `z`, that is, each finite family in `M`
   has combinations in `N` by a matrix whose determinant divides `z`.
-* `New.IsOntoUpToColength p M n y c`: the endomorphism `y` keeps `M`, and `y (M) + p ^ n • M` has
+* `Module.End.IsOntoUpToColength y M p n c`: the endomorphism `y` keeps `M`, and `y (M) + p ^ n • M` has
   index dividing `p ^ l` in `M` for some natural number `l ≤ c`.
 * `New.Data.allowedLoss`: 2·loss(p) for a non-split prime p < x₁ (`New.Data.loss`); otherwise 2mfb
   if p = N, and 0 if not.
@@ -333,17 +333,18 @@ and `M` the module of integral source forms. Then `Y ^ m`, with `m` the number o
 and the index of `Y ^ m M + p ^ j_p M` in `M` divides `p ^ c` for some natural number
 `c ≤ loss p * dim (source forms)`. -/
 theorem IsMarked.isOntoUpToColength_prod_scaledHeckeOperator_pow (hΛ : D.IsMarked Λ) :
-    IsOntoUpToColength ↑p D.integralSourceForms (D.collisionExponent p)
-      ((Λ.attach.toList.map hΛ.scaledHeckeOperator).prod ^ D.m)
-        (D.loss p * finrank ℂ D.SourceForm) := by
+    ((Λ.attach.toList.map hΛ.scaledHeckeOperator).prod ^ D.m).IsOntoUpToColength
+      D.integralSourceForms ↑p (D.collisionExponent p)
+      (D.loss p * finrank ℂ D.SourceForm) := by
   -- Exponents add under products, and `Y ^ m` is the product over `m` copies of `Λ`.
   let L : List Λ := (List.replicate D.m Λ.attach.toList).flatten
   let cost (l : FinPlace D.E) : ℝ :=
     12 * D.heckeScalingExponent l / (D.m * p) + 1 / (D.m ^ 2 * D.f) * D.collisionExponent p
-  have h_onto : IsOntoUpToColength ↑p D.integralSourceForms (D.collisionExponent p)
-      (L.map hΛ.scaledHeckeOperator).prod (L.map fun l : Λ ↦ cost l * finrank ℂ D.SourceForm).sum :=
-    IsOntoUpToColength.prod L fun l _ ↦ hΛ.isOntoUpToColength_scaledHeckeOperator
-      (D.collisionExponent p) l.property
+  have h_onto : (L.map hΛ.scaledHeckeOperator).prod.IsOntoUpToColength
+      D.integralSourceForms ↑p (D.collisionExponent p)
+      (L.map fun l : Λ ↦ cost l * finrank ℂ D.SourceForm).sum :=
+    Module.End.isOntoUpToColength_list_prod L fun l _ ↦
+      hΛ.isOntoUpToColength_scaledHeckeOperator (D.collisionExponent p) l.property
   have h_prod :
       (L.map hΛ.scaledHeckeOperator).prod = (Λ.attach.toList.map hΛ.scaledHeckeOperator).prod ^
         D.m := by
@@ -353,10 +354,8 @@ theorem IsMarked.isOntoUpToColength_prod_scaledHeckeOperator_pow (hΛ : D.IsMark
     rw [← Λ.sum_attach, mul_assoc, sum_mul, ← sum_map_toList]
     simp [L, List.sum_flatten]
   rw [h_prod, h_cost] at h_onto
-  obtain ⟨h_stable, c, hc, h_index⟩ := h_onto
-  exact ⟨h_stable, c, hc.trans
-    (mul_le_mul_of_nonneg_right hΛ.mul_sum_heckeScalingExponent_le_loss (Nat.cast_nonneg _)),
-      h_index⟩
+  exact h_onto.mono
+    (mul_le_mul_of_nonneg_right hΛ.mul_sum_heckeScalingExponent_le_loss (Nat.cast_nonneg _))
 
 omit [PadicPlace p] in
 /-- A prime `p` lies in `D.smallNonsplitPrimes` if and only if `p < x₁` and `χ_K(p) ≠ 1`. -/
@@ -413,14 +412,14 @@ end FixedPrime
 
 /-- The divisibility at one prime. There are a natural number `l ≤ allowedLoss p * dim`, where `dim`
 is the dimension of the space of source forms, and a module `S` of source forms whose integral
-members have index dividing `p ^ l` in the integral source forms (`New.ColengthDvd`), such that for
+members have index dividing `p ^ l` in the integral source forms (`Submodule.ColengthDvd`), such that for
 every twist `ϑ` of level prime to `p` and every chain datum `Ψ` (`New.Data.IsChainDatum`) the
 composite lift of a ramified source form in `S` has valuation at least `gain p - allowedLoss p`. -/
 theorem exists_colengthDvd_gaugeLe_compositeLift {P : Parameters} {D : Data P} {p : ℕ}
     [hp : Fact p.Prime] [PadicPlace p] :
     ∃ (l : ℕ) (S : Submodule embValRing D.SourceForm),
       l ≤ D.allowedLoss p * finrank ℂ D.SourceForm ∧
-      ColengthDvd D.integralSourceForms S (p ^ l) ∧
+      Submodule.ColengthDvd D.integralSourceForms S (p ^ l) ∧
       ∀ (ϑ : D.Twist) (Ψ : D.Translations →₀ ℂ), IsChainDatum ϑ Ψ → p.Coprime ϑ.normQ →
         ∀ φ ∈ S, φ ∈ D.ramifiedSourceForms →
           GaugeLe 1 (p ^ (D.allowedLoss p - D.gain p)) (compositeLift ϑ Ψ φ) := by
@@ -440,7 +439,7 @@ theorem exists_colengthDvd_gaugeLe_compositeLift {P : Parameters} {D : Data P} {
       rintro rfl
       exact h_mem (mem_smallNonsplitPrimes_iff_isSmallNonsplit.2
         ⟨D.lt_of_hasLogBound, by simp [chiK, ZMod.natCast_self]⟩)
-    refine ⟨0, D.integralSourceForms, by simp, .of_le le_rfl, fun ϑ Ψ hΨ hQ φ hφ _ ↦ ?_⟩
+    refine ⟨0, D.integralSourceForms, by simp, colengthDvd_self _ _, fun ϑ Ψ hΨ hQ φ hφ _ ↦ ?_⟩
     obtain ⟨Ψ', hΨ', h_eq⟩ : ∃ Ψ' : D.Translations →₀ ℂ, IsWeakChainDatum ϑ Ψ' ∧
         ∀ φ : D.SourceForm, compositeLift ϑ Ψ φ = restrictedChain ϑ Ψ' φ :=
       hΨ.exists_isWeakChainDatum_compositeLift_eq
@@ -454,7 +453,7 @@ theorem exists_colengthDvd_gaugeLe_compositeLift {P : Parameters} {D : Data P} {
     refine ⟨0, D.integralSourceForms, by
       push_cast
       exact mul_nonneg (add_nonneg (mul_nonneg zero_le_two h_loss) (D.lossAtD_nonneg p))
-        (Nat.cast_nonneg _), .of_le le_rfl,
+        (Nat.cast_nonneg _), colengthDvd_self _ _,
       fun ϑ Ψ hΨ hQ φ hφ _ ↦ ?_⟩
     obtain ⟨Ψ', hΨ', h_eq⟩ : ∃ Ψ' : D.Translations →₀ ℂ, IsWeakChainDatum ϑ Ψ' ∧
         ∀ φ : D.SourceForm, compositeLift ϑ Ψ φ = restrictedChain ϑ Ψ' φ :=
@@ -466,11 +465,8 @@ theorem exists_colengthDvd_gaugeLe_compositeLift {P : Parameters} {D : Data P} {
     obtain ⟨Λ, hΛ⟩ : ∃ Λ : Finset (FinPlace D.E), D.IsFullMark Λ :=
       D.exists_isFullMark (mem_smallNonsplitPrimes_iff_isSmallNonsplit.1 h_mem).1 h_exc
     -- Trade collision loss in valuation for the colength of this submodule.
-    obtain ⟨-, l, hl, h_colength⟩ :
-        IsOntoUpToColength ↑p D.integralSourceForms (D.collisionExponent p)
-        ((Λ.attach.toList.map hΛ.scaledHeckeOperator).prod ^ D.m)
-          (D.loss p * finrank ℂ D.SourceForm) :=
-      hΛ.isOntoUpToColength_prod_scaledHeckeOperator_pow
+    obtain ⟨-, l, hl, h_colength⟩ :=
+      Module.End.isOntoUpToColength_iff.1 hΛ.isOntoUpToColength_prod_scaledHeckeOperator_pow
     rw [D.allowedLoss_of_mem h_mem, D.lossAtD_of_ne (ne_of_chiK_ne_zero
       (by simp [hΛ.isExceptional.chiK_eq_neg_one])), add_zero]
     have h_colength_budget :
@@ -484,7 +480,7 @@ theorem exists_colengthDvd_gaugeLe_compositeLift {P : Parameters} {D : Data P} {
     rw [D.allowedLoss_of_notMem h_mem, ite_eq_left hN]
     subst hN
     obtain ⟨l, hl, h_colength⟩ : ∃ l : ℕ, l ≤ D.m * D.f * D.b * finrank ℂ D.SourceForm ∧
-        ColengthDvd (integralFormsAt D.SourceForm 1) D.upIntegralForms (D.N ^ l) :=
+        Submodule.ColengthDvd (integralFormsAt D.SourceForm 1) D.upIntegralForms (D.N ^ l) :=
       D.exists_colengthDvd_upIntegralForms_pow
     have h_colength_budget :
         D.m * D.f * D.b * finrank ℂ D.SourceForm ≤ 2 * D.m * D.f * D.b * finrank ℂ
@@ -492,7 +488,9 @@ theorem exists_colengthDvd_gaugeLe_compositeLift {P : Parameters} {D : Data P} {
       gcongr
       linarith
     refine ⟨l, D.upIntegralForms.comap (D.SourceForm.subtype.restrictScalars embValRing),
-      hl.trans h_colength_budget, h_colength.comap _ le_rfl fun _ _ ↦ mem_comap.2,
+      hl.trans h_colength_budget,
+      h_colength.comap (D.SourceForm.subtype.restrictScalars embValRing) (map_comap_le _ _)
+        inf_le_right,
       fun ϑ Ψ hΨ _ φ hφ h_ram ↦ ?_⟩
     rw [D.gain_eq_zero (.inr D.le_of_hasLogBound), sub_zero]
     exact D.gaugeLe_compositeLift_at_N hΨ h_ram hφ
@@ -506,7 +504,7 @@ theorem exists_colengthDvd_gaugeLe_compositeLift_gainDivisor {P : Parameters} {D
     let _ : PadicPlace ι.prime := ⟨complexToCp ι.iso⟩
     ∃ (l : ℕ) (S : Submodule embValRing D.SourceForm),
       l ≤ D.allowedLoss ι.prime * finrank ℂ D.SourceForm ∧
-      ColengthDvd D.integralSourceForms S ((ι.prime : ℕ) ^ l) ∧
+      Submodule.ColengthDvd D.integralSourceForms S ((ι.prime : ℕ) ^ l) ∧
       ∀ (ϑ : D.Twist) (Ψ : D.Translations →₀ ℂ), IsChainDatum ϑ Ψ →
         (ι.prime : ℕ).Coprime ϑ.normQ →
         ∀ φ ∈ S, φ ∈ D.ramifiedSourceForms →

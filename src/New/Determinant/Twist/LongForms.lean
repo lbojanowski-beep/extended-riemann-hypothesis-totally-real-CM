@@ -243,7 +243,8 @@ theorem integral_forms_long_avg {n : ℕ} {y : Fin n → D.targetForms}
     (fun ι ↦ TwistedLattice.volume_ne_zero (injective_lift_targetLattice (θ ι)))
     h_auxiliary_span (fun ι ↦ hγ_ne (θ ι))
     (fun z hz ι ↦ hz.smul_lift_mem_integralForms ι (θ ι) (h_small_ratios.coprime ι))
-    (fun z hz ι ↦ hz.smul_lift_mem_integralForms ι.conj (θ ι) (h_small_ratios.coprime ι))
+    (fun z hz ι ↦ hz.smul_lift_mem_integralForms ι.conj (θ ι)
+      (by simpa using h_small_ratios.coprime ι))
     (fun z hz σ ↦ (normSqAt_targetLattice z σ).trans_le (hz.normSqAt_lift_le σ))
     h_aux_scalar_height h_chain_ratio_height hy hc hδ h_completion D.le_of_hasLogBound
 

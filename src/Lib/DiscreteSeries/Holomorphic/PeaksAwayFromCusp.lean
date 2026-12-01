@@ -6,8 +6,8 @@ public import Mathlib.Analysis.Complex.UpperHalfPlane.Manifold
 import Mathlib.Algebra.Order.Star.Int
 import Mathlib.Algebra.Order.Star.Real
 import Mathlib.Analysis.Complex.ExponentialBounds
-import Mathlib.Analysis.Complex.Schwarz
-import Mathlib.NumberTheory.ModularForms.QExpansion
+import TauCeti.Analysis.Complex.UpperHalfPlane.Schwarz
+public import TauCeti.Analysis.Normed.Group.Basic
 import TauCeti.LinearAlgebra.Matrix.Triangular
 public import Lib.Weil.DualPair.HolomorphicData
 import Lib.Adelic.Unitary.RationalPoints
@@ -20,9 +20,8 @@ import Lib.DiscreteSeries.Holomorphic.MaximalCompactMinors
 is small deep in a cusp.
 
 * `New.Rows.IsPeak`: a peak of a bounded function F is a point where |F| exceeds half of its
-  supremum. At a peak x, |F| is at most 2|F(x)| everywhere and F(x) ≠ 0. A point where |F| is at
-  least |F(x)| is again a peak.
-* `New.Rows.exists_isPeak`: a bounded nonzero function has a peak.
+  supremum (`TauCeti.IsPeak`). At a peak x, |F| is at most 2|F(x)| everywhere and F(x) ≠ 0. A point
+  where |F| is at least |F(x)| is again a peak.
 * `New.Rows.IsPeak.le_firstMinimum`: let the order put the signs +1 first, and let F be a bounded
   form, holomorphic of a weight with gap 1 and entries in [-A, A] where A ≥ 2, and of a level
   p = -p̄ with im (Φ w p) in (0, A'] where A' ≥ 1. At every peak g of F the first minimum is at
@@ -416,61 +415,8 @@ lemma New.Rows.exists_unitary_mul_triangular_upperHalfPlane {n : Type} [Fintype 
   exact exists_unitary_mul_triangular ho hu hB hB₂ hv h_re
     (lt_add_of_pos_right 1 (mul_pos z.im_pos hη)) hη hη'
 
-/-- The Schwarz lemma at the cusp: a holomorphic function on the upper half plane of period `1`
-that vanishes at `i∞` and is bounded by `M` is at most `M exp (-2 π)` at `i`. -/
-lemma New.Rows.norm_I_le_of_periodic {f : ℍ → ℂ} {M : ℝ} (f_per : Periodic (f ∘ ofComplex) 1)
-    (f_hol : MDifferentiable (modelWithCornersSelf ℂ ℂ) (modelWithCornersSelf ℂ ℂ) f)
-    (f_zero : IsZeroAtImInfty f) (f_bdd : ∀ z : ℍ, ‖f z‖ ≤ M) :
-    ‖f UpperHalfPlane.I‖ ≤ M * Real.exp (-(2 * π)) := by
-  -- in the variable `q = exp (2 π i z)`, `f` maps the unit disc into the disc of radius `M`
-  have maps : Set.MapsTo (cuspFunction 1 f) (Metric.ball 0 1)
-      (Metric.closedBall (cuspFunction 1 f 0) M) := by
-    intro q _
-    obtain hq | rfl : q ≠ 0 ∨ q = 0 := ne_or_eq q 0
-    · rw [f_zero.cuspFunction_apply_zero one_pos, mem_closedBall_zero_iff, cuspFunction,
-        Periodic.cuspFunction_eq_of_ne_zero _ _ hq]
-      exact f_bdd _
-    · exact Metric.mem_closedBall_self ((norm_nonneg _).trans (f_bdd .I))
-  -- the point `z = i` corresponds to `q = exp (-2 π)`
-  have h_dist : dist (cuspFunction 1 f (Periodic.qParam 1 UpperHalfPlane.I)) (cuspFunction 1 f 0) ≤
-      M / 1 * dist (Periodic.qParam 1 UpperHalfPlane.I) 0 :=
-    Complex.dist_le_div_mul_dist_of_mapsTo_ball
-      (differentiableOn_cuspFunction_ball one_pos f_per f_hol f_zero.boundedAtFilter) maps
-      (by simpa [-coe_I] using norm_qParam_lt_one 1 .I)
-  rw [eq_cuspFunction _ one_ne_zero f_per, f_zero.cuspFunction_apply_zero one_pos] at h_dist
-  simpa [Periodic.norm_qParam] using h_dist
-
 /-- A peak of a bounded function is a point where its modulus exceeds half of its supremum. -/
-structure New.Rows.IsPeak {X : Type} (F : X → ℂ) (x : X) : Prop where
-  /-- The function is bounded. -/
-  bddAbove : BddAbove (Set.range fun y : X ↦ ‖F y‖)
-  /-- The modulus at `x` exceeds half of the supremum. -/
-  half_lt : (⨆ y : X, ‖F y‖) / 2 < ‖F x‖
-
-namespace New.Rows.IsPeak
-
-lemma norm_le {X : Type} {F : X → ℂ} {x : X} (hx : IsPeak F x) (y : X) : ‖F y‖ ≤ 2 * ‖F x‖ := by
-  linarith [le_ciSup hx.bddAbove y, hx.half_lt]
-
-lemma ne_zero {X : Type} {F : X → ℂ} {x : X} (hx : IsPeak F x) : F x ≠ 0 :=
-  norm_pos_iff.1 (by linarith [le_ciSup hx.bddAbove x, hx.half_lt])
-
-lemma of_norm_le {X : Type} {F : X → ℂ} {x y : X} (hx : IsPeak F x) (hxy : ‖F x‖ ≤ ‖F y‖) :
-    IsPeak F y :=
-  ⟨hx.bddAbove, hx.half_lt.trans_le hxy⟩
-
-end New.Rows.IsPeak
-
-/-- A nonzero bounded function has a peak. -/
-lemma New.Rows.exists_isPeak {X : Type} {F : X → ℂ} {C : ℝ} (hF : ∀ x : X, ‖F x‖ ≤ C)
-    (hF₀ : F ≠ 0) : ∃ x : X, IsPeak F x := by
-  have bdd : BddAbove (Set.range fun y : X ↦ ‖F y‖) := ⟨C, Set.forall_mem_range.2 hF⟩
-  obtain ⟨y, hy⟩ := ne_iff.1 hF₀
-  have sup_pos : 0 < ⨆ y : X, ‖F y‖ := (norm_pos_iff.2 hy).trans_le (le_ciSup bdd y)
-  have : Nonempty X := ⟨y⟩
-  obtain ⟨x, hx⟩ : ∃ x : X, (⨆ y : X, ‖F y‖) / 2 < ‖F x‖ :=
-    exists_lt_of_lt_ciSup (half_lt_self sup_pos)
-  exact ⟨x, bdd, hx⟩
+abbrev New.Rows.IsPeak {X : Type} (F : X → ℂ) (x : X) : Prop := TauCeti.IsPeak F x
 
 /-- A nonzero member of `rapidOfLevel V a` (a rapidly decreasing form on the space `V` of level
 `a`) has a peak. -/
@@ -479,7 +425,7 @@ lemma New.Rows.exists_isPeak_of_mem_rapidOfLevel {E n : Type} [Field E] [CMType 
     (hF : F ∈ rapidOfLevel V a) (hF₀ : F ≠ 0) : ∃ g : G E s, IsPeak F g := by
   obtain ⟨h_rapid, _⟩ := Submodule.mem_inf.1 hF
   obtain ⟨C, hC⟩ := h_rapid.2.bounded
-  exact exists_isPeak hC hF₀
+  exact TauCeti.exists_isPeak ⟨C, Set.forall_mem_range.2 hC⟩ hF₀
 
 /-- For positive `η i`, the product of `c i / √(1 + im z * η i)` over a nonempty finite type tends
 to `0` as `im z → ∞`. -/
@@ -609,7 +555,8 @@ lemma New.Rows.norm_le_of_transvection_invariant {E n : Type} [Field E] [CMType 
       fun z ↦ (hφ _ _ (b_tri z) (by simp)).1
   -- the Schwarz lemma with the bound `C * e ^ 2`
   rw [← f_I, exp_add, ← mul_assoc]
-  exact norm_I_le_of_periodic f_per f_hol f_zero f_bdd
+  simpa using TauCeti.UpperHalfPlane.norm_sub_le_mul_exp_of_periodic (f := f) (c := 0)
+    (M := C * exp 2) one_pos f_per f_hol f_zero (fun z ↦ by rw [sub_zero]; exact f_bdd z) .I
 
 /-- Let `m = 1 - p Y Y^* S`, with `Y` the adelic coordinates of a rational vector `y` and
 `S = stdForm E s` the diagonal form of signs, preserve `S`. Then the element `ofMatrix m hm` of the

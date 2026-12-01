@@ -6,7 +6,7 @@ import Mathlib.RingTheory.PiTensorProduct
 import Mathlib.Topology.Separation.CompletelyRegular
 import TauCeti.Topology.Algebra.Group.Units
 import TauCeti.Topology.Instances.Matrix
-public import Lib.General.Measure.FibreMeasure
+public import TauCeti.MeasureTheory.Measure.FiberMeasure
 public import Lib.DiscreteSeries.Haar.GramPolar
 import Lib.Adelic.Adeles.AdditiveCharacter
 
@@ -27,7 +27,7 @@ the columns of a matrix `Y`, to the real coordinates (`New.gramCoords`) of the h
   and choosing the others.
 
 Notions from other files:
-* `New.LeFibreMeasure μ ν π b l`: the measure `l` is at most the fibre measure of `μ / ν` for the
+* `TauCeti.IsLeFiberMeasure μ ν π b l`: the measure `l` is at most the fibre measure of `μ / ν` for the
   map `π` over the point `b`.
 * `New.gramCoords J Y`: the real coordinates of the hermitian matrix `Yᴴ J Y`; `New.hermOfReal t` is
   the hermitian matrix with coordinates `t`.
@@ -48,7 +48,7 @@ noncomputable section
 
 namespace New
 
-open Matrix MeasureTheory Measure Complex Fintype ENNReal Norms.L2Operator Filter Topology
+open Matrix MeasureTheory Measure Complex Fintype ENNReal Norms.L2Operator Filter Topology TauCeti
 
 variable {ι n n₁ n₂ : Type} [Fintype ι] [Fintype n] [Fintype n₁] [Fintype n₂]
   [DecidableEq ι] [DecidableEq n] [DecidableEq n₁] [DecidableEq n₂]
@@ -60,7 +60,7 @@ variable (J) in
 /-- The image of the measure `m` under `g ↦ g E` is at most the fibre measure `dY / dT` of the Gram
 map on the tuples with the Gram matrix of `E`. -/
 def LeGramFiber (E : Matrix ι n ℂ) (m : Measure (U J)) : Prop :=
-  LeFibreMeasure volume volume (gramCoords J) (gramCoords J E)
+  IsLeFiberMeasure volume volume (gramCoords J) (gramCoords J E)
     (m.map fun g : U J ↦ g.val.val * E)
 
 omit [IsHermitianInvolution J] in
@@ -104,7 +104,8 @@ theorem LeGramFiber.le_haar {m : Measure (U J)} (h_fibre : LeGramFiber J (1 : Ma
     calc m O = ∫⁻ g : U J, K (g.val.val * 1) ∂m := by rw [← h_slice m _ h_base, hσ_base]
       _ = ∫⁻ Y, K Y ∂m.map (fun g : U J ↦ g.val.val * 1) := (lintegral_map hK (by fun_prop)).symm
       _ ≤ c * volume O := by
-          refine h_fibre _ (hW.lowerSemicontinuous_indicator zero_le_one) _ ?_
+          refine IsLeFiberMeasure.lintegral_le h_fibre
+            (hW.lowerSemicontinuous_indicator zero_le_one) ?_
           filter_upwards [eventually_smallSets_subset.2 (hσ.isOpen.mem_nhds h_base)]
             with S hS hS_open
           rw [(hσ.mono hS_open hS).lintegral_eq hK,
@@ -125,16 +126,16 @@ theorem leGramFiber_haar :
   obtain ⟨V, σ, hσ, h_base, hσ_base⟩ := exists_isGramSection J
   set c : ℝ≥0∞ := ENNReal.ofReal (volU (card ι) / 2 ^ card ι)
   set T : Matrix ι ι ℝ := gramCoords J (1 : Matrix ι ι ℂ)
-  have σ_meas : Measurable σ := hσ.measurable
   have h_gram : ∀ t ∈ V, ∀ g : U J, gramCoords J (g.val.val * σ t) = t := fun t ht g ↦
     (gramCoords_U_mul g _).trans (hσ.gramCoords_eq ht)
   have σ_cont : ContinuousAt σ T := (hσ.differentiableAt h_base).continuousAt
-  have h_fibre : LeFibreMeasure volume volume (gramCoords J) T
+  have h_fibre : IsLeFiberMeasure volume volume (gramCoords J) T
       ((volume.withDensity fun _ : U J ↦ c).map fun g : U J ↦ g.val.val * σ T) := by
-    refine .of_coordinates (ψ := fun t (g : U J) ↦ g.val.val * σ t) (w := fun _ _ ↦ c)
-      (by fun_prop) (by fun_prop) measurable_const (hσ.isOpen.mem_nhds h_base)
+    refine Measurable.isLeFiberMeasure_of_coordinates (ψ := fun t (g : U J) ↦ g.val.val * σ t)
+      (w := fun _ _ ↦ c) (by fun_prop) (volume.finiteAt_nhds T) (fun _ ↦ by fun_prop)
+      (fun _ ↦ measurable_const) (hσ.isOpen.mem_nhds h_base)
       (fun t ht ↦ .of_forall fun g _ ↦ h_gram t ht g)
-      (.of_forall fun g ↦ ⟨by fun_prop, continuousAt_const⟩) fun K hK ↦ ?_
+      (.of_forall fun g ↦ ⟨by fun_prop, continuousAt_const.lowerSemicontinuousAt⟩) fun K hK ↦ ?_
     simp only [lintegral_const_mul' c _ ofReal_ne_top]
     exact (hσ.lintegral_eq hK).ge.trans (setLIntegral_le_lintegral _ _)
   rwa [withDensity_const, hσ_base] at h_fibre
@@ -185,20 +186,21 @@ theorem measurePreserving_mul_mul_add_mul {E : Matrix ι n₁ ℂ} {R : Matrix �
 
 /-- The fibre measure of the products with `E`. Let `J` be a hermitian involution, and suppose the
 columns of `J E` and `R` form an orthonormal basis. Then the image `l` of Lebesgue measure under
-`x ↦ J E M + R x` is at most the fibre measure of `y ↦ Eᴴ J y` over `M` (`New.LeFibreMeasure`). That
+`x ↦ J E M + R x` is at most the fibre measure of `y ↦ Eᴴ J y` over `M` (`TauCeti.IsLeFiberMeasure`). That
 is, take a lower semicontinuous `K ≥ 0` with `∫_{Eᴴ J y ∈ S} K dy ≤ C·vol(S)` for all open `S` near
 `M`; then `∫ K dl ≤ C`. -/
 theorem leFiberMeasure_conjTranspose_mul_mul {E : Matrix ι n₁ ℂ} {R : Matrix ι n₂ ℂ}
     (hE : Eᴴ * E = 1)
     (hR : Rᴴ * R = 1) (h_orth : Eᴴ * J * R = 0) (h_card : card n₁ + card n₂ = card ι)
     (M : Matrix n₁ n ℂ) :
-    LeFibreMeasure volume volume (fun y : Matrix ι n ℂ ↦ Eᴴ * J * y) M
+    IsLeFiberMeasure volume volume (fun y : Matrix ι n ℂ ↦ Eᴴ * J * y) M
       (volume.map fun x : Matrix n₂ n ℂ ↦ J * E * M + R * x) := by
   have h_proj (t : Matrix n₁ n ℂ) (x : Matrix n₂ n ℂ) : Eᴴ * J * (J * E * t + R * x) = t := by
     simp [Matrix.mul_add, ← Matrix.mul_assoc, h_orth, Matrix.mul_assoc _ J J,
       IsHermitianInvolution.mul_self, hE]
-  exact .of_measurePreserving (measurePreserving_mul_mul_add_mul hE hR h_orth h_card)
-    (by fun_prop) h_proj fun _ ↦ Continuous.continuousAt (by fun_prop)
+  exact (measurePreserving_mul_mul_add_mul hE hR h_orth h_card).isLeFiberMeasure (by fun_prop)
+    (volume.finiteAt_nhds M) (fun t ↦ .of_forall fun x ↦ h_proj t x)
+    (.of_forall fun _ ↦ Continuous.continuousAt (by fun_prop))
 
 omit [DecidableEq n] [DecidableEq n₁] in
 /-- Choosing `g` with law `m` and completing `g E₁` by further columns with the Lebesgue measure, in
@@ -244,13 +246,13 @@ theorem map_mul_joinCols_prod_eq_map_mconv {E : Matrix ι n ℂ} {E₁ : Matrix 
 /-- Choosing vectors in turn. Let the tuple `E = joinCols e (E₁, E₂)` consist of `E₁` and `E₂`, in
 the places given by `e`. Suppose that the law of `g E₁` under `m` is at most the fibre measure of
 the Gram map (`New.LeGramFiber`), that `m'` is carried by the elements that fix `E₁`, and that the
-law of `g' E₂` under `m'` is at most the fibre measure (`New.LeFibreMeasure`) of the map that sends
+law of `g' E₂` under `m'` is at most the fibre measure (`TauCeti.IsLeFiberMeasure`) of the map that sends
 `y` to the products `E₁ᴴ J y` and to the coordinates `gramCoords J y` of its Gram matrix. Then the
 law of `g g' E` is at most the fibre measure of the Gram map over the Gram matrix of `E`. -/
 theorem LeGramFiber.append {E : Matrix ι n ℂ} {E₁ : Matrix ι n₁ ℂ} {E₂ : Matrix ι n₂ ℂ}
     (e : n₁ ⊕ n₂ ≃ n) (hE : joinCols e (E₁, E₂) = E) {m m' : Measure (U J)} [SFinite m]
     [SFinite m'] (h_first : LeGramFiber J E₁ m)
-    (h_rest : LeFibreMeasure volume volume
+    (h_rest : IsLeFiberMeasure volume volume
       (fun y : Matrix ι n₂ ℂ ↦ (E₁ᴴ * J * y, gramCoords J y)) (E₁ᴴ * J * E₂, gramCoords J E₂)
       (m'.map fun g : U J ↦ g.val.val * E₂))
     (h_fix : ∀ᵐ g : U J ∂m', g.val.val * E₁ = E₁) :
@@ -264,19 +266,20 @@ theorem LeGramFiber.append {E : Matrix ι n ℂ} {E₁ : Matrix ι n₁ ℂ} {E�
   let move (p : U J × Matrix ι n₂ ℂ) : Matrix ι n ℂ := p.1.val.val * joinCols e (E₁, p.2)
   have split_cont : Continuous split := (joinCols e).symm.continuous_of_finiteDimensional
   have π₂_cont : Continuous π₂ := by fun_prop
-  have h₁ : LeFibreMeasure volume volume π₁ (gramCoords J E₁) ((m.prod volume).map move) := by
+  have h₁ : IsLeFiberMeasure volume volume π₁ (gramCoords J E₁) ((m.prod volume).map move) := by
     have join_vol : MeasurePreserving (fun p : Matrix ι n₂ ℂ × Matrix ι n₁ ℂ ↦ joinCols e p.swap)
         (volume.prod volume) := (measurePreserving_joinCols e).comp measurePreserving_swap
     rw [← map_joinCols_prod_volume, ← join_vol.map_eq]
-    exact h_first.map_prod join_vol.measurable (fun y ↦ by fun_prop) (by fun_prop)
+    exact h_first.map_prod join_vol.measurable (.of_forall fun y ↦ by fun_prop) (by fun_prop)
       (by simp [π₁, split])
   have h_law : (m.prod (m'.map fun g : U J ↦ g.val.val * E₂)).map move =
       (m ∗ₘ m').map fun g : U J ↦ g.val.val * E := map_mul_joinCols_prod_eq_map_mconv e hE h_fix
   -- The products in `π₂` do not change when all columns are moved by `g`.
-  have h₂ : LeFibreMeasure ((m.prod volume).map move) volume π₂ (E₁ᴴ * J * E₂, gramCoords J E₂)
+  have h₂ : IsLeFiberMeasure ((m.prod volume).map move) volume π₂ (E₁ᴴ * J * E₂, gramCoords J E₂)
       ((m ∗ₘ m').map fun g : U J ↦ g.val.val * E) := by
     rw [← h_law]
-    refine h_rest.map_prod (by fun_prop) (fun g ↦ by fun_prop) π₂_cont.measurable fun g y ↦ ?_
+    refine h_rest.map_prod (by fun_prop) (.of_forall fun g ↦ by fun_prop) π₂_cont.measurable
+      fun g y ↦ ?_
     simp only [π₂, split, move, mul_joinCols, LinearEquiv.symm_apply_apply, gramCoords_U_mul,
       U.gram_invariant]
   obtain ⟨φ, φ_vol, φ_apply⟩ :
@@ -290,10 +293,9 @@ theorem LeGramFiber.append {E : Matrix ι n ℂ} {E₁ : Matrix ι n₁ ℂ} {E�
     simp [π₁, π₂, split, joinCols, gramCoords, skewCoords, Matrix.mul_apply, ← ext_iff]
   have h_base : (gramCoords J E₁, E₁ᴴ * J * E₂, gramCoords J E₂) = φ (gramCoords J E) := by
     simp only [← φ_gram, ← hE, π₁, π₂, split, LinearEquiv.symm_apply_apply]
-  have h_both : LeFibreMeasure volume (volume.prod volume) (fun Y ↦ φ (gramCoords J Y))
+  have h_both : IsLeFiberMeasure volume (volume.prod volume) (fun Y ↦ φ (gramCoords J Y))
       (φ (gramCoords J E)) ((m ∗ₘ m').map fun g : U J ↦ g.val.val * E) := by
     simpa only [h_base, φ_gram] using h₁.trans h₂ π₂_cont
-  have : BorelSpace (Matrix n₁ n₁ ℝ × Matrix n₁ n₂ ℂ × Matrix n₂ n₂ ℝ) := Prod.borelSpace
   simpa only [LeGramFiber, Function.comp_def, φ.symm_apply_apply] using
     h_both.comp_homeomorph φ.symm (φ_vol.symm φ.toMeasurableEquiv)
 
@@ -305,7 +307,7 @@ Then the law of `g (E, v)` under `m ∗ m'` is at most the fibre measure of the 
 having its columns in the places given by `e`. -/
 theorem LeGramFiber.append_vector {E : Matrix ι n₁ ℂ} {v : ι → ℂ} (e : n₁ ⊕ Unit ≃ n)
     {m m' : Measure (U J)} [SFinite m] [SFinite m'] (h_first : LeGramFiber J E m)
-    (h_next : LeFibreMeasure volume volume
+    (h_next : IsLeFiberMeasure volume volume
       (fun y : ι → ℂ ↦ (Eᴴ *ᵥ J *ᵥ y, (star y ⬝ᵥ J *ᵥ y).re)) (Eᴴ *ᵥ J *ᵥ v, (star v ⬝ᵥ J *ᵥ v).re)
       (m'.map fun g : U J ↦ g.val.val *ᵥ v))
     (h_fix : ∀ᵐ g : U J ∂m', g.val.val * E = E) :
@@ -322,7 +324,7 @@ theorem LeGramFiber.append_vector {E : Matrix ι n₁ ℂ} {v : ι → ℂ} (e :
     rw [toCorner_apply, mulVec_mulVec]
     refine Prod.ext rfl (Matrix.ext fun _ _ ↦ ?_)
     simp [gramCoords, skewCoords, h_norm, h_real]
-  have h_moved : LeFibreMeasure volume volume
+  have h_moved : IsLeFiberMeasure volume volume
       ((fun y ↦ (Eᴴ * J * y, gramCoords J y)) ∘ toCol ι ℂ)
       (Eᴴ * J * toCol ι ℂ v, gramCoords J (toCol ι ℂ v)) (m'.map fun g ↦ g.val.val *ᵥ v) := by
     rw [← h_comm]
@@ -338,10 +340,10 @@ theorem leGramFiber_dirac [IsEmpty n] (E : Matrix ι n ℂ) : LeGramFiber J E (d
   have h_vol : MeasurePreserving (fun _ : Matrix n n ℝ × Unit ↦ E) (volume.prod (dirac ())) :=
     ⟨measurable_const,
       by simp [volume_eq_dirac_of_isEmpty E, volume_eq_dirac_of_isEmpty (gramCoords J E)]⟩
-  have h_fibre : LeFibreMeasure volume volume (gramCoords J) (gramCoords J E)
+  have h_fibre : IsLeFiberMeasure volume volume (gramCoords J) (gramCoords J E)
       ((dirac () : Measure Unit).map fun _ ↦ E) :=
-    .of_measurePreserving h_vol (by fun_prop) (fun _ _ ↦ Subsingleton.elim _ _)
-      fun _ ↦ continuousAt_const
+    h_vol.isLeFiberMeasure (by fun_prop) (volume.finiteAt_nhds _)
+      (fun _ ↦ .of_forall fun _ ↦ Subsingleton.elim _ _) (.of_forall fun _ ↦ continuousAt_const)
   simpa [LeGramFiber] using h_fibre
 
 /-- The bijection from `p` and one more point onto `q = p ∪ {j}`, for `j` outside `p`: the point
@@ -362,7 +364,7 @@ Then the law of `g (e_i)_{i ∈ q}` under `m ∗ m'` is at most the fibre measur
 theorem LeGramFiber.insert {p q : ι → Prop} [DecidablePred p] [DecidablePred q] {j : ι}
     (hj : ¬p j) (hq : ∀ i : ι, q i ↔ p i ∨ i = j) {m m' : Measure (U J)} [SFinite m] [SFinite m']
     (h_first : LeGramFiber J (inclMatrix ℂ (Subtype.val : Subtype p → ι)) m)
-    (h_next : LeFibreMeasure volume volume
+    (h_next : IsLeFiberMeasure volume volume
       (fun y : ι → ℂ ↦ (fun i : Subtype p ↦ (J *ᵥ y) i, (star y ⬝ᵥ J *ᵥ y).re))
       (fun i : Subtype p ↦ J i j, (J j j).re) (m'.map fun g : U J ↦ g.val.val *ᵥ Pi.single j 1))
     (h_fix : ∀ᵐ g : U J ∂m', ∀ i k : ι, p k → g.val.val i k = (1 : Matrix ι ι ℂ) i k) :

@@ -2,6 +2,7 @@ module
 
 import Mathlib.Algebra.Order.Star.Int
 import Mathlib.Data.Rat.Cast.OfScientific
+import TauCeti.MeasureTheory.Measure.HermitianMatrix.GramDensity
 public import New.Spanning.Bessel.FillingData
 import Lib.SiegelWeil.OneVector.SiegelClassSum
 
@@ -103,11 +104,6 @@ lemma frameMass_pos (v : D.Φ) : 0 < D.frameMass v :=
 lemma r_eq_k_add_two_mul_varrho_add_one : D.r = D.k + (2 * D.ϱ + 1) := by
   linarith only [D.r_add_one, D.m_eq_two_mul_varrho_add_two]
 
-/-- For the ranks `k ≤ r` of the data there are `2 ϱ + 1` integers `i` with `k ≤ i < r`, where `ϱ`
-is the number of hyperbolic planes. -/
-lemma cast_card_Ico_k_r : ((Ico D.k D.r).card : ℝ) = 2 * D.ϱ + 1 := by
-  simp [D.r_eq_k_add_two_mul_varrho_add_one]
-
 /-- The logarithm of the product of the sphere masses `sph_{i+1}` over the `f` infinite places is
 `-f ((i + 1/2) log rd + log i! - (i + 1) log 2π)`, with `rd` the root discriminant of `E`. -/
 lemma log_prod_unitSphereMass (i : ℕ) :
@@ -179,50 +175,6 @@ lemma prod_frameMass_mul_le :
   rw [D.prod_frameMass_eq_mul_prod]
   linear_combination ((D.N : ℝ) ^ D.k) ^ D.f * sphereProd_mul_mass_le
 
-/-- For the ranks `k` and `r = k + 2 ϱ + 1` of the data, the sum of the integers `i` with
-`k ≤ i < r` is `(2 ϱ + 1) (k + ϱ)`, where `ϱ` is the number of hyperbolic planes. -/
-lemma sum_Ico_k_r_cast : ∑ i ∈ Ico D.k D.r, (i : ℝ) = (2 * D.ϱ + 1) * (D.k + D.ϱ) := by
-  have h_gauss : (∑ i ∈ range (2 * D.ϱ + 1), i) * 2 = (2 * D.ϱ + 1) * (2 * D.ϱ) :=
-    sum_range_id_mul_two (2 * D.ϱ + 1)
-  rw [← Nat.cast_sum _ fun i : ℕ ↦ i, sum_Ico_eq_sum_range, D.r_eq_k_add_two_mul_varrho_add_one,
-    add_tsub_cancel_left, sum_add_distrib, sum_const, card_range, smul_eq_mul]
-  norm_cast
-  linarith
-
-/-- The logarithm of the product of the `fr_v = N ^ k sph_{k+1} ⋯ sph_r` over the `f` infinite
-places, as a linear form in the logarithms of `N`, `2`, `π`, the root discriminant and the `i!`. -/
-lemma log_prod_frameMass :
-    log (∏ v : D.Φ, D.frameMass v) =
-      D.f * (D.k * log D.N - ∑ i ∈ Ico D.k D.r, log i.factorial + (2 * D.ϱ + 1) *
-        ((D.k + D.ϱ + 1) * (log 2 + log π) - (D.k + D.ϱ + 1 / 2) * log D.rootDisc)) := by
-  have N_pos : (0 : ℝ) < D.N := mod_cast D.N_prime.pos
-  rw [prod_frameMass_eq_mul_prod, log_mul (by positivity) D.prod_prod_unitSphereMass_pos.ne',
-    log_prod fun i _ ↦ (D.prod_unitSphereMass_pos (i + 1)).ne', log_pow, log_pow]
-  simp only [log_prod_unitSphereMass, sum_neg_distrib, ← mul_sum, sum_sub_distrib, sum_add_distrib,
-    ← sum_mul, sum_const, nsmul_eq_mul, sum_Ico_k_r_cast, cast_card_Ico_k_r,
-    log_mul two_ne_zero pi_ne_zero]
-  ring
-
-/-- The logarithm of `c_G = vol U(k) (2 π ^ k / (k - 1)!) / vol U(r)`, the constant of the open
-cell, as a linear form in the logarithms of `2`, `π` and the factorials. Here `vol U(j)` is the
-volume of the compact unitary group. The shape `D.shape` records the number `ϱ` of hyperbolic planes
-and an index set with `k` elements. -/
-lemma log_openCellConst :
-    log D.shape.towerOpenCellConst =
-      log 2 + D.k * log π - log (D.k - 1).factorial + ∑ i ∈ Ico D.k D.r, log i.factorial -
-        (2 * D.ϱ + 1) * (log 2 + (D.k + D.ϱ + 1) * log π) := by
-  have h_vol : volU D.r = volU D.k * ∏ i ∈ Ico D.k D.r, 2 * π ^ (i + 1) / i.factorial := by
-    simp only [volU, sphereDensity, add_tsub_cancel_right, one_pow, mul_one,
-      prod_range_mul_prod_Ico _ D.k_le_r]
-  have h_cell : D.shape.towerOpenCellConst = (∏ i ∈ Ico D.k D.r, 2 * π ^ (i + 1) / i.factorial)⁻¹ *
-      (2 * π ^ D.k / (D.k - 1).factorial) := by
-    rw [towerOpenCellConst, Shape.k, Shape.r, card_X₀, card_rowIndex, h_vol,
-      div_mul_cancel_left₀ (volU_pos _).ne', sphereDensity, one_pow, mul_one]
-  rw [h_cell, log_mul (by positivity) (by positivity), log_inv, log_prod fun i _ ↦ by positivity]
-  simp (disch := positivity) only [log_div, log_mul, log_pow, sum_sub_distrib, sum_add_distrib,
-    ← sum_mul, sum_const, nsmul_eq_mul, Nat.cast_succ, sum_Ico_k_r_cast, cast_card_Ico_k_r]
-  ring
-
 /-- The product of the `fr_v = N ^ k sph_{k+1} ⋯ sph_r` over the `f` infinite places `v` of `E`
 satisfies `(∏ fr_v) c_G ^ f |disc E| ^ (ϱ / 2) = c_S N ^ (2 k f) vol(Ô) ^ (ϱ + 1 + 2 ϱ (ϱ + k))`. -/
 lemma prod_frameMass_mul_openCellConst_eq :
@@ -230,21 +182,40 @@ lemma prod_frameMass_mul_openCellConst_eq :
         (D.shape.towerOpenCellConst ^ D.f * (√√|NumberField.discr D.E| ^ D.ϱ) ^ 2) =
       D.filling.siegelConst * ((D.N ^ D.k) ^ D.f) ^ 2 *
         volÔ D.E ^ (D.ϱ + 1 + 2 * (D.ϱ * (D.ϱ + D.k))) := by
-  -- Both sides are positive, and their logarithms are linear in those of `2`, `π`, `N`, the root
-  -- discriminant and the factorials.
   have rd_pos : 0 < D.rootDisc := rootDiscr_pos D.E
   have N_pos : (0 : ℝ) < D.N := mod_cast D.N_prime.pos
-  have frame_pos : 0 < ∏ v : D.Φ, D.frameMass v := prod_pos fun v _ ↦ D.frameMass_pos v
-  have cell_pos : 0 < D.shape.towerOpenCellConst := D.shape.towerOpenCellConst_pos
+  set S := (2 * D.ϱ + 1) * (D.k + D.ϱ)
+  have hsum : ∑ j ∈ range (2 * D.ϱ + 1), (D.k + j) = S := by
+    have := sum_range_id_mul_two (2 * D.ϱ + 1)
+    rw [sum_add_distrib, sum_const, card_range, smul_eq_mul]
+    grind
+  have hcancel := TauCeti.prod_sphereMass_mul_unitaryGroupVolume_div D.k (2 * D.ϱ + 1)
+    D.rootDisc.toNNReal
+  simp only [Real.coe_toNNReal _ rd_pos.le, hsum] at hcancel
+  have hvol (n : ℕ) : volU n = TauCeti.unitaryGroupVolume n := by
+    induction n with
+    | zero => simp [volU]
+    | succ n ih =>
+      simp [volU, prod_range_succ, TauCeti.unitaryGroupVolume_succ, ← ih, mul_div_mul_comm]
+  have hfactor (v : D.Φ) : D.frameMass v * D.shape.towerOpenCellConst =
+      D.N ^ D.k * ((2 : ℝ) ^ S / D.rootDisc ^ ((S : ℝ) + ((2 * D.ϱ + 1 : ℕ) : ℝ) / 2)) *
+        (2 * π ^ D.k / (D.k - 1).factorial) := by
+    rw [frameMass, prod_Ico_eq_prod_range, D.r_eq_k_add_two_mul_varrho_add_one, add_tsub_cancel_left,
+      towerOpenCellConst, Shape.k, Shape.r, card_X₀, card_rowIndex,
+      D.r_eq_k_add_two_mul_varrho_add_one, hvol, hvol, sphereDensity, one_pow, mul_one]
+    have hprod (j : ℕ) : D.unitSphereMass (D.k + j + 1) v =
+        (2 * π) ^ (D.k + j + 1) / (D.k + j).factorial / D.rootDisc ^ ((↑(D.k + j) : ℝ) + 1 / 2) := by
+      rw [unitSphereMass, Nat.add_sub_cancel, div_mul_eq_div_div_swap]; congr 2; push_cast; ring
+    simp_rw [hprod]
+    linear_combination (D.N ^ D.k : ℝ) * (2 * π ^ D.k / (D.k - 1).factorial) * hcancel
   have h_root : √√|(NumberField.discr D.E : ℝ)| = √(D.rootDisc ^ D.f) := by
     rw [abs_discr_eq_rootDiscr_pow, sqrt_sq (by positivity)]
-  have h_siegel : D.filling.siegelConst = (π ^ D.k / (D.k - 1).factorial / D.N ^ D.k) ^ D.f *
-      √(D.rootDisc ^ D.f) * ((D.rootDisc / 2) ^ D.f)⁻¹ ^ D.k := by
-    rw [siegelConst, volÔ_eq, h_root, Shape.k, card_X₀, show D.filling.N = D.N from rfl]
-  rw [h_siegel, volÔ_eq, h_root]
+  rw [← mul_assoc, show (∏ v : D.Φ, D.frameMass v) * D.shape.towerOpenCellConst ^ D.f =
+      ∏ v : D.Φ, D.frameMass v * D.shape.towerOpenCellConst by simp [prod_mul_distrib]]
+  simp only [hfactor, prod_const, card_univ]
+  rw [siegelConst, volÔ_eq, h_root, Shape.k, card_X₀, show D.filling.N = D.N from rfl]
   refine log_injOn_pos (Set.mem_Ioi.mpr (by positivity)) (Set.mem_Ioi.mpr (by positivity)) ?_
-  simp (disch := positivity) only [log_mul, log_div, log_pow, log_inv, log_sqrt,
-    log_prod_frameMass, log_openCellConst]
+  simp (disch := positivity) only [log_mul, log_div, log_pow, log_inv, log_rpow, log_sqrt, S]
   push_cast
   ring
 

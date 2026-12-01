@@ -1,5 +1,7 @@
 module
 
+import TauCeti.RingTheory.Depth.Vanishing
+import TauCeti.RingTheory.Localization.TensorBaseChange
 import TauCeti.RingTheory.MvPolynomial.RegularSequence
 public import Mathlib.RingTheory.Regular.RegularSequence
 import Mathlib.RingTheory.Etale.Weakly
@@ -49,19 +51,8 @@ lemma bijective_lTensor_lTensor_toAlgHom_away {R B : Type} [CommRing R] [CommRin
     (N : Type*) [AddCommGroup N] [Module R N] (a : R) :
     Bijective
       (((IsScalarTower.toAlgHom R B (Away (algebraMap R B a))).toLinearMap.lTensor N).lTensor
-        (Away a)) := by
-  -- `F : N ⊗ B → R[1/a] ⊗ (N ⊗ B[1/a])` is a localization at `a`, and the map in question is
-  -- its extension to `R[1/a] ⊗ (N ⊗ B)`.
-  let g : B →ₗ[R] Away (algebraMap R B a) := (IsScalarTower.toAlgHom R B _).toLinearMap
-  let F : N ⊗[R] B →ₗ[R] Away a ⊗[R] (N ⊗[R] Away (algebraMap R B a)) :=
-    (TensorProduct.assoc R (Away a) N _).toLinearMap ∘ₗ
-      TensorProduct.map (TensorProduct.mk R (Away a) N 1) g
-  have h_F_eq :
-      (F.liftBaseChange (Away a)).restrictScalars R = (g.lTensor N).lTensor (Away a) := by
-    ext
-    simp [F, smul_tmul']
-  rw [← h_F_eq, LinearMap.coe_restrictScalars]
-  exact isBaseChange (.powers a) _ F
+        (Away a)) :=
+  TauCeti.IsLocalization.Away.bijective_lTensor_lTensor_toAlgHom N a
 
 namespace New.Variety
 
@@ -82,19 +73,9 @@ lemma depth_vanishing (H : ℕ → ModuleCat A → ModuleCat A) {I : Ideal A} {l
     (h_regular : ∀ (n : ℕ) (M : ModuleCat A) (r : A), IsSMulRegular M r →
       (∀ m < n, Subsingleton (H m (ModuleCat.of A (QuotSMulTop r M)))) → IsSMulRegular (H n M) r)
     (h_le : ofList l ≤ I) (hn : n < l.length) (M : ModuleCat A) (h_weak : IsWeaklyRegular M l) :
-    Subsingleton (H n M) := by
-  induction l generalizing M n with
-  | nil => simp at hn
-  | cons r l ih =>
-    -- By induction `H m (M / r)` vanishes for `m < n`, so `r` is regular on `H n M`;
-    -- but `r ∈ I`, so a power of `r` kills each class.
-    obtain ⟨hr_mem, hl_le⟩ : r ∈ I ∧ ofList l ≤ I := by simpa [span_singleton_le_iff_mem] using h_le
-    obtain ⟨hr_reg, hl_reg⟩ := (isWeaklyRegular_cons_iff M r l).1 h_weak
-    have h_quot : ∀ m < n, Subsingleton (H m (ModuleCat.of A (QuotSMulTop r M))) :=
-      fun m hm ↦ ih hl_le (by grind) _ hl_reg
-    refine subsingleton_of_forall_eq 0 fun x ↦ ?_
-    obtain ⟨j, hj⟩ : ∃ j : ℕ, r ^ j ∈ torsionOf A (H n M) x := h_torsion n M x hr_mem
-    exact ((h_regular n M r hr_reg h_quot).pow j).right_eq_zero_of_smul hj
+    Subsingleton (H n M) :=
+  I.subsingleton_of_isWeaklyRegular H (fun _ hr n N x ↦ h_torsion n N x hr)
+    (fun r _ n N ↦ h_regular n N r) (fun _ hr ↦ h_le (subset_span hr)) h_weak hn
 
 /-- The flat algebras over a commutative ring `R`, as a property of commutative `R`-algebras. -/
 private abbrev flatAlgebras (R : Type) [CommRing R] : ObjectProperty (CommAlg R) :=

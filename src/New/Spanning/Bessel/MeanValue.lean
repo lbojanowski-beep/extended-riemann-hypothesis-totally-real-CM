@@ -28,7 +28,7 @@ in `X₀ = ℂ ^ κ` runs over a sphere.
 One can find the measure on the frames over `Z` by letting both frames vary and dividing two
 equalities of fibre measures, the one on pairs of frames, which are tuples of `2 (ϱ + 1)` vectors
 with an invertible Gram matrix, by the one on frames. Here a fibre measure enters only through the
-relation of being at most it (`New.LeFibreMeasure`); the measure over `Z` is computed directly in
+relation of being at most it (`TauCeti.IsLeFiberMeasure`); the measure over `Z` is computed directly in
 coordinates as a lower bound, and the fibre measure on frames is used as an upper bound.
 
 * `New.RealPlace.lintegral_eq_lintegral_sphereMass_mul_dualFrameOfGram`: Lebesgue measure on the
@@ -571,8 +571,9 @@ theorem leGramFibre_gramSectionMeasure :
       ← withDensity_congr_ae h_density]
     exact Measure.map_congr (withDensity_absolutelyContinuous μ (density t₀) h_point)
   rw [LeGramFiber, h_law]
-  exact .of_coordinates (ψ := tuple) (w := density) (by fun_prop) (by fun_prop) (by fun_prop)
-    Filter.univ_mem (fun t _ ↦ h_fibre t) h_cont h_le
+  exact Measurable.isLeFiberMeasure_of_coordinates (ψ := tuple) (w := density) (by fun_prop)
+    (volume.finiteAt_nhds t₀) (fun _ ↦ by fun_prop) (fun _ ↦ by fun_prop) Filter.univ_mem
+    (fun t _ ↦ h_fibre t) (h_cont.mono fun _ h ↦ ⟨h.1, h.2.lowerSemicontinuousAt⟩) h_le
 
 /-- The mean value inequality. For measurable `f ≥ 0` on `G₁`, the integral of `f (s' γ_Z s)` over
 `s, s'` in the fixer `R°` of the frame and `Z` in the open cell, with density `c 𝗀(Z) ^ (k - 1)`, is

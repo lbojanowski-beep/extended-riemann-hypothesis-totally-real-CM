@@ -1,5 +1,6 @@
 module
 
+import TauCeti.LinearAlgebra.Eigenspace.JointEigenvector.Interpolation
 import TauCeti.RepresentationTheory.AsAlgebraHom
 public import Lib.Adelic.TraceFormula.LevelAlgebra
 public import New.UpperBound.Objects.Rows
@@ -349,35 +350,13 @@ lemma exists_hecke_proj_eigenPart (q : FinPlace D.E × ℕ → ℂ) (F : Finset 
     ∃ T : D.heckeAlgebra, ∀ d ∈ insert q F,
       ∀ {s : D.RowIndex → ℤˣ} {V : Space D.E D.RowIndex s}, ∀ y ∈ D.eigenPart V d,
         T.val V y = if d = q then y else 0 := by
-  induction F using Finset.induction with
-  | empty =>
-    refine ⟨1, fun d hd s V y _ ↦ ?_⟩
-    rw [insert_empty_eq, Finset.mem_singleton] at hd
-    rw [hd, ite_eq_left rfl]
-    rfl
-  | insert e F _ ih =>
-    obtain ⟨T, hT⟩ := ih
-    by_cases he_eq_q : e = q
-    · exact ⟨T, by rwa [he_eq_q, Finset.insert_idem]⟩
-    -- Choose `x` with `e x ≠ q x` and multiply by `(T_x - e x) / (q x - e x)`, which is `1` on the
-    -- `q`-part and `0` on the `e`-part.
-    obtain ⟨x, hx⟩ : ∃ x : FinPlace D.E × ℕ, q x ≠ e x := Function.ne_iff.1 (Ne.symm he_eq_q)
-    refine ⟨(q x - e x)⁻¹ • (T * D.heckeOperator x - e x • T), fun d hd s V y hy ↦ ?_⟩
-    have h_apply : ((q x - e x)⁻¹ • (T * D.heckeOperator x - e x • T)).val V y =
-        ((q x - e x)⁻¹ * (d x - e x)) • T.val V y := by
-      simp only [SetLike.val_smul, Subalgebra.coe_sub, MulMemClass.coe_mul,
-        OperatorFamily.smul_apply, OperatorFamily.sub_apply, OperatorFamily.mul_apply,
-        LinearMap.smul_apply, LinearMap.sub_apply, mul_apply_eq_comp,
-        (D.mem_eigenPart V).1 hy x, map_smul]
-      rw [← sub_smul, smul_smul]
-    rw [h_apply]
-    obtain rfl | hd_ne_e := eq_or_ne d e
-    · simp only [sub_self, mul_zero, zero_smul, he_eq_q, ↓reduceIte]
-    rw [Finset.insert_comm] at hd
-    rw [hT d (Finset.mem_of_mem_insert_of_ne hd hd_ne_e) y hy]
-    by_cases hd_eq_q : d = q
-    · simp only [hd_eq_q, ↓reduceIte, inv_mul_cancel₀ (sub_ne_zero.2 hx), one_smul]
-    · simp only [hd_eq_q, ↓reduceIte, smul_zero]
+  obtain ⟨T, -, hT⟩ := TauCeti.exists_mem_adjoin_apply_eq_smul_of_mem_iInf_eigenspace
+    (K := ℂ) D.heckeOperator (insert q F) fun d ↦ if d.val = q then 1 else 0
+  refine ⟨T, fun d hd {s} {V} y hy ↦ ?_⟩
+  let ρ : D.heckeAlgebra →ₐ[ℂ] End ℂ (D.principalForms V) :=
+    { toFun S := S.val V, map_one' := rfl, map_mul' _ _ := rfl, map_zero' := rfl,
+      map_add' _ _ := rfl, commutes' _ := rfl }
+  exact (hT ρ ⟨d, hd⟩ hy).trans (by simp [ite_smul])
 
 /-- An element `g` of `D.chosenGL` acts on forms of principal level through its integral lift
 `liftResidue g` to `G_f`. -/

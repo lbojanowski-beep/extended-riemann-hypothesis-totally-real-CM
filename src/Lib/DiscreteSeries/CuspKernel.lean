@@ -8,6 +8,7 @@ import Mathlib.RingTheory.Coalgebra.IsFrobenius
 import Mathlib.RingTheory.HopfAlgebra.Basic
 import Mathlib.RingTheory.PiTensorProduct
 import Mathlib.Tactic.Monotonicity.Lemmas
+import TauCeti.Analysis.Matrix.IndefiniteUnitaryGroup.Dilation
 public import Lib.Adelic.Reduction.FirstMinimumShortBases
 public import Lib.General.LinearAlgebra.HermitianMatrices
 public import Lib.General.Measure.IdempotentKernel
@@ -322,93 +323,29 @@ section Dilations
 
 open Matrix Submodule New U Norms.L2Operator
 
-/-- Every complex matrix `B` has the same kernel as some orthogonal projection, namely the
-projection onto the orthogonal complement of the kernel of `B`. -/
-lemma New.DiscreteSeries.exists_isStarProjection_mul_eq_zero_iff {n m : Type} [Fintype n]
-    (B : Matrix m n ℂ) :
-    ∃ p : Matrix n n ℂ, IsStarProjection p ∧
-      ∀ {l : Type} (v : Matrix n l ℂ), p * v = 0 ↔ B * v = 0 := by
-  classical
-  let p : Matrix n n ℂ := (toEuclideanCLM (𝕜 := ℂ)).symm B.toEuclideanLin.kerᗮ.starProjection
-  have h_vec (u : n → ℂ) : p *ᵥ u = 0 ↔ B *ᵥ u = 0 := by
-    -- `starProjection_orthogonal_val` would rewrite the projection to a difference first.
-    simp [← p.ofLp_toEuclideanCLM (.toLp 2 u), p, -starProjection_orthogonal_val,
-      starProjection_apply_eq_zero_iff]
-  refine ⟨p, .map isStarProjection_starProjection (toEuclideanCLM (𝕜 := ℂ)).symm, fun v ↦ ?_⟩
-  simp_rw [Matrix.ext_col_iff]
-  -- The columns of `p * v` are the images under `p` of the columns of `v`.
-  exact forall_congr' fun j ↦ h_vec (v.col j)
-
 /-- Dilations near `1`. Let `J` be a hermitian involution, let the columns of `A` be isotropic for
 `J`, and let `c > 0` and `x ∈ U J`, the group of `g` with `gᴴ * J * g = J`. Then some `y ∈ U J` is
 within distance `c` of `1` for the operator norm, and `x * y * x⁻¹` is a dilation along `A` by the
 factor `1 + c`: this element `g` has `g * A = (1 + c) • A`, and `wᴴ * J * g * v = wᴴ * J * v`
 whenever `Aᴴ * J * v = 0` and `Aᴴ * J * w = 0`. -/
 theorem New.DiscreteSeries.exists_conj_mem_dilationGroup {n m : Type} [Fintype n] [DecidableEq n]
-    {J : Matrix n n ℂ} {A : Matrix n m ℂ} [hJ : IsHermitianInvolution J] (hA : Aᴴ * (J * A) = 0)
-    (x : U J) {c : ℝ} (hc : 0 < c) :
+    [Finite m] {J : Matrix n n ℂ} {A : Matrix n m ℂ} [hJ : IsHermitianInvolution J]
+    (hA : Aᴴ * (J * A) = 0) (x : U J) {c : ℝ} (hc : 0 < c) :
     ∃ y : U J,
       dist (y : Matrix n n ℂ) 1 ≤ c ∧
       (x * y * x⁻¹, Units.mk0 (1 + c : ℂ) (mod_cast (add_pos one_pos hc).ne')) ∈
         dilationGroup A := by
-  -- Let `p` be the orthogonal projection onto the span of the columns of `x⁻¹ * A`, the
-  -- orthogonal complement of the kernel of `B = (x⁻¹ * A)ᴴ`, and `q = J * p * J`.
-  -- The dilation is `y = 1 + c • p - (c / (1 + c)) • q`.
-  let X : Matrix n n ℂ := x
-  let B : Matrix m n ℂ := Aᴴ * (J * X * J)
-  obtain ⟨p, hp, h_ker⟩ := exists_isStarProjection_mul_eq_zero_iff B
-  let q : Matrix n n ℂ := J * p * J
-  have hp_herm : pᴴ = p := hp.isSelfAdjoint
-  have hJ_herm : Jᴴ = J := hJ.isHermitian
-  have hJ_cancel {l : Type} (v : Matrix n l ℂ) : J * (J * v) = v := by
-    simp [← J.mul_assoc, hJ.mul_self]
-  have hX_adjoint : Xᴴ * J = J * X⁻¹ := by simpa using (form_mul_inv_eq x).symm
-  -- `p` fixes the columns of `Bᴴ = x⁻¹ * A`.
-  have h_fix : p * (X⁻¹ * A) = X⁻¹ * A := by
-    have hB_adjoint : (B * (p - 1))ᴴ = 0 := by
-      simp [(h_ker (p - 1)).1 (by simp [mul_sub, hp.isIdempotentElem.eq])]
-    -- `↓` distributes the adjoint before the product inside it is rewritten.
-    simpa [B, hJ_herm, hp_herm, Matrix.mul_assoc, hX_adjoint, hJ_cancel, Matrix.sub_mul,
-      sub_eq_zero, ↓conjTranspose_mul] using hB_adjoint
-  -- `p * J * x⁻¹` kills whatever is `J`-orthogonal to `A`, and likewise after taking adjoints.
-  have h_kill {l : Type} (v : Matrix n l ℂ) (hv : Aᴴ * (J * v) = 0) : p * (J * (X⁻¹ * v)) = 0 := by
-    simpa [h_ker, B, X, Matrix.mul_assoc, hJ_cancel] using hv
-  have h_kill_adjoint {l : Type} (w : Matrix n l ℂ) (hw : Aᴴ * (J * w) = 0) (z : Matrix n n ℂ) :
-      wᴴ * (J * (X * (p * z))) = 0 := by
-    have hpw_adjoint : (p * (Xᴴ * J * w))ᴴ * z = 0 := by simp [hX_adjoint, J.mul_assoc, h_kill w hw]
-    simpa [hJ_herm, hp_herm, Matrix.mul_assoc] using hpw_adjoint
-  -- As `A` is isotropic, so is the range of `p`.
-  have h_isotropic_mul (z : Matrix n n ℂ) : p * (J * (p * z)) = 0 := by
-    simpa [h_ker, B, Matrix.mul_assoc, hJ_cancel] using h_kill_adjoint A hA z
-  have h_isotropic : p * (J * p) = 0 := by simpa using h_isotropic_mul 1
-  -- `y` preserves `J`: expand, using `p * p = p`, `J * J = 1` and `p * J * p = 0`.
-  let y : Matrix n n ℂ := 1 + c • (p - (1 + c)⁻¹ • q)
-  have h_expand : yᴴ * J * y =
-      J + (c - c * (1 + c)⁻¹ - c * (c * (1 + c)⁻¹)) • (p * J + J * p) := by
-    simp [y, q, hJ_herm, hp_herm, mul_assoc, mul_add, add_mul, mul_sub, sub_mul, hJ_cancel,
-      h_isotropic, h_isotropic_mul, hJ.mul_self, hp.isIdempotentElem.eq,
-      hp.isIdempotentElem.mul_self_mul, star]
-    module
-  have hy : yᴴ * J * y = J := by
-    simp [h_expand, show c - c * (1 + c)⁻¹ - c * (c * (1 + c)⁻¹) = 0 by field]
-  refine ⟨of hJ.isUnit y hy, ?_, ?_, fun v w hv hw ↦ ?_⟩
-  · -- `p` and `q` are orthogonal projections with `p * q = 0`, so `‖p - s • q‖ ≤ 1` for `|s| ≤ 1`.
-    have hq : IsStarProjection q := by
-      simp [q, isStarProjection_iff', star, hJ_herm, mul_assoc, hJ_cancel, hp_herm,
-        hp.isIdempotentElem.mul_self_mul]
-    have h_norm : ‖p - (1 + c)⁻¹ • q‖ ≤ 1 := by
-      have h_ortho : IsStarOrtho p ((1 + c)⁻¹ • q) := by
-        refine (hp.isSelfAdjoint.isStarOrtho_iff_mul_eq_zero ?_).mpr ?_
-        · exact (IsSelfAdjoint.all (1 + c)⁻¹).smul hq.isSelfAdjoint
-        · simp [q, mul_assoc, h_isotropic_mul]
-      grw [h_ortho.norm_sub, norm_smul, hq.norm_le, hp.norm_le]
-      simp [abs_of_pos, inv_le_one₀, add_pos, hc, hc.le]
-    simpa [y, norm_smul, hc, abs_of_pos] using h_norm
-  · -- On `x⁻¹ * A` the projection `p` is the identity and `q` vanishes.
-    simp [y, q, X, Matrix.mul_assoc, Matrix.add_mul, Matrix.sub_mul, Matrix.mul_add, h_fix,
-      h_kill A hA, add_smul]
-  · -- Between vectors `J`-orthogonal to `A` the terms with `p` and with `q` both vanish.
-    suffices wᴴ * (J * (X * y * X⁻¹ * v)) = wᴴ * (J * v) by simpa [X] using this
-    simp [y, q, X, mul_assoc, add_mul, sub_mul, mul_add, mul_sub, h_kill v hv, h_kill_adjoint w hw]
+  obtain ⟨y, hy_norm, hy_dil, hy_orth⟩ :=
+    Matrix.unitaryGroupOf.exists_norm_sub_one_le_and_conj_dilates
+      hJ.isHermitian hJ.mul_self (by rwa [Matrix.mul_assoc]) hc.le x
+  refine ⟨y, by rwa [dist_eq_norm], hy_dil, fun v w hv hw ↦ ?_⟩
+  rw [← Matrix.mul_assoc] at hv hw
+  ext i j
+  have hv_col : (Aᴴ * J) *ᵥ v.col j = 0 := funext fun k ↦ by
+    simpa [Matrix.mulVec, dotProduct, Matrix.mul_apply, Matrix.col_apply] using congrFun₂ hv k j
+  have hw_col : (Aᴴ * J) *ᵥ w.col i = 0 := funext fun k ↦ by
+    simpa [Matrix.mulVec, dotProduct, Matrix.mul_apply, Matrix.col_apply] using congrFun₂ hw k i
+  simpa only [Matrix.mul_apply, Matrix.conjTranspose_apply, Matrix.mulVec, dotProduct,
+    Pi.star_apply, Matrix.col_apply] using hy_orth (v.col j) (w.col i) hv_col hw_col
 
 end Dilations

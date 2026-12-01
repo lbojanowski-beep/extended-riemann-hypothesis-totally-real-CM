@@ -21,7 +21,7 @@ the fibre measure of the Gram map on tuples of vectors.
 Notions from other files:
 * `New.LeGramFiber J E m` says that the image of `m` under `g ↦ g E` is at most the fibre measure of
   the Gram map `E' ↦ E'ᴴ J E'` over the Gram matrix of `E`.
-* `New.LeFibreMeasure μ ν π b l` says that `l` is at most the fibre measure `dμ / dν` of `π` over
+* `TauCeti.IsLeFiberMeasure μ ν π b l` says that `l` is at most the fibre measure `dμ / dν` of `π` over
   `b`.
 * `New.volU j` is `vol U(j)`; the measure `volume` on G₁ is Haar measure, normalised through the
   compact dual, and on the unitary group H = U(X₀) it is the Haar measure of mass one.
@@ -49,7 +49,7 @@ noncomputable section
 
 namespace New.RealPlace
 
-open Matrix MeasureTheory Measure Complex Fintype ENNReal Norms.L2Operator
+open Matrix MeasureTheory Measure Complex Fintype ENNReal Norms.L2Operator TauCeti
 
 variable {𝔰 : Shape} {n : Type} [Fintype n] [DecidableEq n]
 
@@ -73,11 +73,11 @@ theorem ae_map_mul_eq {X : Type} [MeasurableSpace X] {μ : Measure X} {f : X →
 
 /-- The definite case, with `k` the dimension of `X₀`. On `k`-tuples of vectors of `X₀`, the image
 under `h ↦ h (x_i)` of `vol U(k) / 2 ^ k` times the Haar probability measure of `H = U(X₀)`,
-embedded in `G₁` by `embedH`, is at most the fibre measure (`LeFibreMeasure`) of the Gram map
+embedded in `G₁` by `embedH`, is at most the fibre measure (`IsLeFiberMeasure`) of the Gram map
 `gramCoords` over the Gram matrix of the `x_i`, the columns of `definiteCols`. Here `volU k` is
 `vol U(k)`. -/
 theorem leFiberMeasure_definiteCols :
-    LeFibreMeasure (volume.map fun x : Matrix 𝔰.κ 𝔰.κ ℂ ↦ 𝔰.definiteCols * x) volume
+    IsLeFiberMeasure (volume.map fun x : Matrix 𝔰.κ 𝔰.κ ℂ ↦ 𝔰.definiteCols * x) volume
       (gramCoords 𝔰.J₁) (gramCoords 𝔰.J₁ 𝔰.definiteCols)
       ((ENNReal.ofReal (volU 𝔰.k / 2 ^ 𝔰.k) • volume.map embedH).map
         fun g : 𝔰.G₁ ↦ g.val.val * 𝔰.definiteCols) := by
@@ -87,7 +87,7 @@ theorem leFiberMeasure_definiteCols :
     rw [gramCoords, gram_mul, Matrix.mul_assoc _ 𝔰.J₁, J₁_mul_definiteCols,
       conjTranspose_definiteCols_mul_self,
       gramCoords]
-  have h_haar : LeFibreMeasure volume volume (gramCoords 𝔰.J₁ ∘ φ) (gramCoords 𝔰.J₁ (φ 1))
+  have h_haar : IsLeFiberMeasure volume volume (gramCoords 𝔰.J₁ ∘ φ) (gramCoords 𝔰.J₁ (φ 1))
       ((ENNReal.ofReal (volU 𝔰.k / 2 ^ 𝔰.k) • volume).map
         fun h : U (1 : Matrix 𝔰.κ 𝔰.κ ℂ) ↦ h.val.val * (1 : Matrix 𝔰.κ 𝔰.κ ℂ)) := by
     simpa only [LeGramFiber, Function.comp_def, h_gram] using leGramFiber_haar (J := 1)
@@ -119,7 +119,7 @@ theorem _root_.New.LeGramFiber.mconv_embedH_le (e : n ⊕ 𝔰.κ ≃ 𝔰.Besse
     simpa [Matrix.mul_assoc, J₁_mul_definiteCols] using congrArg conjTranspose hXE
   have h_basis : LeGramFiber 𝔰.J₁ (1 : Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ)
       (m ∗ₘ (ENNReal.ofReal c • volume.map embedH)) := by
-    refine hm.append e ?_ (LeFibreMeasure.trans ?_ leFiberMeasure_definiteCols (by fun_prop))
+    refine hm.append e ?_ (IsLeFiberMeasure.trans ?_ leFiberMeasure_definiteCols (by fun_prop))
       (ae_smul_measure (ae_map_mul_eq (by fun_prop) fun u ↦ by
         simp [coe_embedH, actOnCols, Matrix.sub_mul, Matrix.add_mul, Matrix.mul_assoc, hXE]) _)
     · rw [← LinearEquiv.eq_symm_apply, Shape.definiteCols, ← funext he]
@@ -207,11 +207,11 @@ theorem lintegral_eq_unipotent_coords {K : Matrix 𝔰.BesselIndex (Fin 𝔰.ϱ)
 
 /-- The dual vectors `e*_a`, the columns of `dualCols`. On `ϱ`-tuples `y`, the image under
 `u ↦ u (e*_0, …, e*_{ϱ-1})` of `2^(-ϱ)` times Haar measure `New.Shape.besselHaar₀` of the unipotent
-group 𝖴⁰ is at most the fibre measure (`LeFibreMeasure`) of the map that sends `y` to its products
+group 𝖴⁰ is at most the fibre measure (`IsLeFiberMeasure`) of the map that sends `y` to its products
 with the frame `e_0, …, e_{ϱ-1}, z` (columns of `frameCols`), and to the coordinates `gramCoords` of
 its Gram matrix, over the image of `(e*_0, …, e*_{ϱ-1})`. -/
 theorem leFiberMeasure_dualCols :
-    LeFibreMeasure volume volume
+    IsLeFiberMeasure volume volume
       (fun y : Matrix 𝔰.BesselIndex (Fin 𝔰.ϱ) ℂ ↦ (𝔰.frameColsᴴ * 𝔰.J₁ * y, gramCoords 𝔰.J₁ y))
       (𝔰.frameColsᴴ * 𝔰.J₁ * 𝔰.dualCols, gramCoords 𝔰.J₁ 𝔰.dualCols)
       ((((2 : ℝ≥0∞) ^ 𝔰.ϱ)⁻¹ • 𝔰.besselHaar₀.map Subtype.val).map
@@ -221,7 +221,7 @@ theorem leFiberMeasure_dualCols :
     simp [← ext_iff, inclMatrix, Matrix.mul_apply, Matrix.one_apply, Fin.sum_univ_castSucc]
   let μ : Measure (Matrix 𝔰.BesselIndex (Fin 𝔰.ϱ) ℂ) :=
     volume.map fun p : Matrix (Fin 𝔰.ϱ ⊕ 𝔰.κ) (Fin 𝔰.ϱ) ℂ ↦ 𝔰.dualCols + 𝔰.freeCols * p
-  have h_linear : LeFibreMeasure volume volume (𝔰.frameColsᴴ * 𝔰.J₁ * ·)
+  have h_linear : IsLeFiberMeasure volume volume (𝔰.frameColsᴴ * 𝔰.J₁ * ·)
       (𝔰.frameColsᴴ * 𝔰.J₁ * 𝔰.dualCols) μ := by
     simpa only [h_dual] using leFiberMeasure_conjTranspose_mul_mul conjTranspose_frameCols_mul_self
       conjTranspose_freeCols_mul_self
@@ -241,11 +241,13 @@ theorem leFiberMeasure_dualCols :
     simp [ψ, hermOfReal]
   have h_base : gramCoords 𝔰.J₁ 𝔰.dualCols = 0 := by
     simpa [hψ_zero, gramCoords_U_mul] using hψ_gram 0 0
-  have h_gram : LeFibreMeasure μ volume (gramCoords 𝔰.J₁) 0
+  have h_gram : IsLeFiberMeasure μ volume (gramCoords 𝔰.J₁) 0
       ((volume.withDensity fun _ ↦ (2 ^ 𝔰.ϱ)⁻¹).map (ψ 0)) := by
-    refine .of_coordinates (w := fun _ _ ↦ (2 ^ 𝔰.ϱ)⁻¹) (by fun_prop) (by fun_prop)
-      measurable_const Filter.univ_mem (fun t _ ↦ .of_forall fun q _ ↦ hψ_gram t q)
-      (.of_forall fun q ↦ ⟨Continuous.continuousAt (by fun_prop), continuousAt_const⟩) fun K hK ↦ ?_
+    refine Measurable.isLeFiberMeasure_of_coordinates (w := fun _ _ ↦ (2 ^ 𝔰.ϱ)⁻¹) (by fun_prop)
+      (volume.finiteAt_nhds 0) (fun _ ↦ by fun_prop) (fun _ ↦ measurable_const) Filter.univ_mem
+      (fun t _ ↦ .of_forall fun q _ ↦ hψ_gram t q)
+      (.of_forall fun q ↦ ⟨Continuous.continuousAt (by fun_prop),
+        continuousAt_const.lowerSemicontinuousAt⟩) fun K hK ↦ ?_
     rw [lintegral_map hK (by fun_prop), lintegral_eq_unipotent_coords hK]
     simp [lintegral_const_mul', ψ]
   simpa (disch := fun_prop) only [withDensity_const, funext hψ_zero, h_base, Shape.besselHaar₀,

@@ -8,7 +8,12 @@ import Mathlib.Algebra.AffineMonoid.UniqueSums
 import Mathlib.Algebra.Module.StablyFree.Basic
 import Mathlib.Algebra.Polynomial.Degree.IsMonicOfDegree
 import Mathlib.LinearAlgebra.Eigenspace.Zero
+import TauCeti.LinearAlgebra.Charpoly.Aeval.Comp
+import TauCeti.LinearAlgebra.End.FiniteField
+import TauCeti.LinearAlgebra.End.Invariant
 import TauCeti.LinearAlgebra.Matrix.GeneralLinearGroup.Card
+import TauCeti.LinearAlgebra.Matrix.SimilarityClass
+import TauCeti.Order.ModularLattice.Crapo
 import Mathlib.RingTheory.Artinian.Instances
 import Mathlib.RingTheory.Coalgebra.CoassocSimps
 public import Lib.LocalGL.Green.HallAlgebra
@@ -76,31 +81,8 @@ to a finite modular lattice. The sum condition makes `μ X` equal to `μ ⊥` ti
 function of the interval `[⊥, X]`. If `μ ⊤ ≠ 0`, every element has a complement. -/
 lemma crapo_complementation {L : Type*} [Lattice L] [BoundedOrder L] [IsModularLattice L]
     [Fintype L] {μ : L → ℂ} (h_sum : ∀ X ≠ ⊥, ∑ U : L with U ≤ X, μ U = 0) (h_ne : μ ⊤ ≠ 0)
-    (W : L) : IsComplemented W := by
-  -- Take `C` maximal among the elements disjoint from `W`; we show that `W ⊔ C = ⊤`.
-  obtain ⟨C, hC, h_max⟩ : ∃ C : L, Maximal (Disjoint W) C :=
-    exists_maximal_of_wellFoundedGT (Disjoint W) ⟨⊥, disjoint_bot_right⟩
-  refine ⟨C, hC, codisjoint_iff_le_sup.mpr ?_⟩
-  by_contra h_top
-  apply h_ne
-  -- By induction on `U`, `μ U = 0` unless `U ≤ W ⊔ C`.
-  suffices h_vanish : ∀ U : L, ¬U ≤ W ⊔ C → μ U = 0 from h_vanish ⊤ h_top
-  intro U hU
-  induction U using WellFoundedLT.induction with | ind U ih => ?_
-  -- If `U ⊓ (W ⊔ C) = ⊥` then `W` is disjoint from `C ⊔ U` (modularity), so `U ≤ C` by maximality.
-  have meet_ne : U ⊓ (W ⊔ C) ≠ ⊥ := by
-    grind [disjoint_iff, le_sup_left, le_sup_right,
-      hC.disjoint_sup_right_of_disjoint_sup_left (c := U)]
-  -- The sums of `μ` below `U` and below `U ⊓ (W ⊔ C)` vanish; by `ih` their difference is `μ U`.
-  have h_sub : ({A | A ≤ U ⊓ (W ⊔ C)} : Finset L) ⊆ ({A | A ≤ U} : Finset L) := by
-    grind [le_inf_iff]
-  rw [← h_sum U (ne_bot_of_le_ne_bot meet_ne inf_le_left), ← sum_sdiff h_sub, h_sum _ meet_ne,
-    sum_eq_single U]
-  · rw [add_zero]
-  · -- an `A < U` outside `U ⊓ (W ⊔ C)` is not below `W ⊔ C`, so `μ A = 0` by `ih`
-    grind [Ne.lt_of_le, le_inf_iff]
-  · -- `U` itself lies in the difference, as `¬U ≤ W ⊔ C`
-    grind [le_inf_iff]
+    (W : L) : IsComplemented W :=
+  (TauCeti.complementedLattice_of_sum_le_eq_zero h_sum h_ne).exists_isCompl W
 
 variable {k V K : Type*} [Field k] [Finite k] [AddCommGroup V] [Module k V] [Module.Finite k V]
   {g : End k V} {o : SimClass k} (B : Hall k) [Field K] [Algebra k K] (η : K → ℂ)
@@ -184,30 +166,26 @@ lemma blockAverage_mulMoebius (a b : SimClass k) :
   congr! 2 with x
   simp only [mul_eq_mul_right_iff, or_iff_not_imp_right]
   intro h_ne
-  -- Then that map, say `g`, is semisimple, so the second factor has a stable complement `C`.
-  have h_inv_prod : (⊥ : Submodule k (Fin b.out.fst → k)).prod ⊤ ∈
-      invtSubmodule (blockTriangularEnd a.out.snd b.out.snd x) := fun v ↦ by aesop
-  obtain ⟨C, C_inv, hC⟩ : ∃ C : Submodule k ((Fin b.out.fst → k) × (Fin a.out.fst → k)),
-      C ∈ invtSubmodule (blockTriangularEnd a.out.snd b.out.snd x) ∧
-        IsCompl ((⊥ : Submodule k (Fin b.out.fst → k)).prod ⊤) C :=
-    isSemisimple_iff.mp (isSemisimple_of_moebius_ne_zero h_ne) _ h_inv_prod
-  -- As `C` is stable, the projection `p` onto `⊥ × ⊤` along `C` satisfies `p ∘ g ∘ p = p ∘ g`.
-  have proj_comm :
-      projection _ C hC ∘ₗ blockTriangularEnd a.out.snd b.out.snd x ∘ₗ projection _ C hC =
-      projection _ C hC ∘ₗ blockTriangularEnd a.out.snd b.out.snd x :=
-    (isIdempotentElem_projection hC).ker_mem_invtSubmodule_iff.mp (by simpa using C_inv)
-  have proj_mem : ∀ v, projection _ C hC v ∈ (⊥ : Submodule k (Fin b.out.fst → k)).prod ⊤ :=
-    projection_apply_mem hC
-  -- The first coordinate, paired with the projection `p`, conjugates `g` to `b ⊕ a`.
-  refine congrArg B (simClassOf_eq_of_equiv
-    (.ofInjectiveEndo (.prod (fst k (Fin b.out.fst → k) (Fin a.out.fst → k))
-      (snd k (Fin b.out.fst → k) (Fin a.out.fst → k) ∘ₗ projection _ _ hC)) ?_) ?_)
-  · -- the map is injective
-    simp_all [injective_iff_map_eq_zero, Prod.ext_iff, mem_prod, DFunLike.ext_iff,
-      projection_apply_of_mem_left]
-  · -- and it conjugates the block triangular map to `b ⊕ a`; `↓`: membership in `⊥.prod ⊤` has
-    -- to be split before the other lemmas act
-    simp_all [Prod.ext_iff, ↓mem_prod, DFunLike.ext_iff, projection_apply_of_mem_left]
+  -- Then that map is semisimple, so swapping the factors lets `ofEnd_blockTriangular_of_isSemisimple`
+  -- conjugate it to `b ⊕ a`.
+  let e := LinearEquiv.prodComm k (Fin b.out.1 → k) (Fin a.out.1 → k)
+  have he (p) : e (blockTriangularEnd a.out.2 b.out.2 x p) =
+      End.blockTriangular a.out.2 b.out.2 x (e p) := by
+    rcases p with ⟨w, v⟩
+    simp only [e, LinearEquiv.prodComm_apply, blockTriangularEnd, End.blockTriangular_apply,
+      coprod_apply, LinearMap.prod_apply, Function.prod_apply, LinearMap.zero_apply,
+      Prod.mk_add_mk, add_zero, Prod.swap_prod_mk, Prod.mk.injEq, and_true]
+    exact add_comm _ _
+  have h_ss : (End.blockTriangular a.out.2 b.out.2 x).IsSemisimple :=
+    (e.isSemisimple_iff _ _ (LinearMap.ext he)).1 (isSemisimple_of_moebius_ne_zero h_ne)
+  refine congrArg B (simClassOf_eq_iff.2 (TauCeti.SimilarityClass.ofEnd_eq_iff.1 ?_))
+  calc TauCeti.SimilarityClass.ofEnd (blockTriangularEnd a.out.2 b.out.2 x)
+      = TauCeti.SimilarityClass.ofEnd (End.blockTriangular a.out.2 b.out.2 x) :=
+        TauCeti.SimilarityClass.ofEnd_eq_of_apply_eq e he
+    _ = TauCeti.SimilarityClass.ofEnd (a.out.2.prodMap b.out.2) :=
+        TauCeti.SimilarityClass.ofEnd_blockTriangular_of_isSemisimple h_ss
+    _ = TauCeti.SimilarityClass.ofEnd (b.out.2.prodMap a.out.2) :=
+        TauCeti.SimilarityClass.ofEnd_eq_of_apply_eq e.symm fun _ ↦ rfl
 
 /-- `μ` takes real values: each value is its own complex conjugate. -/
 @[simp]
@@ -286,19 +264,9 @@ power of `P`. -/
 lemma charpoly_eq_pow_of_isNilpotent {P : k[X]} (hP_irred : Irreducible P) (hP_monic : Monic P)
     (h_nilp : IsNilpotent (aeval g P)) :
     charpoly g = P ^ (finrank k V / P.natDegree) := by
-  -- `charpoly g` divides `(charpoly P(g)).comp P`, and `charpoly P(g) = X ^ finrank k V`
-  have h_dvd : charpoly g ∣ P ^ finrank k V := by
-    -- `↓`: `aeval_algHom_apply` has to act before `toMatrixAlgEquiv` is unfolded
-    simpa [↓aeval_algHom_apply, toMatrixAlgEquiv, h_nilp.charpoly_eq_X_pow_finrank] using
-      charpoly_dvd_charpoly_aeval_comp (Y := g.toMatrixAlgEquiv (finBasis k V)) P
-  -- a monic divisor of a power of the prime `P` is a power of `P`; compare degrees
-  obtain ⟨j, -, hj⟩ : ∃ j ≤ finrank k V, Associated (charpoly g) (P ^ j) :=
-    (dvd_prime_pow hP_irred.prime _).mp h_dvd
-  have h_eq : charpoly g = P ^ j :=
-    eq_of_monic_of_associated (charpoly_monic g) (hP_monic.pow j) hj
-  have h_deg : finrank k V = j * P.natDegree := by
-    rw [← charpoly_natDegree g, h_eq, natDegree_pow]
-  rw [h_eq, h_deg, Nat.mul_div_cancel _ hP_irred.natDegree_pos]
+  obtain ⟨j, hj⟩ := g.exists_charpoly_eq_pow_of_isNilpotent_aeval hP_irred hP_monic h_nilp
+  have h_deg : finrank k V = j * P.natDegree := by rw [← charpoly_natDegree g, hj, natDegree_pow]
+  rw [hj, h_deg, Nat.mul_div_cancel _ hP_irred.natDegree_pos]
 
 /-- Let `F` be a cuspidal element of `Hall k`, the complex-valued functions on similarity classes of
 endomorphisms of finite-dimensional `k`-spaces. Cuspidal means that the average of `F` over block
@@ -321,31 +289,29 @@ lemma Hall.IsCuspidal.exists_charpoly_eq_pow {F : Hall k} (h_cusp : IsCuspidal F
       hP_irred.dvd_iff_not_isCoprime.mp hdvd (isUnit_aeval_iff_isCoprime.mp h_inv).symm
   obtain ⟨N, hN, hN₀⟩ :=
     ((aeval g P).eventually_isCompl_ker_pow_range_pow.and (Filter.eventually_ne_atTop 0)).exists
-  have comm (Y : End k V) (hY : ∀ x : V, Y (g x) = g (Y x)) (x : V) :
-      Y ((aeval g P ^ N) x) = (aeval g P ^ N) (Y x) :=
-    LinearMap.congr_fun ((Algebra.commute_of_mem_adjoin_singleton_of_commute
-      (aeval_mem_adjoin_singleton k g) (LinearMap.ext hY : Commute Y g)).pow_right N).eq x
-  let C : StableSubspace g := ⟨ker (aeval g P ^ N), by simp +contextual [← comm g]⟩
-  -- The Sylvester map `y ↦ a y - y b` (`a = g|C`, `b = g|V/C`) is injective: an intertwiner `y`
-  -- commutes with `P(g) ^ N` and takes values in `C`, so it kills `range (P(g) ^ N)`.
-  let sylvester : End k ((_ ⧸ C.val) →ₗ[k] C.val) :=
-    C.endOnSub.compRight k - lcomp k _ C.endOnQuot
-  have sylvester_inj : Function.Injective sylvester := by
-    refine (injective_iff_map_eq_zero _).mpr fun y hy ↦ linearMap_qext _ <|
-      ext_on_codisjoint hN.codisjoint ((ker_mkQ _).ge.trans (ker_le_ker_comp _ y)) ?_
-    rintro _ ⟨v, rfl⟩
-    refine Subtype.ext ((comm (C.val.subtype ∘ₗ y ∘ₗ mkQ _) (fun x ↦ ?_) v).trans (y _).prop)
-    exact (congrArg Subtype.val (LinearMap.congr_fun (sub_eq_zero.mp hy) ⟦x⟧)).symm
-  -- So it is surjective, and a solution `y` of `a y - y b = x` conjugates
-  -- `blockTriangularEnd a b x` into `g`.
+  have hT (Y : End k V) (hY : Commute Y g) : Commute Y (aeval g P ^ N) :=
+    (Algebra.commute_of_mem_adjoin_singleton_of_commute
+      (aeval_mem_adjoin_singleton k g) hY).pow_right N
+  let C : StableSubspace g :=
+    ⟨ker (aeval g P ^ N), fun x hx ↦ by
+      have := LinearMap.congr_fun (hT g (Commute.refl g)).eq x
+      simpa [mul_apply_eq_comp, show (aeval g P ^ N) x = 0 from hx] using this.symm⟩
+  -- Solving the Sylvester equation on the Fitting component conjugates every block triangular map
+  -- to `g`.
   have cls_blk (x : (V ⧸ C.val) →ₗ[k] C.val) :
       simClassOf (blockTriangularEnd C.endOnSub C.endOnQuot x) = simClassOf g := by
-    obtain ⟨y, rfl⟩ := surjective_of_injective sylvester_inj x
-    refine simClassOf_eq_of_equiv
-      (.skewProd (quotKerEquivRange _) 1 y ≪≫ₗ prodEquivOfIsCompl _ _ hN.symm) ?_
-    simp [Submodule.Quotient.forall, sylvester, endOnSub, endOnQuot, C, comm g (fun _ ↦ rfl)]
-    intros
-    abel
+    obtain ⟨y, hy⟩ := End.exists_sylvester_eq C.prop rfl hN hT x
+    have h_ofEnd := TauCeti.SimilarityClass.ofEnd_blockTriangular_eq_of_sylvester
+      C.prop rfl hN (hT g (Commute.refl g)) hy
+    rw [endOnSub, endOnQuot, ← End.invtRestrict_def (hW := C.prop),
+      ← End.invtQuot_def (hW := C.prop)]
+    refine simClassOf_eq_iff.2 (TauCeti.SimilarityClass.ofEnd_eq_iff.1 (h_ofEnd.symm ▸ ?_))
+    refine TauCeti.SimilarityClass.ofEnd_eq_of_apply_eq (LinearEquiv.prodComm k (V ⧸ C.val) C.val)
+      fun ⟨w, v⟩ ↦ ?_
+    simp only [LinearEquiv.prodComm_apply, blockTriangularEnd, End.blockTriangular_apply,
+      coprod_apply, LinearMap.prod_apply, Function.prod_apply, LinearMap.zero_apply,
+      Prod.mk_add_mk, add_zero, Prod.swap_prod_mk, Prod.mk.injEq, and_true]
+    exact add_comm _ _
   -- The block average of `F` at `(a, b)` is thus `F g ≠ 0`, forcing `C = ⊤` (`C = ⊥` is excluded).
   refine ⟨P, _, hP_irred, charpoly_eq_pow_of_isNilpotent hP_irred hP_monic ⟨N, ?_⟩⟩
   -- `↓`: `finrank_eq_zero` has to act before the dimension facts are simplified further
@@ -609,25 +575,8 @@ to a multiplication: there are a `k`-linear automorphism `e` of `L` and `y ∈ L
 of the same dimension. -/
 lemma exists_conj_mulLeft_eq {L : Type*} [Field L] [Finite L] [Algebra k L] {g : End k L} {P : k[X]}
     {j : ℕ} (hg : g.IsSemisimple) (hP : Irreducible P) (h_charpoly : g.charpoly = P ^ j) :
-    ∃ (e : L ≃ₗ[k] L) (y : L), e.conjAlgEquiv k (Algebra.lmul k L y) = g := by
-  -- The minimal polynomial is squarefree and divides `P ^ j`, so `P` kills `g`.
-  have h_aeval : Polynomial.aeval g P = 0 := dvd_iff.mp <|
-    hg.minpoly_squarefree.isRadical j P ((minpoly_dvd_charpoly g).trans h_charpoly.dvd)
-  -- `V` is `L` as a `k[X]`-module through `g`, hence a vector space over `k[X]/(P)`.
-  let V : Type _ := AEval' g
-  have : Fact (Irreducible P) := ⟨hP⟩
-  have : Module.Finite k (AdjoinRoot P) := (AdjoinRoot.powerBasis hP.ne_zero).finite
-  have : Finite V := inferInstanceAs (Finite L)
-  let _ : Module (AdjoinRoot P) V := IsTorsionBy.module (LinearMap.congr_fun h_aeval)
-  have : IsScalarTower k (AdjoinRoot P) V := IsTorsionBySet.isScalarTower _
-  have tower_V := finrank_mul_finrank k (AdjoinRoot P) V
-  -- So `[k[X]/(P) : k] ∣ [L : k]`, giving an embedding `k[X]/(P) ↪ L` and an isomorphism `V ≃ L`.
-  let _ : Algebra (AdjoinRoot P) L :=
-    (nonempty_algHom_of_finrank_dvd (L := L) ⟨_, tower_V.symm⟩).some.toAlgebra
-  let t : V ≃ₗ[AdjoinRoot P] L := ofFinrankEq _ _ <|
-    mul_left_cancel₀ finrank_pos.ne' (tower_V.trans (finrank_mul_finrank k (AdjoinRoot P) L).symm)
-  exact ⟨t.symm.restrictScalars k, algebraMap _ L (AdjoinRoot.root P),
-    ext fun x ↦ (t.symm_apply_eq.mpr (t.map_smul _ x).symm).trans (AEval'.X_smul_of g x)⟩
+    ∃ (e : L ≃ₗ[k] L) (y : L), e.conjAlgEquiv k (Algebra.lmul k L y) = g :=
+  hg.exists_conj_lmul_eq rfl hP h_charpoly
 
 /-- Let k be a finite field, K a field over k, η : K → ℂ, and C_η = `greenCuspidal k η` = (β_η·μ)
 ∗ 𝟙. Here β_η is the eigenvalue sum of η, μ (`moebius`) is the inverse of the constant class

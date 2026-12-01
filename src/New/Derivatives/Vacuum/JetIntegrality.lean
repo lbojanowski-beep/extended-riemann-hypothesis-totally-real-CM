@@ -1,6 +1,6 @@
 module
 
-public import TauCeti.RingTheory.MvPolynomial.JetPairing
+public import TauCeti.RingTheory.MvPolynomial.JetPairing.Basic
 public import New.Derivatives.FormalGroup.Resolution
 public import New.Derivatives.Vacuum.GeneralIntegralVacuum
 public import Lib.Adelic.AutomorphicForms.SmoothAlgebraicForms
