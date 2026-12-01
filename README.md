@@ -1,8 +1,8 @@
-# Riemann Hypothesis for Dedekind zeta functions of totally real and CM fields
+# Generalized Riemann Hypothesis for Dedekind zeta functions of totally real and CM fields
 
 [![CI](https://github.com/liubaiying101/riemann-hypothesis-totally-real-CM/actions/workflows/ci.yml/badge.svg)](https://github.com/liubaiying101/riemann-hypothesis-totally-real-CM/actions/workflows/ci.yml)
 
-A Lean 4 formalization of the Extended Riemann Hypothesis for the Dedekind zeta functions
+A Lean 4 formalization of the Generalized Riemann Hypothesis for the Dedekind zeta functions
 `ζ_F(s)` of all **totally real** number fields `F` and all **CM** number fields `E`, built with
 [Mathlib](https://github.com/leanprover-community/mathlib4) and
 [Tau Ceti](https://github.com/TauCetiProject/TauCeti). Developed in collaboration with Joseph Richey (https://github.com/josephlr).
