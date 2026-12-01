@@ -86,9 +86,9 @@ lemma primeCoeff_rat_eq_vonMangoldt (n : ℕ) :
     let A₀ : (Ideal (𝓞 ℚ))⁰ := ⟨v.asIdeal ^ k, mem_nonZeroDivisors_of_ne_zero (pow_ne_zero k v.ne_bot)⟩
     have hA₀_norm : Ideal.absNorm (A₀ : Ideal (𝓞 ℚ)) = p ^ k := by
       simp [A₀, map_pow, hv]
-    have hfiber : TauCeti.normFiber ℚ (p ^ k) = {A₀} := by
+    have hfiber : Ideal.absNormFiber (𝓞 ℚ) (p ^ k) = {A₀} := by
       ext A
-      rw [TauCeti.mem_normFiber, Finset.mem_singleton]
+      rw [Ideal.mem_absNormFiber, Finset.mem_singleton]
       constructor
       · intro hN
         apply Subtype.ext
@@ -102,7 +102,7 @@ lemma primeCoeff_rat_eq_vonMangoldt (n : ℕ) :
       · rintro rfl
         exact hA₀_norm
     rw [← dedekindVonMangoldtCoeff_eq_primeCoeff, New.General.Analytic.dedekindVonMangoldtCoeff,
-      TauCeti.normCoeff_eq_sum_normFiber, hfiber, Finset.sum_singleton]
+      TauCeti.normCoeff_eq_sum_absNormFiber, hfiber, Finset.sum_singleton]
     have hvm : TauCeti.IdealArithmeticFunction.vonMangoldt A₀ =
         (Real.log (Ideal.absNorm v.asIdeal : ℝ) : ℂ) :=
       TauCeti.IdealArithmeticFunction.vonMangoldt_apply_of_eq_prime_pow
@@ -379,18 +379,18 @@ theorem hitSum_rat_eq_rieszWeightedSum_sub_partialSum
       (TauCeti.IdealArithmeticFunction.vonMangoldtTransform fun A ↦
         ((New.Tower.quadChar (d : 𝓞 ℚ) (Ideal.relNorm (𝓞 ℚ) (A : Ideal (𝓞 H))) : ℝ) : ℂ)) n).re =
     New.General.primeCoeff H n * (TauCeti.kroneckerSym (-(d : ℤ)) n : ℝ)
-  rw [TauCeti.normCoeff_eq_sum_normFiber]
+  rw [TauCeti.normCoeff_eq_sum_absNormFiber]
   have hsum :
-      ∑ A ∈ TauCeti.normFiber H n,
+      ∑ A ∈ Ideal.absNormFiber (𝓞 H) n,
         TauCeti.IdealArithmeticFunction.vonMangoldtTransform
           (fun A : (Ideal (𝓞 H))⁰ ↦
             ((New.Tower.quadChar (d : 𝓞 ℚ) (Ideal.relNorm (𝓞 ℚ) (A : Ideal (𝓞 H))) : ℝ) : ℂ)) A =
         ((TauCeti.kroneckerSym (-(d : ℤ)) n : ℝ) : ℂ) *
           TauCeti.normCoeff H TauCeti.IdealArithmeticFunction.vonMangoldt n := by
-    rw [TauCeti.normCoeff_eq_sum_normFiber, Finset.mul_sum]
+    rw [TauCeti.normCoeff_eq_sum_absNormFiber, Finset.mul_sum]
     refine Finset.sum_congr rfl fun A hA ↦ ?_
     have hA_ne : (A : Ideal (𝓞 H)) ≠ ⊥ := mem_nonZeroDivisors_iff_ne_zero.mp A.2
-    have hA_norm : Ideal.absNorm (A : Ideal (𝓞 H)) = n := (TauCeti.mem_normFiber H).mp hA
+    have hA_norm : Ideal.absNorm (A : Ideal (𝓞 H)) = n := Ideal.mem_absNormFiber.mp hA
     rw [TauCeti.IdealArithmeticFunction.vonMangoldtTransform_apply,
       New.General.quadChar_relNorm_rat_eq_chiK hd7 hA_ne, hA_norm, chiK_eq_kroneckerSym_neg hd7 n]
   rw [hsum, TauCeti.normCoeff_vonMangoldt, ← Complex.ofReal_mul, Complex.ofReal_re, mul_comm,

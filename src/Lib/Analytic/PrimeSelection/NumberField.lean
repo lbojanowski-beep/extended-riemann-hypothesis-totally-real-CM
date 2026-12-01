@@ -54,7 +54,7 @@ theorem primeCoeff_le (n : ℕ) :
       rw [vonMangoldt_apply_pow hk.ne', vonMangoldt_apply_prime hp]
     have hlogp : 0 ≤ Real.log p := Real.log_nonneg (by exact_mod_cast hp.one_lt.le)
     let F : Finset ((Ideal (𝓞 H))⁰) :=
-      (normFiber H (p ^ k)).filter (fun I ↦ IsPrimePow (I : Ideal (𝓞 H)))
+      (Ideal.absNormFiber (𝓞 H) (p ^ k)).filter (fun I ↦ IsPrimePow (I : Ideal (𝓞 H)))
     have hsum_eq : primeCoeff H (p ^ k) = ∑ I ∈ F, primeVonMangoldtWeight H Set.univ I := by
       rw [primeCoeff, primeVonMangoldtCoeff_apply, Finset.sum_filter]
       refine Finset.sum_congr rfl fun I _ ↦ ?_
@@ -68,7 +68,7 @@ theorem primeCoeff_le (n : ℕ) :
       have hP_dvd_pk : Ideal.absNorm (primePowerBase A).asIdeal ∣ p ^ k := by
         have hN : (Ideal.absNorm (primePowerBase A).asIdeal) ^ primePowerExponent A = p ^ k := by
           rw [← map_pow, primePowerBase_pow_primePowerExponent A]
-          exact (mem_normFiber H).mp (Finset.mem_filter.mp I.2).1
+          exact Ideal.mem_absNormFiber.mp (Finset.mem_filter.mp I.2).1
         rw [← hN]
         exact dvd_pow_self _ (primePowerExponent_pos A).ne'
       have hq_dvd_P : rationalPrimeBelow (primePowerBase A) ∣
@@ -105,10 +105,10 @@ theorem primeCoeff_le (n : ℕ) :
       have hB : primePowerBase A₁ = primePowerBase A₂ := heq
       have hN₁ : (Ideal.absNorm (primePowerBase A₁).asIdeal) ^ primePowerExponent A₁ = p ^ k := by
         rw [← map_pow, primePowerBase_pow_primePowerExponent A₁]
-        exact (mem_normFiber H).mp (Finset.mem_filter.mp I₁.2).1
+        exact Ideal.mem_absNormFiber.mp (Finset.mem_filter.mp I₁.2).1
       have hN₂ : (Ideal.absNorm (primePowerBase A₂).asIdeal) ^ primePowerExponent A₂ = p ^ k := by
         rw [← map_pow, primePowerBase_pow_primePowerExponent A₂]
-        exact (mem_normFiber H).mp (Finset.mem_filter.mp I₂.2).1
+        exact Ideal.mem_absNormFiber.mp (Finset.mem_filter.mp I₂.2).1
       rw [hB] at hN₁
       have hE : primePowerExponent A₁ = primePowerExponent A₂ :=
         Nat.pow_right_injective (NumberField.HeightOneSpectrum.one_lt_absNorm (primePowerBase A₂))

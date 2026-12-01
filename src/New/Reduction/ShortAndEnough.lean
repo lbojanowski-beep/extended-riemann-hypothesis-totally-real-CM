@@ -201,14 +201,39 @@ lemma avgIndexLe_of_mem_image_projectedPoincare (s : D.chosenGL) {n : ℕ}
   · let _ : PadicPlace ι.prime := ⟨complexToCp ι.iso⟩
     obtain ⟨j, S, hj, h_index, h_gauge⟩ :=
       exists_colengthDvd_gaugeLe_compositeLift_gainDivisor (D := D) ι
+    let e : embValRing ≃+* ι.integers :=
+      { toFun x := ⟨x.1, TauCeti.PrimePadicIso.mem_integers.2 (by rw [← ι.norm_place]; exact x.2)⟩
+        invFun x := ⟨x.1, by
+          change ‖ι.place.ιₚ (x : ℂ)‖ ≤ 1
+          rw [ι.norm_place]
+          exact TauCeti.PrimePadicIso.mem_integers.1 x.2⟩
+        left_inv _ := rfl
+        right_inv _ := rfl
+        map_mul' _ _ := rfl
+        map_add' _ _ := rfl }
     let A : D.ramifiedSourceForms →ₗ[ι.integers] D.targetForms :=
       ((D.gainDivisor.scale ι)⁻¹ • D.projectedPoincare s).restrictScalars _
     let M : Submodule ι.integers D.ramifiedSourceForms :=
-      D.integralSourceForms.comap (D.ramifiedSourceForms.subtype.restrictScalars _)
-    have h_source : ColengthDvd M ((D.targetLattice.integralVectors ι).comap A) (ι.prime ^ j) :=
-      h_index.comap _ (fun _ hφ ↦ hφ) fun φ _ hφ ↦
-        D.projectedPoincare_smul_mem_integralVectors s fun ϑ Ψ hΨ hϑ ↦
-          h_gauge ϑ Ψ hΨ hϑ φ hφ φ.prop
+      { carrier := {φ | (φ : D.SourceForm) ∈ D.integralSourceForms}
+        add_mem' h₁ h₂ := D.integralSourceForms.add_mem h₁ h₂
+        zero_mem' := D.integralSourceForms.zero_mem
+        smul_mem' c φ hφ := D.integralSourceForms.smul_mem (e.symm c) hφ }
+    have h_source : Submodule.ColengthDvd M ((D.targetLattice.integralVectors ι).comap A)
+        (ι.prime ^ j) := by
+      refine Submodule.colengthDvd_iff.2 fun k Φ hΦ ↦ ?_
+      obtain ⟨m, hm_det, hm_mem⟩ :=
+        Submodule.colengthDvd_iff.1 h_index k (fun i ↦ (Φ i : D.SourceForm)) hΦ
+      refine ⟨m.map e.toRingHom, ?_, fun i ↦ ?_⟩
+      · have hdet : (m.map e.toRingHom).det = e m.det := (e.toRingHom.map_det m).symm
+        rw [hdet]
+        simpa using map_dvd e.toRingHom hm_det
+      · have h_mem :
+            ((∑ l, m.map e.toRingHom i l • Φ l : D.ramifiedSourceForms) : D.SourceForm) ∈ S := by
+          convert hm_mem i using 1
+          rw [Submodule.coe_sum]
+          exact Finset.sum_congr rfl fun _ _ ↦ rfl
+        exact D.projectedPoincare_smul_mem_integralVectors s fun ϑ Ψ hΨ hϑ ↦
+          h_gauge ϑ Ψ hΨ hϑ _ h_mem (∑ l, m.map e.toRingHom i l • Φ l).prop
     have h_subset : D.integralRamified ⊆ M := fun φ hφ ↦ hφ ι
     refine ⟨j, M.map A, hj.trans_eq (mul_comm _ _), fun i ↦ ?_,
       h_source.map A le_sup_left (map_comap_le A _)⟩

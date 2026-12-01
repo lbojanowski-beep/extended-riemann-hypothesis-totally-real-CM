@@ -2,6 +2,7 @@ module
 
 import Mathlib.Data.Finsupp.Pointwise
 import Mathlib.Data.Rat.Cast.OfScientific
+import TauCeti.NumberTheory.Padics.Coupling.Degrees
 public import New.Derivatives.Sharpness.Couplings
 public import New.Derivatives.Sharpness.NearPairs
 
@@ -459,34 +460,25 @@ lemma powerDegree_add_partnerDegree_le_of_isNearPair (D : Data P) {p : ℕ} [hp 
     {Φ₀ : Finset D.Φ} {e j : D.Φ → ℕ} (he : ∀ τ ∈ Φ₀, D.IsNearPair p τ (e τ))
     (hj : ∀ τ ∈ Φ₀, j τ = l (τ, ()) / p ^ e τ) :
     powerDegree p Φ₀ e j + partnerDegree (fun e τ ↦ P.partner D.towerExp p e τ) Φ₀ e j ≤ l := by
-  classical
-  rintro ⟨t, ⟨⟩⟩
-  rw [Finsupp.add_apply, partnerDegree_apply]
-  set ends : Finset D.Φ := {τ ∈ Φ₀ | P.partner D.towerExp p (e τ) τ = t}
-  by_cases ht : t ∈ Φ₀
-  · -- A start is not an end.
-    have h_zero : ∑ τ ∈ ends, j τ = 0 := sum_eq_zero fun τ hτ ↦
-      absurd (mem_filter.1 hτ).2
-        ((he τ (mem_filter.1 hτ).1).end_ne_start h_nonsplit hk (he t ht))
-    simpa [powerDegree_apply_of_mem ht, hj t ht, h_zero] using mul_div_le _ _
-  rw [powerDegree_apply_of_notMem ht, zero_add]
-  rcases ends.eq_empty_or_nonempty with h_empty | ⟨τ, hτ⟩
-  · simp [h_empty]
-  -- At the end of the one near pair `(τ, e τ)` the degree is `j τ ≤ 2 b / p ^ e τ ≤ b ≤ l t`.
-  obtain ⟨hτ₀, h_end⟩ := mem_filter.1 hτ
-  have h_single : ∑ τ' ∈ ends, j τ' = j τ := by
-    refine sum_eq_single_of_mem τ hτ fun τ' hτ' hne ↦ ?_
-    obtain ⟨hτ'₀, h_end'⟩ := mem_filter.1 hτ'
-    exact absurd ((he τ' hτ'₀).eq_and_eq_of_partner_eq h_nonsplit hk (he τ hτ₀)
-      (h_end'.trans h_end.symm)).1 hne
-  have h_pow : (2 : ℝ) ≤ p ^ e τ :=
-    mod_cast hp.out.two_le.trans (le_self_pow (he τ hτ₀).pos.ne' p)
-  have h_end_bPlace : t ∈ D.bPlaces := by simpa only [h_end] using (he τ hτ₀).end_mem
-  rw [h_single, ← cast_le (α := ℝ)]
-  calc (j τ : ℝ) ≤ 2 * D.b / 2 := by
-        grw [hj τ hτ₀, cast_div_le, D.le_two_mul_b hl, cast_pow, ← h_pow]
-    _ ≤ D.weight t := by linarith [D.b_le_weight h_end_bPlace]
-    _ ≤ l (t, ()) := hl.weight_le t
+  let src : Φ₀ ↪ D.Φ × Unit := ⟨fun τ ↦ (τ.1, ()), fun a b h ↦ Subtype.ext (Prod.mk.inj h).1⟩
+  let dst : Φ₀ ↪ D.Φ × Unit :=
+    ⟨fun τ ↦ (P.partner D.towerExp p (e τ.1) τ.1, ()), fun a b h ↦ Subtype.ext
+      ((he a.1 a.2).eq_and_eq_of_partner_eq h_nonsplit hk (he b.1 b.2) (Prod.mk.inj h).1).1⟩
+  have hdisj : Disjoint (Set.range src) (Set.range dst) := Set.disjoint_left.2 <| by
+    rintro _ ⟨a, rfl⟩ ⟨b, hb⟩
+    exact (he b.1 b.2).end_ne_start h_nonsplit hk (he a.1 a.2) (Prod.mk.inj hb).1
+  have h_sum := TauCeti.sum_couplingDegrees_le_of_bounds src dst hdisj (fun τ ↦ p ^ e τ.1)
+    (fun τ ↦ hp.out.two_le.trans (le_self_pow (he τ.1 τ.2).pos.ne' p)) l (b := D.natB)
+    (fun τ ↦ by
+      have h := D.le_two_mul_b hl (τ.1, ())
+      rw [Data.b, D.exp_logB] at h
+      exact_mod_cast h)
+    (fun τ ↦ by
+      have h := hl.weight_le (P.partner D.towerExp p (e τ.1) τ.1)
+      rw [D.weight_eq, ite_eq_left (he τ.1 τ.2).end_mem] at h
+      exact_mod_cast h)
+  rw [powerDegree, partnerDegree, ← sum_add_distrib, ← Finset.sum_coe_sort]
+  exact (Finset.sum_congr rfl fun τ _ ↦ by rw [hj τ.1 τ.2]; rfl).trans_le h_sum
 
 /-- The map `τ ↦ P.partner D.towerExp p e τ` from a place to its partner is a bijection. -/
 lemma partner_bijective (D : Data P) (p e : ℕ) [Fact p.Prime] [PadicPlace p] :

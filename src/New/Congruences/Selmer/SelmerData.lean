@@ -5,6 +5,7 @@ public import Lib.ClassField.GreenbergWiles.SelmerLevels
 public import New.Congruences.Selmer.AuxiliaryPrimes
 import Lib.ClassField.Global.AlbertBrauerHasseNoether
 import Lib.General.NumberTheory.CoefficientRings
+import TauCeti.RepresentationTheory.Homological.GroupCohomology.Sah
 
 /-!
 # Selmer data, tied Selmer groups and classes as functions
@@ -558,37 +559,11 @@ lemma sahGroup_le_normalClosure {T : SelmerDatum ℓ S₀ g₀ O n} {R : Set (Fi
   exact T.sahGroup_le (h_comm (by simpa [idOrConjInv] using h_mem true))
     (h_comm (by simpa [idOrConjInv] using h_mem false))
 
-section Cocycles
-
-variable {B : Type} [AddCommGroup B] [Module O B]
-
 /-- The map `b ↦ T.ρ T.γ • b - b` is bijective on `n → B`, since `γ_* = T.γ` acts by the scalar
 `ζ_* = T.ζ` and `ζ_* - 1` is a unit. -/
 lemma bijective_γ_smul_sub (T : SelmerDatum ℓ S₀ g₀ O n) {B : Type} [AddCommGroup B]
-    [Module O B] : Function.Bijective fun b : n → B ↦ T.ρ T.γ • b - b := by
-  simpa [T.ρ_γ, sub_smul] using T.isUnit_ζ_sub_one.smul_bijective (β := n → B)
-
-/-- Sah's identity `z [g, γ_*] = (1 - ζ_*) z(g)` for a cocycle `z` that vanishes at `γ_* = T.γ`,
-which acts by the scalar `ζ_* = T.ζ`. -/
-lemma cocycle_commutator_γ {z : Gal(Ω/E) → n → B}
-    (hz : ∀ g h : Gal(Ω/E), z (g * h) = z g + T.ρ g • z h) (hγ : z T.γ = 0) (g : Gal(Ω/E)) :
-    z ⁅g, T.γ⁆ = (1 - T.ζ) • z g := by
-  have h_mul : ⁅g, T.γ⁆ * (T.γ * g) = g * T.γ := by simp [commutatorElement_def, mul_assoc]
-  have h_val : z ⁅g, T.γ⁆ + T.ζ • z g = z g := by
-    simpa [hz, ρ_eq_one_of_mem_sahGroup (T.commutator_γ_mem g), hγ, T.ρ_γ] using congrArg z h_mul
-  simp [sub_smul, eq_sub_iff_add_eq, h_val]
-
-/-- A cocycle `z` with values in `B ^ n` that vanishes at `γ_* = T.γ` and on the group
-`H = T.sahGroup` is zero, by Sah's identity. -/
-lemma cocycle_eq_zero_of_sahGroup {z : Gal(Ω/E) → n → B}
-    (hz : ∀ g h : Gal(Ω/E), z (g * h) = z g + T.ρ g • z h) (hγ : z T.γ = 0)
-    (hH : ∀ h ∈ T.sahGroup, z h = 0) : z = 0 := by
-  funext g
-  have h_smul : (1 - T.ζ) • z g = 0 := by
-    rw [← cocycle_commutator_γ hz hγ, hH _ (T.commutator_γ_mem g)]
-  rwa [← neg_sub T.ζ 1, T.isUnit_ζ_sub_one.neg.smul_eq_zero] at h_smul
-
-end Cocycles
+    [Module O B] : Function.Bijective fun b : n → B ↦ T.ρ T.γ • b - b :=
+  TauCeti.bijective_smul_sub_of_smul_eq (fun b ↦ by simp [T.ρ_γ]) T.isUnit_ζ_sub_one
 
 /-- Let `O` be the integer ring of a finite extension of `ℚ_ℓ`, and let `O / a` be nonzero. Let `z`
 be a cocycle for `T.ρ` with values in `(O / a) ^ n` that vanishes at `γ_*`. If some value of `z` has
@@ -601,18 +576,26 @@ lemma exists_mem_sahGroup_isUnit_apply {T : SelmerDatum ℓ S₀ g₀ O n} {a : 
     ∃ h ∈ T.sahGroup, ∃ j : n, IsUnit (z h j) := by
   have : IsLocalRing (QuotSpan a) :=
     .of_surjective' (Ideal.Quotient.mk _) Ideal.Quotient.mk_surjective
+  let : DistribMulAction Gal(Ω/E) (n → IsLocalRing.ResidueField (QuotSpan a)) :=
+    .compHom _ T.ρ
   let z₀ : Gal(Ω/E) → n → IsLocalRing.ResidueField (QuotSpan a) :=
     fun g j ↦ IsLocalRing.residue _ (z g j)
-  have hz₀ (g h : Gal(Ω/E)) : z₀ (g * h) = z₀ g + T.ρ g • z₀ h := by
+  have hz₀ : groupCohomology.IsCocycle₁ z₀ := fun g h ↦ by
+    change z₀ (g * h) = T.ρ g • z₀ h + z₀ g
     funext j
-    simp [z₀, hz, Matrix.Module.smul_apply, Algebra.smul_def,
+    simp [z₀, hz, add_comm, Matrix.Module.smul_apply, Algebra.smul_def,
       IsScalarTower.algebraMap_apply O (QuotSpan a) (IsLocalRing.ResidueField (QuotSpan a))]
   by_contra! h_nonunit
-  have h_zero : z₀ = 0 := by
-    refine cocycle_eq_zero_of_sahGroup hz₀ (funext fun j ↦ by simp [z₀, hγ]) fun h hh ↦ ?_
-    exact funext fun j ↦ (IsLocalRing.residue_eq_zero_iff _).2 (h_nonunit h hh j)
   obtain ⟨g, j, hj⟩ := hz_unit
-  exact (IsLocalRing.residue_ne_zero_iff_isUnit _).2 hj (congrFun₂ h_zero g j)
+  have hmem : (T.γ * g)⁻¹ * (g * T.γ) ∈ T.sahGroup := by
+    simpa [commutatorElement_def, mul_assoc] using
+      Normal.conj_mem _ (T.commutator_γ_mem g) (T.γ * g)⁻¹
+  have hγ₀ : z₀ T.γ = 0 := funext fun k ↦ by simp [z₀, hγ]
+  have h_zero : z₀ g = 0 := T.bijective_γ_smul_sub.injective <| by
+    change T.γ • z₀ g - z₀ g = T.γ • 0 - 0
+    simpa [hγ₀] using hz₀.smul_apply_sub_apply_eq
+      (funext fun k ↦ (IsLocalRing.residue_eq_zero_iff _).2 (h_nonunit _ hmem k))
+  exact (IsLocalRing.residue_ne_zero_iff_isUnit _).2 hj (congrFun h_zero j)
 
 /-- Let `z` be a cocycle for `T.ρ` with values in `W = (O / a) ^ n` that vanishes at `γ_*`. Suppose
 some value of `z` has a unit coordinate. Then `z(H)` spans `W`, where `H = T.sahGroup` is the group

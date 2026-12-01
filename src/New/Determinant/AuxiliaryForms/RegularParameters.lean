@@ -2,7 +2,7 @@ module
 
 public import Lib.GLn.SchurModule.SchurOrthogonality
 public import Lib.Weil.Construction.ThetaJets
-import TauCeti.RepresentationTheory.DiscreteSeries.RegularParameter
+import TauCeti.RepresentationTheory.DiscreteSeries.RegularParameter.Basic
 
 /-!
 # Weights of regular parameters and bounds on boxes

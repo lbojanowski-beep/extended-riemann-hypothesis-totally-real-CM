@@ -1,6 +1,7 @@
 module
 
 import TauCeti.Algebra.BigOperators.Finset.LayerCake
+import TauCeti.RingTheory.MvPolynomial.CombinatorialNullstellensatz
 import TauCeti.RingTheory.MvPolynomial.Symmetric.Alternant
 public import Mathlib.RingTheory.Nullstellensatz
 import Mathlib.RingTheory.Coalgebra.IsFrobenius
@@ -9,7 +10,6 @@ import Mathlib.RingTheory.PiTensorProduct
 import Mathlib.RingTheory.SimpleRing.Principal
 import Std.Tactic.BVDecide.Normalize.Bool
 public import New.UpperBound.ElementaryDivisors.TwistingData
-import Lib.General.Algebra.MultivariatePolynomials
 
 /-!
 # Few forms have only deep translates
@@ -715,8 +715,8 @@ theorem exists_le_weight_of_mem_deepForms [CharP K T.p] {n r τ : ℕ}
       f ∈ vanishingIdeal L {point y} ^ τ :=
     T.specializeShallow_polyOfCoeffs_mem_vanishingIdeal_pow hm x hF y
   obtain ⟨α, hα, h_cost⟩ : ∃ α ∈ f.support, τ ≤ cost α :=
-    exists_le_weight_of_mem_vanishingIdeal_pow κ hκ point (T.entryFormValue_injective hm hx) h_card
-      g hg_cost hg_eval τ f h_ne h_order
+    TauCeti.exists_le_weight_of_mem_vanishingIdeal_pow κ hκ point (T.entryFormValue_injective hm hx)
+      h_card g hg_cost hg_eval τ f h_ne h_order
   obtain ⟨β, hβ, hαβ⟩ : ∃ β : Exponents N k n, F β ≠ 0 ∧
       ∀ v : Fin k × ZMod N, α v = if T.deepIndicator r v = 0 then 0 else exponentOf β v :=
     T.exists_eq_of_mem_support_specializeShallow hα

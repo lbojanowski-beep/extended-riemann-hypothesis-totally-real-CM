@@ -3,8 +3,8 @@ module
 import Mathlib.Algebra.Order.Star.Int
 import Mathlib.Algebra.Order.Star.Real
 import Mathlib.Algebra.Ring.IsFormallyReal
-import Mathlib.Combinatorics.Additive.AP.Three.Behrend
 import Mathlib.RingTheory.ZMod.UnitsCyclic
+import TauCeti.Combinatorics.Additive.ModularBehrend
 public import New.Reduction.Data.GeneralAdmissibleData
 public import New.Reduction.Data.LevelPrimes
 
@@ -67,66 +67,7 @@ bound for `log N₋` is used as well.
 namespace New.General
 open New
 
-open Finset Behrend Real Filter NumberField ClassGroup NeZero _root_.New.QuadField
-
-/-- A sphere is strictly convex: if three integer vectors of equal squared length satisfy
-`(α + α') v = α u + α' w` with `α, α' > 0`, they are equal. -/
-lemma eq_of_add_mul_eq_of_sum_sq_eq {ι : Type*} [Fintype ι] {α α' : ℕ} {u v w : ι → ℕ}
-    (hα : 0 < α) (hα' : 0 < α') (h_coord : ∀ l : ι, ((α : ℤ) + α') * v l = α * u l + α' * w l)
-    (huv_sq : ∑ l : ι, u l ^ 2 = ∑ l : ι, v l ^ 2)
-    (hvw_sq : ∑ l : ι, v l ^ 2 = ∑ l : ι, w l ^ 2) : u = v ∧ v = w := by
-  -- the three squared lengths agree, so `α α' ∑ (u l - w l) ^ 2 = 0`
-  have h_sq : ∑ l, (α * α' : ℤ) * (u l - w l : ℤ) ^ 2 = 0 := by
-    zify at huv_sq hvw_sq
-    calc _ = ∑ l, ((α + α') * (α * (u l : ℤ) ^ 2 + α' * (w l : ℤ) ^ 2) -
-            ((α + α') * v l) ^ 2) := sum_congr rfl fun l _ ↦ by grind [h_coord l]
-      _ = 0 := by
-          simp only [mul_pow, sum_sub_distrib, sum_add_distrib, ← mul_sum, huv_sq, ← hvw_sq]
-          ring
-  obtain rfl : u = w := funext fun l ↦ by
-    simpa [hα.ne', hα'.ne', sub_eq_zero] using
-      (sum_eq_zero_iff_of_nonneg fun l _ ↦ by positivity).1 h_sq l (mem_univ l)
-  have h_eq : u = v := funext fun l ↦ by nlinarith [h_coord l]
-  exact ⟨h_eq, h_eq.symm⟩
-
-/-- **Behrend's sets.** If `0 < L` and `(L H) ^ n ≤ o`, there is a set `S` of at least
-`H ^ n / (n H ^ 2)` integers in `[0, o)` such that a congruence `(α + α') e₂ ≡ α e₁ + α' e₃`
-modulo `o`, with `e₁, e₂, e₃ ∈ S`, `α, α' > 0` and `α + α' ≤ L`, forces `e₁ = e₂ = e₃`. -/
-lemma exists_three_term_free {n H L o : ℕ} (hL : 0 < L) (ho : (L * H) ^ n ≤ o) :
-    ∃ S : Finset ℕ,
-      (∀ e ∈ S, e < o) ∧
-      (H ^ n / (n * H ^ 2) : ℝ) ≤ #S ∧
-      ∀ e₁ ∈ S, ∀ e₂ ∈ S, ∀ e₃ ∈ S, ∀ α α' : ℕ, 0 < α → 0 < α' → α + α' ≤ L →
-        (α + α') * e₂ ≡ α * e₁ + α' * e₃ [MOD o] → e₁ = e₂ ∧ e₂ = e₃ := by
-  -- Take the integers whose digits in base `L * H` form a vector on a large sphere in
-  -- `{0, …, H - 1} ^ n`. A congruence between three of them is an equation between digit vectors,
-  -- which makes one a mean of the other two; on a sphere this forces equality.
-  obtain ⟨k, hk⟩ := exists_large_sphere n H
-  -- `map (L * H) v` is the number with digits `v` in base `L * H`
-  have h_lt (v : Fin n → ℕ) (hv : ∀ l : Fin n, v l < L * H) : map (L * H) v < o :=
-    calc ∑ l : Fin n, v l * (L * H) ^ (l : ℕ) < (L * H) ^ n :=
-          (finFunctionFinEquiv fun l : Fin n ↦ ⟨v l, hv l⟩).isLt
-      _ ≤ o := ho
-  have h_sphere {v : Fin n → ℕ} :
-      v ∈ sphere n H k ↔ (∀ l : Fin n, v l < H) ∧ ∑ l : Fin n, v l ^ 2 = k := by
-    simp [sphere, Behrend.mem_box]
-  have h_digit (v : Fin n → ℕ) (hv : v ∈ sphere n H k) (l : Fin n) : v l < L * H :=
-    ((h_sphere.1 hv).1 l).trans_le (Nat.le_mul_of_pos_left H hL)
-  refine ⟨(sphere n H k).image (map (L * H)), forall_mem_image.2 fun v hv ↦ h_lt v (h_digit v hv),
-    by simpa [card_image_of_injOn (map_injOn.mono (s₁ := (sphere n H k : Set (Fin n → ℕ)))
-      fun v hv ↦ h_digit v (Finset.mem_coe.1 hv))] using hk, ?_⟩
-  simp only [forall_mem_image, h_sphere]
-  rintro u ⟨hu, hu_sq⟩ v ⟨hv, hv_sq⟩ w ⟨hw, hw_sq⟩ α α' hα hα' h_sum h_cong
-  -- both sides of the congruence have digits below `L * H`, so they are equal digit by digit
-  have h_left (l : Fin n) : ((α + α') • v) l < L * H :=
-    show (α + α') * v l < L * H by nlinarith [hv l]
-  have h_right (l : Fin n) : (α • u + α' • w) l < L * H :=
-    show α * u l + α' * w l < L * H by nlinarith [hu l, hw l]
-  have h_mean : (α + α') • v = α • u + α' • w := by
-    refine map_injOn h_left h_right (Nat.ModEq.eq_of_lt_of_lt ?_ (h_lt _ h_left) (h_lt _ h_right))
-    simpa only [map_add, map_nsmul, smul_eq_mul] using h_cong
-  exact (eq_of_add_mul_eq_of_sum_sq_eq hα hα' (fun l ↦ mod_cast congrFun h_mean l)
-    (hu_sq.trans hv_sq.symm) (hv_sq.trans hw_sq.symm)).imp (congrArg _) (congrArg _)
+open Finset Real Filter NumberField ClassGroup NeZero _root_.New.QuadField
 
 /-- `3 * l₀ s * P.q₀ + 1` is coprime to `P.q₁ s = P.q₀ * (3 * l₀ s * 2 ^ s)`. -/
 lemma Parameters.coprime_behrendGen_q₁ (P : Parameters) (s : ℕ) :
@@ -194,21 +135,26 @@ lemma modEq_orderOf_of_div_pow_eq {G : Type*} [CommGroup G] {g : G} {e₁ e₂ e
         simpa only [← pow_mul, ← pow_add, mul_comm e₂] using h_eq
     _ = g ^ (a * e₁ + b * e₃ + e₁ * b) := by ring_nf
 
-/-- If `(2 l₀ H) ^ n ≤ 2 ^ s` and `2 l₀ (L + 1) < 2 ^ s`, there is a subset `T ⊆ P.cPlaces s` of
-at least `H ^ n / (n H ^ 2)` places that is sparse for the primes `ℓ ≤ L`. -/
-lemma Parameters.exists_large_isSparse (P : Parameters) {s n H L : ℕ}
-    (h_room : (2 * l₀ s * H) ^ n ≤ 2 ^ s) (hL : 2 * l₀ s * (L + 1) < 2 ^ s) :
+/-- **A large sparse set of places.** Let `0 < n`, `1 ≤ W ≤ 2 ^ s ≤ W ^ n`, `(2 l₀) ^ n ≤ W`,
+`3 l₀ n 2 ^ n ≤ W ^ 3` and `2 l₀ (L + 1) < 2 ^ s`. There is a subset `T ⊆ P.cPlaces s` of at least
+`towerDeg s / W ^ 6` places that is sparse for the primes `ℓ ≤ L`. -/
+lemma Parameters.exists_isSparse (P : Parameters) {s n L : ℕ} {W : ℝ} (hn : 0 < n) (hW : 1 ≤ W)
+    (_h_lower : W ≤ 2 ^ s) (h_upper : 2 ^ s ≤ W ^ n) (h_room : (2 * l₀ s) ^ n ≤ W)
+    (h_count : 3 * l₀ s * n * 2 ^ n ≤ W ^ 3) (hL : 2 * l₀ s * (L + 1) < 2 ^ s) :
     ∃ T : Finset (P.Φ s),
       T ⊆ P.cPlaces s ∧
-      (H ^ n / (n * H ^ 2) : ℝ) ≤ #T ∧
+      towerDeg s ≤ #T * W ^ 6 ∧
       P.IsSparse s L T := by
   -- Work in `(ZMod (P.q₁ s))ˣ` with `g = 1 + 3 l₀ q₀`, `u e = -g ^ e`, and lift to `P.cPlaces s`
   -- via `P.cPlacesEquivUnitsNegOne s`.
   let g : (ZMod (P.q₁ s))ˣ := ZMod.unitOfCoprime (3 * l₀ s * P.q₀ + 1) (P.coprime_behrendGen_q₁ s)
   obtain ⟨v, hv, h_order_g⟩ := P.exists_orderOf_unitsMap_eq s
   let ψ : (ZMod (P.q₁ s))ˣ →* (ZMod (2 ^ (s + v)))ˣ := ZMod.unitsMap hv
-  obtain ⟨S, h_lt, h_card, h_free⟩ := exists_three_term_free (o := orderOf (ψ g))
-    (by linarith [mul_lt_l₀ s]) (h_room.trans h_order_g.ge)
+  have ho : (orderOf (ψ g) : ℝ) ≤ W ^ (n + 1) := by
+    rw [h_order_g, Nat.cast_pow, Nat.cast_ofNat]
+    exact h_upper.trans (pow_le_pow_right₀ hW n.le_succ)
+  obtain ⟨S, h_lt, h_card, h_free⟩ := TauCeti.exists_large_modular_behrend_set
+    (L := 2 * l₀ s) (o := orderOf (ψ g)) hn.ne' (by simpa using h_room) ho
   let u (e : ℕ) : (ZMod (P.q₁ s))ˣ := -1 * g ^ e
   have hu_class {q : ℕ} (hq : q ∣ P.q₁ s) (hq' : q ∣ 3 * l₀ s * P.q₀) (e : ℕ) :
       ZMod.unitsMap hq (u e) = -1 := by
@@ -234,85 +180,60 @@ lemma Parameters.exists_large_isSparse (P : Parameters) {s n H L : ℕ}
     have hu_eq : u e = u e' := by rw [← hres_place e, ← hres_place e', h]
     exact pow_injOn_Iio_orderOf (x := ψ g) (h_lt e he) (h_lt e' he')
       (by simpa only [map_pow] using congrArg ψ (mul_left_cancel hu_eq))
-  refine ⟨S.image place, Finset.image_subset_iff.mpr fun e _ ↦ hplace_mem e,
-    by rwa [card_image_of_injOn h_inj], ?_⟩
-  rintro ℓ hℓ hℓL i j hi hij hj φ ⟨σ, hσ, τ, hτ, ρ, hρ, ε, ε', h_ratio_i, h_ratio_j⟩
-  obtain ⟨e₁, he₁, rfl⟩ := mem_image.1 hσ
-  obtain ⟨e₂, he₂, rfl⟩ := mem_image.1 hτ
-  obtain ⟨e₃, he₃, rfl⟩ := mem_image.1 hρ
-  have hφ_div (a b : ℕ) : φ (place a) * (φ (place b))⁻¹ =
-      ZMod.unitsMap (Nat.ordCompl_dvd (P.q₁ s) ℓ) (u a / u b) := by
-    simp only [φ, Parameters.resCycloMod, hres_place, div_eq_mul_inv, map_mul, map_inv]
-  rw [hφ_div e₂ e₁] at h_ratio_i
-  rw [hφ_div e₃ e₁] at h_ratio_j
-  obtain rfl | h_odd := hℓ.eq_two_or_odd'
-  · -- `ℓ = 2`: modulo `3 l₀ = 3 ^ c` the ratio is `1`, so `4 ^ i ≡ 1`; but `4` has order `l₀ > i`
-    set c : ℕ := Nat.log 3 s + 5
-    have h_dvd : 3 ^ c ∣ P.q₁ s := Dvd.dvd.mul_left (dvd_mul_right ..) P.q₀
-    have h_dvd' : 3 ^ c ∣ 3 * l₀ s * P.q₀ := ⟨P.q₀, by rw [l₀, ← pow_succ']⟩
-    have h_four : (1 + 3 : ZMod (3 ^ c)) ^ i = 1 := by
-      have h_sq := unitsMap_sq_eq hℓ h_ratio_i h_dvd (.pow_right c (by norm_num))
-      norm_num [map_div, hu_class h_dvd h_dvd', pow_mul] at h_sq ⊢
-      exact h_sq.symm
-    have h_order : orderOf (1 + 3 : ZMod (3 ^ c)) = l₀ s :=
-      ZMod.orderOf_one_add_prime Nat.prime_three (by norm_num) _
-    linarith [orderOf_le_of_pow_eq_one hi h_four]
-  · -- `ℓ` odd: modulo `2 ^ (s + v)`, the `2 j`-th power of the first ratio and the `2 i`-th
-    -- power of the second are both `ℓ ^ (2 i j)`
-    have h_coprime_two (k : ℕ) : ℓ.Coprime (2 ^ k) := .pow_right _ (by simpa using h_odd)
-    have h_sq_i : (ψ (u e₂ / u e₁)).val ^ 2 = (ℓ : ZMod (2 ^ (s + v))) ^ (2 * i) :=
-      unitsMap_sq_eq hℓ h_ratio_i hv (h_coprime_two _)
-    have h_sq_j : (ψ (u e₃ / u e₁)).val ^ 2 = (ℓ : ZMod (2 ^ (s + v))) ^ (2 * j) :=
-      unitsMap_sq_eq hℓ h_ratio_j hv (h_coprime_two _)
-    have h_rel : ψ (u e₂ / u e₁) ^ (2 * j) = ψ (u e₃ / u e₁) ^ (2 * i) := by
-      simp only [Units.ext_iff, Units.val_pow_eq_pow_val, pow_mul _ 2, h_sq_i, h_sq_j]
-      ring
-    -- compare exponents of `g`: `2 j e₂ ≡ 2 (j - i) e₁ + 2 i e₃`
-    obtain ⟨a, ha, rfl⟩ : ∃ a > 0, a + i = j := ⟨j - i, by omega, by omega⟩
-    have h_cong : (2 * a + 2 * i) * e₂ ≡ 2 * a * e₁ + 2 * i * e₃ [MOD orderOf (ψ g)] := by
-      have h_ψ (e : ℕ) : ψ (u e / u e₁) = ψ g ^ e / ψ g ^ e₁ := by
-        simp only [u, mul_div_mul_left_eq_div, map_div, map_pow]
-      exact modEq_orderOf_of_div_pow_eq (by rwa [← h_ψ e₂, ← h_ψ e₃, ← mul_add])
-    obtain ⟨rfl, -⟩ : e₁ = e₂ ∧ e₂ = e₃ :=
-      h_free e₁ he₁ e₂ he₂ e₃ he₃ (2 * a) (2 * i) (by omega) (by omega) (by omega) h_cong
-    -- so `2 ^ (s + 1) ∣ ℓ ^ (2 i) - 1`, and the order of `ℓ` is too large for that
-    have h_pow : (ℓ : ZMod (2 ^ (s + 1))) ^ (2 * i) = 1 := by
-      simpa using (unitsMap_sq_eq hℓ h_ratio_i P.two_pow_dvd_q₁ (h_coprime_two _)).symm
-    have h_order : 2 ^ s ≤ (ℓ + 1) * (2 * i) :=
-      two_pow_le_of_pow_eq_one (q := ℓ) hℓ.one_lt (by omega) (by simpa using h_pow)
-    have h_small : (ℓ + 1) * (2 * i) ≤ (L + 1) * (2 * l₀ s) := Nat.mul_le_mul (by omega) (by omega)
-    linarith only [h_order, h_small, hL]
-
-/-- **A large sparse set of places.** Let `0 < n`, `1 ≤ W ≤ 2 ^ s ≤ W ^ n`, `(2 l₀) ^ n ≤ W`,
-`3 l₀ n 2 ^ n ≤ W ^ 3` and `2 l₀ (L + 1) < 2 ^ s`. There is a subset `T ⊆ P.cPlaces s` of at least
-`towerDeg s / W ^ 6` places that is sparse for the primes `ℓ ≤ L`. -/
-lemma Parameters.exists_isSparse (P : Parameters) {s n L : ℕ} {W : ℝ} (hn : 0 < n) (hW : 1 ≤ W)
-    (h_lower : W ≤ 2 ^ s) (h_upper : 2 ^ s ≤ W ^ n) (h_room : (2 * l₀ s) ^ n ≤ W)
-    (h_count : 3 * l₀ s * n * 2 ^ n ≤ W ^ 3) (hL : 2 * l₀ s * (L + 1) < 2 ^ s) :
-    ∃ T : Finset (P.Φ s),
-      T ⊆ P.cPlaces s ∧
-      towerDeg s ≤ #T * W ^ 6 ∧
-      P.IsSparse s L T := by
-  have hW_pos : 0 < W := one_pos.trans_le hW
-  -- the side `H = 2 ^ k` of Behrend's cube has `H ^ n ≤ 2 ^ s / W < (2 H) ^ n`, so `H ≤ W`
-  obtain ⟨k, hk_lower, hk_upper⟩ :
-      ∃ k : ℕ, (2 ^ n) ^ k ≤ 2 ^ s / W ∧ 2 ^ s / W < (2 ^ n) ^ (k + 1) :=
-    exists_nat_pow_near ((one_le_div hW_pos).2 h_lower) (one_lt_pow₀ one_lt_two hn.ne')
-  rw [pow_right_comm, le_div_iff₀ hW_pos] at hk_lower
-  rw [pow_right_comm, div_lt_iff₀ hW_pos, pow_succ', mul_pow] at hk_upper
-  have hH : 2 ^ k ≤ W :=
-    le_of_pow_le_pow_left₀ hn.ne' hW_pos.le (by grw [← h_upper, ← hk_lower, ← hW, mul_one])
-  have h_fit : (2 * l₀ s * 2 ^ k) ^ n ≤ 2 ^ s := by
-    rify
-    grw [mul_pow _ (2 ^ k), h_room, ← hk_lower, mul_comm]
-  obtain ⟨T, h_sub, h_card, h_sparse⟩ := P.exists_large_isSparse h_fit hL
-  refine ⟨T, h_sub, ?_, h_sparse⟩
-  push_cast at h_card
-  calc (towerDeg s : ℝ) = 3 * l₀ s * 2 ^ s := by simp [towerDeg_eq]
-    _ ≤ 3 * l₀ s * (2 ^ n * (2 ^ k) ^ n * W) := by grw [hk_upper]
-    _ = (2 ^ k) ^ n / (n * (2 ^ k) ^ 2) * (3 * l₀ s * n * 2 ^ n * W * (2 ^ k) ^ 2) := by field
-    _ ≤ #T * (W ^ 3 * W * W ^ 2) := by gcongr
-    _ = #T * W ^ 6 := by ring
+  refine ⟨S.image place, Finset.image_subset_iff.mpr fun e _ ↦ hplace_mem e, ?_, ?_⟩
+  · rw [card_image_of_injOn h_inj]
+    rw [h_order_g, Nat.cast_pow, Nat.cast_ofNat] at h_card
+    calc (towerDeg s : ℝ) = 3 * l₀ s * 2 ^ s := by simp [towerDeg_eq]
+      _ ≤ 3 * l₀ s * (#S * ((n : ℝ) * 2 ^ n * W ^ 3)) := by gcongr
+      _ = #S * ((3 * l₀ s * n * 2 ^ n) * W ^ 3) := by ring
+      _ ≤ #S * (W ^ 3 * W ^ 3) := by gcongr
+      _ = #S * W ^ 6 := by ring
+  · rintro ℓ hℓ hℓL i j hi hij hj φ ⟨σ, hσ, τ, hτ, ρ, hρ, ε, ε', h_ratio_i, h_ratio_j⟩
+    obtain ⟨e₁, he₁, rfl⟩ := mem_image.1 hσ
+    obtain ⟨e₂, he₂, rfl⟩ := mem_image.1 hτ
+    obtain ⟨e₃, he₃, rfl⟩ := mem_image.1 hρ
+    have hφ_div (a b : ℕ) : φ (place a) * (φ (place b))⁻¹ =
+        ZMod.unitsMap (Nat.ordCompl_dvd (P.q₁ s) ℓ) (u a / u b) := by
+      simp only [φ, Parameters.resCycloMod, hres_place, div_eq_mul_inv, map_mul, map_inv]
+    rw [hφ_div e₂ e₁] at h_ratio_i
+    rw [hφ_div e₃ e₁] at h_ratio_j
+    obtain rfl | h_odd := hℓ.eq_two_or_odd'
+    · -- `ℓ = 2`: modulo `3 l₀ = 3 ^ c` the ratio is `1`, so `4 ^ i ≡ 1`; but `4` has order `l₀ > i`
+      set c : ℕ := Nat.log 3 s + 5
+      have h_dvd : 3 ^ c ∣ P.q₁ s := Dvd.dvd.mul_left (dvd_mul_right ..) P.q₀
+      have h_dvd' : 3 ^ c ∣ 3 * l₀ s * P.q₀ := ⟨P.q₀, by rw [l₀, ← pow_succ']⟩
+      have h_four : (1 + 3 : ZMod (3 ^ c)) ^ i = 1 := by
+        have h_sq := unitsMap_sq_eq hℓ h_ratio_i h_dvd (.pow_right c (by norm_num))
+        norm_num [map_div, hu_class h_dvd h_dvd', pow_mul] at h_sq ⊢
+        exact h_sq.symm
+      have h_order : orderOf (1 + 3 : ZMod (3 ^ c)) = l₀ s :=
+        ZMod.orderOf_one_add_prime Nat.prime_three (by norm_num) _
+      linarith [orderOf_le_of_pow_eq_one hi h_four]
+    · -- `ℓ` odd: modulo `2 ^ (s + v)`, the `2 j`-th power of the first ratio and the `2 i`-th
+      -- power of the second are both `ℓ ^ (2 i j)`
+      have h_coprime_two (k : ℕ) : ℓ.Coprime (2 ^ k) := .pow_right _ (by simpa using h_odd)
+      have h_sq_i : (ψ (u e₂ / u e₁)).val ^ 2 = (ℓ : ZMod (2 ^ (s + v))) ^ (2 * i) :=
+        unitsMap_sq_eq hℓ h_ratio_i hv (h_coprime_two _)
+      have h_sq_j : (ψ (u e₃ / u e₁)).val ^ 2 = (ℓ : ZMod (2 ^ (s + v))) ^ (2 * j) :=
+        unitsMap_sq_eq hℓ h_ratio_j hv (h_coprime_two _)
+      have h_rel : ψ (u e₂ / u e₁) ^ (2 * j) = ψ (u e₃ / u e₁) ^ (2 * i) := by
+        simp only [Units.ext_iff, Units.val_pow_eq_pow_val, pow_mul _ 2, h_sq_i, h_sq_j]
+        ring
+      -- compare exponents of `g`: `2 j e₂ ≡ 2 (j - i) e₁ + 2 i e₃`
+      obtain ⟨a, ha, rfl⟩ : ∃ a > 0, a + i = j := ⟨j - i, by omega, by omega⟩
+      have h_cong : (2 * a + 2 * i) * e₂ ≡ 2 * a * e₁ + 2 * i * e₃ [MOD orderOf (ψ g)] := by
+        have h_ψ (e : ℕ) : ψ (u e / u e₁) = ψ g ^ e / ψ g ^ e₁ := by
+          simp only [u, mul_div_mul_left_eq_div, map_div, map_pow]
+        exact modEq_orderOf_of_div_pow_eq (by rwa [← h_ψ e₂, ← h_ψ e₃, ← mul_add])
+      obtain ⟨rfl, -⟩ : e₁ = e₂ ∧ e₂ = e₃ :=
+        h_free e₁ he₁ e₂ he₂ e₃ he₃ (2 * a) (2 * i) (by omega) (by omega) (by omega) h_cong
+      -- so `2 ^ (s + 1) ∣ ℓ ^ (2 i) - 1`, and the order of `ℓ` is too large for that
+      have h_pow : (ℓ : ZMod (2 ^ (s + 1))) ^ (2 * i) = 1 := by
+        simpa using (unitsMap_sq_eq hℓ h_ratio_i P.two_pow_dvd_q₁ (h_coprime_two _)).symm
+      have h_order : 2 ^ s ≤ (ℓ + 1) * (2 * i) :=
+        two_pow_le_of_pow_eq_one (q := ℓ) hℓ.one_lt (by omega) (by simpa using h_pow)
+      have h_small : (ℓ + 1) * (2 * i) ≤ (L + 1) * (2 * l₀ s) := Nat.mul_le_mul (by omega) (by omega)
+      linarith only [h_order, h_small, hL]
 
 /-- For `1 < q` and `1 < z`, the least power of `q` that is at least `z` is some `q ^ (e + 1)` with
 `q ^ e < z`. -/

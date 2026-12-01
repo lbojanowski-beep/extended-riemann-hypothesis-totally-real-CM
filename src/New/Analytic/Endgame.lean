@@ -6,10 +6,8 @@ public import Statements
 public import Lib.LFunctions.Dedekind
 public import New.Analytic.Defs
 public import New.Analytic.FarCutoff
-public import TauCeti.Analysis.LaplaceTransform.Meromorphic
-public import TauCeti.Analysis.Meromorphic.ZeroFree
-public import TauCeti.NumberTheory.LFunctions.DedekindZeta.Riesz.Poles
-public import TauCeti.NumberTheory.LFunctions.DedekindZeta.RieszMellin
+public import TauCeti.NumberTheory.LFunctions.DedekindZeta.Riesz.Windows
+import TauCeti.NumberTheory.ArithmeticDirichletSeries.Prime.NormCoeff
 import Lib.ClassField.GaloisCMClosure
 
 /-!
@@ -22,17 +20,17 @@ Connects a one-sided bound on the untwisted Dedekind zeta Riesz remainder `R_{ζ
 1. **Riesz remainder and integer-to-real extension**:
    * `New.General.Analytic.dedekindZetaRieszRemainder`:
      `R_{ζ_K}(x) = ∑_{1 ≤ n ≤ x} a_K(n) (1/n - 1/x) - log x + 1 + γ_K`,
-     matching `TauCeti.LFunctions.RieszMellin` (and `New.Tower.Rhit ℚ K 0`).
+     matching `TauCeti.LFunctions.PrimitiveRayClassCharacter.rieszRemainder` for the trivial
+     character (and `New.Tower.Rhit ℚ K 0`).
    * `New.General.Analytic.abs_dedekindZetaRieszRemainder_sub_le`:
      `|R_{ζ_K}(z) - R_{ζ_K}(y)| ≤ (6 [K : ℚ] + 1) (z - y) / y` for `1 ≤ y ≤ z`.
    * `New.General.Analytic.osb_dedekindZetaRieszRemainder_of_natOSB`: extends an `ℕ`-only one-sided
      bound `NatOSB` to real `New.Tower.OSB`.
 
 2. **One-sided Mellin criterion**:
-   * `New.General.Analytic.zeroFreeRightOf_dedekindZetaC_of_eventually_le`: combines
-     `TauCeti.LFunctions.integrableOn_and_integral_rieszSum_normCoeff_vonMangoldt_add_mul_cpow`,
-     `TauCeti.LFunctions.exists_pos_meromorphicTrailingCoeffAt_rieszRemainderMellin_dedekindZetaC`,
-     and `TauCeti.hasLaplace_toMeromorphicNFOn_of_ae_le_exp` to exclude zeros in `Re s > θ`.
+   * `New.General.Analytic.zeroFreeRightOf_dedekindZetaC_of_eventually_le`: delegates to
+     `TauCeti.LFunctions.zeroFreeRightOf_dedekindZetaC_of_hasWindows_rieszRemainder_one` to exclude
+     zeros in `Re s > θ`.
    * `New.General.Analytic.dedekindZetaZerosOnLine_of_osb`,
      `New.General.Analytic.dedekindZetaZerosOnLine_of_natOSB`: deduce `DedekindZetaZerosOnLine K`
      via the functional equation (`New.Tower.dedekindZetaZerosOnLine_of_nonvanishingRightOfHalf`).
@@ -82,7 +80,7 @@ def dedekindZetaRieszRemainder (K : Type) [Field K] [NumberField K] (x : ℝ) : 
 /-- The norm-regrouped ideal von Mangoldt coefficients are real-valued. -/
 lemma im_normCoeff_vonMangoldt (K : Type) [Field K] [NumberField K] (n : ℕ) :
     (TauCeti.normCoeff K TauCeti.IdealArithmeticFunction.vonMangoldt n).im = 0 := by
-  rw [TauCeti.normCoeff_eq_sum_normFiber]
+  rw [TauCeti.normCoeff_eq_sum_absNormFiber]
   simp [TauCeti.IdealArithmeticFunction.vonMangoldt_im]
 
 lemma ofReal_dedekindVonMangoldtCoeff (K : Type) [Field K] [NumberField K] (n : ℕ) :
@@ -212,48 +210,6 @@ theorem osb_dedekindZetaRieszRemainder_of_natOSB (K : Type) [Field K] [NumberFie
 
 /-! ## Section 2: One-sided Mellin criterion -/
 
-/-- Laplace transform of `u ↦ exp u · R_{ζ_K}(exp u)` on `(0, ∞)` equals
-`TauCeti.rieszRemainderMellin (dedekindZetaC K) s` for `1 < Re s`. -/
-theorem hasLaplace_exp_mul_dedekindZetaRieszRemainder (K : Type) [Field K] [NumberField K]
-    {s : ℂ} (hs : 1 < s.re) :
-    TauCeti.HasLaplace
-      (fun u : ℝ ↦ ((Real.exp u * dedekindZetaRieszRemainder K (Real.exp u) : ℝ) : ℂ))
-      s (TauCeti.rieszRemainderMellin (TauCeti.LFunctions.dedekindZetaC K) s) := by
-  obtain ⟨hM_int, hM_eq⟩ :=
-    TauCeti.LFunctions.integrableOn_and_integral_rieszSum_normCoeff_vonMangoldt_add_mul_cpow K hs
-  let g : ℝ → ℂ := fun y ↦
-    (TauCeti.rieszSum (TauCeti.normCoeff K TauCeti.IdealArithmeticFunction.vonMangoldt) y +
-      ((1 + (NumberField.eulerKroneckerConstant K : ℂ)) * (y : ℂ) - (y : ℂ) * Real.log y)) *
-      (y : ℂ) ^ (-s - 1)
-  have h_sub (u : ℝ) :
-      Real.exp u • g (Real.exp u) =
-        Complex.exp (-s * (u : ℂ)) •
-          ((Real.exp u * dedekindZetaRieszRemainder K (Real.exp u) : ℝ) : ℂ) := by
-    dsimp only [g]
-    rw [← ofReal_mul_dedekindZetaRieszRemainder_eq K (Real.exp_pos u), Complex.real_smul,
-      smul_eq_mul]
-    have hexp_ne : (Real.exp u : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (Real.exp_pos u).ne'
-    have hcpow : ((Real.exp u : ℂ)) ^ (-s - 1) =
-        ((Real.exp u : ℂ))⁻¹ * Complex.exp (-s * (u : ℂ)) := by
-      rw [Complex.cpow_def_of_ne_zero hexp_ne, ← Complex.ofReal_log (Real.exp_pos u).le,
-        Real.log_exp, show (-s - 1 : ℂ) = (-1 : ℂ) + (-s) by ring, mul_add, Complex.exp_add]
-      have h1 : Complex.exp ((u : ℂ) * (-1)) = ((Real.exp u : ℂ))⁻¹ := by
-        rw [mul_neg_one, Complex.exp_neg, Complex.ofReal_exp]
-      rw [h1]
-      ring_nf
-    rw [hcpow]
-    field_simp [hexp_ne]
-  have h_int_exp : IntegrableOn (fun u : ℝ ↦ Real.exp u • g (Real.exp u)) (Set.Ioi 0) := by
-    rwa [← Real.exp_zero, ← MeasureTheory.integrableOn_comp_exp_Ioi] at hM_int
-  have h_eq_exp : ∫ u in Set.Ioi (0 : ℝ), Real.exp u • g (Real.exp u) =
-      TauCeti.rieszRemainderMellin (TauCeti.LFunctions.dedekindZetaC K) s := by
-    rw [MeasureTheory.integral_comp_exp_Ioi, Real.exp_zero]
-    exact hM_eq
-  refine TauCeti.HasLaplace.intro ?_ ?_
-  · exact h_int_exp.congr (.of_forall h_sub)
-  · rw [← h_eq_exp]
-    exact MeasureTheory.setIntegral_congr_fun measurableSet_Ioi fun u _ ↦ (h_sub u).symm
-
 /-- **One-sided Mellin criterion for `ζ_K`**:
 for any `0 ≤ θ` and `C : ℝ`, if `R_{ζ_K}(x) ≤ C * x ^ (θ - 1)` for all sufficiently large real
 `x`, then `dedekindZetaC K` is zero-free on `Re s > θ`. -/
@@ -261,41 +217,25 @@ theorem zeroFreeRightOf_dedekindZetaC_of_eventually_le (K : Type) [Field K] [Num
     {θ C : ℝ} (hθ : 0 ≤ θ)
     (h : ∀ᶠ x : ℝ in Filter.atTop, dedekindZetaRieszRemainder K x ≤ C * x ^ (θ - 1)) :
     TauCeti.ZeroFreeRightOf θ (TauCeti.LFunctions.dedekindZetaC K) := by
-  have hmul : ∀ᶠ x : ℝ in Filter.atTop,
-      x * dedekindZetaRieszRemainder K x ≤ C * x ^ θ := by
-    filter_upwards [h, Filter.eventually_gt_atTop (0 : ℝ)] with x hx hxpos
-    have hpow : x * x ^ (θ - 1) = x ^ θ := by
-      conv_lhs => arg 1; rw [← Real.rpow_one x]
-      rw [← Real.rpow_add hxpos]
-      ring_nf
-    calc x * dedekindZetaRieszRemainder K x
-        ≤ x * (C * x ^ (θ - 1)) := mul_le_mul_of_nonneg_left hx hxpos.le
-      _ = C * (x * x ^ (θ - 1)) := by ring
-      _ = C * x ^ θ := by rw [hpow]
-  obtain ⟨u₀, hg⟩ := TauCeti.exists_ae_le_exp_of_eventually_le_rpow hmul
-  have hF : MeromorphicOn
-      (TauCeti.rieszRemainderMellin (TauCeti.LFunctions.dedekindZetaC K))
-      {s : ℂ | θ < s.re} :=
-    (TauCeti.meromorphicNFOn_rieszRemainderMellin _).meromorphicOn.mono_set (Set.subset_univ _)
-  have hsign : ∀ β ∈ Set.Ioc θ (1 : ℝ),
-      meromorphicOrderAt
-        (TauCeti.rieszRemainderMellin (TauCeti.LFunctions.dedekindZetaC K)) (β : ℂ) < 0 →
-      0 ≤ (meromorphicTrailingCoeffAt
-        (TauCeti.rieszRemainderMellin (TauCeti.LFunctions.dedekindZetaC K)) (β : ℂ)).re := by
-    intro β hβ hpole
-    obtain ⟨c, hc_pos, hc_eq⟩ :=
-      TauCeti.LFunctions.exists_pos_meromorphicTrailingCoeffAt_rieszRemainderMellin_dedekindZetaC
-        K (hθ.trans_lt hβ.1) hpole
-    rw [hc_eq, Complex.ofReal_re]
-    exact hc_pos.le
-  have hnopole := (TauCeti.hasLaplace_toMeromorphicNFOn_of_ae_le_exp hg hF
-    (fun _ hs ↦ hasLaplace_exp_mul_dedekindZetaRieszRemainder K hs) hsign).1
-  rw [TauCeti.zeroFreeRightOf_iff]
-  intro s hs
-  have hs0 : s ≠ 0 := ne_zero_of_re_pos (hθ.trans_lt hs)
-  rw [← not_lt, ← TauCeti.LFunctions.meromorphicOrderAt_rieszRemainderMellin_dedekindZetaC_neg_iff
-    K hs0, not_lt]
-  exact hnopole s hs
+  obtain ⟨x₀, hx₀⟩ := Filter.eventually_atTop.mp (h.and (Filter.eventually_gt_atTop (0 : ℝ)))
+  refine TauCeti.LFunctions.zeroFreeRightOf_dedekindZetaC_of_hasWindows_rieszRemainder_one
+    K (C := C) hθ one_lt_two ((TauCeti.hasWindows_Ici x₀ 2).mono fun x hx ↦ ?_)
+  obtain ⟨hR, hxpos⟩ := hx₀ x hx
+  have heq : ((1 : TauCeti.LFunctions.PrimitiveRayClassCharacter K).rieszRemainder x).re =
+      x * dedekindZetaRieszRemainder K x := by
+    rw [TauCeti.LFunctions.PrimitiveRayClassCharacter.rieszRemainder_one]
+    have hmul : ((x * dedekindZetaRieszRemainder K x : ℝ) : ℂ) =
+        TauCeti.rieszSum (TauCeti.normCoeff K TauCeti.IdealArithmeticFunction.vonMangoldt) x +
+          ((x * (1 + NumberField.eulerKroneckerConstant K) - x * Real.log x : ℝ) : ℂ) := by
+      rw [ofReal_mul_dedekindZetaRieszRemainder_eq K hxpos]
+      push_cast
+      ring
+    rw [← hmul, Complex.ofReal_re]
+  rw [Set.mem_ofPred_eq, heq]
+  calc x * dedekindZetaRieszRemainder K x
+      ≤ x * (C * x ^ (θ - 1)) := mul_le_mul_of_nonneg_left hR hxpos.le
+    _ = C * (x ^ (1 : ℝ) * x ^ (θ - 1)) := by rw [Real.rpow_one]; ring
+    _ = C * x ^ θ := by rw [← Real.rpow_add hxpos, add_sub_cancel]
 
 /-- From real `OSB (dedekindZetaRieszRemainder K) (1 / 2)` deduce
 `DedekindZetaNonvanishingRightOfHalf K`. -/

@@ -8,6 +8,7 @@ public import Lib.General.Analysis.FourierTransforms
 import Lib.Adelic.Adeles.AdditiveCharacter
 import Lib.General.Topology
 public import TauCeti.Algebra.Module.ZLattice.Quotient
+import TauCeti.Analysis.Complex.AppellHumbert.Nonvanishing
 
 /-!
 # Theta functions on complex tori: Appell–Humbert data and factors of automorphy
@@ -480,39 +481,8 @@ lemma exists_factor_of_automorphy (hf_ne : ∀ z : V, f z ≠ 0)
       -- (a)
       (∀ l ∈ L, ∀ z : V, f (z + l) = f z * exp (B l z) * f l / f 0) ∧
       -- (b)
-      ∀ u v : V, (B u v).re = (B v u).re := by
-  choose a ha using h_logDeriv
-  have a_add (l m : L) : a (l + m) = a l + a m := by
-    have h_quot : (fun w : V ↦ f (↑(l + m) + w) / f w) =
-        (fun w : V ↦ f (↑m + w) / f w) * fun w : V ↦ f (↑l + (↑m + w)) / f (↑m + w) := by
-      ext w
-      simp [add_assoc, field, hf_ne]
-    have h_prod := (ha m 0).mul ((hasFDerivAt_comp_add_left (m : V)).mpr (ha l ((m : V) + 0)))
-    rw [← h_quot] at h_prod
-    refine (smul_right_inj (div_ne_zero (hf_ne _) (hf_ne 0))).mp
-      ((ha (l + m) 0).unique (h_prod.congr_fderiv ?_))
-    match_scalars <;> simp [field, hf_ne]
-  obtain ⟨B, rfl⟩ : ∃ B : V →L[ℝ] V →L[ℂ] ℂ, (fun l : L ↦ B l) = a := by
-    let F : L →+ V →L[ℂ] ℂ := AddMonoidHom.mk' a a_add
-    refine ⟨((finBasis ℤ L).ofZLatticeBasis ℝ L).constrL (F ∘ finBasis ℤ L), ?_⟩
-    have h_F : ∀ l : L, F l = a l := fun _ ↦ rfl
-    simpa [Int.cast_smul_eq_zsmul, ← map_sum, ← map_zsmul, funext_iff] using h_F
-  have factor (l : V) (hl : l ∈ L) (z : V) : f (z + l) = f z * (B l z).exp * f l / f 0 := by
-    have h_deriv (w : V) : HasFDerivAt (fun w : V ↦ f (l + w) / f w * exp (-B l w)) 0 w :=
-      ((ha ⟨l, hl⟩ w).mul (-B l).hasFDerivAt.cexp).congr_fderiv (by module)
-    have const := is_const_of_fderiv_eq_zero (fun w ↦ (h_deriv w).differentiableAt)
-      (fun w ↦ (h_deriv w).fderiv) z 0
-    simpa [exp_neg, add_comm, field, hf_ne] using const
-  refine ⟨B, factor, fun u v ↦ ?_⟩
-  have span_top : ∀ x : V, x ∈ span ℝ (L : Set V) := eq_top_iff'.mp IsZLattice.span_top
-  induction span_top u, span_top v using span_induction₂ with
-  | mem_mem x y hx hy =>
-    have h_two : f y * exp (B x y) * f x / f 0 = f x * exp (B y x) * f y / f 0 := by
-      rw [← factor x hx y, ← factor y hy x, add_comm]
-    have exp_eq : exp (B x y) = exp (B y x) := by
-      simpa [mul_comm, mul_left_comm, field, hf_ne] using h_two
-    simpa [norm_exp] using congrArg (‖·‖) exp_eq
-  | _ => simp [*]
+      ∀ u v : V, (B u v).re = (B v u).re :=
+  TauCeti.exists_factor_of_automorphy hf_ne h_logDeriv
 
 /-! ### Positive Riemann forms and the dual lattice -/
 
@@ -579,76 +549,55 @@ omit hp
 
 /-! ### Theta functions on complex lines -/
 
+omit [IsFullRankLattice L] hf in
+private def IsAppellHumbert.toTauCeti : TauCeti.AppellHumbertData L where
+  form := B
+  re_form_comm := hB.re_symm
+  semichar l := ⟨χ l, mem_sphere_zero_iff_norm.mpr (hB.norm_eq_one l l.2)⟩
+  semichar_add_eq_circleExp_mul_mul l m := by
+    ext1
+    change χ (l + m : V) = exp ((((B m l - B l m).im / 2 : ℝ) : ℂ) * I) * χ l * χ m
+    rw [hB.semicharacter l l.2 m m.2, riemannForm_def]
+    have hexp : (((B m l - B l m).im / 2 : ℝ) : ℂ) * I =
+        Real.pi * I * (((B m l - B l m).im / (2 * Real.pi) : ℝ) : ℂ) := by
+      push_cast
+      field_simp
+    rw [hexp]
+    ring
+
+omit [IsFullRankLattice L] in
+private lemma IsAppellHumbert.mem_toTauCeti : f ∈ hB.toTauCeti.thetaSpace :=
+  (TauCeti.AppellHumbertData.mem_thetaSpace_iff _).mpr
+    ⟨hf.1, fun l z ↦ by simpa [TauCeti.AppellHumbertData.factor_def, toTauCeti] using hf.2 l l.2 z⟩
+
 /-- Let (B, χ) be Appell–Humbert data (instance `hB`) and f a theta function of that type
 (hypothesis `hf`). Then the values ‖thetaShift u f 0‖ = |exp(−B(u, u)/2)·f(u)|, for u in V, form a
 compact set. -/
 lemma IsAppellHumbert.isCompact_range_norm_thetaShift :
     IsCompact (Set.range fun u : V ↦ ‖B.thetaShift u f 0‖) := by
-  have := (differentiable_of_mem_thetaSpace hf).continuous
-  refine isCompact_range_of_periodic L _ ?_ fun u l hl ↦ ?_
-  · simp only [thetaShift_apply_apply]
-    fun_prop
-  · simp [thetaShift_add_eq_smul_of_mem hf u hl, norm_exp, hB.norm_eq_one l hl]
-
-omit [IsFullRankLattice L] hf in
-/-- For Appell–Humbert data (B, χ) (instance `hB`), if the Riemann form E of B satisfies
-E(u, iu) ≤ 0, then Re B(su, su) ≤ Re (s²B(u, u)) for every complex s. -/
-private lemma re_apply_smul_smul_le_of_nonpos {u : V} (h_nonpos : B.riemannForm u (I • u) ≤ 0)
-    (s : ℂ) : (B (s • u) (s • u)).re ≤ (s * s * B u u).re := by
-  obtain ⟨x, y⟩ := s
-  have h_im : (B u u).re ≤ (B (I • u) u).im := by
-    simpa [mul_smul, hB.re_symm, riemannForm, fieldLe] using h_nonpos
-  have h_expand :
-      ((⟨x, y⟩ : ℂ) * ⟨x, y⟩ * B u u).re - (B ((⟨x, y⟩ : ℂ) • u) ((⟨x, y⟩ : ℂ) • u)).re =
-        y ^ 2 * ((B (I • u) u).im - (B u u).re) := by
-    simp [mul_smul, hB.re_symm, mk_eq_add_mul_I, add_smul, mul_add]
-    ring
-  linarith [mul_nonneg (sq_nonneg y) (sub_nonneg.mpr h_im)]
+  simpa [TauCeti.AppellHumbertData.twistedTranslate_apply, thetaShift_apply_apply, toTauCeti] using
+    hB.toTauCeti.isCompact_range_norm_twistedTranslate (hB.mem_toTauCeti hf)
 
 /-- Let f be a theta function (hypothesis `hf`) for Appell–Humbert data (B, χ) (instance `hB`) on
 the full lattice L in V. If the Riemann form E of B satisfies E(u, iu) ≤ 0, then
 f(tu) = exp(t²B(u, u)/2)·f(0) for every complex t. -/
 lemma IsAppellHumbert.apply_smul_of_nonpos (u : V) (h_nonpos : B.riemannForm u (I • u) ≤ 0)
     (t : ℂ) :
-    f (t • u) = exp (t * t * B u u / 2) * f 0 := by
-  let g (s : ℂ) : ℂ := exp (-(s * s * B u u / 2)) * f (s • u)
-  have f_diff := differentiable_of_mem_thetaSpace hf
-  have re_le (s : ℂ) : (B (s • u) (s • u)).re ≤ (s * s * B u u).re :=
-    re_apply_smul_smul_le_of_nonpos (χ := χ) h_nonpos s
-  obtain ⟨C, hC⟩ := (isCompact_range_norm_thetaShift hf).bddAbove
-  have g_le (s : ℂ) : ‖g s‖ ≤ C :=
-    calc
-      ‖g s‖ = Real.exp (-((s * s * B u u).re / 2)) * ‖f (s • u)‖ := by simp [g, norm_exp]
-      _ ≤ Real.exp (-((B (s • u) (s • u)).re / 2)) * ‖f (s • u)‖ := by grw [re_le s]
-      _ = ‖B.thetaShift (s • u) f 0‖ := by simp [thetaShift, norm_exp]
-      _ ≤ C := hC ⟨s • u, rfl⟩
-  have g_const : g t = g 0 := (show Differentiable ℂ g by fun_prop).apply_eq_apply_of_bounded
-    (isBounded_iff_forall_norm_le.mpr ⟨C, Set.forall_mem_range.mpr g_le⟩) t 0
-  simpa [g, field, exp_neg] using g_const
+    f (t • u) = exp (t * t * B u u / 2) * f 0 :=
+  hB.toTauCeti.apply_smul_of_riemannForm_nonpos (hB.mem_toTauCeti hf) u
+    (by simpa [TauCeti.AppellHumbertData.riemannForm_apply, riemannForm_def, toTauCeti] using
+      h_nonpos) t
 
 /-- If a theta function f (hypothesis `hf`) for Appell–Humbert data (B, χ) (instance `hB`) has no
 zero on V, then the Riemann form of B vanishes identically, χ is 1 on L, and
 f(z) = f(0)·exp(B(z, z)/2) for all z. -/
 lemma IsAppellHumbert.eq_exp_of_ne_zero (hf_ne : ∀ z : V, f z ≠ 0) :
     B.riemannForm = 0 ∧ (∀ l ∈ L, χ l = 1) ∧ ∀ z : V, f z = exp (B z z / 2) * f 0 := by
-  have on_line (z : V) (t : ℂ) : f (t • z) = (t * t * B z z / 2).exp * f 0 := by
-    rcases le_total (B.riemannForm z (I • z)) 0 with hle | hge
-    · exact apply_smul_of_nonpos hf z hle t
-    · have inv_mem : f⁻¹ ∈ (-B).thetaSpace χ⁻¹ :=
-        ⟨hf.1.inv hf_ne, fun l hl w ↦ by
-          simp [hf.2 l hl w, exp_add, exp_neg, field, neg_div]⟩
-      simpa [exp_neg, field, hf_ne, neg_div] using
-        (hB.neg.apply_smul_of_nonpos inv_mem z (by simpa using hge) t).symm
-  have re_eq (z : V) : (B z z).re = (B (I • z) z).im := by
-    have h_norm := congrArg (‖·‖) (on_line (I • z) 1)
-    simpa [on_line, hf_ne, norm_exp] using h_norm
-  refine ⟨LinearMap.ext₂ fun u v ↦ ?_, fun l hl ↦ ?_, fun z ↦ by simpa using on_line z 1⟩
-  · have polar := re_eq (u + I • v)
-    simp [smul_smul, re_eq, hB.re_symm] at polar
-    have h_im : (B u v).im = (B v u).im := by linarith
-    simp [riemannForm_def, h_im]
-  · have at_l : f l = (B l l / 2).exp * f 0 := by simpa using on_line l 1
-    simpa [hf_ne, at_l] using hf.2 l hl 0
+  obtain ⟨hE, hχ, hf_eq⟩ := hB.toTauCeti.eq_exp_of_ne_zero (hB.mem_toTauCeti hf) hf_ne
+  refine ⟨LinearMap.ext₂ fun u v ↦ ?_, fun l hl ↦ ?_, hf_eq⟩
+  · have hvu : hB.toTauCeti.riemannForm v u = 0 := by rw [hE]; rfl
+    simpa [TauCeti.AppellHumbertData.riemannForm_apply, riemannForm_def, toTauCeti] using hvu
+  · exact congrArg Subtype.val (congrFun hχ ⟨l, hl⟩)
 
 omit hf
 

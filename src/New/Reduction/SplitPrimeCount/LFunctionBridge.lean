@@ -191,7 +191,7 @@ private lemma ratio_LFunction_eq_finset_prod {K : Type} [Field K] [NumberField K
   have hg1_ne : ∀ v : HeightOneSpectrum (𝓞 K), g1 v ≠ 0 := fun v ↦ by
     refine inv_ne_zero (sub_ne_zero.mpr fun h1 ↦ ?_)
     have hv1 : (1 : ℝ) < Ideal.absNorm v.asIdeal :=
-      by exact_mod_cast HeightOneSpectrum.one_lt_absNorm v
+      by exact_mod_cast NumberField.HeightOneSpectrum.one_lt_absNorm v
     have hnorm : ‖(Ideal.absNorm v.asIdeal : ℂ) ^ (-(σ : ℂ))‖ < 1 := by
       rw [← Complex.ofReal_natCast, Complex.norm_cpow_eq_rpow_re_of_pos (by linarith)]
       simp only [neg_re, Complex.ofReal_re]
@@ -212,7 +212,7 @@ private lemma norm_ratio_finset_prod_le {K : Type} [Field K] [NumberField K]
   rw [norm_prod]
   refine Finset.prod_le_prod₀ (fun _ _ ↦ norm_nonneg _) fun v _ ↦ ?_
   have hv1 : (1 : ℝ) < Ideal.absNorm v.asIdeal :=
-    by exact_mod_cast HeightOneSpectrum.one_lt_absNorm v
+    by exact_mod_cast NumberField.HeightOneSpectrum.one_lt_absNorm v
   have hr_pos : 0 < (Ideal.absNorm v.asIdeal : ℝ) ^ (-σ) :=
     Real.rpow_pos_of_pos (by linarith) _
   have hr_le : (Ideal.absNorm v.asIdeal : ℝ) ^ (-σ) ≤ (Ideal.absNorm v.asIdeal : ℝ)⁻¹ := by
@@ -941,7 +941,7 @@ private lemma fixedQuadraticModChar_eq_quadraticChar (K : IntermediateField ℚ 
   have hord_eq : orderOf u = 2 ^ v₂ := hk_eq.trans (congrArg (2 ^ ·) hkv)
   have hq_card : Fintype.card F = Ideal.absNorm v.asIdeal := by
     rw [← Nat.card_eq_fintype_card, ← Submodule.cardQuot_apply, ← Ideal.absNorm_apply]
-  have hq_gt1 : 1 < Ideal.absNorm v.asIdeal := HeightOneSpectrum.one_lt_absNorm v
+  have hq_gt1 : 1 < Ideal.absNorm v.asIdeal := NumberField.HeightOneSpectrum.one_lt_absNorm v
   have hdvd_card : 2 ^ v₂ ∣ Ideal.absNorm v.asIdeal - 1 := by
     rw [← hord_eq, ← hq_card, ← Fintype.card_units]
     exact orderOf_dvd_card

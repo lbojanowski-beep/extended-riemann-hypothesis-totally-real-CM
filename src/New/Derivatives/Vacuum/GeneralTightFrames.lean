@@ -1,8 +1,12 @@
 module
 
-public import TauCeti.RingTheory.MvPolynomial.JetPairing
+public import TauCeti.RingTheory.MvPolynomial.JetPairing.Basic
 import Mathlib.Algebra.Ring.IsFormallyReal
+import TauCeti.Data.Rat.NumDenDvd
+import TauCeti.LinearAlgebra.BilinearForm.Diagonalization
 import TauCeti.NumberTheory.Padics.Complex.Basic
+import TauCeti.RingTheory.DedekindDomain.Different.Basic
+import TauCeti.RingTheory.MvPowerSeries.Rescale
 public import New.Derivatives.Field.GeneralWeilData
 public import Lib.CM.ConjugateCurve
 public import Lib.ClassField.Places.ValuationSubrings
@@ -250,66 +254,6 @@ private lemma coe_gal_eq (g : P.E s ≃ₐ[P.K] P.E s) (a : 𝓞 (P.E s)) :
   rw [NumberField.RingOfIntegers.coe_eq_algebraMap, NumberField.RingOfIntegers.coe_eq_algebraMap]
   exact algebraMap_galRestrict_apply (𝓞 P.K) g a
 
-private lemma coe_gal_symm_eq (g : P.E s ≃ₐ[P.K] P.E s) (a : 𝓞 (P.E s)) :
-    (((galRestrict (𝓞 P.K) P.K (P.E s) (𝓞 (P.E s)) g).symm a : 𝓞 (P.E s)) : P.E s) =
-      g.symm (a : P.E s) := by
-  apply g.injective
-  rw [← coe_gal_eq g, AlgEquiv.apply_symm_apply, AlgEquiv.apply_symm_apply]
-
-private lemma mem_differentIdeal_K_E_galEquiv (σ : P.E s ≃ₐ[P.K] P.E s) (x : 𝓞 (P.E s)) :
-    galRestrict (𝓞 P.K) P.K (P.E s) (𝓞 (P.E s)) σ x ∈ differentIdeal (𝓞 P.K) (𝓞 (P.E s)) ↔
-      x ∈ differentIdeal (𝓞 P.K) (𝓞 (P.E s)) := by
-  let σ₀ := galRestrict (𝓞 P.K) P.K (P.E s) (𝓞 (P.E s)) σ
-  have h_comm (g : P.E s ≃ₐ[P.K] P.E s) :
-      (algebraMap P.K (P.E s)).comp (RingEquiv.refl P.K : P.K ≃+* P.K).toRingHom =
-        g.toRingEquiv.toRingHom.comp (algebraMap P.K (P.E s)) :=
-    RingHom.ext fun k ↦ (g.commutes k).symm
-  have htr_mem (g : P.E s ≃ₐ[P.K] P.E s) {y : P.E s}
-      (hy : y ∈ Submodule.traceDual (𝓞 P.K) P.K (1 : Submodule (𝓞 (P.E s)) (P.E s))) :
-      g y ∈ Submodule.traceDual (𝓞 P.K) P.K (1 : Submodule (𝓞 (P.E s)) (P.E s)) := by
-    rw [Submodule.mem_traceDual_iff_isIntegral] at hy ⊢
-    intro u hu
-    obtain ⟨v, rfl⟩ := Submodule.mem_one.1 hu
-    let v' : 𝓞 (P.E s) := (galRestrict (𝓞 P.K) P.K (P.E s) (𝓞 (P.E s)) g).symm v
-    have hv' : ((v' : 𝓞 (P.E s)) : P.E s) ∈ (1 : Submodule (𝓞 (P.E s)) (P.E s)) :=
-      Submodule.mem_one.2 ⟨v', rfl⟩
-    have h_int := hy ((v' : 𝓞 (P.E s)) : P.E s) hv'
-    rw [Algebra.traceForm_apply] at h_int ⊢
-    have h_eq : Algebra.trace P.K (P.E s) (g y * ((v : 𝓞 (P.E s)) : P.E s)) =
-        Algebra.trace P.K (P.E s) (y * ((v' : 𝓞 (P.E s)) : P.E s)) := by
-      have hg_v' : g ((v' : 𝓞 (P.E s)) : P.E s) = (v : 𝓞 (P.E s)) := by
-        rw [coe_gal_symm_eq g v, AlgEquiv.apply_symm_apply]
-      rw [← hg_v', ← map_mul]
-      exact (Algebra.trace_eq_of_equiv_equiv (RingEquiv.refl P.K) g.toRingEquiv (h_comm g) _).symm
-    rwa [h_eq]
-  have _ : IsScalarTower (𝓞 P.K) P.K (P.E s) := IsScalarTower.of_algebraMap_eq' rfl
-  have _ : IsScalarTower (𝓞 P.K) (𝓞 (P.E s)) (P.E s) := IsScalarTower.of_algebraMap_eq' rfl
-  have hcoe (a : 𝓞 (P.E s)) : a ∈ differentIdeal (𝓞 P.K) (𝓞 (P.E s)) ↔
-      (a : P.E s) ∈ IsLocalization.coeSubmodule (P.E s) (differentIdeal (𝓞 P.K) (𝓞 (P.E s))) :=
-    ⟨fun h ↦ (IsLocalization.mem_coeSubmodule (P.E s) _).2 ⟨a, h, rfl⟩,
-     fun h ↦ by
-       obtain ⟨b, hb, hba⟩ := (IsLocalization.mem_coeSubmodule (P.E s) _).1 h
-       exact NumberField.RingOfIntegers.coe_injective hba ▸ hb⟩
-  rw [hcoe, hcoe, _root_.coeSubmodule_differentIdeal (𝓞 P.K) P.K,
-    Submodule.mem_div_iff_forall_mul_mem, Submodule.mem_div_iff_forall_mul_mem]
-  have hσ_coe : ((σ₀ x : 𝓞 (P.E s)) : P.E s) = σ (x : P.E s) := coe_gal_eq σ x
-  constructor
-  · intro h y hy
-    have h1 := h (σ y) (htr_mem σ hy)
-    obtain ⟨b, hb⟩ := Submodule.mem_one.1 h1
-    rw [← NumberField.RingOfIntegers.coe_eq_algebraMap] at hb
-    refine Submodule.mem_one.2 ⟨σ₀.symm b, ?_⟩
-    change ((σ₀.symm b : 𝓞 (P.E s)) : P.E s) = (x : P.E s) * y
-    rw [coe_gal_symm_eq σ b, hb, hσ_coe, map_mul, AlgEquiv.symm_apply_apply,
-      AlgEquiv.symm_apply_apply]
-  · intro h y hy
-    have h1 := h (σ.symm y) (htr_mem σ.symm hy)
-    obtain ⟨b, hb⟩ := Submodule.mem_one.1 h1
-    rw [← NumberField.RingOfIntegers.coe_eq_algebraMap] at hb
-    refine Submodule.mem_one.2 ⟨σ₀ b, ?_⟩
-    change ((σ₀ b : 𝓞 (P.E s)) : P.E s) = ((σ₀ x : 𝓞 (P.E s)) : P.E s) * y
-    rw [coe_gal_eq σ b, hb, map_mul, AlgEquiv.apply_symm_apply, hσ_coe]
-
 omit [PadicPlace p] in
 private lemma norm_adeleExtension_diffKIdele_eq_of_not_mem_mul (φ : P.E s →+* ℂ_[p])
     (d : 𝓞 (P.E s)) (hd_mem : d ∈ differentIdeal (𝓞 P.K) (𝓞 (P.E s)))
@@ -396,9 +340,11 @@ lemma norm_iota_vacuumRoot (τ : P.Φ s) :
             differentIdeal (𝓞 P.K) (𝓞 (P.E s)) := le_antisymm Ideal.mul_le_right hle
         have h1 : (placeOfEmb φτ).asIdeal = 1 := (mul_eq_right₀ h_diff_ne).1 heq
         exact (placeOfEmb φτ).isPrime.ne_top (h1 ▸ Ideal.one_eq_top)
+      have _ : IsScalarTower (𝓞 P.K) P.K (P.E s) := IsScalarTower.of_algebraMap_eq' rfl
+      have _ : IsScalarTower (𝓞 P.K) (𝓞 (P.E s)) (P.E s) := IsScalarTower.of_algebraMap_eq' rfl
       let d' : 𝓞 (P.E s) := σ₀.symm d
       have hd'_mem : d' ∈ differentIdeal (𝓞 P.K) (𝓞 (P.E s)) := by
-        rw [← mem_differentIdeal_K_E_galEquiv σ d']
+        rw [← TauCeti.galRestrict_apply_mem_differentIdeal_iff (K := P.K) (L := P.E s) (σ := σ)]
         simpa [d', σ₀] using hd_mem
       have hd'_not : d' ∉ (placeOfEmb φu).asIdeal * differentIdeal (𝓞 P.K) (𝓞 (P.E s)) := by
         intro hmem
@@ -416,7 +362,8 @@ lemma norm_iota_vacuumRoot (τ : P.Φ s) :
             exact (h_place x).1 hx
           · rw [Ideal.map_le_iff_le_comap]
             intro x hx
-            exact (mem_differentIdeal_K_E_galEquiv σ x).2 hx
+            exact (TauCeti.galRestrict_apply_mem_differentIdeal_iff (K := P.K) (L := P.E s)
+              (σ := σ)).2 hx
         exact hmap_sub (by simpa [d', σ₀] using him)
       have hτ := norm_adeleExtension_diffKIdele_eq_of_not_mem_mul φτ d hd_mem hd_not
       have hu := norm_adeleExtension_diffKIdele_eq_of_not_mem_mul φu d' hd'_mem hd'_not
@@ -475,99 +422,7 @@ lemma finiteImage_coe_mem (a : 𝓞 (P.E s)) : finiteImage id (a : P.E s) ∈ Ô
   rw [finiteImage_id_eq_inv_alpha_mul]
   exact mul_mem inv_alpha_mem (algebraMap_mem_Ô.2 a.isIntegral_coe)
 
-/-! ### Elementary integral tight frame in `𝓞 E` via `ℚ`-`LDLᵀ` on `𝓞 M''` tensored with `ζ ^ j` -/
-
-/-- Every symmetric positive-definite rational matrix `A ∈ Sym_d(ℚ)` decomposes as
-`A = ∑ k : Fin d, q k • (u k) (u k)ᵀ` with `0 < q k` and `u k : Fin d → ℚ`. -/
-private lemma exists_rat_symm_posDef_decomp : ∀ (d : ℕ) (A : Matrix (Fin d) (Fin d) ℚ),
-    A.transpose = A →
-    (∀ x : Fin d → ℚ, x ≠ 0 → 0 < ∑ i, ∑ j, x i * A i j * x j) →
-    ∃ (q : Fin d → ℚ) (u : Fin d → Fin d → ℚ),
-      (∀ k, 0 < q k) ∧ ∀ i j, A i j = ∑ k : Fin d, q k * u k i * u k j
-  | 0, _, _, _ => ⟨Fin.elim0, Fin.elim0, fun k ↦ k.elim0, fun i ↦ i.elim0⟩
-  | d + 1, A, hsymm, hpos => by
-    have hA00 : 0 < A 0 0 := by
-      have h := hpos (Pi.single 0 1) (by
-        intro h0
-        have := congrFun h0 0
-        simp at this)
-      simpa [Pi.single_apply] using h
-    let u0 : Fin (d + 1) → ℚ := fun i ↦ A i 0 / A 0 0
-    let B : Matrix (Fin d) (Fin d) ℚ :=
-      Matrix.of fun i j ↦ A i.succ j.succ - A 0 0 * u0 i.succ * u0 j.succ
-    have hBsymm : B.transpose = B := by
-      ext i j
-      have h1 : A j.succ i.succ = A i.succ j.succ := congrFun (congrFun hsymm i.succ) j.succ
-      simp only [Matrix.transpose_apply, B, Matrix.of_apply, h1]
-      ring
-    have hBpos : ∀ y : Fin d → ℚ, y ≠ 0 → 0 < ∑ i, ∑ j, y i * B i j * y j := by
-      intro y hy
-      let x : Fin (d + 1) → ℚ := Fin.cons (-∑ j : Fin d, u0 j.succ * y j) y
-      have hx : x ≠ 0 := by
-        intro h0
-        apply hy
-        ext j
-        simpa [x] using congrFun h0 j.succ
-      have hA_symm_0 (j : Fin d) : A 0 j.succ = A j.succ 0 :=
-        congrFun (congrFun hsymm j.succ) 0
-      have h_eq : ∑ i : Fin d, ∑ j : Fin d, y i * B i j * y j =
-          ∑ i : Fin (d + 1), ∑ j : Fin (d + 1), x i * A i j * x j := by
-        simp only [Fin.sum_univ_succ, x, Fin.cons_zero, Fin.cons_succ, B, Matrix.of_apply,
-          hA_symm_0, u0]
-        have hA00_ne : A 0 0 ≠ 0 := hA00.ne'
-        set S : ℚ := ∑ j : Fin d, A j.succ 0 / A 0 0 * y j
-        have hS1 : ∑ j : Fin d, -S * A j.succ 0 * y j = -A 0 0 * S ^ 2 := by
-          have : ∑ j : Fin d, -S * A j.succ 0 * y j = (-S * A 0 0) * S := by
-            simp only [S, Finset.mul_sum]
-            refine Finset.sum_congr rfl fun j _ ↦ ?_
-            field_simp [hA00_ne]
-          linarith
-        have hS2 : ∑ i : Fin d, y i * A i.succ 0 * -S = -A 0 0 * S ^ 2 := by
-          have : ∑ i : Fin d, y i * A i.succ 0 * -S = (-S * A 0 0) * S := by
-            simp only [S, Finset.mul_sum]
-            refine Finset.sum_congr rfl fun i _ ↦ ?_
-            field_simp [hA00_ne]
-          linarith
-        have hS3 : ∑ i : Fin d, ∑ j : Fin d,
-            y i * (A 0 0 * (A i.succ 0 / A 0 0) * (A j.succ 0 / A 0 0)) * y j = A 0 0 * S ^ 2 := by
-          have : ∑ i : Fin d, ∑ j : Fin d,
-              y i * (A 0 0 * (A i.succ 0 / A 0 0) * (A j.succ 0 / A 0 0)) * y j =
-              A 0 0 * (∑ i : Fin d, A i.succ 0 / A 0 0 * y i) *
-                (∑ j : Fin d, A j.succ 0 / A 0 0 * y j) := by
-            simp only [Finset.mul_sum, Finset.sum_mul]
-            refine Finset.sum_congr rfl fun i _ ↦ Finset.sum_congr rfl fun j _ ↦ ?_
-            ring
-          rw [this, sq, mul_assoc]
-        have hsplit : ∑ i : Fin d, ∑ j : Fin d,
-            y i * (A i.succ j.succ - A 0 0 * (A i.succ 0 / A 0 0) * (A j.succ 0 / A 0 0)) * y j =
-            (∑ i : Fin d, ∑ j : Fin d, y i * A i.succ j.succ * y j) - A 0 0 * S ^ 2 := by
-          rw [← hS3, ← Finset.sum_sub_distrib]
-          refine Finset.sum_congr rfl fun i _ ↦ ?_
-          rw [← Finset.sum_sub_distrib]
-          refine Finset.sum_congr rfl fun j _ ↦ by ring
-        have hsplit2 : ∑ i : Fin d, (y i * A i.succ 0 * -S + ∑ j : Fin d, y i * A i.succ j.succ * y j) =
-            (∑ i : Fin d, y i * A i.succ 0 * -S) +
-              ∑ i : Fin d, ∑ j : Fin d, y i * A i.succ j.succ * y j := Finset.sum_add_distrib
-        rw [hsplit, hsplit2, hS1, hS2]
-        ring
-      rw [h_eq]
-      exact hpos x hx
-    obtain ⟨q', u', hq', hB⟩ := exists_rat_symm_posDef_decomp d B hBsymm hBpos
-    refine ⟨Fin.cons (A 0 0) q', Fin.cons u0 (fun k ↦ Fin.cons 0 (u' k)), ?_, ?_⟩
-    · intro k
-      refine Fin.cases hA00 hq' k
-    · intro i j
-      rw [Fin.sum_univ_succ]
-      refine Fin.cases ?_ (fun i' ↦ ?_) i <;> refine Fin.cases ?_ (fun j' ↦ ?_) j
-      · simp [u0, hA00.ne']
-      · have h0j : A 0 j'.succ = A j'.succ 0 := congrFun (congrFun hsymm j'.succ) 0
-        simp [u0, h0j, mul_div_cancel₀ _ hA00.ne']
-      · simp only [Fin.cons_zero, Fin.cons_succ, mul_zero, Finset.sum_const_zero, add_zero, u0]
-        rw [div_self hA00.ne', mul_one, mul_div_cancel₀ _ hA00.ne']
-      · simp only [Fin.cons_zero, Fin.cons_succ]
-        have hBij := hB i' j'
-        simp only [B, Matrix.of_apply] at hBij
-        linarith
+/-! ### Elementary integral tight frame in `𝓞 E` via `ℚ`-diagonalization on `𝓞 M''` tensored with `ζ ^ j` -/
 
 open Classical in
 /-- There exists an integral tight frame of `P.M''` over `ℚ`: a positive integer `M₀`, integers
@@ -666,74 +521,62 @@ lemma exists_integral_tightFrame_M'' (P : Parameters) :
       obtain ⟨a0, ha0⟩ := ha0
       exact Finset.sum_pos' (fun a _ ↦ sq_nonneg _) ⟨a0, Finset.mem_univ a0, ha0⟩
     exact_mod_cast hpos_real
-  -- `H` is invertible over `ℚ` (since `H x = 0 → xᵀ H x = 0 → x = 0`), and `H⁻¹` is symm pos-def.
-  have hH_det : H.det ≠ 0 := by
-    intro hdet0
-    obtain ⟨x, hx_ne, hx0⟩ := Matrix.exists_mulVec_eq_zero_iff.2 hdet0
-    have h0 : ∑ i, ∑ j, x i * H i j * x j = 0 := by
-      have h1 : ∀ i, ∑ j, H i j * x j = 0 := fun i ↦ congrFun hx0 i
-      calc ∑ i, ∑ j, x i * H i j * x j
-          = ∑ i, x i * (∑ j, H i j * x j) := by
-            refine Finset.sum_congr rfl fun i _ ↦ ?_
-            rw [Finset.mul_sum]
-            refine Finset.sum_congr rfl fun j _ ↦ by ring
-        _ = 0 := by simp [h1]
-    exact (hH_pos x hx_ne).ne' h0
-  let G : Matrix (Fin d) (Fin d) ℚ := H⁻¹
-  have hHG : H * G = 1 := Matrix.mul_nonsing_inv H (isUnit_iff_ne_zero.2 hH_det)
-  have hGH : G * H = 1 := Matrix.nonsing_inv_mul H (isUnit_iff_ne_zero.2 hH_det)
-  have hG_symm : G.transpose = G := by
-    rw [Matrix.transpose_nonsing_inv, hH_symm]
-  have hG_pos : ∀ x : Fin d → ℚ, x ≠ 0 → 0 < ∑ i, ∑ j, x i * G i j * x j := by
-    intro x hx
-    let y := G.mulVec x
-    have hy : y ≠ 0 := by
-      intro hy0
-      apply hx
-      have : H.mulVec y = x := by rw [Matrix.mulVec_mulVec, hHG, Matrix.one_mulVec]
-      rw [hy0, Matrix.mulVec_zero] at this
-      exact this.symm
-    have h_eq : ∑ i, ∑ j, x i * G i j * x j = ∑ i, ∑ j, y i * H i j * y j := by
-      have hHy : H.mulVec y = x := by rw [Matrix.mulVec_mulVec, hHG, Matrix.one_mulVec]
-      have hG_eq : ∀ i, ∑ j, G i j * x j = y i := fun _ ↦ rfl
-      calc ∑ i, ∑ j, x i * G i j * x j
-          = ∑ i, x i * y i := by
-            refine Finset.sum_congr rfl fun i _ ↦ ?_
-            rw [← hG_eq i, Finset.mul_sum]
-            refine Finset.sum_congr rfl fun j _ ↦ by ring
-        _ = ∑ i, (∑ j, H i j * y j) * y i := by
-            refine Finset.sum_congr rfl fun i _ ↦ ?_
-            rw [← congrFun hHy i]; rfl
-        _ = ∑ i, ∑ j, y i * H i j * y j := by
-            simp_rw [Finset.sum_mul]
-            refine Finset.sum_congr rfl fun i _ ↦ Finset.sum_congr rfl fun j _ ↦ by ring
+  -- Diagonalize `H` by rational congruence `Pmatᵀ * H * Pmat = diagonal δ`, yielding `H⁻¹ = Pmat * diagonal (δ⁻¹) * Pmatᵀ`.
+  let : Invertible (2 : ℚ) := invertibleOfNonzero (by norm_num)
+  obtain ⟨Pmat, δ, hP_unit, hPHP⟩ :=
+    Matrix.IsSymm.exists_isUnit_transpose_mul_mul_eq_diagonal (A := H) hH_symm
+  have hδ_pos (k : Fin d) : 0 < δ k := by
+    let xk : Fin d → ℚ := fun i ↦ Pmat i k
+    have hxk_ne : xk ≠ 0 := by
+      intro h0
+      have h1 : Pmat.mulVec (Pi.single k 1) = 0 := by
+        ext i; simpa [Matrix.mulVec_single, xk] using congrFun h0 i
+      obtain ⟨uP, rfl⟩ := hP_unit
+      have h2 := congrArg (uP⁻¹.val.mulVec ·) h1
+      rw [Matrix.mulVec_mulVec, Units.inv_mul, Matrix.one_mulVec, Matrix.mulVec_zero] at h2
+      simpa using congrFun h2 k
+    have h_eq : δ k = ∑ i, ∑ j, xk i * H i j * xk j := by
+      have hk := congrFun (congrFun hPHP k) k
+      simp only [Matrix.diagonal_apply_eq, Matrix.mul_apply, Matrix.transpose_apply,
+        Finset.sum_mul] at hk
+      rw [← hk, Finset.sum_comm]
     rw [h_eq]
-    exact hH_pos y hy
-  obtain ⟨q, u, hq_pos, hG_decomp⟩ := exists_rat_symm_posDef_decomp d G hG_symm hG_pos
+    exact hH_pos xk hxk_ne
+  let q : Fin d → ℚ := fun k ↦ (δ k)⁻¹
+  let u : Fin d → Fin d → ℚ := fun k i ↦ Pmat i k
+  have hq_pos (k : Fin d) : 0 < q k := inv_pos.2 (hδ_pos k)
+  let G : Matrix (Fin d) (Fin d) ℚ := Pmat * Matrix.diagonal q * Pmat.transpose
+  have hG_decomp (i j : Fin d) : G i j = ∑ k : Fin d, q k * u k i * u k j := by
+    dsimp only [G]
+    rw [Matrix.mul_apply]
+    simp only [Matrix.mul_diagonal, Matrix.transpose_apply, u]
+    refine Finset.sum_congr rfl fun k _ ↦ by ring
+  have hHG : H * G = 1 := by
+    have hP_t_unit : IsUnit Pmat.transpose :=
+      (Matrix.isUnit_iff_isUnit_det _).2 (by
+        rw [Matrix.det_transpose]
+        exact (Matrix.isUnit_iff_isUnit_det _).1 hP_unit)
+    have hdiag_inv : Pmat.transpose * H * Pmat * Matrix.diagonal q = 1 := by
+      rw [hPHP, Matrix.diagonal_mul_diagonal]
+      ext i j
+      by_cases hij : i = j
+      · subst hij; simp [q, mul_inv_cancel₀ (hδ_pos i).ne']
+      · simp [hij]
+    apply hP_t_unit.mul_left_cancel
+    calc Pmat.transpose * (H * G)
+        = (Pmat.transpose * H * Pmat * Matrix.diagonal q) * Pmat.transpose := by
+            simp only [G, Matrix.mul_assoc]
+      _ = Pmat.transpose * 1 := by rw [hdiag_inv, Matrix.one_mul, Matrix.mul_one]
   -- Clear denominators of `q k` and `u k i` by `D₁` and `D₂`.
-  let D₁ : ℕ := ∏ k : Fin d, (q k).den
+  obtain ⟨D₁, c₀, hD₁_pos, hc₀⟩ :=
+    Finset.univ.exists_nat_mul_eq_natCast fun k _ ↦ (hq_pos k).le
   let D₂ : ℕ := ∏ p : Fin d × Fin d, (u p.1 p.2).den
-  have hD₁_pos : 0 < D₁ := Finset.prod_pos fun k _ ↦ (q k).pos
   have hD₂_pos : 0 < D₂ := Finset.prod_pos fun p _ ↦ (u p.1 p.2).pos
   let M₀ : ℕ := D₁ * D₂ ^ 2
   have hM₀_pos : 0 < M₀ := Nat.mul_pos hD₁_pos (pow_pos hD₂_pos 2)
-  have hq_nat (k : Fin d) : ∃ ck : ℕ, (ck : ℚ) = (D₁ : ℚ) * q k := by
-    have hnum_pos : 0 < (q k).num := Rat.num_pos.2 (hq_pos k)
-    refine ⟨(q k).num.toNat * ∏ j ∈ Finset.univ.erase k, (q j).den, ?_⟩
-    have hD₁_fac : (D₁ : ℚ) = (∏ j ∈ Finset.univ.erase k, (q j).den : ℕ) * (q k).den := by
-      exact_mod_cast (Finset.prod_erase_mul Finset.univ (fun j ↦ (q j).den) (Finset.mem_univ k)).symm
-    rw [hD₁_fac, Nat.cast_mul, mul_assoc, mul_comm ((q k).den : ℚ), Rat.mul_den_eq_num]
-    have htoNat : ((q k).num.toNat : ℚ) = ((q k).num : ℚ) := by
-      exact_mod_cast Int.toNat_of_nonneg hnum_pos.le
-    rw [htoNat, mul_comm]
-  choose c₀ hc₀ using hq_nat
-  have hu_int (k i : Fin d) : ∃ vki : ℤ, (vki : ℚ) = (D₂ : ℚ) * u k i := by
-    refine ⟨(u k i).num * (∏ p ∈ Finset.univ.erase (k, i), (u p.1 p.2).den : ℕ), ?_⟩
-    have hD₂_fac : (D₂ : ℚ) = (∏ p ∈ Finset.univ.erase (k, i), (u p.1 p.2).den : ℕ) * (u k i).den := by
-      exact_mod_cast (Finset.prod_erase_mul Finset.univ (fun p : Fin d × Fin d ↦ (u p.1 p.2).den)
-        (Finset.mem_univ (k, i))).symm
-    rw [hD₂_fac, Int.cast_mul, Int.cast_natCast, mul_assoc, mul_comm ((u k i).den : ℚ),
-      Rat.mul_den_eq_num, mul_comm]
+  have hu_int (k i : Fin d) : ∃ vki : ℤ, u k i * (D₂ : ℤ) = vki :=
+    (Rat.den_dvd_iff_exists_mul_intCast_eq _ _).1
+      (Int.natCast_dvd_natCast.2 (Finset.dvd_prod_of_mem _ (Finset.mem_univ (k, i))))
   choose v hv using hu_int
   let w₀ : Fin d → 𝓞 P.M'' := fun k ↦ ∑ i : Fin d, (v k i) • bInt i
   refine ⟨M₀, w₀, c₀, hM₀_pos, fun m' n' ↦ ?_⟩
@@ -744,28 +587,17 @@ lemma exists_integral_tightFrame_M'' (P : Parameters) :
     change (H j i : ℂ) = _
     have hs : H j i = H i j := congrFun (congrFun hH_symm i) j
     rw [hs, hH_eq i j]
-  have hGC : G.map (Rat.castHom ℂ) * (A.conjTranspose * A) = 1 := by
-    rw [← hHC, ← Matrix.map_mul, hGH, Matrix.map_one _ (map_zero _) (map_one _)]
-  have hA_det : IsUnit A.det := by
-    have hmul : A.det * ((G.map (Rat.castHom ℂ)).det * A.conjTranspose.det) = 1 := by
-      have h1 : (G.map (Rat.castHom ℂ)).det * (A.conjTranspose.det * A.det) = 1 := by
-        simpa [Matrix.det_mul, mul_assoc] using congrArg Matrix.det hGC
-      linear_combination h1
-    exact isUnit_iff_ne_zero.2 (left_ne_zero_of_mul_eq_one hmul)
   have hAGA : A * G.map (Rat.castHom ℂ) * A.conjTranspose = 1 := by
-    have h1 : A.conjTranspose * A * G.map (Rat.castHom ℂ) = 1 := by
-      rw [← hHC, ← Matrix.map_mul, hHG, Matrix.map_one _ (map_zero _) (map_one _)]
-    have h2 : A.conjTranspose * (A * G.map (Rat.castHom ℂ) * A.conjTranspose) = A.conjTranspose * 1 := by
-      rw [mul_one, ← mul_assoc, ← mul_assoc, h1, one_mul]
-    have hA_ct_unit : IsUnit A.conjTranspose :=
-      (Matrix.isUnit_iff_isUnit_det _).2 (by
-        rw [Matrix.det_conjTranspose]
-        exact hA_det.map (starRingEnd ℂ))
-    exact hA_ct_unit.mul_left_cancel h2
+    have h1 : A.conjTranspose * (A * G.map (Rat.castHom ℂ)) = 1 := by
+      rw [← Matrix.mul_assoc, ← hHC, ← Matrix.map_mul, hHG, Matrix.map_one _ (map_zero _) (map_one _)]
+    exact mul_eq_one_comm.1 h1
   have h_decomp_C (i j : Fin d) :
       ∑ k : Fin d, (c₀ k : ℂ) * (v k i : ℂ) * (v k j : ℂ) = (M₀ : ℂ) * (G i j : ℂ) := by
     have hQ : ∑ k : Fin d, (c₀ k : ℚ) * (v k i : ℚ) * (v k j : ℚ) = (M₀ : ℚ) * G i j := by
-      simp_rw [hc₀, hv, hG_decomp i j, M₀, Nat.cast_mul, Nat.cast_pow, Finset.mul_sum]
+      have hc₀' (k : Fin d) : (c₀ k : ℚ) = (D₁ : ℚ) * q k := (hc₀ k (Finset.mem_univ k)).symm
+      have hv' (k i : Fin d) : (v k i : ℚ) = (D₂ : ℚ) * u k i := by
+        simpa [mul_comm] using (hv k i).symm
+      simp_rw [hc₀', hv', hG_decomp i j, M₀, Nat.cast_mul, Nat.cast_pow, Finset.mul_sum]
       refine Finset.sum_congr rfl fun k _ ↦ by ring
     exact_mod_cast hQ
   calc ∑ k : Fin d, (c₀ k : ℂ) * m' (w₀ k) * conj (n' (w₀ k))
@@ -1108,20 +940,13 @@ lemma _root_.New.Space.jetSeries_eq_prod_of_entireTheta_smul_general (hf : f ∈
   refine mvPowerSeries_eq_of_forall_line fun v ↦ ?_
   let line : MvPowerSeries (InfinitePlace E × n) ℂ →+* PowerSeries ℂ :=
     (rename fun _ ↦ ()).toRingHom.comp (rescale v)
-  have hv : HasSubst (v • (X : InfinitePlace E × n → MvPowerSeries _ ℂ)) :=
-    hasSubst_of_constantCoeff_zero fun p ↦ by
-      rw [Pi.smul_apply', constantCoeff_smul, constantCoeff_X, smul_zero]
-  have hX : HasSubst ((X : Unit → PowerSeries ℂ) ∘ fun _ : InfinitePlace E × n ↦ ()) :=
-    hasSubst_of_constantCoeff_zero fun _ ↦ constantCoeff_X _
   have hXv : HasSubst fun p : InfinitePlace E × n ↦ v p • (PowerSeries.X : PowerSeries ℂ) :=
     hasSubst_of_constantCoeff_zero fun p ↦ by
       rw [constantCoeff_smul, PowerSeries.X, constantCoeff_X, smul_zero]
   have h_line (U : MvPowerSeries (InfinitePlace E × n) ℂ) :
       line U = U.subst fun p ↦ v p • (PowerSeries.X : PowerSeries ℂ) := by
     rw [RingHom.comp_apply, AlgHom.toRingHom_eq_coe, RingHom.coe_coe, rename_eq_subst,
-      rescale_eq_subst, subst_comp_subst_apply hv hX]
-    congr 1; ext p
-    rw [Pi.smul_apply', subst_smul hX, subst_X hX]
+      subst_rescale _ _ (HasSubst.X_comp _)]
     rfl
   -- Restricting to the line turns the linear form `μ i` into `(μ i ⬝ᵥ v) • X`.
   have h_factor (i : I) : line ((taylorAtZero (G i)).subst (linearSeries (μ i))) =

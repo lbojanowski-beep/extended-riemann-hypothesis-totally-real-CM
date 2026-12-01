@@ -1,5 +1,8 @@
 module
 
+import TauCeti.Analysis.InnerProductSpace.GramSchmidt.Ortho
+import TauCeti.Analysis.InnerProductSpace.GramSchmidt.Unitriangular
+import TauCeti.Analysis.Matrix.IndefiniteUnitaryGroup.CosetNorm
 import TauCeti.LinearAlgebra.Matrix.Determinant.FromBlocks
 public import Mathlib.Analysis.CStarAlgebra.Module.Constructions
 import Mathlib.Algebra.Order.Star.Real
@@ -152,31 +155,26 @@ lemma RealPlace.exists_norm_le_of_besselLength_le {T : ℝ} (hT : besselLength y
 lemma besselLength_besselS_mul (hs : s ∈ besselS) : besselLength (s * y) = besselLength y :=
   (Equiv.mulRight ⟨s, hs⟩).iInf_congr (by simp [mul_assoc])
 
+private lemma besselLength_eq_rightCosetOpNorm_add_one (y : 𝔰.G₁) :
+    besselLength y = besselS.rightCosetOpNorm y + 1 := by
+  rw [besselLength, besselS.rightCosetOpNorm_def]
+  exact ((OrderIso.addRight (1 : ℝ)).map_ciInf
+    (f := fun s : besselS ↦ ‖(s.val * y).val.val‖)
+    ⟨0, Set.forall_mem_range.2 fun _ ↦ norm_nonneg _⟩).symm
+
 /-- The length `besselLength` changes by at most the factor `‖x⁻¹ * y‖` from `x` to `y`. -/
 lemma besselLength_le_norm_inv_mul_mul_besselLength (x y : 𝔰.G₁) :
     besselLength y ≤ ‖(x⁻¹ * y).val.val‖ * besselLength x := by
-  -- `‖s * y‖ ≤ ‖s * x‖ * ‖x⁻¹ * y‖` and `1 ≤ ‖x⁻¹ * y‖`; then take the infimum over `s`
-  have h_bound (s : besselS) :
-      besselLength y ≤ ‖(x⁻¹ * y).val.val‖ * (‖(s.val * x).val.val‖ + 1) := by
-    grw [besselLength_le_norm_mul_add_one s.property, mul_comm, add_mul, ← norm_mul_le,
-      ← U.one_le_norm]
-    simp [mul_assoc]
-  simpa [besselLength.eq_1 x, Real.mul_iInf_of_nonneg] using le_ciInf h_bound
+  rw [besselLength_eq_rightCosetOpNorm_add_one, besselLength_eq_rightCosetOpNorm_add_one,
+    mul_add_one, mul_comm ‖(x⁻¹ * y).val.val‖]
+  simpa using add_le_add (besselS.rightCosetOpNorm_mul_le x (x⁻¹ * y)) (U.one_le_norm (x⁻¹ * y))
 
 /-- The length `besselLength y`, the infimum of `‖s * y‖ + 1` (operator norm) over `s` in the Bessel
 subgroup `besselS`, is a continuous function of `y` in the unitary group `𝔰.G₁`. -/
 @[fun_prop]
-lemma continuous_besselLength : Continuous (besselLength : 𝔰.G₁ → ℝ) := by
-  -- Squeeze: both bounds below tend to `besselLength y` as `x → y`.
-  refine continuous_iff_continuousAt.2 fun y ↦ ?_
-  have h_div_le (x : 𝔰.G₁) : besselLength y / ‖(x⁻¹ * y).val.val‖ ≤ besselLength x :=
-    (div_le_iff₀' (Units.norm_pos _)).2 (besselLength_le_norm_inv_mul_mul_besselLength x y)
-  have h_lower : ContinuousAt (fun x : 𝔰.G₁ ↦ besselLength y / ‖(x⁻¹ * y).val.val‖) y := by
-    fun_prop (disch := simp)
-  have h_upper : ContinuousAt (fun x : 𝔰.G₁ ↦ ‖(y⁻¹ * x).val.val‖ * besselLength y) y := by
-    fun_prop
-  exact Filter.Tendsto.squeeze (by simpa using h_lower.tendsto) (by simpa using h_upper.tendsto)
-    h_div_le (besselLength_le_norm_inv_mul_mul_besselLength y)
+lemma continuous_besselLength : Continuous (besselLength : 𝔰.G₁ → ℝ) :=
+  (besselS.continuous_rightCosetOpNorm.add continuous_const).congr fun y ↦
+    (besselLength_eq_rightCosetOpNorm_add_one y).symm
 
 end New.Tower
 
@@ -305,36 +303,6 @@ lemma norm_realFrameGram_le_mul :
 
 /-! ### Gram–Schmidt for the frame -/
 
-/-- Gram–Schmidt gives the same vectors for `v` and `w` if each `v a - w a` is a combination of the
-`w b` with `b < a`. -/
-lemma gramSchmidt_eq_of_sub_mem_span {ι V : Type*} [LinearOrder ι] [LocallyFiniteOrderBot ι]
-    [WellFoundedLT ι] [NormedAddCommGroup V] [InnerProductSpace ℂ V] {v w : ι → V}
-    (h_sub : ∀ a : ι, v a - w a ∈ Submodule.span ℂ (w '' Set.Iio a)) :
-    gramSchmidt ℂ v = gramSchmidt ℂ w := by
-  -- The difference `d` of the two vectors of index `a` lies in the span `B` of the earlier ones,
-  -- which agree by induction, and is orthogonal to `B`.
-  funext a
-  induction a using WellFoundedLT.induction with | ind a ih
-  let B : Submodule ℂ V := .span ℂ (gramSchmidt ℂ w '' Set.Iio a)
-  have h_proj (x : ι → V) (hx : ∀ b < a, gramSchmidt ℂ x b = gramSchmidt ℂ w b) :
-      x a - gramSchmidt ℂ x a ∈ B ∧ gramSchmidt ℂ x a ∈ Bᗮ := by
-    constructor
-    · rw [gramSchmidt_def'' ℂ x a, add_sub_cancel_left]
-      exact B.sum_mem fun b hb ↦ B.smul_mem _
-        (Submodule.subset_span ⟨b, mem_Iio.1 hb, (hx b (mem_Iio.1 hb)).symm⟩)
-    · suffices h_perp : B ⟂ ℂ ∙ gramSchmidt ℂ x a from
-        h_perp.ge (Submodule.mem_span_singleton_self _)
-      refine Submodule.isOrtho_span.2 ?_
-      rintro _ ⟨b, hb, rfl⟩ _ rfl
-      simpa only [hx b hb] using gramSchmidt_orthogonal ℂ x (ne_of_lt hb)
-  obtain ⟨hv_span, hv_orth⟩ := h_proj v ih
-  obtain ⟨hw_span, hw_orth⟩ := h_proj w fun _ _ ↦ rfl
-  have h_diff : v a - w a ∈ B := (span_gramSchmidt_Iio ℂ w a).ge (h_sub a)
-  have h_span : gramSchmidt ℂ v a - gramSchmidt ℂ w a ∈ B := by
-    simpa [sub_sub_sub_comm] using B.sub_mem h_diff (B.sub_mem hv_span hw_span)
-  exact sub_eq_zero.1 (inner_self_eq_zero.1
-    (B.inner_right_of_mem_orthogonal h_span (Bᗮ.sub_mem hv_orth hw_orth)))
-
 /-- The vectors obtained from the frame `y⁻¹ e₁, …, y⁻¹ e_ϱ, y⁻¹ z` by the Gram–Schmidt process for
 the Euclidean product; they are pairwise orthogonal and are not normalised. -/
 noncomputable def orthoFrame : Fin (𝔰.ϱ + 1) → EuclideanSpace ℂ 𝔰.BesselIndex :=
@@ -380,26 +348,19 @@ theorem orthoFrame_besselS_mul (y : 𝔰.G₁) {s : 𝔰.G₁} (hs : s ∈ besse
   obtain ⟨u, hu, h, hh, rfl⟩ := mem_besselS.1 hs
   have h_fix : frameVector (h * y) = frameVector y :=
     frameVector_mul_of_mem_besselFixer (mem_besselFixer_of_mem_besselH hh)
-  rw [orthoFrame, orthoFrame, ← h_fix, mul_assoc]
-  refine (gramSchmidt_eq_of_sub_mem_span fun a ↦ ?_).symm
-  -- `u` acts on the frame by a unitriangular matrix
-  rw [frameVector_eq_sum a hu, ← add_sum_erase _ _ (mem_univ a),
-    frameMatrix_unitriangular hu a a le_rfl, one_apply_eq, one_smul, add_sub_cancel_left]
-  refine Submodule.sum_mem _ fun b hb ↦ ?_
-  obtain hba | hab := (ne_of_mem_erase hb).lt_or_gt
-  · exact Submodule.smul_mem _ _ (Submodule.subset_span ⟨b, hba, rfl⟩)
-  · simp [frameMatrix_unitriangular hu b a hab.le, hab.ne']
+  have h_tri : (frameMatrix u).IsUpperUnitriangular := (isUpperUnitriangular_iff _).2
+    ⟨fun a b hab ↦ by simp [frameMatrix_unitriangular hu a b hab.le, hab.ne'],
+      fun a ↦ by simp [frameMatrix_unitriangular hu a a le_rfl]⟩
+  rw [orthoFrame, orthoFrame, ← h_fix, mul_assoc,
+    show frameVector (h * y) = fun a ↦ ∑ b, frameMatrix u b a • frameVector (u * (h * y)) b from
+      funext fun a ↦ frameVector_eq_sum a hu]
+  exact (gramSchmidt_eq_of_isUpperUnitriangular _ h_tri).symm
 
 /-- A Gram–Schmidt vector `orthoFrame y a` is not longer than the vector `frameVector y a` of the
 moved frame (y⁻¹ e₁, …, y⁻¹ e_ϱ, y⁻¹ z) from which it comes. -/
 lemma norm_orthoFrame_le : ‖orthoFrame y a‖ ≤ ‖frameVector y a‖ := by
-  -- `‖f‖ ^ 2 = ⟪f, y⁻¹ f_a⟫` for `f = orthoFrame y a`, by orthogonality
-  have h_inner : ⟪orthoFrame y a, frameVector y a⟫_ℂ = ‖orthoFrame y a‖ ^ 2 := by
-    rw [frameVector_eq_sum_orthoFrame, inner_sum, sum_eq_single a _ (by simp)]
-    · simp [gramSchmidtMatrix, unitriangularMatrix]
-    · simp +contextual [inner_smul_right, inner_orthoFrame_eq_zero_of_ne y (Ne.symm _)]
-  have h_sq : ‖orthoFrame y a‖ * ‖orthoFrame y a‖ ≤ ‖orthoFrame y a‖ * ‖frameVector y a‖ := by
-    simpa [h_inner, sq] using norm_inner_le_norm (𝕜 := ℂ) (orthoFrame y a) (frameVector y a)
+  have h_sq : ‖orthoFrame y a‖ ^ 2 ≤ ‖orthoFrame y a‖ * ‖frameVector y a‖ := by
+    simpa [orthoFrame] using norm_inner_le_norm (𝕜 := ℂ) (orthoFrame y a) (frameVector y a)
   nlinarith [norm_nonneg (orthoFrame y a), norm_nonneg (frameVector y a)]
 
 /-- The Gram–Schmidt vectors `orthoFrame y a` of the moved frame (y⁻¹ e₁, …, y⁻¹ e_ϱ, y⁻¹ z) have
@@ -465,16 +426,13 @@ theorem gramSchmidtMatrix_besselS_mul (y : 𝔰.G₁) {s : 𝔰.G₁} (hs : s �
 
 /-- The Gram–Schmidt vectors `orthoFrame y a` of the moved frame (y⁻¹ e₁, …, y⁻¹ e_ϱ, y⁻¹ z) depend
 continuously on `y` in the unitary group `𝔰.G₁`. -/
-lemma continuous_orthoFrame : Continuous fun y : 𝔰.G₁ ↦ orthoFrame y a := by
-  -- Induction along the Gram–Schmidt recursion, which divides only by nonzero lengths.
-  induction a using WellFoundedLT.induction with | ind a ih
-  have h_step (y : 𝔰.G₁) : orthoFrame y a = frameVector y a - ∑ i ∈ Iio a,
-      (⟪orthoFrame y i, frameVector y a⟫_ℂ / ‖orthoFrame y i‖ ^ 2) • orthoFrame y i :=
-    eq_sub_of_add_eq (gramSchmidt_def'' ℂ (frameVector y) a).symm
-  rw [funext h_step]
-  refine (continuous_frameVector a).sub (continuous_finsetSum _ fun i hi ↦ ?_)
-  have := ih i (mem_Iio.1 hi)
-  fun_prop (disch := simp [orthoFrame_ne_zero])
+lemma continuous_orthoFrame : Continuous fun y : 𝔰.G₁ ↦ orthoFrame y a :=
+  continuousOn_univ.1 fun y _ ↦
+    ContinuousWithinAt.gramSchmidt a (fun i _ ↦ (continuous_frameVector i).continuousWithinAt)
+      ((Fintype.linearIndependent_iff.2 fun c hc i ↦ by
+        simpa [hc, Matrix.one_apply, besselFrame_injective.eq_iff] using
+          norm_sum_le_mul_norm_sum_frameVector (s := 1) (y := y) id c
+            (𝔰.besselFrame i)).linearIndepOn _)
 
 lemma continuous_gramSchmidtMatrix : Continuous (gramSchmidtMatrix : 𝔰.G₁ → 𝔰.FrameMatrix) := by
   refine continuous_unitriangularMatrix.comp (continuous_pi fun p ↦ ?_)

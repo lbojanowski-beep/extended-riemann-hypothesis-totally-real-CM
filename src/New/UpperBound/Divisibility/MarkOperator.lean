@@ -25,8 +25,8 @@ named by an integer acts on infinite places by multiplication. This orbit gives 
   forms and is onto modulo `p ^ j₀` up to a bounded colength.
 
 Notions from other files:
-* `New.IsOntoUpToColength`: The endomorphism `y` keeps `M`, and for some natural number `i ≤ c` the
-  sum `y (M) + p ^ j₀ • M` has index dividing `p ^ i` in `M` (in the sense of `New.ColengthDvd`):
+* `Module.End.IsOntoUpToColength`: The endomorphism `y` keeps `M`, and for some natural number `i ≤ c` the
+  sum `y (M) + p ^ j₀ • M` has index dividing `p ^ i` in `M` (in the sense of `Submodule.ColengthDvd`):
   `y` is onto on `M` modulo `p ^ j₀` up to an index `p ^ i`.
 * `New.Data.IsMarked`: a marked set `Λ` of primes of `E` is disjoint from its complex conjugate,
   each of its primes is induced by an a-place (an element of `D.aPlaces`), `p` is exceptional
@@ -414,7 +414,7 @@ end Ring
 theorem IsMarked.isOntoUpToColength_scaledHeckeOperator {P : Parameters} {p : ℕ} {D : Data P}
     [Fact p.Prime] [PadicPlace p] {Λ : Finset (FinPlace D.E)} (hΛ : D.IsMarked Λ) (j₀ : ℕ)
     {l : FinPlace D.E} (hl : l ∈ Λ) :
-    IsOntoUpToColength (p : embValRing) D.integralSourceForms j₀ (hΛ.scaledHeckeOperator ⟨l, hl⟩)
+    (hΛ.scaledHeckeOperator ⟨l, hl⟩).IsOntoUpToColength D.integralSourceForms (p : embValRing) j₀
       ((12 * D.heckeScalingExponent l / (D.m * p) + 1 / (D.m ^ 2 * D.f) * j₀) *
         finrank ℂ D.SourceForm) := by
   classical
@@ -468,13 +468,13 @@ theorem IsMarked.isOntoUpToColength_scaledHeckeOperator {P : Parameters} {p : �
     simpa only [hT_p, h_exponent] using
       D.three_mul_divisorConstant_le T hfrobExp_pos hfrobExp_le T.card_isEven_add_self
   -- The constant of the Frobenius cycle is at most the stated one.
-  obtain ⟨h_stable, i, hi, h_index⟩ :
-      IsOntoUpToColength (p : embValRing) D.integralSourceForms j₀ (hΛ.scaledHeckeOperator ⟨l, hl⟩)
+  have h_onto :
+      (hΛ.scaledHeckeOperator ⟨l, hl⟩).IsOntoUpToColength D.integralSourceForms (p : embValRing) j₀
         ((3 * T.divisorConstant D.k D.a (D.ceilLogLifts p) + 1 / (D.m ^ 2 * D.f) * j₀) *
           finrank ℂ D.SourceForm) := by
     simpa only [hT_p] using Columns.isOntoUpToColength_scaledHeckeOperator_of_frobeniusCycle hΛ hl
       l.valuationSubringAtPrime_eq_valuationSubring T h_nonunit hT_p (.ofInjective t ht_inj)
       ht_range hι h_exponent h_large j₀
-  exact ⟨h_stable, i, hi.trans (by grw [h_cost]), h_index⟩
+  exact h_onto.mono (by grw [h_cost])
 
 end New.General.Data

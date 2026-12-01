@@ -12,7 +12,7 @@ import Mathlib.RingTheory.SimpleRing.Principal
 import Mathlib.RingTheory.TotallySplit
 import Mathlib.Topology.Sheaves.Presheaf
 import Std.Tactic.BVDecide.Normalize.Bool
-public import New.Reduction.Lattices.Colength
+public import TauCeti.RingTheory.Valuation.ColengthDvd
 public import New.UpperBound.ElementaryDivisors.Depth
 public import New.UpperBound.ElementaryDivisors.Edges
 import Lib.General.LinearAlgebra.HermiteForm
@@ -24,7 +24,7 @@ import New.UpperBound.ElementaryDivisors.DefectCount
 
 The main result `New.FrobeniusCycle.elementary_divisors` bounds the mean exponent of the elementary
 divisors of an edge Hecke operator `A`, outside a small proportion of them, under the size
-conditions `New.FrobeniusCycle.IsLargeDegree`. Colengths in the sense of `New.ColengthDvd` take
+conditions `New.FrobeniusCycle.IsLargeDegree`. Colengths in the sense of `Submodule.ColengthDvd` take
 the place of lengths, because the ring of coefficients need not be discrete.
 
 Let `w ^ 2 = p`, let `N` be the number of letters of the Frobenius cycle `T` and
@@ -264,7 +264,7 @@ lemma colengthDvd_mul_mul_of_smul_top_le (d' A d : Matrix E E O) {a : O} {s : Fi
   have h_det (B : Matrix E E O) : ColengthDvd ⊤ B.mulVecLin.range B.det :=
     .of_det_dvd dvd_rfl le_rfl
   have h_middle : ColengthDvd ⊤ (A.mulVecLin.range ⊔ G) (a ^ Fintype.card E) :=
-    (colengthDvd_top_smul_top a).mono_right h_le
+    (colengthDvd_top_smul_top a).mono le_rfl h_le
   have h_origin : ColengthDvd (A.mulVecLin.range ⊔ G) ((A * d).mulVecLin.range ⊔ G) d.det :=
     (h_det d).map A.mulVecLin (by simp [le_sup_of_le_right]) (by simp [LinearMap.range_comp])
   have h_chain : ColengthDvd ⊤ ((A * d).mulVecLin.range ⊔ z • ⊤)
@@ -1097,7 +1097,7 @@ subgroup of `GL_k(W)` with blocks `r` and `k - r` occurs, and there are no more 
 weights `b` pair forms, with `b * b' = p ^ (N c₀)` for `c₀ = T.multinomialExponent k` (`hb`), and
 `u` assigns to each edge an invertible matrix on `O ^ H`. Let `A` be the restriction to edges,
 followed by the pairing with the functions restricted to the dual edges. Then the image of `A` plus
-`p ^ m O ^ (V × exponents)` has colength dividing `p ^ l` (`New.ColengthDvd`) with `l` at most
+`p ^ m O ^ (V × exponents)` has colength dividing `p ^ l` (`Submodule.ColengthDvd`) with `l` at most
 `3 c_div + θ m` times `|V × exponents|`, where `c_div = T.divisorConstant k n r`. -/
 lemma exists_colengthDvd_range_pairingMap_mul_edgeRestriction {N k n : ℕ} {W O : Type} [NeZero N]
     [CommRing W] [IsLocalRing W] [CommRing O] [IsDomain O] [ValuationRing O] [CharZero O]
@@ -1155,7 +1155,7 @@ lemma exists_colengthDvd_range_pairingMap_mul_edgeRestriction {N k n : ℕ} {W O
           d'ᵀ * (pairingMap u b Q' * Q) * d := by
       simp only [pairingMap, ← hQd, ← hQd', transpose_mul, Matrix.mul_assoc]
     rw [h_edge_factorization]
-    refine (colengthDvd_mul_mul_of_smul_top_le d'ᵀ _ d h_extra_generators_span (T.p ^ m)).of_dvd ?_
+    refine (colengthDvd_mul_mul_of_smul_top_le d'ᵀ _ d h_extra_generators_span (T.p ^ m)).trans_dvd ?_
     -- The two end determinants, the middle scalar and the exceptional generators contribute
     -- respectively the three terms in the exponent bound.
     rw [pow_add _ (Fintype.card V * D)]
@@ -1195,7 +1195,7 @@ theorem elementary_divisors {N k n : ℕ} {W O : Type} [NeZero N] [CommRing W] [
     [Fintype (ParahoricCosets W k r)] [Fintype I] [AddCommGroup M] [Module O M]
     (J : I ≃ Exponents N k n × H) (𝓔 : EdgeCoordinates W O k r X H) (f : (X → I → O) →ₗ[O] M)
     {Y : End O M} (hY : Y ∘ₗ f = f ∘ₗ T.edgeHeckeOperator n J 𝓔) (m : ℕ) :
-    IsOntoUpToColength (T.p : O) f.range m Y
+    Y.IsOntoUpToColength f.range (T.p : O) m
       ((3 * T.divisorConstant k n r + θ * m) * (Nat.card X * Nat.card I)) := by
   classical
   have hY_apply (F : X → I → O) : Y (f F) = f (T.edgeHeckeOperator n J 𝓔 F) :=
@@ -1226,7 +1226,8 @@ theorem elementary_divisors {N k n : ℕ} {W O : Type} [NeZero N] [CommRing W] [
   let π : ((H × X) × Exponents N k n → O) →ₗ[O] M := f ∘ₗ regroup J
   have h_range : Submodule.map π ⊤ = f.range := by
     simp [π, LinearMap.range_comp, LinearMap.range_eq_top.2 (regroup_surjective J)]
-  refine ⟨?_, l, hl.trans_eq ?_, h_colength.map π (le_sup_of_le_left h_range.ge) ?_⟩
+  refine Module.End.isOntoUpToColength_iff.2
+    ⟨?_, l, hl.trans_eq ?_, h_colength.map π (le_sup_of_le_left h_range.ge) ?_⟩
   · rintro _ ⟨_, ⟨F, rfl⟩, rfl⟩
     exact ⟨T.edgeHeckeOperator n J 𝓔 F, (hY_apply F).symm⟩
   · simp only [Nat.card_eq_fintype_card, Fintype.card_congr J, Fintype.card_prod, Nat.cast_mul]

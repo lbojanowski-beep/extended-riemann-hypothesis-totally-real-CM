@@ -855,13 +855,13 @@ theorem sDepletedHeckeL_galCharToHecke_eq_rayZetaSum {F H : Type} [Field F] [Num
     have hL_wχ : LSeries (normCoeff F wχ.toIdealArithmeticFunction) s = New.Tower.heckeLContinued χ hfin s := by
       rw [New.Tower.heckeLContinued_eq_LSeries χ hfin hs]
       refine LSeries_congr (fun {m} hm ↦ ?_) s
-      rw [normCoeff_eq_sum_normFiber, New.Tower.heckeLFunction_eq_alpogeLCoeff χ hfin m,
+      rw [normCoeff_eq_sum_absNormFiber, New.Tower.heckeLFunction_eq_alpogeLCoeff χ hfin m,
         GroundTheory.Global.HeckeCharacter.LCoeff]
-      let e : normFiber F m ≃ {I : Ideal (𝓞 F) // Ideal.absNorm I = m} :=
-        { toFun := fun I ↦ ⟨I.1.1, (mem_normFiber F).mp I.2⟩
+      let e : Ideal.absNormFiber (𝓞 F) m ≃ {I : Ideal (𝓞 F) // Ideal.absNorm I = m} :=
+        { toFun := fun I ↦ ⟨I.1.1, Ideal.mem_absNormFiber.mp I.2⟩
           invFun := fun I ↦ ⟨⟨I.1, mem_nonZeroDivisors_of_ne_zero fun h ↦
               hm (by rw [← I.2, h, Ideal.zero_eq_bot, Ideal.absNorm_bot])⟩,
-              (mem_normFiber F).mpr I.2⟩
+              Ideal.mem_absNormFiber.mpr I.2⟩
           left_inv := fun _ ↦ rfl
           right_inv := fun _ ↦ rfl }
       rw [← e.tsum_eq, tsum_fintype, ← Finset.sum_coe_sort]

@@ -1,7 +1,7 @@
 module
 
 public import New.UpperBound.Objects.RowChain
-import TauCeti.Analysis.InnerProductSpace.ArrowTriangle
+import TauCeti.Analysis.InnerProductSpace.ArrowTriangle.Basic
 
 /-!
 # Orders of block triangular groups and Gram forms of chains in triangles

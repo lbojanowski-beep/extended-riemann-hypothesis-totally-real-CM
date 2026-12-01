@@ -3,8 +3,8 @@ module
 import Mathlib.RingTheory.Polynomial.IsIntegral
 import Mathlib.RingTheory.Valuation.LocalSubring
 public import Mathlib.Topology.LocallyConstant.Algebra -- shake: keep (needed public by an exposed definition)
+public import TauCeti.RingTheory.Idempotents.Radical
 public import Lib.Adelic.Adeles.LocalFactors
-public import Lib.General.LinearAlgebra.IdempotentRadical
 public import Lib.Weil.Unramified.HeckeGL
 
 /-!
@@ -133,13 +133,13 @@ lemma isIdempotentElem_coordProjector : IsIdempotentElem (coordProjector (k := k
   simp [IsIdempotentElem, coordProjector, ← ite_and]
 
 /-- A ring homomorphism `f`, applied entrywise, takes the element `1 + ε Z (1 - ε)` of the unipotent
-radical (`radicalHom`), with `ε` the diagonal projector on the coordinates in `T`, to the element
-attached in the same way to `T` and `f(Z)`. -/
+radical (`IsIdempotentElem.radicalHom`), with `ε` the diagonal projector on the coordinates in `T`,
+to the element attached in the same way to `T` and `f(Z)`. -/
 lemma map_radicalHom_coordProjector {k' : Type} [CommRing k'] (f : k →+* k') (Z : Matrix n n k) :
-    GeneralLinearGroup.map f (radicalHom (isIdempotentElem_coordProjector T) (ofAdd Z)) =
-      radicalHom (isIdempotentElem_coordProjector T) (ofAdd (Z.map f)) := by
+    GeneralLinearGroup.map f ((isIdempotentElem_coordProjector T).radicalHom (ofAdd Z)) =
+      (isIdempotentElem_coordProjector T).radicalHom (ofAdd (Z.map f)) := by
   ext1
-  simp [radicalHom, coordProjector, Matrix.map_add, Matrix.map_sub, apply_ite f]
+  simp [coordProjector, Matrix.map_add, Matrix.map_sub, apply_ite f]
 
 end Radical
 
@@ -156,7 +156,7 @@ def IsCuspidalAt (hw : w.IsSplit) (φ : TestFunction (Gf E n)) : Prop :=
   ∀ T : Finset n, T ≠ ∅ → T ≠ univ → ∀ (t : GL n (ResField w))
     (lift : Matrix n n (ResField w) → localIntGL n w),
     (∀ Z : Matrix n n (ResField w),
-      reduceGL (lift Z) = radicalHom (isIdempotentElem_coordProjector T) (ofAdd Z) * t) →
+      reduceGL (lift Z) = (isIdempotentElem_coordProjector T).radicalHom (ofAdd Z) * t) →
     ∀ g : Gf E n, ∑ᶠ Z : Matrix n n (ResField w), φ.val (g * ofSplitPlace hw (lift Z)) = 0
 
 omit [IsCMField E] in
@@ -165,17 +165,17 @@ projector on `T`) over the residue field at `w` is the reduction (`reduceGL`) of
 `1 + ε Y (1 - ε)` over `E_w` that lies in `localIntGL n w`, the group `GL_n(O_w)`. -/
 lemma exists_radicalHom_reduceGL_eq (T : Finset n) (Z : Matrix n n (ResField w)) :
     ∃ (Y : Matrix n n (LocField w)) (hY :
-      radicalHom (isIdempotentElem_coordProjector T) (ofAdd Y) ∈ localIntGL n w),
-      reduceGL ⟨radicalHom (isIdempotentElem_coordProjector T) (ofAdd Y), hY⟩ =
-        radicalHom (isIdempotentElem_coordProjector T) (ofAdd Z) := by
+      (isIdempotentElem_coordProjector T).radicalHom (ofAdd Y) ∈ localIntGL n w),
+      reduceGL ⟨(isIdempotentElem_coordProjector T).radicalHom (ofAdd Y), hY⟩ =
+        (isIdempotentElem_coordProjector T).radicalHom (ofAdd Z) := by
   obtain ⟨Y, rfl⟩ : ∃ Y : Matrix n n (LocInt w), Y.map (residue (LocInt w)) = Z :=
     residue_surjective.comp_left.comp_left Z
   refine ⟨Y.map (LocInt w).subtype, ?_⟩
   rw [← map_radicalHom_coordProjector T (LocInt w).subtype Y]
-  refine ⟨⟨radicalHom (isIdempotentElem_coordProjector T) (ofAdd Y), rfl⟩, ?_⟩
+  refine ⟨⟨(isIdempotentElem_coordProjector T).radicalHom (ofAdd Y), rfl⟩, ?_⟩
   -- the reduction of the image of an integral matrix is computed entrywise
   change GeneralLinearGroup.map (residue (LocInt w))
-    (radicalHom (isIdempotentElem_coordProjector T) (ofAdd Y)) = _
+    ((isIdempotentElem_coordProjector T).radicalHom (ofAdd Y)) = _
   exact map_radicalHom_coordProjector T (residue (LocInt w)) Y
 
 /-- Let the test function `φ` on the finite adelic group `Gf E n` be cuspidal at the split place
@@ -190,7 +190,7 @@ lemma IsCuspidalAt.exists_sum_translate_eq_zero {hw : w.IsSplit} {φ : TestFunct
     ∃ (ι : Type) (_ : Fintype ι) (_ : Nonempty ι)
       (κ : ι → Multiplicative (Matrix n n (LocField w))), ∀ k ∈ localIntGL n w,
       ∑ i : ι, TestFunction.translate
-        (1, ofSplitPlace hw (radicalHom (isIdempotentElem_coordProjector T) (κ i) * k)) φ = 0 := by
+        (1, ofSplitPlace hw ((isIdempotentElem_coordProjector T).radicalHom (κ i) * k)) φ = 0 := by
   -- Take for `κ` one lift of each matrix over the residue field.
   choose Y hY_mem hY using exists_radicalHom_reduceGL_eq (w := w) T
   let _ : Fintype (Matrix n n (ResField w)) := .ofFinite _
@@ -198,9 +198,9 @@ lemma IsCuspidalAt.exists_sum_translate_eq_zero {hw : w.IsSplit} {φ : TestFunct
     fun (k : GL n (LocField w)) (hk : k ∈ localIntGL n w) ↦ ?_⟩
   ext g
   let lift (Z : Matrix n n (ResField w)) : localIntGL n w :=
-    ⟨radicalHom (isIdempotentElem_coordProjector T) (ofAdd (Y Z)), hY_mem Z⟩ * ⟨k, hk⟩
+    ⟨(isIdempotentElem_coordProjector T).radicalHom (ofAdd (Y Z)), hY_mem Z⟩ * ⟨k, hk⟩
   have h_lift (Z : Matrix n n (ResField w)) :
-      reduceGL (lift Z) = radicalHom (isIdempotentElem_coordProjector T) (ofAdd Z) * reduceGL
+      reduceGL (lift Z) = (isIdempotentElem_coordProjector T).radicalHom (ofAdd Z) * reduceGL
         ⟨k, hk⟩ := by
     rw [← hY Z]
     exact reduceGL.map_mul _ _

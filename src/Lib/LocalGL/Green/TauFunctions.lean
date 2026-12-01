@@ -5,6 +5,7 @@ import Mathlib.FieldTheory.Finite.Extension
 import Mathlib.NumberTheory.MulChar.Duality
 import Mathlib.RingTheory.RootsOfUnity.AlgebraicallyClosed
 import Mathlib.Tactic.Linter.Style
+import TauCeti.FieldTheory.Finite.CharpolyMulLeft
 public import Lib.LocalGL.Green.FaithfulCharacter
 public import Lib.LocalGL.Green.HallAlgebra
 import Lib.General.NumberTheory.FrobeniusOrbits
@@ -473,21 +474,6 @@ private lemma finMean_conj_mul_eq_ite {L : Type*} [Field L] [Finite L] (χ ξ : 
   simpa [finMean_eq, field, ← χ.star_apply', ← inv_mul_eq_one (a := χ), Units.val_inj,
     MulChar.ext_iff, MonoidHom.ext_iff] using h_sum
 
-/-- Let `L` be a finite extension of `k` with an embedding `φ` into `K`, and `q = |k|`. The roots in
-`K` of the characteristic polynomial of multiplication by `u` on `L` are the conjugates
-`φ(u) ^ q ^ i`, `i < [L : k]`. -/
-private lemma aroots_charpoly_mulLeft {L : Type*} [Field L] [Algebra k L]
-    [FiniteDimensional k L] (φ : L →ₐ[k] K) (u : L) :
-    (mulLeft k u).charpoly.aroots K =
-      Multiset.map (fun i : ℕ ↦ φ u ^ Nat.card k ^ i) (Multiset.range (finrank k L)) := by
-  have h_pow : (mulLeft k u).charpoly = minpoly k u ^ (finrank k L / (minpoly k u).natDegree) :=
-    charpoly_eq_pow_of_isNilpotent (irreducible (.of_finite k u)) (monic (.of_finite k u))
-      (by simp [show aeval (mulLeft k u) (minpoly k u) = 0 from
-        aeval_algHom k (Algebra.lmul k L) u])
-  have h_root : Polynomial.aeval (φ u) (minpoly k u) = 0 := by simp [Polynomial.aeval_algHom_apply]
-  rw [← (mulLeft k u).charpoly_natDegree, h_pow]
-  exact (aroots_pow_eq_frobenius_orbit (irreducible (.of_finite k u)) h_root).left
-
 open scoped Classical in
 /-- Let `x` be a root of a monic irreducible `P` and let `S` be monic irreducible. Then `x` is a
 root of `S`, and then a simple one, exactly when `P = S`: its multiplicity among the roots of `S`
@@ -566,7 +552,7 @@ lemma rankInner_greenTau (hP : Irreducible P) (h0 : P.coeff 0 ≠ 0) (hm : P.Mon
     -- The eigenvalues of multiplication by `u` are the conjugates of `u`.
     have h_eigen (u : L) : (mulLeft k u).charpoly.aroots K =
         .map (fun i : ℕ ↦ algebraMap L K u ^ Nat.card k ^ i) (.range (finrank k L)) :=
-      aroots_charpoly_mulLeft (lift : L →ₐ[k] K) u
+      (lift : L →ₐ[k] K).aroots_charpoly_mulLeft u
     -- Take `B = brauerLift k (θ ξ)` in `h_pair`. It vanishes in rank `0`, so the second term drops;
     -- in the first, `θ χ` and `θ ξ` restrict to `χ` and `ξ` on `L` (`thetaChar_charName`), and
     -- `h_eigen`, `h_orth` give the number of `i` with `j χ = j ξ ^ q ^ i`, `q = Nat.card k`.

@@ -85,14 +85,6 @@ def Z1 : Submodule R (G → M) :=
 to `g ↦ ρ g m - m`. -/
 abbrev coboundaryMap : M →ₗ[R] G → M := LinearMap.pi fun g ↦ ρ g - LinearMap.id
 
-/-- The 1-coboundaries of `ρ`, as a submodule of the continuous 1-cocycles: the cocycles of the form
-`g ↦ ρ g m - m` for some `m : M`. -/
-def B1 : Submodule R (Z1 ρ) := (LinearMap.range (coboundaryMap ρ)).comap (Z1 ρ).subtype
-
-variable {ρ} in
-lemma mem_B1_iff {z : Z1 ρ} : z ∈ B1 ρ ↔ ∃ m : M, ∀ g : G, ρ g m - m = (z : G → M) g := by
-  simp [B1, funext_iff]
-
 /-- The continuous 2-cocycles of `ρ`: continuous `f : G × G → M` with
 `f (g * h, k) = f (g, h * k) - f (g, h) + ρ g (f (h, k))`. -/
 def Z2 : Submodule R (G × G → M) :=

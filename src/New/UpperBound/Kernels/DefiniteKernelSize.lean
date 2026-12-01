@@ -1,6 +1,6 @@
 module
 
-public import TauCeti.RingTheory.MvPolynomial.JetPairing
+public import TauCeti.RingTheory.MvPolynomial.JetPairing.Basic
 import Mathlib.Algebra.Order.Star.Real
 import Mathlib.Data.Rat.Cast.OfScientific
 public import New.OneLift.ComparisonOperator.DeterminantProducts

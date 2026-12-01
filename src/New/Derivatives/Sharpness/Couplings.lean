@@ -1,6 +1,7 @@
 module
 
-public import TauCeti.RingTheory.MvPolynomial.JetPairing
+public import TauCeti.RingTheory.MvPolynomial.JetPairing.Basic
+import TauCeti.NumberTheory.Padics.Coupling.Scale
 import TauCeti.RingTheory.MvPowerSeries.Derivative
 public import New.Derivatives.Sharpness.LeastValuation
 public import New.Derivatives.Divisibility.NormalForm
@@ -81,10 +82,6 @@ lemma powerDegree_apply_of_mem {p : ℕ} {Φ₀ : Finset Φ} {e j : Φ → ℕ} 
     powerDegree p Φ₀ e j (τ, ()) = p ^ e τ * j τ := by
   classical simp [powerDegree, Finsupp.finsetSum_apply, Finsupp.single_apply, hτ]
 
-lemma powerDegree_apply_of_notMem {p : ℕ} {Φ₀ : Finset Φ} {e j : Φ → ℕ} {τ : Φ} (hτ : τ ∉ Φ₀) :
-    powerDegree p Φ₀ e j (τ, ()) = 0 := by
-  classical simp [powerDegree, Finsupp.finsetSum_apply, Finsupp.single_apply, hτ]
-
 lemma partnerDegree_apply {pr : ℕ → Φ → Φ} {Φ₀ : Finset Φ} {e j : Φ → ℕ} [DecidableEq Φ] (t : Φ) :
     partnerDegree pr Φ₀ e j (t, ()) = ∑ τ ∈ Φ₀ with pr (e τ) τ = t, j τ := by
   simp [partnerDegree, Finsupp.finsetSum_apply, Finsupp.single_apply, Finset.sum_filter]
@@ -125,7 +122,7 @@ lemma exists_pderiv_mul_expSubst {W Ξ : MvPowerSeries X (valRingCp p)} (hW : Is
   -- the chain rule for the exponential series
   have h_exp : pderiv x (expSubst (κ • seriesToCp Ξ)) =
       expSubst (κ • seriesToCp Ξ) * κ • seriesToCp (pderiv x Ξ) := by
-    simp [hΞ, PowerSeries.subst, pderiv_subst, hasSubst_of_constantCoeff_zero, ← map_pderiv,
+    simp [hΞ, PowerSeries.subst, pderiv_subst, hasSubst_of_constantCoeff_zero,
       ← PowerSeries.derivative.eq_def, PowerSeries.derivative_exp, smul_eq_C_mul]
   refine ⟨B, ?_⟩
   rw [Derivation.leibniz, h_exp, ← map_pderiv, hB, map_mul, smul_eq_mul, smul_eq_mul]
@@ -439,13 +436,8 @@ symbol `chiK d p = (p / d)` is `-1`. If `v(ϖ) = ρ_p = varpiValuation d p = 1 /
 lemma _root_.New.CMLattice.norm_pow_div_of_inert {ϖ : ℂ_[p]} (h_inert : chiK d p = -1)
     (hϖ : ‖ϖ‖ = p ^ (-varpiValuation d p)) :
     ‖ϖ ^ (p + 1) / p‖ = p ^ (1 - 1 / (p - 1) : ℝ) := by
-  have hp_pos : (0 : ℝ) < p := cast_pos.2 (Fact.out : p.Prime).pos
-  have h_exponent : -varpiValuation d p * (p + 1 : ℕ) = -(1 / (p - 1) : ℝ) := by
-    rw [neg_mul, cast_add_one, varpiValuation_mul_add_one_of_inert h_inert]
-  calc ‖ϖ ^ (p + 1) / p‖ = (p : ℝ) ^ (-varpiValuation d p * (p + 1 : ℕ)) * p := by
-        rw [norm_div, norm_pow, hϖ, norm_p_eq_inv, div_inv_eq_mul, Real.rpow_mul_natCast hp_pos.le]
-    _ = p ^ (1 - 1 / (p - 1) : ℝ) := by
-        rw [h_exponent, ← Real.rpow_add_one hp_pos.ne', neg_add_eq_sub]
+  simpa [mul_comm _ (varpiValuation d p), varpiValuation_mul_add_one_of_inert h_inert] using
+    TauCeti.norm_pow_succ_div_mul_eq_rpow hϖ (π := (1 : ℂ_[p])) (v := 0) (by simp)
 
 /-- Let `d` be a prime `≡ 7 mod 8` and let the prime `p > 2` be inert in `ℚ(√-d)`. If `ϖ ∈ ℂ_[p]`
 has valuation `ρ_p = varpiValuation d p = 1 / (p² - 1)`, then `ϖ ^ (p + 1) / p` has negative

@@ -3,6 +3,7 @@ module
 import Mathlib.RingTheory.Etale.Weakly
 import Mathlib.RingTheory.PiTensorProduct
 import Mathlib.RingTheory.TotallySplit
+import TauCeti.LinearAlgebra.Matrix.ValuationKernel
 public import Lib.PadicHodge.Kisin.PeriodMatrixBasis
 
 /-!
@@ -80,31 +81,10 @@ coordinate 1, such that g(a) = a for every ring endomorphism g of R with M·g(a)
 minimal support argument). -/
 lemma _root_.New.exists_mulVec_eq_zero_and_forall_comp_eq {R : Type*} [CommRing R] [IsDomain R]
     [ValuationRing R] {M : Matrix d d R} (h_det : M.det = 0) :
-    ∃ (a : d → R) (ν : d), a ν = 1 ∧ M *ᵥ a = 0 ∧ ∀ g : R →+* R, M *ᵥ g ∘ a = 0 → g ∘ a = a := by
-  classical
-  -- Take a nonzero kernel vector `w` of minimal support.
-  obtain ⟨w, ⟨hw, hMw⟩, hmin⟩ := exists_minimalFor_of_wellFoundedLT
-    (fun v : d → R ↦ v ≠ 0 ∧ M *ᵥ v = 0) support (exists_mulVec_eq_zero_iff.mpr h_det)
-  -- Ideals of a valuation ring are totally ordered, so one coordinate `w ν` divides all others.
-  have h_nonempty : Nonempty d := (ne_iff.mp hw).nonempty
-  obtain ⟨ν, hν⟩ : ∃ ν : d, ∀ i : d, w ν ∣ w i := by
-    simpa [mem_span_singleton] using Finite.exists_max fun i ↦ (span {w i} : Ideal R)
-  -- write `w = w ν • a`
-  choose a ha using hν
-  generalize ht : w ν = t at ha
-  obtain rfl : w = t • a := funext ha
-  have ht₀ : t ≠ 0 := left_ne_zero_of_smul hw
-  have haν : a ν = 1 := by simpa [ht₀] using ht
-  have hMa : M *ᵥ a = 0 := by simpa [ht₀, mulVec_smul] using hMw
-  refine ⟨a, ν, haν, hMa, fun g hg ↦ by_contra fun hne ↦ ?_⟩
-  -- Otherwise `g ∘ a - a` is a nonzero kernel vector whose support lies in that of `t • a`
-  -- but misses `ν`, against minimality.
-  have hker : M *ᵥ (g ∘ a - a) = 0 := by rw [mulVec_sub, hg, hMa, sub_zero]
-  have hsub : support (g ∘ a - a) ⊆ support (t • a) := by aesop
-  have hν_sub : ν ∈ support (g ∘ a - a) :=
-    hmin ⟨sub_ne_zero.mpr hne, hker⟩ hsub (by simp [haν, ht₀])
-  -- but `(g ∘ a - a) ν = g 1 - 1 = 0`
-  simp [haν] at hν_sub
+    ∃ (a : d → R) (ν : d), a ν = 1 ∧ M *ᵥ a = 0 ∧ ∀ g : R →+* R, M *ᵥ g ∘ a = 0 → g ∘ a = a :=
+  let ⟨a, ν, haν, hMa, hfix⟩ :=
+    Matrix.exists_mulVec_eq_zero_and_forall_comp_eq_of_det_eq_zero h_det
+  ⟨a, ν, haν, hMa, fun g ↦ hfix g g.map_zero g.map_one⟩
 
 /-- For a chart `c` (a Λ-algebra map Λ[[X]] → `A_inf`, Λ = `WittFq f`, sending X to z = [ϖ^♭]), let
 `S = c.S` be its subring of `A_inf`, with `c.adicBasis` a (p, z)-adic topological basis of `A_inf`

@@ -1,9 +1,9 @@
 module
 
 import TauCeti.NumberTheory.Padics.Distribution.Amice.Norm
+import TauCeti.RingTheory.PowerSeries.MaxDerivNorm
 import Mathlib.Analysis.SpecialFunctions.RegularizedHypergeometric
 public import Lib.CM.FormalGroup.FormalParameter
-import Lib.General.Algebra.SeriesBounds
 import New.Derivatives.FormalGroup.ThetaProducts
 
 /-!
@@ -37,44 +37,8 @@ At inert primes the rate `γ_p` is that of Katz, Divisibilities, congruences, an
 -/
 
 @[expose] public section
-open New New.CMLattice
-
-section LargestCoefficient
-
-open Finset MvPowerSeries IsUltrametricDist Finsupp
-
-namespace New.General
-
-variable {p : ℕ} [Fact p.Prime] {I X : Type} [Fintype X]
-
-/-- Let the `f i` be finitely many series over `ℂ_p` without constant term (`HasSubst f`), and let
-`s` be a series. There is a monomial `∏ f i ^ m i` with `|m| ≤ |α|` such that the coefficient at `α`
-of `(∏ f i ^ m i) * s` is at least as large in norm as that of `G(f) * s`, for every series `G` over
-the valuation ring of `ℂ_p`; `seriesToCp G` is `G` read over `ℂ_p`. -/
-lemma exists_monomial_max_norm_coeff [Fintype I] {f : I → MvPowerSeries X ℂ_[p]} (hf : HasSubst f)
-    (s : MvPowerSeries X ℂ_[p]) (α : X →₀ ℕ) :
-    ∃ m : I →₀ ℕ, m.degree ≤ α.degree ∧ ∀ G : MvPowerSeries I (valRingCp p),
-      ‖coeff α ((seriesToCp G).subst f * s)‖ ≤ ‖coeff α ((∏ i : I, f i ^ m i) * s)‖ := by
-  -- Only the monomials of degree at most `|α|` contribute to the coefficient at `α`. Take the one
-  -- with the largest contribution; integral combinations are no larger (ultrametric inequality).
-  obtain ⟨m, hm_deg, hm_max⟩ := Set.exists_max_image {d : I →₀ ℕ | d.degree ≤ α.degree}
-    (fun d ↦ ‖coeff α ((∏ i, f i ^ d i) * s)‖) (finite_of_degree_le _) ⟨0, by simp⟩
-  refine ⟨m, hm_deg, fun G ↦ ?_⟩
-  -- As the `f i` have no constant term, `G` may be cut down to its terms of degree `≤ |α|`.
-  rw [← coeff_truncTotal_mul_truncTotal_eq_coeff_mul _ s α.degree.lt_add_one,
-    truncTotal_subst_eq_truncTotal_truncTotal_subst fun i ↦ (hf.const_coeff i).eq_zero,
-    coeff_truncTotal_mul_truncTotal_eq_coeff_mul _ s α.degree.lt_add_one]
-  simp [subst_coe, truncTotal, truncFinset, Finset.sum_mul, MvPolynomial.aeval_monomial,
-    Finsupp.prod_pow, ← Algebra.smul_def]
-  refine norm_sum_le_of_forall_le_of_nonneg (norm_nonneg _) fun d hd ↦ ?_
-  simpa using norm_mul_le_of_le (coeff d G).property
-    (hm_max d (by simpa [Nat.lt_succ_iff] using hd))
-
-end New.General
-
-end LargestCoefficient
-
-open Nat PowerSeries
+open New New.CMLattice Nat
+open PowerSeries hiding C
 
 namespace New.General
 
@@ -97,125 +61,32 @@ lemma pow_le_of_submultiplicative {c : ℕ → ℝ} {b : ℝ} (hb : 0 < b) (hc :
 
 variable {p : ℕ} [Fact p.Prime]
 
-/-- Differentiating `g(z₀ + z₁)` `m` times in `z₀` and `n` times in `z₁` at `0` gives
-`g⁽ᵐ⁺ⁿ⁾(0)`. Here `linearSeries ![1, 1]` is the linear form `z₀ + z₁`. -/
-lemma factorial_mul_coeff_subst_add (g : ℂ_[p]⟦X⟧) (m n : ℕ) :
-    m ! * n ! * MvPowerSeries.coeff (.single 0 m + .single 1 n) (g.subst (linearSeries ![1, 1])) =
-      (m + n)! * coeff (m + n) g := by
-  simp [coeff_subst_linearSeries, factorial_ne_zero, mul_div_cancel₀]
-
-/-- The coefficient of `z₀ ^ m z₁ ^ n` in `g(z₀) h(z₁)` is the product of the `m`-th coefficient
-of `g` and the `n`-th coefficient of `h`. Here `linearSeries ![1, 0]` and `linearSeries ![0, 1]` are
-the linear forms `z₀` and `z₁`. -/
-lemma coeff_subst_mul_subst (g h : ℂ_[p]⟦X⟧) (m n : ℕ) :
-    MvPowerSeries.coeff (.single 0 m + .single 1 n)
-      (g.subst (linearSeries ![1, 0]) * h.subst (linearSeries ![0, 1])) =
-      coeff m g * coeff n h := by
-  rw [MvPowerSeries.coeff_mul, Finset.sum_eq_single_of_mem (.single 0 m, .single 1 n) (by simp)]
-  · simp [coeff_subst_linearSeries, factorial_ne_zero]
-  · -- In any other term `z₁` occurs in the first factor or `z₀` in the second.
-    rintro ⟨a, b⟩ h_mem h_ne
-    have h_add : a 0 + b 0 = m ∧ a 1 + b 1 = n := by simpa [Finsupp.ext_iff] using h_mem
-    have h_not : ¬(a 0 = m ∧ a 1 = 0 ∧ b 0 = 0 ∧ b 1 = n) := by simpa [Finsupp.ext_iff] using h_ne
-    obtain ha | hb : a 1 ≠ 0 ∨ b 0 ≠ 0 := by omega
-    · simp [coeff_subst_linearSeries, ha]
-    · simp [coeff_subst_linearSeries, hb]
-
 namespace CMLattice
 variable {d : ℕ} (C : CMLattice d) [PadicPlace p]
 
 /-- The greatest norm of `g⁽ⁿ⁾(0) = n! · coeff n g` for `g` in `𝒪[[y]] = C.integralSeriesRing`; it
 is `p ^ (-v)` for the least valuation `v` of these derivatives. -/
-noncomputable def _root_.New.CMLattice.maxDerivNorm (n : ℕ) : ℝ :=
-  sSup ((fun g : ℂ_[p]⟦X⟧ ↦ ‖n ! * coeff n g‖) '' C.integralSeriesRing)
-
-/-- Among the `g` in `C.integralSeriesRing`, the power series in `y` over the valuation ring of
-`ℂ_p`, the greatest norm of `g⁽ⁿ⁾(0) = n! · coeff n g` is attained by a power of `y`. -/
-lemma _root_.New.CMLattice.exists_isGreatest_norm_deriv (n : ℕ) : ∃ i : ℕ, IsGreatest
-    ((fun g : ℂ_[p]⟦X⟧ ↦ ‖n ! * coeff n g‖) '' C.integralSeriesRing)
-    ‖n ! * coeff n (taylorVia ιₚ C.translatedY ^ i)‖ := by
-  obtain ⟨i, h_max⟩ : ∃ i : ℕ, ∀ g ∈ C.integralSeriesRing,
-      ‖coeff n g‖ ≤ ‖coeff n (taylorVia ιₚ C.translatedY ^ i)‖ := by
-    have hy : HasSubst (taylorVia ιₚ C.translatedY) := .of_constantCoeff_zero' (by simp)
-    obtain ⟨e, -, he⟩ := exists_monomial_max_norm_coeff hy.const 1 (.single () n)
-    refine ⟨e (), fun g hg ↦ ?_⟩
-    obtain ⟨G, rfl⟩ := C.mem_integralSeriesRing.1 hg
-    simpa [PowerSeries.subst, PowerSeries.coeff] using he G
-  refine ⟨i, Set.mem_image_of_mem _ (pow_mem C.isSeriesGenerator_translatedY.generator_mem i),
-    Set.forall_mem_image.2 fun g hg ↦ ?_⟩
-  simpa [norm_mul] using mul_le_mul_of_nonneg_left (h_max g hg) (norm_nonneg _)
-
-/-- The greatest norm `C.maxDerivNorm n` of `g⁽ⁿ⁾(0) = n! · coeff n g` is attained by some `g` in
-`𝒪[[y]] = C.integralSeriesRing`. -/
-lemma _root_.New.CMLattice.exists_norm_deriv_eq_maxDerivNorm (n : ℕ) :
-    ∃ g ∈ C.integralSeriesRing, ‖n ! * coeff n g‖ = C.maxDerivNorm (p := p) n :=
-  (C.exists_isGreatest_norm_deriv n).elim fun _i hi ↦ hi.csSup_mem
-
-variable {C} in
-/-- For `g` in `𝒪[[y]] = C.integralSeriesRing`, the norm of `g⁽ⁿ⁾(0) = n! · coeff n g` is at most
-`C.maxDerivNorm n`. -/
-lemma _root_.New.CMLattice.norm_deriv_le_maxDerivNorm {g : ℂ_[p]⟦X⟧} (hg : g ∈ C.integralSeriesRing) (n : ℕ) :
-    ‖n ! * coeff n g‖ ≤ C.maxDerivNorm n :=
-  (C.exists_isGreatest_norm_deriv n).elim fun _i hi ↦
-    le_csSup hi.bddAbove (Set.mem_image_of_mem _ hg)
-
-lemma _root_.New.CMLattice.maxDerivNorm_nonneg (n : ℕ) : 0 ≤ C.maxDerivNorm (p := p) n :=
-  (norm_nonneg _).trans (norm_deriv_le_maxDerivNorm (zero_mem C.integralSeriesRing) n)
-
-/-- Let `μ_i z = linearSeries (μ i)` be the linear form with coefficients `μ i`. For some monomial
-`∏ y(μ_i z) ^ e i`, the norm of its coefficient at `α` bounds that of every element of
-`C.multiSeriesRing μ`, the ring of power series in the `y(μ_i z)` over the valuation ring of
-`ℂ_p`. -/
-lemma _root_.New.CMLattice.exists_norm_coeff_le_norm_coeff_prod_pow {I σ : Type} [Fintype I] [Fintype σ]
-    (μ : I → σ → ℂ_[p]) (α : σ →₀ ℕ) : ∃ e : I → ℕ, ∀ g ∈ C.multiSeriesRing μ,
-    ‖MvPowerSeries.coeff α g‖ ≤ ‖MvPowerSeries.coeff α
-      (∏ i : I, (taylorVia ιₚ C.translatedY).subst (linearSeries (μ i)) ^ e i)‖ := by
-  obtain ⟨e, -, he⟩ := exists_monomial_max_norm_coeff (C.hasSubst_translatedY_subst μ) 1 α
-  refine ⟨e, fun g hg ↦ ?_⟩
-  obtain ⟨G, rfl⟩ := C.mem_multiSeriesRing_iff.1 hg
-  simpa only [mul_one] using he G
+private noncomputable abbrev _root_.New.CMLattice.maxDerivNorm (n : ℕ) : ℝ :=
+  PowerSeries.maxDerivNorm (taylorVia ιₚ C.translatedY) n
 
 variable [PrimeSevenModEight d]
 
-/-- Substituting `linearSeries ![1, 1]` replaces `z` by `z₀ + z₁`. The coefficient of
-`z₀ ^ m z₁ ^ n` in `y(z₀ + z₁) ^ j` has norm at most that of `coeff m (y ^ a) * coeff n (y ^ b)` for
-some `a` and `b`. -/
-lemma _root_.New.CMLattice.exists_norm_coeff_subst_add_le (j m n : ℕ) : ∃ a b : ℕ,
-    ‖MvPowerSeries.coeff (.single 0 m + .single 1 n)
-      ((taylorVia ιₚ C.translatedY ^ j).subst (linearSeries ![(1 : ℂ_[p]), 1]))‖ ≤
-      ‖coeff m (taylorVia ιₚ C.translatedY ^ a) * coeff n (taylorVia ιₚ C.translatedY ^ b)‖ := by
-  set y : ℂ_[p]⟦X⟧ := taylorVia ιₚ C.translatedY
-  have h_mem : (y ^ j).subst (linearSeries ![(1 : ℂ_[p]), 1]) ∈ C.multiSeriesRing
-      ![![1, 0], ![0, 1]] := by
-    rw [subst_pow (by simp), show (![1, 1] : Fin 2 → ℂ_[p]) = 1 by simp [funext_iff]]
-    exact pow_mem C.translatedY_add_mem_multiSeriesRing j
-  obtain ⟨e, he⟩ : ∃ e : Fin 2 → ℕ, ∀ g ∈ C.multiSeriesRing ![![1, 0], ![0, 1]],
-      ‖MvPowerSeries.coeff (.single 0 m + .single 1 n) g‖ ≤
-        ‖MvPowerSeries.coeff (.single 0 m + .single 1 n) (∏ i : Fin 2,
-          y.subst (linearSeries (![![(1 : ℂ_[p]), 0], ![0, 1]] i)) ^ e i)‖ :=
-    C.exists_norm_coeff_le_norm_coeff_prod_pow _ _
-  refine ⟨e 0, e 1, (he _ h_mem).trans_eq ?_⟩
-  simp [Fin.prod_univ_two, ← subst_pow, coeff_subst_mul_subst]
-
 /-- The greatest norm `C.maxDerivNorm n` of `g⁽ⁿ⁾(0)`, for `g` a power series in `y` over the
 valuation ring of `ℂ_p`, is submultiplicative in `n`: the least valuation is superadditive. -/
-lemma _root_.New.CMLattice.maxDerivNorm_add_le (m n : ℕ) :
+private lemma _root_.New.CMLattice.maxDerivNorm_add_le (m n : ℕ) :
     C.maxDerivNorm (p := p) (m + n) ≤ C.maxDerivNorm (p := p) m * C.maxDerivNorm (p := p) n := by
-  -- Differentiate `y(z₀ + z₁) ^ j`, an integral series in `y(z₀)` and `y(z₁)`, `m` times in `z₀`
-  -- and `n` times in `z₁`.
-  let y : ℂ_[p]⟦X⟧ := taylorVia ιₚ C.translatedY
-  have hy : y ∈ C.integralSeriesRing := C.isSeriesGenerator_translatedY.generator_mem
-  obtain ⟨j, hj⟩ := C.exists_isGreatest_norm_deriv (p := p) (m + n)
-  obtain ⟨a, b, h_coeff⟩ := C.exists_norm_coeff_subst_add_le (p := p) j m n
-  calc C.maxDerivNorm (m + n) = ‖(m + n)! * coeff (m + n) (y ^ j)‖ := hj.csSup_eq
-    _ = ‖(m ! * n ! : ℂ_[p])‖ * ‖MvPowerSeries.coeff (.single 0 m + .single 1 n)
-          ((y ^ j).subst (linearSeries ![(1 : ℂ_[p]), 1]))‖ := by
-      rw [← factorial_mul_coeff_subst_add, norm_mul]
-    _ ≤ ‖(m ! * n ! : ℂ_[p])‖ * ‖coeff m (y ^ a) * coeff n (y ^ b)‖ := by gcongr
-    _ = ‖m ! * coeff m (y ^ a)‖ * ‖n ! * coeff n (y ^ b)‖ := by simp [mul_mul_mul_comm]
-    _ ≤ C.maxDerivNorm m * C.maxDerivNorm n :=
-      mul_le_mul (norm_deriv_le_maxDerivNorm (pow_mem hy a) m)
-        (norm_deriv_le_maxDerivNorm (pow_mem hy b) n) (norm_nonneg _) (C.maxDerivNorm_nonneg m)
+  obtain ⟨G, hG⟩ := C.mem_multiSeriesRing_iff.1 C.translatedY_add_mem_multiSeriesRing
+  have h_one : linearSeries (1 : Fin 2 → ℂ_[p]) =
+      MvPowerSeries.X (0 : Fin 2) + MvPowerSeries.X (1 : Fin 2) := by
+    simp [linearSeries, Fin.sum_univ_two]
+  have h_basis (i : Fin 2) : linearSeries (!![(1 : ℂ_[p]), 0; 0, 1] i) = MvPowerSeries.X i := by
+    fin_cases i <;> simp [linearSeries, Fin.sum_univ_two]
+  have hadd : (taylorVia ιₚ C.translatedY).subst
+        (MvPowerSeries.X (R := ℂ_[p]) (0 : Fin 2) + MvPowerSeries.X (1 : Fin 2)) =
+      (seriesToCp G).subst fun i ↦ (taylorVia ιₚ C.translatedY).subst (MvPowerSeries.X i) := by
+    simpa [h_one, h_basis] using hG.symm
+  exact PowerSeries.maxDerivNorm_add_le (taylorVia ιₚ C.translatedY) (by simp) (seriesToCp G)
+    (fun e ↦ (MvPowerSeries.coeff e G).property) hadd m n
 
 /-- Let `π_p` be `√-d` if `p = d` and `p` otherwise, and let `piPrimeInt d` be its image under the
 map `ιₚ : ℂ →+* ℂ_[p]` of `PadicPlace p`, an integer of norm less than `1`. An integer of `ℂ_p`
@@ -254,7 +125,7 @@ lemma _root_.New.CMLattice.norm_coeff_formalParam_of_eq_primeNorm_pow {n j : ℕ
 /-- Let `q = primeNorm d p` be the norm of a prime of `ℚ(√-d)` above `p`. If `n + 1` is a power of
 `q`, then the greatest norm `C.maxDerivNorm (n + 1)` of `g⁽ⁿ⁺¹⁾(0)`, for `g` a power series in `y`
 over the valuation ring of `ℂ_p`, is at least `p ^ (-n γ_p)`. -/
-lemma _root_.New.CMLattice.pow_le_maxDerivNorm_of_eq_primeNorm_pow {n j : ℕ} (hn : n + 1 = primeNorm d p ^ j) :
+private lemma _root_.New.CMLattice.pow_le_maxDerivNorm_of_eq_primeNorm_pow {n j : ℕ} (hn : n + 1 = primeNorm d p ^ j) :
     ((p : ℝ) ^ (-gammaPrime d p)) ^ n ≤ C.maxDerivNorm (p := p) (n + 1) := by
   have hp : (0 : ℝ) < p := mod_cast (Fact.out : p.Prime).pos
   calc ((p : ℝ) ^ (-gammaPrime d p)) ^ n
@@ -266,8 +137,12 @@ lemma _root_.New.CMLattice.pow_le_maxDerivNorm_of_eq_primeNorm_pow {n j : ℕ} (
         exact mul_le_mul_of_nonneg_right (by simpa using
           TauCeti.amiceRadius_zero_pow_sub_one_le_norm_factorial (L := ℂ_[p]) n.succ_ne_zero)
           (by positivity)
-    _ ≤ C.maxDerivNorm (n + 1) :=
-        norm_deriv_le_maxDerivNorm C.isSeriesGenerator_formalParam.generator_mem _
+    _ ≤ C.maxDerivNorm (n + 1) := by
+        obtain ⟨g, hg⟩ := C.mem_integralSeriesRing.1 C.isSeriesGenerator_formalParam.generator_mem
+        rw [hg]
+        exact PowerSeries.norm_factorial_mul_coeff_subst_le_maxDerivNorm (taylorVia ιₚ C.translatedY)
+          (by simp) (seriesToCp g) (n + 1) fun j _ ↦ by
+            rw [coeff_seriesToCp]; exact (coeff j g).property
 
 /-- The limit on Katz's divisibility of derivatives: no divisibility better than the rate `γ_p`
 holds for all series.
@@ -290,10 +165,11 @@ lemma _root_.New.CMLattice.katz_divisibility_limit (n : ℕ) : ∃ f ∈ C.integ
     calc b ^ (m + 1) ≤ b ^ m := pow_le_pow_of_le_one hb_pos.le hb_le m.le_succ
       _ ≤ C.maxDerivNorm (m + 1) := C.pow_le_maxDerivNorm_of_eq_primeNorm_pow hm
   have h_le : b ^ n ≤ C.maxDerivNorm n :=
-    pow_le_of_submultiplicative hb_pos C.maxDerivNorm_nonneg C.maxDerivNorm_add_le h_large n
-  obtain ⟨f, hf, h_eq⟩ : ∃ f ∈ C.integralSeriesRing (p := p),
-      ‖n ! * coeff n f‖ = C.maxDerivNorm n := C.exists_norm_deriv_eq_maxDerivNorm n
-  exact ⟨f, hf, h_le.trans h_eq.ge⟩
+    pow_le_of_submultiplicative hb_pos (PowerSeries.maxDerivNorm_nonneg (taylorVia ιₚ C.translatedY))
+      C.maxDerivNorm_add_le h_large n
+  obtain ⟨j, -, hj⟩ := PowerSeries.exists_maxDerivNorm_eq (taylorVia ιₚ C.translatedY) n
+  exact ⟨taylorVia ιₚ C.translatedY ^ j, pow_mem C.isSeriesGenerator_translatedY.generator_mem j,
+    h_le.trans hj.le⟩
 
 end CMLattice
 

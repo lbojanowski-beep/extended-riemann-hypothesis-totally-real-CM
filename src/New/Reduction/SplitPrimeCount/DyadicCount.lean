@@ -5,7 +5,6 @@ public import New.Reduction.SplitPrimeCount.Classification
 public import New.Reduction.SplitPrimeCount.LowerBound
 public import TauCeti.Analysis.Contour.Residue.Basic
 public import TauCeti.NumberTheory.ArithmeticDirichletSeries.Riesz.Basic
-import Lib.Analytic.Primes
 import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
 import Mathlib.Analysis.SpecialFunctions.Pow.Deriv

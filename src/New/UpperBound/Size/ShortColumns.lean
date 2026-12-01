@@ -7,6 +7,7 @@ import Mathlib.RingTheory.Finiteness.ModuleFinitePresentation
 import Mathlib.Topology.Algebra.Ring.Compact
 import Mathlib.Topology.Connected.Separation
 import Mathlib.Topology.MetricSpace.Ultra.TotallySeparated
+import TauCeti.LinearAlgebra.End.CyclicNorm
 public import Lib.CM.FormalGroup.PrimeNotation
 public import New.UpperBound.Objects.Columns
 public import Lib.Adelic.AutomorphicForms.PAdicGauge
@@ -503,32 +504,13 @@ lemma coe_algFormCentralRep_apply {J : Subgroup (Gf E n)} {χ : J →* ℂ} (z :
     (algFormCentralRep z φ).val = algFormRep κ e (scalarFin n z) φ.val :=
   rfl
 
-private lemma one_sub_dvd_natCast_sub_geom_sum {R : Type*} [Ring R] (x : R) (r : ℕ) :
-    1 - x ∣ (r : R) - ∑ i ∈ range r, x ^ i := by
-  rw [show (r : R) - ∑ i ∈ range r, x ^ i = ∑ i ∈ range r, (1 - x ^ i) by simp]
-  exact dvd_sum fun i _ ↦ one_sub_dvd_one_sub_pow x i
-
 /-- Let `T` be an endomorphism of a complex vector space with `T ^ r = 1`, where `r ≠ 0`. The
 vectors `T ^ i φ`, `0 ≤ i < r`, have sum `0` if and only if `φ = ψ - T ψ` for some vector `ψ`. -/
 lemma sum_pow_apply_eq_zero_iff_exists_eq_sub {V : Type*} [AddCommGroup V] [Module ℂ V]
     {T : Module.End ℂ V} {r : ℕ} (hr : (r : ℂ) ≠ 0) (hT : T ^ r = 1) (φ : V) :
     ∑ i ∈ range r, (T ^ i) φ = 0 ↔ ∃ ψ : V, φ = ψ - T ψ := by
-  rw [← LinearMap.sum_apply]
-  constructor
-  · intro h_sum
-    -- The operator `r - ∑ T ^ i` is the scalar `r` on `φ`, and `1 - T` divides it.
-    obtain ⟨S, hS⟩ := one_sub_dvd_natCast_sub_geom_sum T r
-    have h_scalar : (r : ℂ) • φ = S φ - T (S φ) :=
-      calc
-        (r : ℂ) • φ = ((r : Module.End ℂ V) - ∑ i ∈ range r, T ^ i) φ := by
-          simp [h_sum, Nat.cast_smul_eq_nsmul]
-        _ = S φ - T (S φ) := by simp [hS]
-    refine ⟨(r : ℂ)⁻¹ • S φ, ?_⟩
-    rw [map_smul, ← smul_sub, ← h_scalar, inv_smul_smul₀ hr]
-  · rintro ⟨ψ, rfl⟩
-    calc
-      (∑ i ∈ range r, T ^ i) (ψ - T ψ) = ((∑ i ∈ range r, T ^ i) * (1 - T)) ψ := by simp
-      _ = 0 := by rw [geom_sum_mul_neg, hT, sub_self, LinearMap.zero_apply]
+  rw [← LinearMap.sum_apply, ← LinearMap.mem_ker, ← T.range_one_sub_eq_ker_geom_sum hr.isUnit hT]
+  simp [eq_comm (a := φ)]
 
 /-- Let `π` be a complex representation of a commutative group and `z w` a finite family of
 elements with `π (z w) ^ r = 1`, where `r ≠ 0`. The vectors whose translates by `z w ^ i`,
@@ -538,39 +520,15 @@ lemma iInf_ker_sum_pow_eq_range {G V ι : Type*} [CommGroup G] [AddCommGroup V] 
     (hz : ∀ w : ι, π (z w) ^ r = 1) :
     ⨅ w : ι, LinearMap.ker (∑ i ∈ range r, π (z w) ^ i) =
       (π.asAlgebraHom (∏ w : ι, (1 - .of ℂ G (z w)))).range := by
-  classical
-  -- Compute in the commutative group algebra, with `σ w = ∑ i < r, z w ^ i`.
-  let ρ : MonoidAlgebra ℂ G →ₐ[ℂ] Module.End ℂ V := π.asAlgebraHom
-  let y (w : ι) : MonoidAlgebra ℂ G := .of ℂ G (z w)
-  let σ (w : ι) : MonoidAlgebra ℂ G := ∑ i ∈ range r, y w ^ i
-  have h_mem (φ : V) :
-      φ ∈ ⨅ w : ι, LinearMap.ker (∑ i ∈ range r, π (z w) ^ i) ↔ ∀ w, ρ (σ w) φ = 0 := by
-    simp only [Submodule.mem_iInf, LinearMap.mem_ker, ρ, σ, y, map_sum, map_pow,
-      Representation.asAlgebraHom_of]
-  change _ = (ρ (∏ w, (1 - y w))).range
-  refine le_antisymm (fun φ hφ ↦ ?_) ?_
-  · -- On a vector killed by `σ w` the element `r - σ w` is the scalar `r`; `1 - z w` divides it.
-    have h_scalar (s : Finset ι) : ρ (∏ w ∈ s, (↑r - σ w)) φ = (r : ℂ) ^ #s • φ := by
-      induction s using cons_induction with
-      | empty => simp
-      | cons w s hw ih =>
-        have h_factor : ρ (↑r - σ w) φ = (r : ℂ) • φ := by
-          simp [(h_mem φ).1 hφ w, Nat.cast_smul_eq_nsmul]
-        simp only [prod_cons, map_mul, mul_apply_eq_comp, ih, map_smul, h_factor, card_cons,
-          pow_succ, mul_smul]
-    have h_dvd : ∀ w ∈ (univ : Finset ι), 1 - y w ∣ ↑r - σ w :=
-      fun w _ ↦ one_sub_dvd_natCast_sub_geom_sum (y w) r
-    obtain ⟨q, hq⟩ := prod_dvd_prod_of_dvd _ _ h_dvd
-    rw [← smul_mem_iff _ (pow_ne_zero _ hr), ← h_scalar univ, hq, map_mul]
-    exact ⟨ρ q φ, (mul_apply_eq_comp _ _ φ).symm⟩
-  · -- `σ w * (1 - z w) = 1 - z w ^ r` acts as `0`.
-    rintro _ ⟨ψ, rfl⟩
-    refine (h_mem _).2 fun w ↦ ?_
-    have h_zero : ρ (σ w * (1 - y w)) = 0 := by
-      rw [geom_sum_mul_neg, map_sub, map_one, map_pow, Representation.asAlgebraHom_of, hz,
-        sub_self]
-    rw [← mul_apply_eq_comp, ← map_mul, prod_eq_mul_prod_compl w, ← mul_assoc, map_mul, h_zero,
-      zero_mul, LinearMap.zero_apply]
+  have hprod : π.asAlgebraHom (∏ w : ι, (1 - .of ℂ G (z w))) =
+      ((univ : Finset ι).toList.map fun w ↦ 1 - π (z w)).prod := by
+    rw [← Finset.prod_map_toList, map_list_prod, List.map_map]
+    simp [Function.comp_def]
+  have hcomm : (univ : Finset ι).toList.Pairwise fun i j ↦ Commute (π (z i)) (π (z j)) :=
+    (univ : Finset ι).nodup_toList.imp fun {i j} _ ↦ (Commute.all (z i) (z j)).map π
+  rw [hprod, List.range_map_prod_one_sub_eq_iInf_ker_geom_sum _ _ (fun _ ↦ r) hcomm
+    (fun _ _ ↦ hr.isUnit) (fun w _ ↦ hz w)]
+  simp
 
 /-- For levels `K' ≤ K` such that `classAut stdRatPoints K g` and `classAut stdRatPoints K' g` are
 trivial for every `g`, the dimension of `levelSpace (algFormRep κ e) K'` is `[K : K']` times the
@@ -956,16 +914,6 @@ lemma finrank_ker_one_sub_scalingGenerator_le {P : Parameters} (D : Data P) (w :
         mul_le_mul cast_index_ge (Nat.cast_le.2 h_ker) (Nat.cast_nonneg _) (Nat.cast_nonneg _)
     _ = finrank ℂ D.SourceForm := h_dim
 
-/-- The kernel of a product of two endomorphisms of a finite-dimensional space has dimension at most
-the sum of the dimensions of the two kernels. -/
-lemma _root_.New.General.finrank_ker_mul_le {V : Type} [AddCommGroup V] [Module ℂ V] [Module.Finite ℂ V]
-    (f g : End ℂ V) : finrank ℂ (f * g).ker ≤ finrank ℂ f.ker + finrank ℂ g.ker := by
-  have h_rank : Module.rank ℂ (f.ker.comap g) ≤ Module.rank ℂ f.ker + Module.rank ℂ g.ker := by
-    simpa only [Cardinal.lift_id] using g.lift_rank_comap_le f.ker
-  simp only [← finrank_eq_rank] at h_rank
-  rw [End.mul_eq_comp, LinearMap.ker_comp]
-  exact_mod_cast h_rank
-
 lemma ramifyingOp_empty {P : Parameters} (D : Data P) : D.ramifyingOp ∅ = 1 := by
   simp [ramifyingOp]
 
@@ -989,22 +937,17 @@ the space `D.SourceForm` of source forms by right translation by its scalar matr
 `#s / (N - 1)` times the dimension of all source forms. -/
 lemma finrank_ker_ramifyingOp_le {P : Parameters} (D : Data P) (s : Finset D.piNPlaces) :
     finrank ℂ (D.ramifyingOp s).ker ≤ #s * ((D.N - 1 : ℝ)⁻¹ * finrank ℂ D.SourceForm) := by
-  induction s using cons_induction with
-  | empty => simp [ramifyingOp_empty, End.one_eq_id]
-  | cons w s hw ih =>
-    have h_ker : finrank ℂ (D.ramifyingOp (cons w s hw)).ker ≤
-        finrank ℂ (1 - D.centralRep (D.scalingGenerator w)).ker +
-          finrank ℂ (D.ramifyingOp s).ker := by
-      exact (congrArg (fun f : Module.End ℂ D.SourceForm ↦ finrank ℂ f.ker)
-        (D.ramifyingOp_cons w hw)).trans_le (finrank_ker_mul_le _ _)
-    calc (finrank ℂ (D.ramifyingOp (cons w s hw)).ker : ℝ)
-        ≤ finrank ℂ (1 - D.centralRep (D.scalingGenerator w)).ker +
-            finrank ℂ (D.ramifyingOp s).ker := by exact_mod_cast h_ker
-      _ ≤ (D.N - 1 : ℝ)⁻¹ * finrank ℂ D.SourceForm +
-            #s * ((D.N - 1 : ℝ)⁻¹ * finrank ℂ D.SourceForm) :=
-          add_le_add (D.finrank_ker_one_sub_scalingGenerator_le w) ih
-      _ = #(cons w s hw) * ((D.N - 1 : ℝ)⁻¹ * finrank ℂ D.SourceForm) := by
-          rw [card_cons, Nat.cast_succ, add_one_mul, add_comm]
+  have h_prod : D.ramifyingOp s =
+      (s.toList.map fun w ↦ 1 - D.centralRep (D.scalingGenerator w)).prod := by
+    let φ := D.centralRep.asAlgebraHom.toRingHom
+    change φ _ = _
+    rw [← Finset.prod_map_toList, map_list_prod, List.map_map]
+    simp [Function.comp_def, φ]
+  have h := List.finrank_ker_map_prod_le_sum s.toList
+    (fun w ↦ 1 - D.centralRep (D.scalingGenerator w))
+  rw [← h_prod, Finset.sum_map_toList] at h
+  exact ((Nat.cast_le (α := ℝ)).2 h).trans (by
+    simpa using sum_le_card_nsmul s _ _ fun w _ ↦ D.finrank_ker_one_sub_scalingGenerator_le w)
 
 /-- The ramified source forms have dimension at least `1 - f / (N - 1)` times the dimension of all
 source forms, where `f` is the number of infinite places of `E`. -/

@@ -3,9 +3,9 @@ module
 public import New.Reduction.Lattices.Heights
 import Mathlib.Algebra.Ring.IsFormallyReal
 import TauCeti.Data.Nat.Prime.Basic
+import TauCeti.FieldTheory.IsAlgClosed.Embedding
 import TauCeti.NumberTheory.NumberField.Countable
 import TauCeti.NumberTheory.Padics.PadicNormProductFormula
-import Lib.General.Algebra.ComplexEmbeddings
 import Lib.PadicComparison.Descent.TestCategory
 
 /-!
@@ -453,7 +453,9 @@ lemma log_norm_algebraMap_norm_gen_le {F : Type} [NormedField F] [CharZero F] [I
     ← avgOver_comp_restrict (k' := K) le_sup_left]
   refine avgOver_mono fun j ↦ ?_
   obtain ⟨ι, hι⟩ : ∃ ι : ℂ ≃+* F, ∀ a : K, ι a = j a :=
-    exists_ringEquiv_extend hF K.val.toRingHom j Subtype.val_injective j.injective
+    TauCeti.IsAlgClosed.exists_ringEquiv_extend
+      (Cardinal.mk_complex.symm ▸ Cardinal.aleph0_lt_continuum) (by simpa using hF)
+      K.val.toRingHom j Subtype.val_injective j.injective
   have h_res : restrictTo k ι = j.comp (inclusion le_sup_left) :=
     AlgHom.ext fun x ↦ hι (inclusion le_sup_left x)
   have h_img : (j.comp (inclusion le_sup_right)) (gen ℚ H) = ι H :=

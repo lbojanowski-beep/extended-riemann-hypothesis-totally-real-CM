@@ -328,7 +328,7 @@ theorem primeVonMangoldtCoeff_prime_pow_eq_sum (K : Type*) [Field K] [NumberFiel
   classical
   have hp_int : Prime (p : ℤ) := Nat.prime_iff_prime_int.mp hp
   let F : Finset ((Ideal (𝓞 K))⁰) :=
-    (normFiber K (p ^ k)).filter (fun I ↦ IsPrimePow (I : Ideal (𝓞 K)))
+    (Ideal.absNormFiber (𝓞 K) (p ^ k)).filter (fun I ↦ IsPrimePow (I : Ideal (𝓞 K)))
   have hsum_F : primeVonMangoldtCoeff K Set.univ (p ^ k) =
       ∑ I ∈ F, primeVonMangoldtWeight K Set.univ I := by
     rw [primeVonMangoldtCoeff_apply, Finset.sum_filter]
@@ -395,14 +395,14 @@ theorem primeVonMangoldtCoeff_prime_pow_eq_sum (K : Type*) [Field K] [NumberFiel
     have hnormP : Ideal.absNorm P.val = p ^ P.val.inertiaDeg ℤ := by
       have := Ideal.natAbs_pow_inertiaDeg (p : ℤ) P.val
       simpa using this.symm
-    rw [Finset.mem_filter, mem_normFiber]
+    rw [Finset.mem_filter, Ideal.mem_absNormFiber]
     refine ⟨?_, ?_⟩
     · rw [map_pow, hnormP, ← pow_mul, Nat.mul_div_cancel' hdvd]
     · exact ⟨P.val, k / P.val.inertiaDeg ℤ, Ideal.prime_of_isPrime hP_ne_bot P.2.1, he_pos, rfl⟩
   · -- `F → G`
     intro I hI
     have hnormI : Ideal.absNorm (I : Ideal (𝓞 K)) = p ^ k :=
-      (mem_normFiber K).mp (Finset.mem_filter.mp hI).1
+      Ideal.mem_absNormFiber.mp (Finset.mem_filter.mp hI).1
     have hpp : IsPrimePow (I : Ideal (𝓞 K)) := (Finset.mem_filter.mp hI).2
     let A : IdealPrimePower K := ⟨I, hpp⟩
     have hN : (Ideal.absNorm (primePowerBase A).asIdeal) ^ primePowerExponent A = p ^ k := by
@@ -466,7 +466,7 @@ theorem primeVonMangoldtCoeff_prime_pow_eq_sum (K : Type*) [Field K] [NumberFiel
   · -- Right inverse on `F`
     intro I hI
     have hnormI : Ideal.absNorm (I : Ideal (𝓞 K)) = p ^ k :=
-      (mem_normFiber K).mp (Finset.mem_filter.mp hI).1
+      Ideal.mem_absNormFiber.mp (Finset.mem_filter.mp hI).1
     have hpp : IsPrimePow (I : Ideal (𝓞 K)) := (Finset.mem_filter.mp hI).2
     let A : IdealPrimePower K := ⟨I, hpp⟩
     have hN : (Ideal.absNorm (primePowerBase A).asIdeal) ^ primePowerExponent A = p ^ k := by

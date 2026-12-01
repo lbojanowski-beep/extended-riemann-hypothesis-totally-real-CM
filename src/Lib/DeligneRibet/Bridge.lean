@@ -366,14 +366,14 @@ private lemma LSeries_heckeIdealWeightS_eq_heckeLContinued {K : Type} [Field K] 
   classical
   rw [New.Tower.heckeLContinued_eq_LSeries χ hχ hs]
   refine LSeries_congr (fun {n} hn ↦ ?_) s
-  rw [normCoeff_eq_sum_normFiber, New.Tower.heckeLFunction_eq_alpogeLCoeff χ hχ n,
+  rw [normCoeff_eq_sum_absNormFiber, New.Tower.heckeLFunction_eq_alpogeLCoeff χ hχ n,
     GroundTheory.Global.HeckeCharacter.LCoeff]
-  let e : normFiber K n ≃ {I : Ideal (𝓞 K) // Ideal.absNorm I = n} :=
-    { toFun := fun I ↦ ⟨I.1.1, (mem_normFiber K).mp I.2⟩
+  let e : Ideal.absNormFiber (𝓞 K) n ≃ {I : Ideal (𝓞 K) // Ideal.absNorm I = n} :=
+    { toFun := fun I ↦ ⟨I.1.1, Ideal.mem_absNormFiber.mp I.2⟩
       invFun := fun I ↦
         ⟨⟨I.1, mem_nonZeroDivisors_of_ne_zero fun h ↦
           hn (by rw [← I.2, h, Ideal.zero_eq_bot, Ideal.absNorm_bot])⟩,
-          (mem_normFiber K).mpr I.2⟩
+          Ideal.mem_absNormFiber.mpr I.2⟩
       left_inv := fun _ ↦ rfl
       right_inv := fun _ ↦ rfl }
   rw [← e.tsum_eq, tsum_fintype, ← Finset.sum_coe_sort]

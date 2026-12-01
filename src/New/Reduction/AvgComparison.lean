@@ -131,7 +131,7 @@ theorem avgIndexLe_of_colengthDvd_gainDivisor {L : TwistedLattice V T} {n : ℕ}
     (h_local : ∀ ι : PrimePadicIso, ∃ (j : ℕ) (M : Submodule ι.integers V),
       (j : ℝ) ≤ e ι.toPrimes (restrictTo k ι.iso) ∧
       (∀ i : Fin n, (𝔤.scale ι)⁻¹ • y i ∈ M) ∧
-      ColengthDvd M (L.integralVectors ι) ((ι.prime : ℕ) ^ j)) :
+      Submodule.ColengthDvd M (L.integralVectors ι) ((ι.prime : ℕ) ^ j)) :
     L.AvgIndexLe y (δ₀ - n * 𝔤.degree) := by
   have hb_sum : ∀ T : Finset Nat.Primes, 𝔤.support ⊆ T →
       ∑ l ∈ T, avgOver 𝔤.level (fun j ↦ -(𝔤.val l j : ℝ)) * log (l : ℕ) ≤ -𝔤.degree := by

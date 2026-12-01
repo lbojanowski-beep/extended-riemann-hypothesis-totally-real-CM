@@ -1,6 +1,8 @@
 module
 
 import Mathlib.Algebra.Ring.IsFormallyReal
+import TauCeti.LinearAlgebra.Matrix.IndefiniteUnitaryGroup.Graded.EvenGluedBasis
+import TauCeti.LinearAlgebra.Matrix.IndefiniteUnitaryGroup.Graded.OddGluedBasis
 public import Lib.General.LinearAlgebra.TensorChains
 public import Lib.Adelic.AutomorphicForms.SmoothAlgebraicForms
 public import Lib.Weil.DualPair.Defs
@@ -241,54 +243,49 @@ lemma map_gluedGram {K L : Type*} [CommRing K] [CommRing L] (f : K →+* L) (p q
       Sum.inl.injEq, Sum.elim_inl, Sum.elim_inr, Pi.one_apply, Pi.zero_apply, apply_ite f,
       map_one, map_zero, map_neg, reduceCtorEq]
 
+private lemma gradedGram_eq_reindex_tauCeti {K : Type*} [CommRing K]
+    (e : (X ⊕ Unit) ⊕ Fin s ≃ ι) (r : K) :
+    gradedGram e r = reindex e e (TauCeti.gradedGram (X ⊕ Unit) s r) := by
+  ext i j
+  simp only [gradedGram, gradedBlocks, reindex_apply, submatrix_apply]
+  rcases e.symm i with x | a <;> rcases e.symm j with y | b <;>
+    simp [Fin.rev_eq_iff]
+
+private lemma gluedGram_even_eq_gradedGram {K : Type*} [CommRing K] (r : ℕ) (p q r' : K) :
+    gluedGram (X := X) (s := 2 * r) p q = TauCeti.gradedGram (X ⊕ Unit) (2 * r) r' := by
+  rw [TauCeti.gradedGram_eq_of_even (even_two_mul r) r' p]
+  have hodd : ¬ Odd (2 * r) := Nat.not_odd_iff_even.2 (even_two_mul r)
+  ext ((x | ⟨⟩) | a) ((y | ⟨⟩) | b) <;>
+    simp [gluedGram, hodd, ne_rev_of_not_odd hodd, Matrix.one_apply, diagonal_apply, Function.swap,
+      Fin.rev_eq_iff]
+
+private lemma reindex_gluedGram_odd {K : Type*} [CommRing K] (r : ℕ) (p q : K) :
+    reindex (TauCeti.oddGluedIndexEquiv X r) (TauCeti.oddGluedIndexEquiv X r)
+      (gluedGram (X := X) (s := 2 * r + 1) p q) =
+      TauCeti.splitGram r (fromBlocks (1 : Matrix X X K) 0 0 !![-p, -1; -1, q]) := by
+  have hodd : Odd (2 * r + 1) := ⟨r, rfl⟩
+  ext (a | (x | i) | b) (c | (y | j) | d) <;>
+    (try fin_cases i) <;> (try fin_cases j) <;>
+    simp [gluedGram, hodd, Matrix.one_apply, diagonal_apply, Function.swap, Fin.ext_iff,
+      Fin.val_rev] <;>
+    (try split_ifs) <;> lia
+
 /-- The matrices `gluedGram p 0` and `gluedGram 0 p` multiply to `1`. -/
 lemma gluedGram_mul_eq_one [Fintype X] {K : Type*} [CommRing K] (p : K) :
     gluedGram (X := X) (s := s) p 0 * gluedGram 0 p = 1 := by
-  -- Compute the block product by cases on whether `s` is odd (existence of a middle vector).
-  by_cases hs : Odd s
-  · simp only [gluedGram, diagonal, hs, ↓reduceIte, eq_rev_iff_of_odd hs, transpose_of,
-      neg_zero, fromBlocks_multiply, ← fromBlocks_one, ← ext_iff, Sum.forall, fromBlocks_apply₁₁,
-      Matrix.add_apply, Matrix.mul_apply, of_apply, mul_ite, ite_mul, zero_mul, mul_zero,
-      Finset.sum_ite_eq', Finset.mem_univ, Sum.elim_inl, Pi.one_apply, mul_one, Function.swap,
-      Pi.zero_apply, Finset.sum_const_zero, add_zero, Sum.elim_inr, mul_neg, fromBlocks_apply₁₂,
-      Finset.sum_ite_eq, Matrix.zero_apply, Sum.inl.injEq, Matrix.one_apply, implies_true,
-      reduceCtorEq, and_self, ite_self, fromBlocks_apply₂₁, zero_add, fromBlocks_apply₂₂,
-      ite_eq_left_iff, ite_eq_right_iff, neg_eq_zero, true_and, forall_const, neg_mul,
-      one_mul, sum_sum_type, Finset.univ_unique, PUnit.default_eq_unit, Finset.sum_ite_irrel,
-      Finset.sum_neg_distrib, Finset.sum_const, Finset.card_singleton, one_smul, Fin.rev_rev]
-    let m : Fin s := ⟨s / 2, by obtain ⟨k, rfl⟩ := hs; omega⟩
-    have hm : m = m.rev := (eq_rev_iff_of_odd hs m).2 rfl
-    dsimp only [m] at hm
-    refine ⟨⟨neg_neg 1, fun b h1 h2 ↦ ?_⟩, fun b ↦ ⟨?_, fun b1 ↦ ?_⟩⟩
-    · exact False.elim (h1 ((eq_rev_iff_of_odd hs b).2 ((Fin.rev_eq_iff.mp h2).trans hm.symm)).symm)
-    · by_cases hb : b = m
-      · dsimp only [m] at hb; subst hb; simp only [← hm, ↓reduceIte, add_neg_cancel]
-      · dsimp only [m] at hb
-        have hbr : b ≠ (⟨s / 2, by obtain ⟨k, rfl⟩ := hs; omega⟩ : Fin s).rev :=
-          fun h ↦ hb (h.trans hm.symm)
-        simp only [hb, hbr, ↓reduceIte, neg_zero, add_zero]
-    · by_cases hb1 : b1 = m
-      · dsimp only [m] at hb1; subst hb1
-        by_cases hbb1 : b = ⟨s / 2, by obtain ⟨k, rfl⟩ := hs; omega⟩
-        · rw [hbb1, ← hm]; simp only [↓reduceIte, neg_neg, add_zero]
-        · simp only [← hm, hbb1, ↓reduceIte, neg_zero, add_zero]
-      · dsimp only [m] at hb1
-        have hb1r : b1 ≠ b1.rev := fun h ↦ hb1 ((eq_rev_iff_of_odd hs b1).1 h)
-        by_cases hbb1 : b = b1
-        · subst hbb1; simp only [hb1, hb1r, hb1r.symm, ↓reduceIte, zero_add]
-        · simp only [hb1, hb1r.symm, hbb1, ↓reduceIte, add_zero]
-  · simp only [gluedGram, diagonal, hs, ↓reduceIte, ne_rev_of_not_odd hs, transpose_of,
-      neg_zero, fromBlocks_multiply, ← fromBlocks_one, ← ext_iff, Sum.forall, fromBlocks_apply₁₁,
-      Matrix.add_apply, Matrix.mul_apply, of_apply, mul_ite, ite_mul, zero_mul, mul_zero,
-      Finset.sum_ite_eq', Finset.mem_univ, Sum.elim_inl, Pi.one_apply, mul_one, Function.swap,
-      Pi.zero_apply, Finset.sum_const_zero, add_zero, Sum.elim_inr, fromBlocks_apply₁₂,
-      Finset.sum_ite_eq, Matrix.zero_apply, Sum.inl.injEq, Matrix.one_apply, implies_true,
-      reduceCtorEq, and_self, ite_self, fromBlocks_apply₂₁, fromBlocks_apply₂₂, sum_sum_type,
-      Finset.univ_unique, PUnit.default_eq_unit, Fin.rev_rev, zero_add, true_and]
-    intro b c
-    by_cases hbc : b = c <;> simp only [hbc, ↓reduceIte, eq_comm]
-    · split_ifs with h1; exact False.elim (ne_rev_of_not_odd hs c h1); rfl
-    · split_ifs with h1; exact False.elim (ne_rev_of_not_odd hs c h1); rfl
+  rcases Nat.even_or_odd s with ⟨r, hr⟩ | ⟨r, rfl⟩
+  · rw [← two_mul] at hr; subst hr
+    rw [gluedGram_even_eq_gradedGram r p 0 1, gluedGram_even_eq_gradedGram r 0 p 1]
+    exact TauCeti.gradedGram_mul_gradedGram (one_mul 1)
+  · let e := TauCeti.oddGluedIndexEquiv X r
+    apply (reindex e e).injective
+    rw [reindex_apply, reindex_apply, submatrix_one_equiv,
+      ← submatrix_mul_equiv (gluedGram p 0) (gluedGram 0 p) e.symm e.symm e.symm,
+      ← reindex_apply, ← reindex_apply, reindex_gluedGram_odd, reindex_gluedGram_odd,
+      TauCeti.splitGram_mul_splitGram]
+    have h2 : (!![-p, -1; -1, 0] : Matrix (Fin 2) (Fin 2) K) * !![0, -1; -1, p] = 1 := by
+      rw [Matrix.mul_fin_two, Matrix.one_fin_two]; simp
+    simp [fromBlocks_multiply, h2]
 
 /-- A ring homomorphism carries the graded Gram matrix with parameter `r` to the one with `f r`. -/
 lemma map_gradedGram (e : (X ⊕ Unit) ⊕ Fin s ≃ ι) {S : Type*} [CommRing S] (f : S →+* R) (r : S) :
@@ -303,14 +300,8 @@ ring homomorphism `f` into a star ring is hermitian. -/
 lemma isHermitian_map_gradedGram_natCast (e : (X ⊕ Unit) ⊕ Fin s ≃ ι) {S : Type*} [CommRing S]
     [StarRing R] (f : S →+* R) :
     ((gradedGram e (N : S)).map f).IsHermitian := by
-  -- The blocks are `1`, `0`, `0` and a symmetric matrix with entries fixed by `star`.
-  rw [map_gradedGram, map_natCast]
-  refine (isHermitian_one.fromBlocks (by simp) (.ext fun b c ↦ ?_)).submatrix e.symm
-  have h_rev : c = b.rev ↔ b = c.rev := by rw [eq_comm, Fin.rev_eq_iff]
-  have h_eq : c = b ↔ b = c := eq_comm
-  change star (if c = b.rev then (if c = b then -(N : R) else 1) else 0) =
-    if b = c.rev then (if b = c then -(N : R) else 1) else 0
-  simp only [h_rev, h_eq, apply_ite star, star_neg, star_natCast, star_one, star_zero]
+  rw [map_gradedGram, map_natCast, gradedGram_eq_reindex_tauCeti, reindex_apply]
+  exact (TauCeti.isHermitian_gradedGram (star_natCast N)).submatrix e.symm
 
 variable [Fintype X] [Fintype ι]
 
@@ -331,187 +322,99 @@ lemma gram_gradedLatticeBasis_eq_gluedGram
     (hN : f (N : S) = π * star (π : R)) :
     (gradedLatticeBasis e a π u u_f)ᴴ * (gradedGram e (N : S)).map f * gradedLatticeBasis e a π u u_f =
       reindex e e (gluedGram (N : R) 0) := by
-  have := Fintype.ofFinite X
-  -- The blocks of the basis are `T`, `0`, `Z`, `D`; the form is `G` on the string.
-  let T : Matrix (X ⊕ Unit) (X ⊕ Unit) R :=
-    if Odd s then diagonal (1 ⊕ᵥ fun _ : Unit ↦ ((star π)⁻¹ : Rˣ).val) else 1
-  let Z : Matrix (Fin s) (X ⊕ Unit) R := of fun b : Fin s ↦
-    0 ⊕ᵥ fun _ : Unit ↦ if b = b.rev then (u : R) * ((star π * π)⁻¹ : Rˣ).val else 0
-  let D : Matrix (Fin s) (Fin s) R := diagonal fun b : Fin s ↦
-    (u : R) * ((u_f ^ (-stringExponent s b.val) : Rˣ) : R) *
-      if Odd s then 1 else if 2 * (b : ℕ) < s then (a⁻¹ : Rˣ).val else star (a : R)
-  let G : Matrix (Fin s) (Fin s) R :=
-    of fun b c ↦ f (if b = c.rev then (if b = c then -(N : S) else 1) else 0)
-  let C : Matrix (X ⊕ Unit) (Fin s) R := of (0 ⊕ᵥ fun _ b ↦ if b = b.rev then -1 else 0)
-  -- The unit `u` drops out as `ū u = 1`, and `u_f ^ (-stringExponent s b)` pairs to `1` on
-  -- reversed string partners `b = c.rev`. For even `s` the factors `a⁻¹` and `ā` cancel;
-  -- for odd `s` the last vector of `X ⊕ Unit` is glued, by `π π̄ = N`.
-  have hu : star (u : R) * u = 1 := Unitary.coe_star_mul_self u
-  have hπ1 : ((star π)⁻¹ : Rˣ).val * star (π : R) = 1 := (star π).inv_mul
-  have hπ2 : (π⁻¹ : Rˣ).val * (π : R) = 1 := π.inv_mul
-  have h_star_inv (z : Rˣ) : star (z⁻¹ : Rˣ).val = ((star z)⁻¹ : Rˣ).val := by
-    have h : star (z⁻¹ : Rˣ).val * star (z : R) = 1 := by rw [← star_mul, z.mul_inv, star_one]
-    calc star (z⁻¹ : Rˣ).val = star (z⁻¹ : Rˣ).val * 1 := (mul_one _).symm
-      _ = star (z⁻¹ : Rˣ).val * (star (z : R) * ((star z)⁻¹ : Rˣ).val) := by
-          rw [← (star z).mul_inv, Units.coe_star]
-      _ = (star (z⁻¹ : Rˣ).val * star (z : R)) * ((star z)⁻¹ : Rˣ).val := (mul_assoc _ _ _).symm
-      _ = ((star z)⁻¹ : Rˣ).val := by rw [h, one_mul]
-  have h_star_uf_zpow (n : ℤ) :
-      star ((u_f ^ n : Rˣ) : R) = ((u_f ^ n : Rˣ) : R) := by
-    have h_inv : star (u_f⁻¹ : Rˣ).val = (u_f⁻¹ : Rˣ).val := by
-      rw [h_star_inv u_f]
-      exact congrArg (fun z : Rˣ ↦ (z⁻¹ : Rˣ).val) (Units.ext hu_f)
-    cases n with
-    | ofNat k =>
-      simpa only [Int.ofNat_eq_natCast, zpow_natCast, Units.val_pow_eq_pow_val] using
-        (star_pow (u_f : R) k).trans (by rw [hu_f])
-    | negSucc k =>
-      simpa only [zpow_negSucc, ← inv_pow, Units.val_pow_eq_pow_val] using
-        (star_pow (u_f⁻¹ : Rˣ).val (k + 1)).trans (by rw [h_inv])
+  let := Fintype.ofFinite X
+  rw [map_gradedGram, map_natCast, gradedGram_eq_reindex_tauCeti, gradedLatticeBasis]
+  simp only [reindex_apply, conjTranspose_submatrix, submatrix_mul_equiv]
+  congr 1
+  -- Strip the diagonal `u_f` string rescaling, which preserves `TauCeti.gradedGram`.
+  let d_uf : (X ⊕ Unit) ⊕ Fin s → R :=
+    Sum.elim 1 fun b : Fin s ↦ ((u_f ^ (-stringExponent s b.val) : Rˣ) : R)
+  have h_uf : star u_f = u_f := Units.ext hu_f
+  have h_star_uf (n : ℤ) : star ((u_f ^ n : Rˣ) : R) = ((u_f ^ n : Rˣ) : R) := by
+    rw [← Units.coe_star, star_zpow, h_uf]
   have h_uf_pair (c : Fin s) :
       ((u_f ^ (-stringExponent s c.rev.val) : Rˣ) : R) *
         ((u_f ^ (-stringExponent s c.val) : Rˣ) : R) = 1 := by
-    rw [← Units.val_mul, ← _root_.zpow_add]
-    have h0 : -stringExponent s c.rev.val + -stringExponent s c.val = 0 := by
-      linarith [stringExponent_rev_add c]
-    rw [h0, zpow_zero, Units.val_one]
-  have h_X : Tᴴ * T + Zᴴ * G * Z = diagonal (1 ⊕ᵥ fun _ ↦ if Odd s then 0 else 1) := by
-    by_cases hs : Odd s
-    · simp only [hs, ↓reduceIte, diagonal, Units.coe_star_inv, eq_rev_iff_of_odd hs,
-        _root_.mul_inv_rev, Units.val_mul, ← ext_iff, Matrix.add_apply, Matrix.mul_apply,
-        conjTranspose_apply, of_apply, apply_ite star, star_zero, mul_ite, ite_mul, zero_mul,
-        mul_zero, Finset.sum_ite_eq', Finset.mem_univ, Sum.forall, Sum.elim_inl, Pi.one_apply,
-        star_one, mul_one, Pi.zero_apply, Finset.sum_const_zero, add_zero, Sum.elim_inr,
-        star_star, Sum.inl.injEq, reduceCtorEq, implies_true, star_mul', forall_const,
-        true_and, T, Z, G]
-      refine ⟨fun a ↦ ⟨fun a1 ↦ by simp only [eq_comm], ?_⟩, ?_⟩
-      · trivial
-      · have hm : (⟨s / 2, by obtain ⟨k, rfl⟩ := hs; omega⟩ : Fin s).rev =
-            ⟨s / 2, by obtain ⟨k, rfl⟩ := hs; omega⟩ :=
-          ((eq_rev_iff_of_odd hs _).2 rfl).symm
-        simp only [map_neg, hN, h_star_inv π]
-        calc (π⁻¹ : Rˣ).val * ((star π)⁻¹ : Rˣ).val +
-              star (u : R) * (((star π)⁻¹ : Rˣ).val * (π⁻¹ : Rˣ).val) * -((π : R) * star (π : R)) *
-                ((u : R) * ((π⁻¹ : Rˣ).val * ((star π)⁻¹ : Rˣ).val))
-            = (π⁻¹ : Rˣ).val * ((star π)⁻¹ : Rˣ).val - (star (u : R) * (u : R)) *
-                ((π⁻¹ : Rˣ).val * (π : R)) * (((star π)⁻¹ : Rˣ).val * star (π : R)) *
-                ((π⁻¹ : Rˣ).val * ((star π)⁻¹ : Rˣ).val) := by ring
-          _ = 0 := by rw [hu, hπ2, hπ1]; ring
-    · simp only [hs, ↓reduceIte, conjTranspose_one, mul_one, ne_rev_of_not_odd hs, diagonal,
-        ← ext_iff, Matrix.add_apply, Matrix.one_apply, Matrix.mul_apply, conjTranspose_apply,
-        of_apply, Sum.forall, Sum.elim_inl, Pi.zero_apply, mul_zero, Finset.sum_const_zero,
-        add_zero, Sum.elim_inr, Sum.inl.injEq, Pi.one_apply, implies_true, reduceCtorEq,
-        and_self, T, Z, G]
-  have h_mixed : Zᴴ * G * D = C ∧ Dᴴ * G * Z = Cᵀ := by
-    by_cases hs : Odd s
-    · simp only [eq_rev_iff_of_odd hs, _root_.mul_inv_rev, Units.val_mul, Units.coe_star_inv,
-        diagonal, hs, ↓reduceIte, mul_one, ← ext_iff, Matrix.mul_apply, conjTranspose_apply,
-        of_apply, mul_ite, mul_zero, Finset.sum_ite_eq', Finset.mem_univ, Sum.forall,
-        Sum.elim_inl, Pi.zero_apply, star_zero, zero_mul, Finset.sum_const_zero, implies_true,
-        Sum.elim_inr, apply_ite star, star_mul', star_star, ite_mul, forall_const, true_and,
-        transpose_of, Function.swap, Z, G, D, C]
-      let m : Fin s := ⟨s / 2, by obtain ⟨k, rfl⟩ := hs; omega⟩
-      have hm : m.rev = m := ((eq_rev_iff_of_odd hs m).2 rfl).symm
-      have hm_exp : (-stringExponent s m.val) = 0 := by
-        rw [stringExponent_of_eq_rev hm.symm, neg_zero]
-      dsimp only [m] at hm hm_exp
-      have h_mid : star (u : R) * (((star π)⁻¹ : Rˣ).val * (π⁻¹ : Rˣ).val) *
-          -((π : R) * star (π : R)) * ((u : R) * ((u_f ^ (-stringExponent s m.val) : Rˣ) : R)) =
-          -1 := by
-        rw [hm_exp, zpow_zero, Units.val_one, mul_one]
-        calc _ = -(star (u : R) * (u : R)) *
-              (((star π)⁻¹ : Rˣ).val * star (π : R)) * ((π⁻¹ : Rˣ).val * (π : R)) := by ring
-          _ = -1 := by rw [hu, hπ1, hπ2]; ring
-      have h_mid' : star ((u : R) * ((u_f ^ (-stringExponent s m.val) : Rˣ) : R)) *
-          -((π : R) * star (π : R)) *
-          ((u : R) * ((π⁻¹ : Rˣ).val * ((star π)⁻¹ : Rˣ).val)) = -1 := by
-        rw [hm_exp, zpow_zero, Units.val_one, mul_one]
-        calc _ = -(star (u : R) * (u : R)) *
-              (((star π)⁻¹ : Rˣ).val * star (π : R)) * ((π⁻¹ : Rˣ).val * (π : R)) := by ring
-          _ = -1 := by rw [hu, hπ1, hπ2]; ring
-      refine ⟨fun j ↦ ?_, fun i ↦ ?_⟩
-      · simp only [h_star_inv π]
-        by_cases hj : j = m
-        · dsimp only [m] at hj; subst hj
-          simp only [↓reduceIte, hm, map_neg, hN]
-          exact h_mid
-        · dsimp only [m] at hj
-          have hjr : (⟨s / 2, by obtain ⟨k, rfl⟩ := hs; omega⟩ : Fin s) ≠ j.rev :=
-            fun h ↦ hj ((Fin.rev_eq_iff.mp h.symm).trans hm)
-          simp only [hj, hjr, ↓reduceIte, map_zero, mul_zero, zero_mul]
-      · simp only [h_star_inv π]
-        by_cases hi : i = m
-        · dsimp only [m] at hi; subst hi
-          simp only [↓reduceIte, hm, map_neg, hN]
-          simpa [m, star_mul'] using h_mid'
-        · dsimp only [m] at hi
-          have hir : i ≠ (⟨s / 2, by obtain ⟨k, rfl⟩ := hs; omega⟩ : Fin s).rev :=
-            fun h ↦ hi (h.trans hm)
-          simp only [hi, hir, ↓reduceIte, map_zero, mul_zero, zero_mul]
-    · simp only [ne_rev_of_not_odd hs, ↓reduceIte, ← ext_iff, Matrix.mul_apply,
-        conjTranspose_apply, of_apply, Sum.forall, Sum.elim_inl, Pi.zero_apply, star_zero,
-        zero_mul, Finset.sum_const_zero, implies_true, Sum.elim_inr, and_self, transpose_of,
-        Function.swap, mul_zero, Z, C]
-  have h_string : Dᴴ * G * D =
-      of fun b c ↦ if b = c.rev then (if b = c then -(N : R) else 1) else 0 := by
-    simp only [diagonal, mul_ite, mul_one, ← ext_iff, Matrix.mul_apply, conjTranspose_apply,
-      of_apply, apply_ite star, star_mul', star_star, star_zero, ite_mul, zero_mul,
-      Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte, mul_zero, D, G, h_star_uf_zpow]
-    intro b c
-    by_cases hrev : b = c.rev
-    · simp only [hrev, ↓reduceIte]
-      by_cases hs : Odd s
-      · simp only [hs, ↓reduceIte, apply_ite f, map_neg, map_natCast, map_one]
-        calc star (u : R) * ((u_f ^ (-stringExponent s c.rev.val) : Rˣ) : R) *
-              (if c.rev = c then -(N : R) else 1) *
-              ((u : R) * ((u_f ^ (-stringExponent s c.val) : Rˣ) : R))
-            = (star (u : R) * (u : R)) *
-                (((u_f ^ (-stringExponent s c.rev.val) : Rˣ) : R) *
-                  ((u_f ^ (-stringExponent s c.val) : Rˣ) : R)) *
-                (if c.rev = c then -(N : R) else 1) := by ring
-          _ = if c.rev = c then -(N : R) else 1 := by rw [hu, h_uf_pair c, one_mul, one_mul]
-      · have hne : c.rev ≠ c := (ne_rev_of_not_odd hs c).symm
-        have hlt : 2 * (c.rev : ℕ) < s ↔ ¬ 2 * (c : ℕ) < s := by
-          obtain ⟨k, rfl⟩ := Nat.not_odd_iff_even.mp hs
-          have hc := c.isLt
-          rw [Fin.val_rev]; omega
-        simp only [hs, ↓reduceIte, hne, map_one, hlt]
-        by_cases hc : 2 * (c : ℕ) < s
-        · simp only [hc, ↓reduceIte, not_true_eq_false]
-          calc star (u : R) * ((u_f ^ (-stringExponent s c.rev.val) : Rˣ) : R) * (a : R) * 1 *
-                ((u : R) * ((u_f ^ (-stringExponent s c.val) : Rˣ) : R) * (a⁻¹ : Rˣ).val)
-              = (star (u : R) * (u : R)) *
-                  (((u_f ^ (-stringExponent s c.rev.val) : Rˣ) : R) *
-                    ((u_f ^ (-stringExponent s c.val) : Rˣ) : R)) *
-                  ((a : R) * (a⁻¹ : Rˣ).val) := by ring
-            _ = 1 := by rw [hu, h_uf_pair c, a.mul_inv, one_mul, one_mul]
-        · simp only [hc, ↓reduceIte, not_false_eq_true]
-          calc star (u : R) * ((u_f ^ (-stringExponent s c.rev.val) : Rˣ) : R) *
-                star (a⁻¹ : Rˣ).val * 1 *
-                ((u : R) * ((u_f ^ (-stringExponent s c.val) : Rˣ) : R) * star (a : R))
-              = (star (u : R) * (u : R)) *
-                  (((u_f ^ (-stringExponent s c.rev.val) : Rˣ) : R) *
-                    ((u_f ^ (-stringExponent s c.val) : Rˣ) : R)) *
-                  star ((a : R) * (a⁻¹ : Rˣ).val) := by
-                rw [star_mul]; ring
-            _ = 1 := by rw [hu, h_uf_pair c, a.mul_inv, star_one, mul_one, mul_one]
-    · simp only [hrev, ↓reduceIte, map_zero, mul_zero, zero_mul, ite_self]
-  have h_basis : gradedLatticeBasis e a π u u_f = reindex e e (fromBlocks T 0 Z D) := rfl
-  have h_form : (gradedGram e (N : S)).map f = reindex e e (fromBlocks 1 0 0 G) := by
-    simp only [gradedGram, apply_ite f, map_neg, map_natCast, map_one, map_zero,
-      reindex_apply, ← ext_iff, map_apply, submatrix_apply, reindex_equiv e,
-      Equiv.symm_apply_apply, Sum.forall, fromBlocks_apply₁₁, Matrix.one_apply,
-      implies_true, and_self, fromBlocks_apply₁₂, Matrix.zero_apply, fromBlocks_apply₂₁,
-      fromBlocks_apply₂₂, of_apply, G]
-  have h_blocks : (fromBlocks T 0 Z D)ᴴ * fromBlocks 1 0 0 G * fromBlocks T 0 Z D =
-      fromBlocks (Tᴴ * T + Zᴴ * G * Z) (Zᴴ * G * D) (Dᴴ * G * Z) (Dᴴ * G * D) := by
-    simp only [fromBlocks_conjTranspose, conjTranspose_zero, fromBlocks_multiply, mul_one,
-      Matrix.mul_zero, add_zero, zero_add, Matrix.mul_one, Matrix.zero_mul]
-  have h_gram : (fromBlocks T 0 Z D)ᴴ * fromBlocks 1 0 0 G * fromBlocks T 0 Z D =
-      gluedGram (N : R) 0 := by
-    simp only [h_blocks, h_X, h_mixed, h_string, gluedGram, C]
-  simp only [h_basis, h_form, reindex_apply, conjTranspose_submatrix, submatrix_mul_equiv,
-    ← h_gram]
+    rw [← Units.val_mul, ← _root_.zpow_add,
+      show -stringExponent s c.rev.val + -stringExponent s c.val = 0 by
+        linarith [stringExponent_rev_add c], zpow_zero, Units.val_one]
+  have hU : (diagonal d_uf)ᴴ * TauCeti.gradedGram (X ⊕ Unit) s (N : R) * diagonal d_uf =
+      TauCeti.gradedGram (X ⊕ Unit) s (N : R) := by
+    rw [diagonal_conjTranspose]
+    ext (x | b) (y | c)
+    · simp [d_uf, Matrix.one_apply]
+    · simp [d_uf]
+    · simp [d_uf]
+    · simp only [diagonal_mul, mul_diagonal, Pi.star_apply, Sum.elim_inr, h_star_uf,
+        TauCeti.gradedGram_inr_inr, d_uf]
+      by_cases hrev : b.rev = c
+      · subst hrev
+        simp only [↓reduceIte]
+        linear_combination (if b = b.rev then -(N : R) else 1) * h_uf_pair b
+      · simp [hrev]
+  have h_strip (B₀ : Matrix ((X ⊕ Unit) ⊕ Fin s) ((X ⊕ Unit) ⊕ Fin s) R) :
+      (diagonal d_uf * B₀)ᴴ * TauCeti.gradedGram (X ⊕ Unit) s (N : R) * (diagonal d_uf * B₀) =
+        B₀ᴴ * TauCeti.gradedGram (X ⊕ Unit) s (N : R) * B₀ := by
+    calc (diagonal d_uf * B₀)ᴴ * TauCeti.gradedGram (X ⊕ Unit) s (N : R) * (diagonal d_uf * B₀)
+        = B₀ᴴ * ((diagonal d_uf)ᴴ * TauCeti.gradedGram (X ⊕ Unit) s (N : R) * diagonal d_uf) *
+            B₀ := by
+          simp only [conjTranspose_mul, Matrix.mul_assoc]
+      _ = B₀ᴴ * TauCeti.gradedGram (X ⊕ Unit) s (N : R) * B₀ := by rw [hU]
+  have hNR : (N : R) = π * star (π : R) := (map_natCast f N).symm.trans hN
+  let basis (t : ℕ) : Matrix ((X ⊕ Unit) ⊕ Fin t) ((X ⊕ Unit) ⊕ Fin t) R :=
+    fromBlocks (if Odd t then diagonal (1 ⊕ᵥ fun _ : Unit ↦ ((star π)⁻¹ : Rˣ).val) else 1) 0
+      (of fun b : Fin t ↦
+        0 ⊕ᵥ fun _ : Unit ↦ if b = b.rev then (u : R) * ((star π * π)⁻¹ : Rˣ).val else 0)
+      (diagonal fun b : Fin t ↦
+        (u : R) * ((u_f ^ (-stringExponent t b.val) : Rˣ) : R) *
+          if Odd t then 1 else if 2 * (b : ℕ) < t then (a⁻¹ : Rˣ).val else star (a : R))
+  change (basis s)ᴴ * _ * basis s = _
+  rcases Nat.even_or_odd s with ⟨r, hr⟩ | ⟨r, rfl⟩
+  · rw [← two_mul] at hr; subst hr
+    have hodd : ¬ Odd (2 * r) := Nat.not_odd_iff_even.2 (even_two_mul r)
+    have hB : basis (2 * r) = diagonal d_uf * (TauCeti.evenGluedBasis (X := X ⊕ Unit) r u a).val := by
+      rw [TauCeti.evenGluedBasis_val]
+      ext (x | b) (y | c) <;>
+        simp only [basis, hodd, ↓reduceIte, ne_rev_of_not_odd hodd, fromBlocks_apply₁₁,
+          fromBlocks_apply₁₂, fromBlocks_apply₂₁, fromBlocks_apply₂₂, Matrix.zero_apply, of_apply,
+          diagonal_mul, diagonal_apply, Matrix.one_apply, d_uf, Sum.elim_inl, Sum.elim_inr,
+          Pi.one_apply, one_mul, mul_ite, mul_zero, Sum.inl.injEq, Sum.inr.injEq, reduceCtorEq]
+      · cases y <;> rfl
+      · by_cases hbc : b = c
+        · subst hbc
+          have hlt : 2 * (b : ℕ) < 2 * r ↔ (b : ℕ) < r := by omega
+          simp only [↓reduceIte, hlt, mul_left_comm, mul_assoc]
+        · simp [hbc]
+    rw [hB, h_strip, TauCeti.conjTranspose_evenGluedBasis_mul_gradedGram_mul,
+      gluedGram_even_eq_gradedGram]
+  · let e₀ := TauCeti.oddGluedIndexEquiv X r
+    let B₀ := reindex e₀.symm e₀.symm (TauCeti.oddGluedBasis (X := X) r u π)
+    have hodd : Odd (2 * r + 1) := ⟨r, rfl⟩
+    have hB : basis (2 * r + 1) = diagonal d_uf * B₀ := by
+      apply (reindex e₀ e₀).injective
+      rw [reindex_apply, reindex_apply,
+        ← submatrix_mul_equiv (diagonal d_uf) B₀ e₀.symm e₀.symm e₀.symm,
+        submatrix_diagonal_equiv, show B₀.submatrix e₀.symm e₀.symm = TauCeti.oddGluedBasis (X := X) r u π by
+          simp [B₀, reindex_apply]]
+      have hmid : stringExponent (2 * r + 1) r = 0 :=
+        stringExponent_of_eq_rev (b := ⟨r, by omega⟩) (by ext; simp [Fin.val_rev]; omega)
+      ext (a | (x | i) | b) (c | (y | j) | d) <;>
+        (try fin_cases i) <;> (try fin_cases j) <;>
+        simp [basis, e₀, d_uf, hodd, diagonal_mul, diagonal_apply, Matrix.one_apply, Fin.ext_iff,
+          Fin.val_rev, hmid, Units.coe_star_inv, _root_.mul_inv_rev, Units.val_mul] <;>
+        (try split_ifs) <;> (try intro) <;> first | rfl | (exfalso; lia) | exact mul_comm _ _
+    rw [hB, h_strip]
+    apply (reindex e₀ e₀).injective
+    rw [reindex_apply, reindex_apply,
+      ← submatrix_mul_equiv (B₀ᴴ * TauCeti.gradedGram (X ⊕ Unit) (2 * r + 1) (N : R)) B₀
+        e₀.symm e₀.symm e₀.symm,
+      ← submatrix_mul_equiv B₀ᴴ (TauCeti.gradedGram (X ⊕ Unit) (2 * r + 1) (N : R))
+        e₀.symm e₀.symm e₀.symm, ← conjTranspose_submatrix,
+      show B₀.submatrix e₀.symm e₀.symm = TauCeti.oddGluedBasis (X := X) r u π by
+        simp [B₀, reindex_apply],
+      ← reindex_apply, ← reindex_apply, TauCeti.reindex_gradedGram_oddGlued, hNR,
+      TauCeti.conjTranspose_oddGluedBasis_mul_mul, ← hNR, reindex_gluedGram_odd,
+      TauCeti.oddGluedGram_def]
 
 variable [DecidableEq ι]
 

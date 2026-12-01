@@ -7,6 +7,7 @@ import Lib.Adelic.Adeles.LocalFactors
 import Lib.Adelic.Adeles.StrongApproximation
 import Lib.General.LinearAlgebra.HermiteForm
 import Lib.General.Measure.HaarNormalisation
+import TauCeti.Analysis.HeisenbergModel.LatticeVacuum
 
 /-!
 # Finite Heisenberg datum, its lattice vacuum and the finite multiplier
@@ -421,44 +422,23 @@ open scoped Classical in
 /-- The function `New.stdLattice.finVac` is a vacuum for the Heisenberg datum
 `New.stdLattice.finHeisenberg` with respect to the measure `New.latticeMeasure`. -/
 instance isVacuum_finVac : (finHeisenberg E ι).IsVacuum (latticeMeasure E ι) finVac := by
-  have even (x : ι → 𝔸f E) : finVac (-x) = finVac x := by simp [finVac]
-  have cont : Continuous (finVac : (ι → 𝔸f E) → ℂ) :=
-    IsClopen.continuous_indicator ⟨isCompact_stdLattice.isClosed, isOpen_stdLattice⟩ (by fun_prop)
-  have vac_sq (x : ι → 𝔸f E) (hx : x ∈ stdLattice E ι) : finVac x * finVac x = 1 := by
-    rw [finVac_of_mem hx, semichar_mul_self hx]
-  -- `finVac` is real because its values are `0` and `±1`.
-  have real (x : ι → 𝔸f E) : starRingEnd ℂ (finVac x) = finVac x := by
-    by_cases hx : x ∈ stdLattice E ι
-    · obtain h | h := mul_self_eq_one_iff.1 (vac_sq x hx) <;> simp [h]
-    · simp [finVac_of_notMem hx]
-  refine ⟨cont, by simp [finVac], even, real, fun y x ↦ ?_,
-    cont.integrable_of_hasCompactSupport (.intro isCompact_stdLattice fun x ↦ finVac_of_notMem)⟩
-  -- On the lattice the integrand is a constant times the character
-  -- `z ↦ selfDualAddChar E (star x ⬝ᵥ z)`: expand `finVac (x - y - z)` by `finVac_add`; the factors
-  -- `β z y` and `β y z` cancel.
-  set H : Heisenberg (ι → 𝔸f E) := finHeisenberg E ι
-  have integrand (z : ι → 𝔸f E) (hz : z ∈ stdLattice E ι) :
-      finVac z * (H.β z y * (H.β (z + y) x * finVac (x - (z + y)))) =
-        finVac (x - y) / H.β x y * selfDualAddChar E (star x ⬝ᵥ z) := by
-    have h_shift : finVac (x - (z + y)) = finVac (x - y) * finVac z * H.β (x - y) (-z) := by
-      rw [← even z, finVac_add (x - y) (neg_mem hz), ← sub_eq_add_neg, sub_sub, add_comm y z]
-    have β_sq : H.β z x ^ 2 = selfDualAddChar E (star x ⬝ᵥ z) := by
-      simp [H, finHeisenberg, sq, ← map_add_eq_mul, ← two_mul, ← mul_assoc, two_mul_half]
-    rw [h_shift, ← β_sq, H.add_left z y x, sub_eq_add_neg x y, add_left, beta_neg_right x z,
-      beta_neg_right (-y) z, beta_neg_right z y, div_eq_mul_inv,
-        inv_eq_of_mul_eq_one_right (beta_mul_beta x y)]
-    calc _ = finVac z * finVac z * (H.β z y * H.β y z) *
-          (finVac (x + -y) * H.β y x * H.β z x ^ 2) := by ring
-      _ = finVac (x + -y) * H.β y x * H.β z x ^ 2 := by simp [vac_sq z hz, beta_mul_beta]
-  -- Off the lattice it vanishes, and the character integrates to `1` or `0` as `x` is in it or not.
-  rw [← setIntegral_eq_integral_of_forall_compl_eq_zero fun z hz ↦ by simp [finVac_of_notMem hz],
-    setIntegral_congr_fun isOpen_stdLattice.measurableSet integrand, integral_const_mul,
-    integral_selfDualAddChar_stdLattice x]
-  -- For `x` in the lattice this is `finVac_add` for `-y` and `x`; otherwise both sides are `0`.
-  split_ifs with hx
-  · rw [mul_one, ← neg_add_eq_sub, ← finVac_add (-y) hx, even, beta_neg_left,
-      mul_div_cancel_right₀ _ (beta_ne_zero x y)]
-  · simp [finVac_of_notMem hx]
+  let H := finHeisenberg E ι
+  let β : TauCeti.HeisenbergDatum (ι → 𝔸f E) :=
+    ⟨H.β, H.add_left, H.add_right, H.self_eq_one, H.norm_eq_one, H.cont⟩
+  have hsq (z y : ι → 𝔸f E) : β z y ^ 2 = selfDualAddChar E (star y ⬝ᵥ z) := by
+    change H.β z y ^ 2 = _
+    simp [H, finHeisenberg, sq, ← map_add_eq_mul, ← two_mul, ← mul_assoc, two_mul_half]
+  have hvac : β.IsVacuum (latticeMeasure E ι) ((stdLattice E ι : Set _).indicator semichar) :=
+    β.isVacuum_indicator isOpen_stdLattice latticeMeasure_stdLattice
+      (fun y hy ↦ mem_stdLattice_iff_selfDualAddChar.2 fun z hz ↦ by
+        simpa [hsq, star_dotProduct z, selfDualAddChar_star, map_neg_eq_inv] using hy z hz)
+      (Continuous.continuousOn (by unfold semichar; fun_prop))
+      (fun a ha b hb ↦ by
+        rw [← finVac_of_mem (add_mem ha hb), ← finVac_add a hb, finVac_of_mem ha, finVac_of_mem hb]
+        rfl)
+      (fun a ha ↦ by rw [sq, semichar_mul_self ha])
+  exact ⟨hvac.continuous, hvac.apply_zero, hvac.apply_neg, hvac.conj_apply,
+    hvac.integral_mul_apply, hvac.integrable⟩
 
 end FiniteVacuum
 

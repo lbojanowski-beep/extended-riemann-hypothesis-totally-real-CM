@@ -1253,16 +1253,16 @@ private lemma normCoeff_eq_tsum_absNorm (f : Ideal (𝓞 K) → ℂ) (hf0 : f �
   have : Finite {I : Ideal (𝓞 K) // Ideal.absNorm I = n} :=
     Ring.HasFiniteQuotients.finite_absNorm_eq (S := 𝓞 K) n
   let _ : Fintype {I : Ideal (𝓞 K) // Ideal.absNorm I = n} := Fintype.ofFinite _
-  rw [tsum_fintype, TauCeti.normCoeff_eq_sum_normFiber]
+  rw [tsum_fintype, TauCeti.normCoeff_eq_sum_absNormFiber]
   by_cases hn : n = 0
   · subst hn
-    rw [TauCeti.normFiber_zero, Finset.sum_empty]
+    rw [Ideal.absNormFiber_zero, Finset.sum_empty]
     exact (Finset.sum_eq_zero fun I _ ↦ by rw [Ideal.absNorm_eq_zero_iff.mp I.2, hf0]).symm
-  · let e : TauCeti.normFiber K n ≃ {I : Ideal (𝓞 K) // Ideal.absNorm I = n} :=
-      { toFun := fun I ↦ ⟨I.1.1, (TauCeti.mem_normFiber K).mp I.2⟩
+  · let e : Ideal.absNormFiber (𝓞 K) n ≃ {I : Ideal (𝓞 K) // Ideal.absNorm I = n} :=
+      { toFun := fun I ↦ ⟨I.1.1, Ideal.mem_absNormFiber.mp I.2⟩
         invFun := fun I ↦ ⟨⟨I.1, mem_nonZeroDivisors_of_ne_zero fun h0 ↦
             hn (by rw [← I.2, h0, Submodule.zero_eq_bot, Ideal.absNorm_bot])⟩,
-          (TauCeti.mem_normFiber K).mpr I.2⟩
+          Ideal.mem_absNormFiber.mpr I.2⟩
         left_inv := fun _ ↦ rfl
         right_inv := fun _ ↦ rfl }
     rw [← Finset.sum_coe_sort]
@@ -1408,7 +1408,7 @@ theorem entireLHecke_one_ne_zero_of_sq_eq_one {χ : HeckeCharacter K} (hsq : χ 
       · simp [a, LSeries.convolution_def]
     have ha₀ : (0 : ℕ → ℂ) ≤ a := fun n ↦ by
       change (0 : ℂ) ≤ a n
-      rw [ha_eq, TauCeti.normCoeff_eq_sum_normFiber]
+      rw [ha_eq, TauCeti.normCoeff_eq_sum_absNormFiber]
       exact Finset.sum_nonneg fun A _ ↦ zero_le_one_convolution_heckeWeight hsq A
     have ha₁ : (0 : ℂ) < a 1 := by
       rw [ha_eq, TauCeti.normCoeff_apply_one]

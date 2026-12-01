@@ -53,7 +53,7 @@ theorem primeVonMangoldtCoeff_le_finrank_mul_log (m : ℕ) (hm : 1 ≤ m) :
   · obtain ⟨p, k, hp_nat, hk, rfl⟩ := (isPrimePow_nat_iff m).mp hpp
     have hp : p.Prime := hp_nat
     let F : Finset ((Ideal (𝓞 K))⁰) :=
-      (normFiber K (p ^ k)).filter (fun I ↦ IsPrimePow (I : Ideal (𝓞 K)))
+      (Ideal.absNormFiber (𝓞 K) (p ^ k)).filter (fun I ↦ IsPrimePow (I : Ideal (𝓞 K)))
     have hsum_eq : primeVonMangoldtCoeff K Set.univ (p ^ k) =
         ∑ I ∈ F, primeVonMangoldtWeight K Set.univ I := by
       rw [primeVonMangoldtCoeff_apply, Finset.sum_filter]
@@ -64,7 +64,7 @@ theorem primeVonMangoldtCoeff_le_finrank_mul_log (m : ℕ) (hm : 1 ≤ m) :
     have hterm_le : ∀ I ∈ F,
         primeVonMangoldtWeight K Set.univ I ≤ Real.log ((p ^ k : ℕ) + 1 : ℝ) := fun I hI ↦ by
       have hnorm : Ideal.absNorm (I : Ideal (𝓞 K)) = p ^ k :=
-        (mem_normFiber K).mp (Finset.mem_filter.mp hI).1
+        Ideal.mem_absNormFiber.mp (Finset.mem_filter.mp hI).1
       rw [primeVonMangoldtWeight_univ]
       calc ((IdealArithmeticFunction.vonMangoldt : IdealArithmeticFunction K) I).re
           ≤ ‖(IdealArithmeticFunction.vonMangoldt : IdealArithmeticFunction K) I‖ :=
@@ -83,10 +83,10 @@ theorem primeVonMangoldtCoeff_le_finrank_mul_log (m : ℕ) (hm : 1 ≤ m) :
       have hB : primePowerBase A₁ = primePowerBase A₂ := heq
       have hN₁ : (Ideal.absNorm (primePowerBase A₁).asIdeal) ^ primePowerExponent A₁ = p ^ k := by
         rw [← map_pow, primePowerBase_pow_primePowerExponent A₁]
-        exact (mem_normFiber K).mp (Finset.mem_filter.mp I₁.2).1
+        exact Ideal.mem_absNormFiber.mp (Finset.mem_filter.mp I₁.2).1
       have hN₂ : (Ideal.absNorm (primePowerBase A₂).asIdeal) ^ primePowerExponent A₂ = p ^ k := by
         rw [← map_pow, primePowerBase_pow_primePowerExponent A₂]
-        exact (mem_normFiber K).mp (Finset.mem_filter.mp I₂.2).1
+        exact Ideal.mem_absNormFiber.mp (Finset.mem_filter.mp I₂.2).1
       rw [hB] at hN₁
       have hE : primePowerExponent A₁ = primePowerExponent A₂ :=
         Nat.pow_right_injective (NumberField.HeightOneSpectrum.one_lt_absNorm (primePowerBase A₂))
@@ -98,7 +98,7 @@ theorem primeVonMangoldtCoeff_le_finrank_mul_log (m : ℕ) (hm : 1 ≤ m) :
       have hP_dvd_pk : Ideal.absNorm (primePowerBase A).asIdeal ∣ p ^ k := by
         have hN : (Ideal.absNorm (primePowerBase A).asIdeal) ^ primePowerExponent A = p ^ k := by
           rw [← map_pow, primePowerBase_pow_primePowerExponent A]
-          exact (mem_normFiber K).mp (Finset.mem_filter.mp I.2).1
+          exact Ideal.mem_absNormFiber.mp (Finset.mem_filter.mp I.2).1
         rw [← hN]
         exact dvd_pow_self _ (primePowerExponent_pos A).ne'
       have hq_dvd_P : rationalPrimeBelow (primePowerBase A) ∣

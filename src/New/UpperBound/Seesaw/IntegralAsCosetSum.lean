@@ -4,6 +4,8 @@ import Mathlib.Dynamics.Ergodic.Action.Regular
 import Mathlib.Topology.Algebra.ProperAction.Torsor
 import Mathlib.Topology.Connected.Separation
 import Mathlib.Topology.UniformSpace.Uniformizable
+import TauCeti.GroupTheory.QuotientGroup.Basic
+import TauCeti.Topology.Algebra.Group.CoverMultiplicity
 import TauCeti.Topology.Algebra.Group.Units
 import TauCeti.Topology.Instances.Matrix
 public import Lib.Weil.Periods.BesselIntegral
@@ -46,7 +48,9 @@ See `New.UpperBound.Seesaw.SeesawIdentity` for related work.
 
 @[expose] public section
 
-open MeasureTheory Measure Subgroup QuotientGroup MulAction Set Pointwise ProbabilityTheory
+open _root_.Subgroup hiding coverMultiplicity coverMultiplicity_smul
+  exists_finset_coverMultiplicity_dvd_pow
+open MeasureTheory Measure MeasureTheory.Subgroup QuotientGroup Set Pointwise ProbabilityTheory
 
 namespace New.Tower.Seesaw
 
@@ -61,71 +65,28 @@ if there are infinitely many. -/
 noncomputable def coverMultiplicity (t : H ⧸ J) : ℕ :=
   (QuotientGroup.mk (s := A.subgroupOf S) '' {r : S | r⁻¹ • t ∈ T}).ncard
 
+private lemma coverMultiplicity_eq (S A : Subgroup H) (T : Finset (H ⧸ J)) (t : H ⧸ J) :
+    coverMultiplicity S A T t = S.coverMultiplicity A (T : Set (H ⧸ J)) t := by
+  let F : S ⧸ A.subgroupOf S → H ⧸ A :=
+    Quotient.lift (fun r : S ↦ ((r : H) : H ⧸ A))
+      fun _ _ h ↦ QuotientGroup.eq_subgroupOf.1 (Quotient.sound h)
+  have hF : Function.Injective F := fun a b hab ↦ by
+    induction a using QuotientGroup.induction_on
+    induction b using QuotientGroup.induction_on
+    exact QuotientGroup.eq_subgroupOf.2 hab
+  rw [coverMultiplicity, Subgroup.coverMultiplicity_eq_ncard_image, ← ncard_image_of_injective _ hF]
+  congr 1
+  ext q
+  simp only [mem_image, mem_ofPred_eq, Finset.mem_coe, F]
+  exact ⟨fun ⟨_, ⟨r, hr, rfl⟩, hq⟩ ↦ ⟨r, ⟨r.2, hr⟩, hq⟩,
+    fun ⟨r, ⟨hrS, hrT⟩, hq⟩ ↦ ⟨_, ⟨⟨r, hrS⟩, hrT, rfl⟩, hq⟩⟩
+
 /-- The number `coverMultiplicity S A T t` of classes of `r ∈ S` modulo `S ⊓ A` with `r⁻¹ • t ∈ T`
 is constant on the `S`-orbit of the coset `t ∈ H ⧸ J`. -/
 lemma coverMultiplicity_smul (p : S) (t : H ⧸ J) :
     coverMultiplicity S A T (p • t) = coverMultiplicity S A T t := by
-  -- Left translation by `p⁻¹` carries the classes counted at `p • t` to those counted at `t`.
-  let _ : MulAction S (S ⧸ A.subgroupOf S) := inferInstance
-  let _ : SMul S (S ⧸ A.subgroupOf S) := SemigroupAction.toSMul
-  let _ : HSMul S (S ⧸ A.subgroupOf S) (S ⧸ A.subgroupOf S) := instHSMul
-  rw [coverMultiplicity, coverMultiplicity, ← ncard_smul_set p⁻¹,
-    ← image_smul_comm (QuotientGroup.mk (s := A.subgroupOf S)) p⁻¹ _ fun _ ↦ rfl]
-  congr 2
-  ext r
-  simp only [mem_smul_set_iff_inv_smul_mem, inv_inv, mem_ofPred_eq, smul_eq_mul, mul_inv_rev,
-    mul_smul, inv_smul_smul]
-
-/-- If the `q ^ n`-th power of every element lies in a subgroup `K` of finite index, then the index
-of `K` divides a power of `q`: in the finite quotient by the normal core of `K`, the order of every
-element divides `q ^ n`. -/
-lemma exists_index_dvd_pow_of_pow_mem {G : Type*} [Group G] {K : Subgroup G} [K.FiniteIndex]
-    {q n : ℕ} (h_pow : ∀ g : G, g ^ q ^ n ∈ K) :
-    ∃ j : ℕ, K.index ∣ q ^ j := by
-  have h_pgroup : IsPGroup q (G ⧸ K.normalCore) := by
-    rintro ⟨g⟩
-    have h_core : g ^ q ^ n ∈ K.normalCore := fun c ↦ by simpa using h_pow (c * g * c⁻¹)
-    exact ⟨n, (eq_one_iff _).mpr h_core⟩
-  obtain ⟨j, hj⟩ : ∃ j : ℕ, K.normalCore.index ∣ q ^ j := isPGroup_iff_card_dvd_pow.mp h_pgroup
-  exact ⟨j, (index_dvd_of_le (normalCore_le K)).trans hj⟩
-
-/-- Let `C ⊆ H ⧸ J` meet each `S`-orbit in at most one point, and let `T` be the union of the
-translates of `C` under `S ⊓ A`. At a point `t` of `C`, the number `coverMultiplicity S A T t` of
-classes of `r ∈ S` modulo `S ⊓ A` with `r⁻¹ • t ∈ T` is the index of `Z ⊓ A` in the stabiliser `Z`
-of `t` in `S`. -/
-lemma coverMultiplicity_eq_index_stabilizer {C : Set (H ⧸ J)} (hC : InjOn (orbit S) C)
-    (hT : ∀ t : H ⧸ J, t ∈ T ↔ ∃ p : S, ↑p ∈ A ∧ p⁻¹ • t ∈ C) {t : H ⧸ J} (ht : t ∈ C) :
-    coverMultiplicity S A T t = ((A.subgroupOf S).subgroupOf (stabilizer S t)).index := by
-  set Z : Subgroup S := stabilizer S t
-  let _ : MulAction S (H ⧸ J) := inferInstance
-  let _ : SMul S (H ⧸ J) := SemigroupAction.toSMul
-  let _ : HSMul S (H ⧸ J) (H ⧸ J) := instHSMul
-  let _ : MulAction Z (S ⧸ A.subgroupOf S) := inferInstance
-  let _ : SMul Z (S ⧸ A.subgroupOf S) := SemigroupAction.toSMul
-  let _ : HSMul Z (S ⧸ A.subgroupOf S) (S ⧸ A.subgroupOf S) := instHSMul
-  -- The classes counted at `t` are the `Z`-orbit of the trivial class in `S ⧸ (S ⊓ A)`.
-  have h_classes : mk '' {r : S | r⁻¹ • t ∈ T} = orbit Z ((1 : S) : S ⧸ A.subgroupOf S) := by
-    refine Subset.antisymm ?_ ?_
-    · -- If `p⁻¹ • r⁻¹ • t ∈ C` then it is `t`, the only point of `C` in its orbit.
-      rintro _ ⟨r, hr, rfl⟩
-      obtain ⟨p, hp, hpt⟩ : ∃ p : S, ↑p ∈ A ∧ p⁻¹ • r⁻¹ • t ∈ C := (hT _).1 hr
-      have h_mem : (p⁻¹ * r⁻¹) • t ∈ C := by rwa [mul_smul]
-      have h_fix : p⁻¹ * r⁻¹ ∈ Z := hC h_mem ht (orbit_smul (p⁻¹ * r⁻¹) t)
-      have h_coset : (((p⁻¹ * r⁻¹)⁻¹ * 1 : S) : S ⧸ A.subgroupOf S) = r :=
-        QuotientGroup.eq.2 (by
-          simp only [mul_one, inv_inv, inv_mul_cancel_right, mem_subgroupOf, inv_mem_iff]
-          exact hp)
-      exact ⟨⟨(p⁻¹ * r⁻¹)⁻¹, inv_mem h_fix⟩, h_coset⟩
-    · rintro _ ⟨⟨z, hz⟩, rfl⟩
-      have h_fix : z⁻¹ • t = t := mem_stabilizer_iff.1 (inv_mem hz)
-      have h_mem : z⁻¹ • t ∈ T :=
-        (hT _).2 ⟨1, one_mem _, by rw [inv_one, one_smul, h_fix]; exact ht⟩
-      exact ⟨z, h_mem, congrArg QuotientGroup.mk (mul_one z).symm⟩
-  have h_stab : stabilizer Z ((1 : S) : S ⧸ A.subgroupOf S) = (A.subgroupOf S).subgroupOf Z := by
-    ext z
-    change ↑z ∈ stabilizer S ((1 : S) : S ⧸ A.subgroupOf S) ↔ ↑z ∈ A.subgroupOf S
-    rw [stabilizer_quotient]
-  rw [coverMultiplicity, h_classes, ← index_stabilizer, h_stab]
+  rw [coverMultiplicity_eq, coverMultiplicity_eq, Subgroup.smul_def,
+    Subgroup.coverMultiplicity_smul p.property t]
 
 /-- A union of `n ≥ 1` left cosets of a measurable subgroup `J` has measure `n * μ J` for any left
 invariant measure `μ`. -/
@@ -147,35 +108,6 @@ section Levels
 
 variable {E ι : Type*} [Field E] [CMType E] [Fintype ι] [DecidableEq ι]
 
-/-- Let `S`, `A` and `J ≤ A` be subgroups of the finite adelic unitary group `Gf E ι` with `A` a
-level, and suppose `(x * u * x⁻¹) ^ q ^ n ∈ A` for all `u ∈ J`. Then the index of `Z ⊓ A` in the
-stabiliser `Z` in `S` of the coset `x J` divides a power of `q`. -/
-lemma exists_index_stabilizer_dvd_pow {S A J : Subgroup (Gf E ι)} [hA : IsLevel A] (hJA : J ≤ A)
-    {x : Gf E ι} {q n : ℕ} (hx : ∀ u ∈ J, (x * u * x⁻¹) ^ q ^ n ∈ A) :
-    ∃ j : ℕ, ((A.subgroupOf S).subgroupOf (stabilizer S (x : Gf E ι ⧸ J))).index ∣ q ^ j := by
-  set Z : Subgroup S := stabilizer S (x : Gf E ι ⧸ J)
-  have h_conj {z : S} (hz : z ∈ Z) : x⁻¹ * z * x ∈ J := by
-    have h_coset : (x : Gf E ι ⧸ J) = (z * x : Gf E ι) := (mem_stabilizer_iff.1 hz).symm
-    rw [mul_assoc]
-    exact QuotientGroup.eq.1 h_coset
-  -- The index is finite: `Z` lies in the compact group `A' = x A x⁻¹` and `A` is open.
-  have h_finite : ((A.subgroupOf S).subgroupOf Z).FiniteIndex := by
-    set A' : Subgroup (Gf E ι) := MulAut.conj x • A
-    have hZ_le : Z ≤ A'.subgroupOf S := by
-      intro z hz
-      rw [mem_subgroupOf, Subgroup.mem_pointwise_smul_iff_inv_smul_mem, MulAut.smul_def,
-        ← map_inv, MulAut.conj_apply, inv_inv]
-      exact hJA (h_conj hz)
-    have hA'_compact : IsCompact (A' : Set (Gf E ι)) := hA.isCompact.smul (ConjAct.toConjAct x)
-    have h_relIndex : (A.subgroupOf S).relIndex (A'.subgroupOf S) ≠ 0 :=
-      relIndex_comap_ne_zero S.subtype (hA'_compact.relIndex_ne_zero hA.isOpen)
-    exact ⟨fun h_zero ↦ h_relIndex (relIndex_eq_zero_of_le_right hZ_le h_zero)⟩
-  refine exists_index_dvd_pow_of_pow_mem (n := n) fun ⟨z, hz⟩ ↦ ?_
-  have h_pow : (z : Gf E ι) ^ q ^ n ∈ A := by
-    have h := hx _ (h_conj hz)
-    rwa [← mul_assoc, ← mul_assoc, mul_inv_cancel, one_mul, mul_inv_cancel_right] at h
-  exact h_pow
-
 /-- Let `S` and `J ≤ A ≤ B` be subgroups of the finite adelic unitary group `Gf E ι` with `J` and
 `A` levels, and `q` a natural number. Let `D` be compact, such that each `x ∈ D` lies in `B` and has
 an `n` with `(x * u * x⁻¹) ^ q ^ n ∈ A` for all `u ∈ J`. Let `W` be a property of points that forces
@@ -194,46 +126,12 @@ lemma exists_finset_coverMultiplicity_dvd_pow {S A J : Subgroup (Gf E ι)} [hA :
       (∀ p : S, ↑p ∈ A → ∀ t : Gf E ι ⧸ J, t ∈ T ↔ p • t ∈ T) ∧
       (∀ ⦃x : Gf E ι⦄, ↑x ∈ T → x ∈ B) ∧
       ∀ x : Gf E ι, ↑x ∈ T ∨ W x → ∃ j : ℕ, coverMultiplicity S A T x ∣ q ^ j := by
-  -- Let `C` be a set of representatives of the `S`-orbits that meet the image of `D` modulo `J`,
-  -- and `T` its saturation under `S ⊓ A`. At a coset `x J` in `C` the multiplicity is the index of
-  -- `Z ⊓ A` in its stabiliser `Z` in `S`, and `hD_mem_pow` makes it divide a power of `q`.
-  let _ : MulAction S (Gf E ι ⧸ J) := inferInstance
-  let _ : SMul S (Gf E ι ⧸ J) := SemigroupAction.toSMul
-  let _ : HSMul S (Gf E ι ⧸ J) (Gf E ι ⧸ J) := instHSMul
-  obtain ⟨C, hC, h_reps⟩ : ∃ C ⊆ mk (s := J) '' D, BijOn (orbit S) C (orbit S '' (mk '' D)) :=
-    exists_subset_bijOn (mk '' D) (orbit S)
-  -- `T` is finite: it lies in the image of the compact set `A * D` modulo the open subgroup `J`.
-  obtain ⟨T, mem_T⟩ := Finite.exists_finset
-    (s := {t : Gf E ι ⧸ J | ∃ p : S, ↑p ∈ A ∧ p⁻¹ • t ∈ C})
-    ((finite_quotient_image_of_isCompact hJ.isOpen (hA.isCompact.mul hD_compact)).subset
-      fun t ⟨p, hp, hpt⟩ ↦
-        let ⟨d, hd, hd_eq⟩ := hC hpt
-        ⟨p * d, mul_mem_mul hp hd, eq_inv_smul_iff.1 hd_eq⟩)
-  refine ⟨T, fun p hp t ↦ ?_, fun x hx ↦ ?_, fun y hy ↦ ?_⟩
-  · -- Substitute `r ↦ p * r` in the description of `T`.
-    rw [mem_T, mem_T]
-    refine (Equiv.mulLeft p).exists_congr fun r ↦ ?_
-    change ↑r ∈ A ∧ r⁻¹ • t ∈ C ↔ ↑(p * r) ∈ A ∧ (p * r)⁻¹ • p • t ∈ C
-    rw [coe_mul, mul_mem_cancel_left hp, mul_inv_rev, mul_smul, inv_smul_smul]
-  · -- Here `x ∈ r * d * J` with `r ∈ A ≤ B`, `d ∈ D ⊆ B` and `J ≤ B`.
-    obtain ⟨r, hr, hrx⟩ : ∃ r : S, ↑r ∈ A ∧ r⁻¹ • (x : Gf E ι ⧸ J) ∈ C := (mem_T x).1 hx
-    obtain ⟨d, hd, hd_eq⟩ : ∃ d ∈ D, (d : Gf E ι ⧸ J) = ((r : Gf E ι)⁻¹ * x : Gf E ι) := hC hrx
-    have h_mem : d⁻¹ * ((r : Gf E ι)⁻¹ * x) ∈ B := hAB (hJA (QuotientGroup.eq.1 hd_eq))
-    exact (mul_mem_cancel_left (inv_mem (hAB hr))).1
-      ((mul_mem_cancel_left (inv_mem (hD_mem_pow d hd).1)).1 h_mem)
-  · -- In both cases `y` lies in the `S`-orbit of some `t ∈ C`.
-    obtain ⟨t, ht, h_orbit⟩ : ∃ t ∈ C, orbit S t = orbit S (y : Gf E ι ⧸ J) := by
-      rcases hy with hy | hy
-      · obtain ⟨r, -, hr⟩ : ∃ r : S, ↑r ∈ A ∧ r⁻¹ • (y : Gf E ι ⧸ J) ∈ C := (mem_T y).1 hy
-        exact ⟨r⁻¹ • y, hr, orbit_smul r⁻¹ _⟩
-      · obtain ⟨r, hr, hry⟩ : ∃ r ∈ S, r * y ∈ D := hW_orbit y hy
-        exact h_reps.surjOn
-          ⟨↑(r * y), mem_image_of_mem _ hry, orbit_smul (⟨r, hr⟩ : S) (y : Gf E ι ⧸ J)⟩
-    obtain ⟨r, hr⟩ : ∃ r : S, r • t = y := orbit_eq_iff.1 h_orbit.symm
-    obtain ⟨x, hx, rfl⟩ : ∃ x ∈ D, (x : Gf E ι ⧸ J) = t := hC ht
-    rw [← hr, coverMultiplicity_smul, coverMultiplicity_eq_index_stabilizer T h_reps.injOn mem_T ht]
-    obtain ⟨n, hn⟩ : ∃ n : ℕ, ∀ u ∈ J, (x * u * x⁻¹) ^ q ^ n ∈ A := (hD_mem_pow x hx).2
-    exact exists_index_stabilizer_dvd_pow hJA hn
+  obtain ⟨T, hTA, hTB, hT⟩ := S.exists_finset_coverMultiplicity_dvd_pow_of_le hA.isCompact
+    hJ.isOpen hJA hAB hD_compact (fun x hx ↦ (hD_mem_pow x hx).1)
+    (fun x hx u hu ↦ let ⟨n, hn⟩ := (hD_mem_pow x hx).2; ⟨n, hn u hu⟩) hW_orbit
+  refine ⟨T, fun p hp t ↦ ⟨hTA p ⟨p.2, hp⟩ t, fun h ↦ ?_⟩, fun x hx ↦ hTB x hx,
+    fun x hx ↦ by simpa only [coverMultiplicity_eq] using (hT x hx).2⟩
+  simpa [Subgroup.smul_def] using hTA (p : Gf E ι)⁻¹ ⟨S.inv_mem p.2, A.inv_mem hp⟩ (p • t) h
 
 /-- Let `A` and `J` be levels in the finite adelic unitary group `Gf E ι`, let `η` be a left
 invariant measure on the subgroup `S` giving `S ⊓ A` mass one, and let the finite set `T` of cosets

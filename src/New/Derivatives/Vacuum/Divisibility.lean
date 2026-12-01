@@ -1,6 +1,6 @@
 module
 
-public import TauCeti.RingTheory.MvPolynomial.JetPairing
+public import TauCeti.RingTheory.MvPolynomial.JetPairing.Basic
 public import Lib.Weil.DualPair.Defs
 public import New.Derivatives.Divisibility.Count
 public import New.Derivatives.Vacuum.GeneralIntegralVacuum

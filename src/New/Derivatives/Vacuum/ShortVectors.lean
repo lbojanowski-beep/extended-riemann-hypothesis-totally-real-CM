@@ -4,6 +4,9 @@ import Mathlib.Algebra.GroupWithZero.Submonoid.CancelMulZero
 import Mathlib.Algebra.Order.Star.Int
 import Mathlib.Data.Rat.Cast.OfScientific
 import TauCeti.Analysis.Normed.Ring.Ultra
+import TauCeti.NumberTheory.Cyclotomic.TightFrame.Basic
+import TauCeti.NumberTheory.FrobeniusNumber
+import TauCeti.NumberTheory.NumberField.ComplexConjugation.MaximalRealSubfield
 public import New.Reduction.Data.GeneralAdmissibleData
 import New.Reduction.Data.GeneralMagnitudes
 import Lib.Adelic.Adeles.StrongApproximation
@@ -66,17 +69,11 @@ end Families
 is rational. -/
 lemma _root_.New.QuadField.exists_algebraMap_eq_of_star_eq {d : ℕ} [PrimeSevenModEight d]
     {a : QuadField d} (ha : star a = a) : ∃ q : ℚ, algebraMap ℚ (QuadField d) q = a := by
-  let R : IntermediateField ℚ (QuadField d) :=
-    (maximalRealSubfield (QuadField d)).toIntermediateField (by simp)
-  have h_mem {x : QuadField d} : x ∈ R ↔ star x = x := mem_maximalRealSubfield_iff_star_eq
-  have h_prime : (Module.finrank ℚ (QuadField d)).Prime := by
-    simp [QuadField.finrank_eq_two, Nat.prime_two]
-  have h_sqrt : QuadField.sqrtNegD d ∉ R := by
-    simp [h_mem, neg_eq_self, Subtype.ext_iff, NeZero.ne]
-  rcases (IntermediateField.isSimpleOrder_of_finrank_prime ℚ (QuadField d) h_prime).eq_bot_or_eq_top
-    R with h_bot | h_top
-  · exact IntermediateField.mem_bot.1 (h_bot.le (h_mem.2 ha))
-  · exact absurd (h_top.ge IntermediateField.mem_top) h_sqrt
+  have : Algebra.IsQuadraticExtension ℚ (QuadField d) := ⟨QuadField.finrank_eq_two d⟩
+  exact (NumberField.CMExtension.mem_range_algebraMap_iff_star_eq ℚ
+    (QuadField d).val.toRingHom a).2 <| by
+      change conj (a : ℂ) = (a : ℂ)
+      exact (QuadField.coe_star_eq_conj d a).symm.trans (congrArg Subtype.val ha)
 
 /-- Let `d` be a prime with `d ≡ 7 mod 8`. If a complex number `z` lies in `quadInt d`, the ring of
 integers of `K = ℚ(√-d)` as a subring of `ℂ`, and is real, then `z` is a rational integer. -/
@@ -970,41 +967,25 @@ private lemma sum_zeta_pow_mul_conj (P : Parameters) (s : ℕ) (σ τ : P.Φ s) 
     ∑ m : Fin (P.q₁ s),
       Φ σ ((P.zetaInt s : P.E s) ^ m.val) * conj (Φ τ ((P.zetaInt s : P.E s) ^ m.val)) =
       if P.resCyclo s σ = P.resCyclo s τ then (P.q₁ s : ℂ) else 0 := by
-  let γ : ℂ := Φ σ (P.ζ s) * conj (Φ τ (P.ζ s))
-  have hsum_eq :
-      ∑ m : Fin (P.q₁ s),
-        Φ σ ((P.zetaInt s : P.E s) ^ m.val) * conj (Φ τ ((P.zetaInt s : P.E s) ^ m.val)) =
-        ∑ m : Fin (P.q₁ s), γ ^ m.val := by
-    refine Finset.sum_congr rfl fun m _ ↦ ?_
-    change Φ σ (P.ζ s ^ m.val) * conj (Φ τ (P.ζ s ^ m.val)) = _
-    rw [map_pow, map_pow, map_pow, mul_pow]
-  rw [hsum_eq]
-  have hprimσ : IsPrimitiveRoot (Φ σ (P.ζ s)) (P.q₁ s) :=
-    isPrimitiveRoot_zeta.map_of_injective (Φ σ).injective
-  have hprimτ : IsPrimitiveRoot (Φ τ (P.ζ s)) (P.q₁ s) :=
-    isPrimitiveRoot_zeta.map_of_injective (Φ τ).injective
-  by_cases hc : P.resCyclo s σ = P.resCyclo s τ
-  · rw [ite_eq_left hc]
-    have hphi_eq : Φ σ (P.ζ s) = Φ τ (P.ζ s) := by
-      rw [P.phi_zeta_eq_pow_resCyclo s σ, P.phi_zeta_eq_pow_resCyclo s τ, hc]
-    have hγ1 : γ = 1 := by
-      dsimp only [γ]
-      rw [hphi_eq, Complex.mul_conj, Complex.normSq_eq_norm_sq,
-        hprimτ.norm'_eq_one (NeZero.ne _), one_pow, Complex.ofReal_one]
-    simp [hγ1]
-  · rw [ite_eq_right hc]
-    have hγ_pow : γ ^ P.q₁ s = 1 := by
-      dsimp only [γ]
-      rw [mul_pow, hprimσ.pow_eq_one, one_mul, ← map_pow, hprimτ.pow_eq_one, map_one]
-    have hγ_ne : γ ≠ 1 := by
-      intro h1
-      apply hc
-      have hinv : conj (Φ τ (P.ζ s)) = (Φ τ (P.ζ s))⁻¹ :=
-        (Complex.inv_eq_conj (hprimτ.norm'_eq_one (NeZero.ne _))).symm
-      have hphi_eq : Φ σ (P.ζ s) = Φ τ (P.ζ s) :=
-        (mul_inv_eq_one₀ (hprimτ.ne_zero (NeZero.ne _))).1 (hinv ▸ h1)
-      rw [P.resCyclo_eq_iff, hphi_eq, ← P.phi_zeta_eq_pow_resCyclo s τ]
-    rw [Fin.sum_univ_eq_sum_range, geom_sum_eq hγ_ne, hγ_pow, sub_self, zero_div]
+  let pb := (isPrimitiveRoot_zeta₀ (P := P) (s := s)).powerBasis P.K
+  let emb (v : P.Φ s) : P.E₀ s →ₐ[P.K] ℂ :=
+    (P.phiAlgHom s v).comp (IsScalarTower.toAlgHom P.K (P.E₀ s) (P.E s))
+  have hgen_pow : pb.gen ^ P.q₁ s = 1 := by
+    rw [IsPrimitiveRoot.powerBasis_gen]
+    exact isPrimitiveRoot_zeta₀.pow_eq_one
+  have hemb_gen (v : P.Φ s) : emb v pb.gen = Φ v (P.ζ s) := by
+    rw [IsPrimitiveRoot.powerBasis_gen]; rfl
+  have heq : emb τ = emb σ ↔ P.resCyclo s σ = P.resCyclo s τ := by
+    refine ⟨fun h ↦ ?_, fun h ↦ pb.algHom_ext ?_⟩
+    · rw [P.resCyclo_eq_iff, ← P.phi_zeta_eq_pow_resCyclo s τ, ← hemb_gen, ← hemb_gen]
+      exact (AlgHom.congr_fun h pb.gen).symm
+    · rw [hemb_gen, hemb_gen, P.phi_zeta_eq_pow_resCyclo s τ, P.phi_zeta_eq_pow_resCyclo s σ, h]
+  have hsum := pb.sum_conj_mul_apply_gen_pow hgen_pow (emb τ) (emb σ)
+  rw [heq] at hsum
+  refine (Finset.sum_congr rfl fun m _ ↦ ?_).trans (hsum.trans (by split_ifs <;> rfl))
+  change Φ σ (P.ζ s ^ m.val) * conj (Φ τ (P.ζ s ^ m.val)) =
+    conj (emb τ (pb.gen ^ m.val)) * emb σ (pb.gen ^ m.val)
+  simp only [map_pow, hemb_gen, mul_comm]
 
 private lemma resM''_comp_F₀_eq_of_resCyclo_eq (P : Parameters) (s : ℕ) {σ τ : P.Φ s}
     (hc : P.resCyclo s σ = P.resCyclo s τ) :
@@ -1654,14 +1635,12 @@ lemma exists_isTightFrame_of_coprime_pair {h₁ h₂ : ℕ} {I₁ I₂ : Type} [
     ∃ c : I₁ ⊕ I₂ → ℕ,
       IsTightFrame (Sum.elim v₁ v₂) c m ∧
       ∀ j : I₁ ⊕ I₂, R ≤ c j := by
-  obtain ⟨a, b, hab⟩ : ∃ a b : ℕ, a * h₁ + b * h₂ = m - R * (h₁ + h₂) :=
-    Nat.exists_add_mul_eq_of_gcd_dvd_of_mul_pred_le h₁ h₂ _
-      (by simp [h_coprime.gcd_eq_one])
-      ((Nat.mul_le_mul (Nat.pred_le _) (Nat.pred_le _)).trans (Nat.le_sub_of_add_le h_large))
-  have h_sum : (a + R) * h₁ + (b + R) * h₂ = m := by lia
-  have h1 : IsTightFrame v₁ (fun _ ↦ a + R) ((a + R) * h₁) := by simpa using hv₁.mul_left_general (a + R)
-  have h2 : IsTightFrame v₂ (fun _ ↦ b + R) ((b + R) * h₂) := by simpa using hv₂.mul_left_general (b + R)
-  exact ⟨_, by simpa only [h_sum] using h1.sumElim h2, by simp⟩
+  obtain ⟨a, b, ha, hb, h_sum⟩ := h_coprime.exists_le_and_eq_add_mul (m := m) (r := R) (s := R) <| by
+    have := Nat.mul_le_mul (Nat.sub_le h₁ 1) (Nat.sub_le h₂ 1)
+    linarith [mul_add R h₁ h₂]
+  have h1 : IsTightFrame v₁ (fun _ ↦ a) (a * h₁) := by simpa using hv₁.mul_left_general a
+  have h2 : IsTightFrame v₂ (fun _ ↦ b) (b * h₂) := by simpa using hv₂.mul_left_general b
+  exact ⟨_, h_sum.symm ▸ h1.sumElim h2, Sum.forall.2 ⟨fun _ ↦ ha, fun _ ↦ hb⟩⟩
 
 end Parameters
 

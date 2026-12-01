@@ -8,6 +8,7 @@ import Mathlib.Topology.MetricSpace.Ultra.TotallySeparated
 import Mathlib.Topology.Separation.CompletelyRegular
 import TauCeti.LinearAlgebra.Trace.Idempotent
 import TauCeti.Algebra.Ring.Idempotent.Pair
+public import TauCeti.RingTheory.Idempotents.Radical
 import TauCeti.Topology.Algebra.Group.Units
 import TauCeti.Topology.Instances.Matrix
 public import Lib.Adelic.TraceFormula.FibreIntegral
@@ -39,9 +40,9 @@ blocks up to scalars. First `φ` is replaced by the mean of its conjugates under
   `y ∈ X` under `N` fill the coset `y N` (`integral_indicator_iwasawaSet_eq_zero`).
 
 Notions from other files:
-* `upperBlocks ε` is the set of the upper right blocks, the matrices `z` with `ε z = z` and
-  `z ε = 0`.
-* `radicalHom hε Y` is `1 + ε Y (1 - ε)`, an element of the unipotent radical that belongs to the
+* `TauCeti.upperBlocks k ε` is the set of the upper right blocks, the matrices `z` with `ε z = z`
+  and `z ε = 0`.
+* `hε.radicalHom Y` is `1 + ε Y (1 - ε)`, an element of the unipotent radical that belongs to the
   idempotent `ε`; `coordProjector T` is the projector on the coordinates in `T`.
 * `intGL n O` is `GL_n(O)`, and `localIntGL n w` is `GL_n(O_w)`. A `TestFunction` on a space is a
   locally constant function to `ℂ` with compact support; `φ.1` is the function itself.
@@ -81,32 +82,24 @@ def blockDiagonalGroup : Subgroup (GL n k) where
 /-- Characterization of membership in the block diagonal subgroup associated to an idempotent. -/
 lemma mem_blockDiagonalGroup {h : GL n k} : h ∈ blockDiagonalGroup ε ↔ h.1 * ε = ε * h.1 := Iff.rfl
 
-/-- The radical of the idempotent `ε` consists of the `u` for which `u - 1` is an upper right
-block. -/
-lemma mem_range_radicalHom (hε : IsIdempotentElem ε) {u : GL n k} :
-    u ∈ (radicalHom hε).range ↔ u.val - 1 ∈ upperBlocks ε := by
-  refine ⟨?_, fun hu ↦ ⟨ofAdd (u.val - 1), Units.ext ?_⟩⟩
-  · rintro ⟨Y, rfl⟩
-    simpa [coe_radicalHom] using mul_mul_one_sub_mem_upperBlocks hε Y.toAdd
-  · rw [coe_radicalHom_of_mem hε hu, add_sub_cancel]
-
 /-- The block diagonal group of an idempotent `ε` normalises the radical of `ε`. -/
 lemma conj_mem_range_radicalHom (hε : IsIdempotentElem ε) {h u : GL n k}
-    (hh : h ∈ blockDiagonalGroup ε) (hu : u ∈ (radicalHom hε).range) :
-    h⁻¹ * u * h ∈ (radicalHom hε).range := by
+    (hh : h ∈ blockDiagonalGroup ε) (hu : u ∈ hε.radicalHom.range) :
+    h⁻¹ * u * h ∈ hε.radicalHom.range := by
   have h_keeps {g : GL n k} (hg : g ∈ blockDiagonalGroup ε) : ε * (g.val * ε) = g.val * ε := by
     rw [← mul_assoc, ← mem_blockDiagonalGroup.1 hg, mul_assoc, hε.eq]
   have h_eq : (h⁻¹ * u * h).val - 1 = h⁻¹.val * (u.val - 1) * h.val := by simp [mul_sub, sub_mul]
-  rw [mem_range_radicalHom, h_eq]
-  exact mul_mem_upperBlocks_right (h_keeps hh)
-    (mul_mem_upperBlocks_left (h_keeps (inv_mem hh)) ((mem_range_radicalHom hε).1 hu))
+  rw [hε.mem_range_radicalHom_iff (k := k), h_eq]
+  exact TauCeti.mul_mem_upperBlocks_right (h_keeps hh)
+    (TauCeti.mul_mem_upperBlocks_left (h_keeps (inv_mem hh)) (hε.mem_range_radicalHom_iff.1 hu))
 
 /-- For `h` block diagonal and `u` in the radical of the idempotent `ε`, the two diagonal blocks of
 `h u` add up to `h`. -/
 lemma diagonal_blocks_mul_radical (hε : IsIdempotentElem ε) {h u : GL n k}
-    (hh : h ∈ blockDiagonalGroup ε) (hu : u ∈ (radicalHom hε).range) :
+    (hh : h ∈ blockDiagonalGroup ε) (hu : u ∈ hε.radicalHom.range) :
     ε * (h * u).val * ε + (1 - ε) * (h * u).val * (1 - ε) = h.val := by
-  obtain ⟨h_left, h_right⟩ := mem_upperBlocks_iff.mp ((mem_range_radicalHom hε).1 hu)
+  obtain ⟨h_left, h_right⟩ :=
+    TauCeti.mem_upperBlocks_iff.mp ((hε.mem_range_radicalHom_iff (k := k)).1 hu)
   have h_comm : h.val * ε = ε * h.val := mem_blockDiagonalGroup.1 hh
   have h_fix : u.val * ε = ε := by linear_combination (norm := noncomm_ring) h_right
   have h_first : ε * (h.val * u.val) * ε = h.val * ε := by
@@ -118,9 +111,9 @@ lemma diagonal_blocks_mul_radical (hε : IsIdempotentElem ε) {h u : GL n k}
 /-- Let the idempotent `ε` have entries in the subring `O`. If `h u` lies in `GL_n(O)`, with `h`
 block diagonal and `u` in the radical, then `h` lies in `GL_n(O)`. -/
 lemma mem_intGL_of_mul_radical (hε : IsIdempotentElem ε) (hε_int : ε ∈ O.matrix) {h u : GL n k}
-    (hh : h ∈ blockDiagonalGroup ε) (hu : u ∈ (radicalHom hε).range)
+    (hh : h ∈ blockDiagonalGroup ε) (hu : u ∈ hε.radicalHom.range)
     (h_int : h * u ∈ intGL n O) : h ∈ intGL n O := by
-  have h_entries {g v : GL n k} (hg : g ∈ blockDiagonalGroup ε) (hv : v ∈ (radicalHom hε).range)
+  have h_entries {g v : GL n k} (hg : g ∈ blockDiagonalGroup ε) (hv : v ∈ hε.radicalHom.range)
       (hgv : (g * v).val ∈ O.matrix) : g.val ∈ O.matrix := by
     have h_compl : 1 - ε ∈ O.matrix := sub_mem (one_mem _) hε_int
     rw [← diagonal_blocks_mul_radical hε hg hv]
@@ -133,11 +126,11 @@ lemma mem_intGL_of_mul_radical (hε : IsIdempotentElem ε) (hε_int : ε ∈ O.m
 
 /-- The set `GL_n(O) N`, with `N` the radical of the idempotent `ε`. -/
 noncomputable def iwasawaSet (hε : IsIdempotentElem ε) (O : Subring k) : Set (GL n k) :=
-  (intGL n O : Set (GL n k)) * ((radicalHom hε).range : Set (GL n k))
+  (intGL n O : Set (GL n k)) * (hε.radicalHom.range : Set (GL n k))
 
 /-- The set `GL_n(O) N` is invariant under right translation by the radical `N`. -/
 lemma mul_radical_mem_iwasawaSet_iff (hε : IsIdempotentElem ε) {g m : GL n k}
-    (hm : m ∈ (radicalHom hε).range) : g * m ∈ iwasawaSet hε O ↔ g ∈ iwasawaSet hε O := by
+    (hm : m ∈ hε.radicalHom.range) : g * m ∈ iwasawaSet hε O ↔ g ∈ iwasawaSet hε O := by
   constructor
   · rintro ⟨a, ha, u, hu, h_eq⟩
     exact ⟨a, ha, u * m⁻¹, mul_mem hu (inv_mem hm), by simp [← mul_assoc, h_eq]⟩
@@ -150,7 +143,7 @@ lemma mul_mem_iwasawaSet_iff (hε : IsIdempotentElem ε) (hε_int : ε ∈ O.mat
     (hg : g ∈ iwasawaSet hε O) (hh : h ∈ blockDiagonalGroup ε) :
     g * h ∈ iwasawaSet hε O ↔ h ∈ intGL n O := by
   obtain ⟨a, ha, u, hu, rfl⟩ := hg
-  have hu_conj : h⁻¹ * u * h ∈ (radicalHom hε).range := conj_mem_range_radicalHom hε hh hu
+  have hu_conj : h⁻¹ * u * h ∈ hε.radicalHom.range := conj_mem_range_radicalHom hε hh hu
   refine ⟨?_, fun h_int ↦ ⟨a * h, mul_mem ha h_int, h⁻¹ * u * h, hu_conj, by group⟩⟩
   rintro ⟨a', ha', u', hu', h_eq⟩
   have h_quot : h * (h⁻¹ * u * h * u'⁻¹) = a⁻¹ * a' := by
@@ -163,25 +156,24 @@ lemma mul_mem_iwasawaSet_iff (hε : IsIdempotentElem ε) (hε_int : ε ∈ O.mat
 the radical conjugates `ε` to `e`. -/
 lemma semiconjBy_radicalHom_sub (hε : IsIdempotentElem ε) {e : Matrix n n k}
     (h_range : ε * e = e) (h_fix : e * ε = ε) :
-    SemiconjBy (radicalHom hε (ofAdd (ε - e))).val ε e := by
-  have h_mem : ε - e ∈ upperBlocks ε := mem_upperBlocks_iff.mpr
+    SemiconjBy (hε.radicalHom (ofAdd (ε - e))).val ε e := by
+  have h_mem : ε - e ∈ TauCeti.upperBlocks k ε := TauCeti.mem_upperBlocks_iff.mpr
     ⟨by rw [mul_sub, hε.eq, h_range], by rw [sub_mul, hε.eq, h_fix, sub_self]⟩
   have h_idem : e * e = e := by rw [← h_range, mul_assoc, ← mul_assoc e, h_fix, ← mul_assoc, hε.eq]
-  rw [SemiconjBy, coe_radicalHom_mul_idempotent, coe_radicalHom_of_mem hε h_mem, mul_add, mul_sub,
-    h_fix,
-    h_idem, mul_one, add_sub_cancel]
+  rw [SemiconjBy, hε.coe_radicalHom_mul_self, hε.coe_radicalHom_of_mem h_mem, mul_add, mul_sub,
+    h_fix, h_idem, mul_one, add_sub_cancel]
 
 /-- An element `u` of the radical is recovered from the idempotent `e = u ε u⁻¹` as
 `1 + (ε - e)`. -/
-lemma radicalHom_sub_eq (hε : IsIdempotentElem ε) {u : GL n k} (hu : u ∈ (radicalHom hε).range)
-    {e : Matrix n n k} (he : SemiconjBy u.val ε e) : radicalHom hε (ofAdd (ε - e)) = u := by
-  have h_mem : u.val - 1 ∈ upperBlocks ε := (mem_range_radicalHom hε).1 hu
-  obtain ⟨h_left, h_right⟩ := mem_upperBlocks_iff.mp h_mem
+lemma radicalHom_sub_eq (hε : IsIdempotentElem ε) {u : GL n k} (hu : u ∈ hε.radicalHom.range)
+    {e : Matrix n n k} (he : SemiconjBy u.val ε e) : hε.radicalHom (ofAdd (ε - e)) = u := by
+  have h_mem : u.val - 1 ∈ TauCeti.upperBlocks k ε := hε.mem_range_radicalHom_iff.1 hu
+  obtain ⟨h_left, h_right⟩ := TauCeti.mem_upperBlocks_iff.mp h_mem
   have h_fix : u.val * ε = ε := by linear_combination (norm := noncomm_ring) h_right
-  have h_sq : (u.1 - 1) * (u.1 - 1) = 0 := mul_eq_zero_of_mem_upperBlocks h_mem h_left
+  have h_sq : (u.1 - 1) * (u.1 - 1) = 0 := TauCeti.mul_eq_zero_of_mem_upperBlocks h_mem h_left
   have h_sub : ε - e = u.val - 1 := u.isUnit.mul_right_cancel <| by
     linear_combination (norm := noncomm_ring) he.eq - h_fix + h_left - h_sq
-  exact Units.ext (by rw [h_sub, coe_radicalHom_of_mem hε h_mem, add_sub_cancel])
+  exact Units.ext (by rw [h_sub, hε.coe_radicalHom_of_mem h_mem, add_sub_cancel])
 
 end Levi
 
@@ -231,13 +223,13 @@ variable {n F : Type} [Fintype n] [DecidableEq n] [Field F]
 /-- Over a field where `2 ≠ 0`, an element of the radical of `ε` is conjugate to its square by
 `1 + ε`, which is `2` on the image of `ε` and `1` on its kernel. -/
 lemma isConj_mul_self_of_mem_range_radicalHom [NeZero (2 : F)] {ε : Matrix n n F}
-    (hε : IsIdempotentElem ε) {m : GL n F} (hm : m ∈ (radicalHom hε).range) : IsConj m (m * m) := by
+    (hε : IsIdempotentElem ε) {m : GL n F} (hm : m ∈ hε.radicalHom.range) : IsConj m (m * m) := by
   have h_inv : (1 + ε) * (1 - (2⁻¹ : F) • ε) = 1 := by
     simp [mul_sub, add_mul, hε.eq, ← two_smul F, smul_smul,
       inv_mul_cancel₀ (NeZero.ne (2 : F))]
-  have h_mem : m.val - 1 ∈ upperBlocks ε := (mem_range_radicalHom hε).1 hm
-  obtain ⟨h_left, h_right⟩ := mem_upperBlocks_iff.mp h_mem
-  have h_sq : (m.1 - 1) * (m.1 - 1) = 0 := mul_eq_zero_of_mem_upperBlocks h_mem h_left
+  have h_mem : m.val - 1 ∈ TauCeti.upperBlocks F ε := hε.mem_range_radicalHom_iff.1 hm
+  obtain ⟨h_left, h_right⟩ := TauCeti.mem_upperBlocks_iff.mp h_mem
+  have h_sq : (m.1 - 1) * (m.1 - 1) = 0 := TauCeti.mul_eq_zero_of_mem_upperBlocks h_mem h_left
   -- With `m = 1 + z`, both sides equal `1 + ε + 2 z`.
   have h_semiconj : (1 + ε) * m.val = m.val * m.val * (1 + ε) := by
     linear_combination (norm := noncomm_ring) h_left - h_sq - (m.val + 1) * h_right
@@ -299,7 +291,7 @@ lemma exists_mem_iwasawaSet_semiconjBy {O : Subring F} (hO : IsValuationPair O) 
     simp [IsIdempotentElem, he', mul_assoc, ← mul_assoc e, he.eq]
   have h_col' : columnSpace e' = columnSpace (coordProjector T) := by
     rw [columnSpace_eq_smul a⁻¹ a⁻¹ h_semiconj.units_inv_symm_left.eq.symm, h_col, inv_smul_smul]
-  refine ⟨a * radicalHom (isIdempotentElem_coordProjector T) (ofAdd (coordProjector T - e')),
+  refine ⟨a * (isIdempotentElem_coordProjector T).radicalHom (ofAdd (coordProjector T - e')),
     Set.mul_mem_mul ha ⟨_, rfl⟩, h_semiconj.mul_left ?_⟩
   exact semiconjBy_radicalHom_sub _ (mul_eq_of_columnSpace_eq (isIdempotentElem_coordProjector T)
     h_col')
@@ -575,8 +567,8 @@ lemma exists_testFunction_eq_indicator {ε : Matrix n n (LocField w)} (hε : IsI
         (fun g : GL n (LocField w) ↦ φ.val (ofSplitPlace hw g * y * (ofSplitPlace hw g)⁻¹)) g := by
   -- If `g = k r` with `r ∈ N` and `x = r y r⁻¹` lies in the support of `φ`, then `r = ρ x` for a
   -- continuous `ρ`, so `g` lies in a fixed compact open set `V`.
-  let ρ (x : Gf E n) : GL n (LocField w) := radicalHom hε (ofAdd (ε - aeval (x.atPlace w).val p))
-  have hρ : Continuous ρ := (continuous_radicalHom hε).comp
+  let ρ (x : Gf E n) : GL n (LocField w) := hε.radicalHom (ofAdd (ε - aeval (x.atPlace w).val p))
+  have hρ : Continuous ρ := hε.continuous_radicalHom.comp
     (continuous_ofAdd.comp (continuous_const.sub (continuous_aeval_atPlace p)))
   obtain ⟨-, hφ_compact, -⟩ := φ.property
   let V : Set (GL n (LocField w)) := (localIntGL n w : Set (GL n (LocField w))) * ρ '' tsupport φ.1
@@ -666,7 +658,7 @@ idempotent. -/
 lemma map_mul_right_eq_self_of_mem_range_radicalHom (μ : Measure (GL n (LocField w)))
     [μ.IsHaarMeasure] [μ.InnerRegular]
     {ε : Matrix n n (LocField w)} (hε : IsIdempotentElem ε) {m : GL n (LocField w)}
-    (hm : m ∈ (radicalHom hε).range) : μ.map (· * m) = μ := by
+    (hm : m ∈ hε.radicalHom.range) : μ.map (· * m) = μ := by
   -- As `m` is conjugate to `m ^ 2`, the value `Δ` of the modular character has `Δ = Δ ^ 2`.
   have h_sq : Measure.modularCharacter m =
       Measure.modularCharacter m * Measure.modularCharacter m := by
@@ -680,51 +672,51 @@ coset `y N`. -/
 lemma exists_conj_eq_mul_radicalHom {ε : Matrix n n (LocField w)} (hε : IsIdempotentElem ε)
     {p : (LocField w)[X]} {y : Gf E n} (hy : aeval (y.atPlace w).val p = ε)
     (Z : Multiplicative (Matrix n n (LocField w))) :
-    ∃ m ∈ (radicalHom hε).range,
-      ofSplitPlace hw m * y * (ofSplitPlace hw m)⁻¹ = y * ofSplitPlace hw (radicalHom hε Z) := by
-  set x : GL n (LocField w) := y.atPlace w * radicalHom hε Z with hx
+    ∃ m ∈ hε.radicalHom.range,
+      ofSplitPlace hw m * y * (ofSplitPlace hw m)⁻¹ = y * ofSplitPlace hw (hε.radicalHom Z) := by
+  set x : GL n (LocField w) := y.atPlace w * hε.radicalHom Z with hx
   have h_semiconj : SemiconjBy
-      (radicalHom hε (ofAdd (aeval x.val p - aeval (y.atPlace w).val p))) x (y.atPlace w) :=
-    semiconjBy_radicalHom_aeval_sub hε (by rw [hy, hε.eq]) (by rw [hy, hε.eq]) 1 Z (by simp [hx])
+      (hε.radicalHom (ofAdd (aeval x.val p - aeval (y.atPlace w).val p))) x (y.atPlace w) :=
+    hε.semiconjBy_radicalHom_aeval_sub (by rw [hy, hε.eq]) (by rw [hy, hε.eq]) 1 Z (by simp [hx])
   exact ⟨_, inv_mem ⟨_, rfl⟩, by rw [map_inv, inv_inv, ofSplitPlace_conj_eq_mul hw h_semiconj]⟩
 
 /-- Let `φ` be invariant under conjugation by `GL_n(O_w)`, let its right translates by the elements
-`radicalHom hε (κ i)` of the radical `N` of `ε`, embedded at `w`, have sum zero, and let `m i ∈ N`
+`hε.radicalHom (κ i)` of the radical `N` of `ε`, embedded at `w`, have sum zero, and let `m i ∈ N`
 conjugate `y` to the translate of `y` by the same element. Then the right translates by the `m i` of
 the function `g ↦ φ (g y g⁻¹)` on `GL_n(O_w) N`, extended by zero, have sum zero. -/
 lemma sum_indicator_iwasawaSet_mul_eq_zero {ε : Matrix n n (LocField w)} (hε : IsIdempotentElem ε)
     {ι : Type} [Fintype ι] {κ : ι → Multiplicative (Matrix n n (LocField w))} {φ : Gf E n → ℂ}
     (h_inv : ∀ k ∈ localIntGL n w, ∀ x : Gf E n,
       φ (ofSplitPlace hw k * x * (ofSplitPlace hw k)⁻¹) = φ x)
-    (h_sum : ∀ x : Gf E n, ∑ i : ι, φ (x * ofSplitPlace hw (radicalHom hε (κ i))) = 0)
-    {y : Gf E n} {m : ι → GL n (LocField w)} (hm : ∀ i : ι, m i ∈ (radicalHom hε).range)
+    (h_sum : ∀ x : Gf E n, ∑ i : ι, φ (x * ofSplitPlace hw (hε.radicalHom (κ i))) = 0)
+    {y : Gf E n} {m : ι → GL n (LocField w)} (hm : ∀ i : ι, m i ∈ hε.radicalHom.range)
     (h_conj : ∀ i : ι,
       ofSplitPlace hw (m i) * y * (ofSplitPlace hw (m i))⁻¹ = y * ofSplitPlace hw
-        (radicalHom hε (κ i)))
+        (hε.radicalHom (κ i)))
     (g : GL n (LocField w)) :
     ∑ i : ι, (iwasawaSet hε (LocInt w).toSubring).indicator
       (fun g : GL n (LocField w) ↦ φ (ofSplitPlace hw g * y * (ofSplitPlace hw g)⁻¹)) (g * m i) =
         0 := by
   by_cases hg : g ∈ iwasawaSet hε (LocInt w).toSubring
-  · -- For `g = k u`, put `ν i = radicalHom hε (κ i)`. The value at `g * m i` is `φ (u y u⁻¹ ν i)`,
+  · -- For `g = k u`, put `ν i = hε.radicalHom (κ i)`. The value at `g * m i` is `φ (u y u⁻¹ ν i)`,
     -- since `N` is commutative.
     simp only [Set.indicator_of_mem ((mul_radical_mem_iwasawaSet_iff hε (hm _)).2 hg)]
     obtain ⟨k, hk, _, ⟨Y, rfl⟩, rfl⟩ := hg
-    set u : GL n (LocField w) := radicalHom hε Y
+    set u : GL n (LocField w) := hε.radicalHom Y
     rw [← h_sum (ofSplitPlace hw u * y * (ofSplitPlace hw u)⁻¹)]
     refine Finset.sum_congr rfl fun i _ ↦ ?_
-    have h_comm : Commute (ofSplitPlace hw (radicalHom hε (κ i))) (ofSplitPlace hw u)⁻¹ :=
-      (((Commute.all (κ i) Y).map (radicalHom hε)).map (ofSplitPlace hw)).inv_right
+    have h_comm : Commute (ofSplitPlace hw (hε.radicalHom (κ i))) (ofSplitPlace hw u)⁻¹ :=
+      (((Commute.all (κ i) Y).map hε.radicalHom).map (ofSplitPlace hw)).inv_right
     calc φ (ofSplitPlace hw (k * u * m i) * y * (ofSplitPlace hw (k * u * m i))⁻¹)
         = φ (ofSplitPlace hw k * (ofSplitPlace hw u *
           (ofSplitPlace hw (m i) * y * (ofSplitPlace hw (m i))⁻¹) *
             (ofSplitPlace hw u)⁻¹) * (ofSplitPlace hw k)⁻¹) := by
           simp only [map_mul, _root_.mul_inv_rev, mul_assoc]
-      _ = φ (ofSplitPlace hw u * (y * ofSplitPlace hw (radicalHom hε (κ i))) *
+      _ = φ (ofSplitPlace hw u * (y * ofSplitPlace hw (hε.radicalHom (κ i))) *
         (ofSplitPlace hw u)⁻¹) := by
           rw [h_inv k hk, h_conj]
       _ = φ (ofSplitPlace hw u * y * (ofSplitPlace hw u)⁻¹ * ofSplitPlace hw
-        (radicalHom hε (κ i))) := by
+        (hε.radicalHom (κ i))) := by
           simp only [mul_assoc, h_comm.eq]
   · simp [mul_radical_mem_iwasawaSet_iff hε (hm _), hg]
 
@@ -737,7 +729,7 @@ lemma integral_indicator_iwasawaSet_eq_zero (μ : Measure (GL n (LocField w))) [
     {φ : Gf E n → ℂ}
     (h_inv : ∀ k ∈ localIntGL n w, ∀ x : Gf E n,
       φ (ofSplitPlace hw k * x * (ofSplitPlace hw k)⁻¹) = φ x)
-    (h_sum : ∀ x : Gf E n, ∑ i : ι, φ (x * ofSplitPlace hw (radicalHom hε (κ i))) = 0)
+    (h_sum : ∀ x : Gf E n, ∑ i : ι, φ (x * ofSplitPlace hw (hε.radicalHom (κ i))) = 0)
     {y : Gf E n} (hy : aeval (y.atPlace w).val p = ε)
     (h_int : Integrable ((iwasawaSet hε (LocInt w).toSubring).indicator
       fun g : GL n (LocField w) ↦ φ (ofSplitPlace hw g * y * (ofSplitPlace hw g)⁻¹)) μ) :
@@ -745,8 +737,8 @@ lemma integral_indicator_iwasawaSet_eq_zero (μ : Measure (GL n (LocField w))) [
       (fun g : GL n (LocField w) ↦ φ (ofSplitPlace hw g * y * (ofSplitPlace hw g)⁻¹)) g ∂μ = 0 := by
   -- Right translates of the integrand `F` by elements `m i` of `N` add up to zero, and each of them
   -- has the integral of `F`.
-  have h_fill (i : ι) : ∃ m ∈ (radicalHom hε).range,
-      ofSplitPlace hw m * y * (ofSplitPlace hw m)⁻¹ = y * ofSplitPlace hw (radicalHom hε (κ i)) :=
+  have h_fill (i : ι) : ∃ m ∈ hε.radicalHom.range,
+      ofSplitPlace hw m * y * (ofSplitPlace hw m)⁻¹ = y * ofSplitPlace hw (hε.radicalHom (κ i)) :=
     exists_conj_eq_mul_radicalHom hw hε hy (κ i)
   choose m hm h_conj using h_fill
   set F : GL n (LocField w) → ℂ := (iwasawaSet hε (LocInt w).toSubring).indicator
@@ -792,7 +784,7 @@ theorem eq_zero_of_coprime_factors (hAB : IsCoprime A B) (hA : ¬IsUnit A) (hB :
     have h_fixed : conjugate (atSplitContinuous hw) k⁻¹ ψ = ψ := apply_compactMean (inv_mem hk) φ
     simpa [conjugate_apply, atSplitContinuous_apply] using congrFun (congrArg Subtype.val h_fixed) x
   have h_sum (x : Gf E n) :
-      ∑ i : ι, ψ.val (x * ofSplitPlace hw (radicalHom (isIdempotentElem_coordProjector T) (κ i))) =
+      ∑ i : ι, ψ.val (x * ofSplitPlace hw ((isIdempotentElem_coordProjector T).radicalHom (κ i))) =
         0 :=
     sum_compactMean_conjugate_eq_zero (j := atSplitContinuous hw) hκ x
   -- Step 1: the block diagonal elements `X` form a slice for the block diagonal group `H`.

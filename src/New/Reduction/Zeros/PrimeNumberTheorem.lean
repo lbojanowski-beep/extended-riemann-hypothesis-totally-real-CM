@@ -3,8 +3,8 @@ module
 import Mathlib.MeasureTheory.Function.Floor
 public import New.Reduction.Zeros.PrimeError
 import TauCeti.NumberTheory.ArithmeticDirichletSeries.Riesz.SummatoryTail
+import TauCeti.NumberTheory.DirichletCharacter.LFunction.LogDeriv.ZeroFreeRegion
 import Lib.Analytic.PrimeNumberTheorem.Tauberian
-import Lib.Analytic.PrimeNumberTheorem.ZeroFreeRegion
 
 /-!
 # The prime number theorem for the remainders `R_q`
@@ -122,16 +122,6 @@ lemma abs_primeRemainder_sub_le_log {y z : ℝ} (hy : 1 ≤ y) (hyz : y ≤ z) :
     _ = 13 * Real.log (z / y) := by
       rw [intervalIntegral.integral_const_mul, integral_one_div_of_pos hy_pos (hy_pos.trans_le hyz)]
 
-/-- For `1 ≤ y ≤ z`, the change in the weighted prime remainder is at most `13 (z - y) / y`. -/
-lemma abs_primeRemainder_sub_le {y z : ℝ} (hy : 1 ≤ y) (hyz : y ≤ z) :
-    |primeRemainder d q z - primeRemainder d q y| ≤ 13 * ((z - y) / y) := by
-  have hy_pos : 0 < y := zero_lt_one.trans_le hy
-  calc |primeRemainder d q z - primeRemainder d q y| ≤ 13 * Real.log (z / y) :=
-        abs_primeRemainder_sub_le_log hy hyz
-    _ ≤ 13 * (z / y - 1) := by
-      grw [Real.log_le_sub_one_of_pos (div_pos (hy_pos.trans_le hyz) hy_pos)]
-    _ = 13 * ((z - y) / y) := by rw [sub_div, div_self hy_pos.ne']
-
 /-- In logarithmic coordinates the weighted prime remainder is 13-Lipschitz on `[0, ∞)`. -/
 lemma abs_primeRemainder_exp_sub_le {u v : ℝ} (hu : 0 ≤ u) (huv : u ≤ v) :
     |primeRemainder d q (rexp v) - primeRemainder d q (rexp u)| ≤ 13 * (v - u) := by
@@ -160,14 +150,22 @@ lemma eventually_norm_logDerivMean_div_le : ∀ᶠ l : ℝ in atTop, ∀ s : ℂ
         ‖logDerivMean d q s / s‖ ≤ l ^ 26 := by
   -- The region lies in the zero-free regions `re s ≥ 1 - l⁻²⁵` of the finitely many `L`-functions;
   -- the exponent `26` in place of `25` absorbs the constants.
+  have h_entireL {N : ℕ} [NeZero N] (χ : DirichletCharacter ℂ N) :
+      entireL χ = χ.entireLFunction := by
+    by_cases hχ : χ = 1
+    · subst hχ; simp [entireL]
+    · simp [entireL, hχ, DirichletCharacter.entireLFunction_of_ne_one]
   have h_char : ∀ᶠ l : ℝ in atTop, ∀ (ψ : DirichletCharacter ℂ q) (s : ℂ),
       1 - 1 / l ^ 25 ≤ s.re → ‖s‖ ≤ rexp l →
         entireL ψ s ≠ 0 ∧ ‖logDeriv (entireL ψ) s‖ ≤ 2 * l ^ 25 :=
-    eventually_all.2 eventually_norm_logDeriv_entireL_le
+    eventually_all.2 fun ψ ↦ by
+      simpa only [h_entireL] using ψ.eventually_entireLFunction_ne_zero_and_norm_logDeriv_le
   have h_twist : ∀ᶠ l : ℝ in atTop, ∀ (ψ : DirichletCharacter ℂ q) (s : ℂ),
       1 - 1 / l ^ 25 ≤ s.re → ‖s‖ ≤ rexp l →
         entireL (quadTwist ψ d) s ≠ 0 ∧ ‖logDeriv (entireL (quadTwist ψ d)) s‖ ≤ 2 * l ^ 25 :=
-    eventually_all.2 fun ψ ↦ eventually_norm_logDeriv_entireL_le (quadTwist ψ d)
+    eventually_all.2 fun ψ ↦ by
+      simpa only [h_entireL] using
+        (quadTwist ψ d).eventually_entireLFunction_ne_zero_and_norm_logDeriv_le
   filter_upwards [h_char, h_twist, eventually_ge_atTop (10 : ℝ)]
     with l hl_char hl_twist hl s h_re h_norm
   have hl_two : 2 ≤ l := by linarith

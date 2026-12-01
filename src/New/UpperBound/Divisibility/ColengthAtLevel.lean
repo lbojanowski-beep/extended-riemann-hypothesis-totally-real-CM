@@ -3,7 +3,7 @@ module
 import Mathlib.Algebra.Order.Star.Int
 import Mathlib.Data.Rat.Cast.OfScientific
 import TauCeti.NumberTheory.Padics.Complex.Basic
-public import New.Reduction.Lattices.Colength
+public import TauCeti.RingTheory.Valuation.ColengthDvd
 public import New.UpperBound.Divisibility.SetupAtLevel
 import New.UpperBound.Objects.Rows
 
@@ -126,7 +126,7 @@ lemma exists_mul_dualPointN_mem_integralAbove (c : Gf D.E (D.X 0)) :
 `δ_0^∨ = D.dualPointN 0`. The colength (`ColengthDvd`) of `𝒜^L` in `𝒜^∨` divides `N ^ l`, with
 `l = D.sumDegreeOf (.inr ())` the sum of the degrees in the last variable. -/
 lemma colengthDvd_integralFormsAt_diagPointN :
-    ColengthDvd (integralFormsAt D.SourceForm (D.dualPointN 0))
+    Submodule.ColengthDvd (integralFormsAt D.SourceForm (D.dualPointN 0))
       (integralFormsAt D.SourceForm (D.diagPointN 0)) (D.N ^ D.sumDegreeOf (.inr ())) := by
   classical
   -- Evaluate at class representatives `r c` adapted to both points. A form lies in `𝒜^L` if each
@@ -139,16 +139,16 @@ lemma colengthDvd_integralFormsAt_diagPointN :
     { toFun φ i := φ.val (r i.1) i.2, map_add' _ _ := rfl, map_smul' _ _ := rfl }
   let incl : (J → embValRing) →ₗ[embValRing] J → ℂ := (Algebra.linearMap embValRing ℂ).compLeft J
   let A : Matrix J J embValRing := diagonal fun i ↦ D.N ^ ∑ τ, tableauWeight i.2 τ (.inr ())
-  have h_diag : ColengthDvd (.map incl ⊤) (.map incl A.mulVecLin.range)
+  have h_diag : Submodule.ColengthDvd (.map incl ⊤) (.map incl A.mulVecLin.range)
       (D.N ^ D.sumDegreeOf (.inr ())) :=
-    (ColengthDvd.of_det_dvd (by rw [det_diagonal, prod_pow_eq_pow_sum, sumDegreeOf]) le_rfl).map
-      incl le_sup_left le_rfl
+    (Submodule.ColengthDvd.of_det_dvd
+      (by rw [det_diagonal, prod_pow_eq_pow_sum, sumDegreeOf]) le_rfl).map incl le_sup_left le_rfl
   refine h_diag.comap ev ?_ ?_
   · -- The values at the `r c` of a form in `𝒜^∨` have integral coordinates.
-    rintro φ ⟨-, hφ : GaugeLe (D.dualPointN 0) 1 φ⟩
+    rintro _ ⟨φ, ⟨-, hφ : GaugeLe (D.dualPointN 0) 1 φ⟩, rfl⟩
     exact ⟨fun i ↦ ⟨ev φ i, (weylGauge_le_one_iff _ (h_dual i.1.out)).1 (hφ (r i.1)) i.2⟩,
       trivial, rfl⟩
-  rintro φ ⟨hφ : φ ∈ D.SourceForm, -⟩ ⟨_, ⟨y, rfl⟩, hy : incl (A *ᵥ y) = ev φ⟩
+  rintro φ ⟨⟨hφ : φ ∈ D.SourceForm, -⟩, ⟨_, ⟨y, rfl⟩, hy : incl (A *ᵥ y) = ev φ⟩⟩
   refine ⟨hφ, fun g ↦ ?_⟩
   obtain ⟨c, δ, k, rfl⟩ : ∃ (c : StdClasses (D.levelX 0)) (δ : U (stdSpace D.E (D.X 0)).J)
       (k : D.levelX 0), g = stdEmbFin δ * c.out * k :=
@@ -210,7 +210,7 @@ translates described at `upOperator_mem_sourceForm`. Let `l = D.sumDegreeOf (.in
 degree in the last variable of `X_0`. Then the index (`ColengthDvd`) in `𝒜_ι` of the preimage of
 `𝒜^L` under `Up ^ i` divides `N ^ (l (i + 1))`. -/
 lemma colengthDvd_comap_upOperator_pow (i : ℕ) :
-    ColengthDvd (integralFormsAt D.SourceForm 1)
+    Submodule.ColengthDvd (integralFormsAt D.SourceForm 1)
       ((integralFormsAt D.SourceForm (D.diagPointN 0)).comap
         ((upOperator (D.formRepAtN 0) ^ i).restrictScalars embValRing))
       (D.N ^ (D.sumDegreeOf (.inr ()) * (i + 1))) := by
@@ -219,11 +219,11 @@ lemma colengthDvd_comap_upOperator_pow (i : ℕ) :
   induction i with
   | zero =>
     rw [zero_add, mul_one]
-    exact D.colengthDvd_integralFormsAt_diagPointN.comap .id D.integralFormsAt_one_le
-      fun φ _ hφ ↦ hφ
+    exact D.colengthDvd_integralFormsAt_diagPointN.mono D.integralFormsAt_one_le le_rfl
   | succ i ih =>
     rw [mul_add_one, pow_add (D.N : embValRing)]
-    refine ih.trans (D.colengthDvd_integralFormsAt_diagPointN.comap _ (fun φ hφ ↦ ?_) fun _ _ h ↦ h)
+    refine ih.trans (D.colengthDvd_integralFormsAt_diagPointN.comap _ ?_ inf_le_right)
+    rintro _ ⟨φ, hφ, rfl⟩
     simpa [pow_succ'] using D.upOperator_mem_integralFormsAt hφ
 
 /-- **The prime `N`, colength.** Let `𝒜_ι` be the module of source forms with `N`-integral values
@@ -237,7 +237,7 @@ space of source forms. -/
 lemma exists_colengthDvd_upIntegralForms_pow :
     ∃ e : ℕ,
       e ≤ D.m * D.f * D.b * Module.finrank ℂ D.SourceForm ∧
-      ColengthDvd (integralFormsAt D.SourceForm 1) D.upIntegralForms (D.N ^ e) := by
+      Submodule.ColengthDvd (integralFormsAt D.SourceForm 1) D.upIntegralForms (D.N ^ e) := by
   let l : ℕ := D.sumDegreeOf (.inr ())
   refine ⟨l * (D.ϱ + 1 + 1), ?_, D.colengthDvd_comap_upOperator_pow (D.ϱ + 1)⟩
   have hl : (D.k * l : ℝ) ≤ Module.finrank ℂ D.SourceForm * (D.f * D.a) :=

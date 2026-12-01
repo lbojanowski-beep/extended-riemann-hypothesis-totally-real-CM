@@ -1,7 +1,7 @@
 module
 
-import Mathlib.Algebra.Ring.IsFormallyReal
 import Mathlib.Data.Rat.Cast.OfScientific
+import TauCeti.Analysis.Normed.Field.PowerModulus
 public import New.OneLift.HeckeValues.TwistedRatio
 import New.OneLift.ComparisonOperator.ExchangeData
 
@@ -123,17 +123,18 @@ twists `ϑ`, with `Q` the modulus of `ϑ` and with a real `C` and an integer `k`
 def HasAbsUpToNormPower : Prop :=
   ∃ (C : ℝ) (k : ℤ), ∀ ϑ : D.MFoldTwist, ‖c ϑ‖ ^ 2 = C * (ϑ.normQ : ℝ) ^ k * f ϑ ^ 2
 
+private def normQP (ϑ : D.MFoldTwist) : ℕ+ :=
+  ⟨ϑ.normQ, Nat.pos_of_ne_zero (by simp [prod_eq_zero_iff, IsDedekindDomain.HeightOneSpectrum.ne_bot])⟩
+
+private lemma hasAbsUpToNormPower_iff :
+    D.HasAbsUpToNormPower c f ↔ TauCeti.HasNormUpToPower normQP c f := by
+  rw [HasAbsUpToNormPower, TauCeti.hasNormUpToPower_iff]; rfl
+
 /-- If `c` has absolute value `f` up to a norm power and `c'` has absolute value `f'` up to a norm
 power, then `c * c'` has absolute value `f * f'` up to a norm power. -/
 lemma HasAbsUpToNormPower.mul (hcf : D.HasAbsUpToNormPower c f)
-    (hcf' : D.HasAbsUpToNormPower c' f') : D.HasAbsUpToNormPower (c * c') (f * f') := by
-  obtain ⟨C, k, hc⟩ := hcf
-  obtain ⟨C', k', hc'⟩ := hcf'
-  refine ⟨C * C', k + k', fun ϑ ↦ ?_⟩
-  have h_ne : (ϑ.normQ : ℝ) ≠ 0 := by
-    simp [prod_eq_zero_iff, IsDedekindDomain.HeightOneSpectrum.ne_bot]
-  rw [Pi.mul_apply, Pi.mul_apply, norm_mul, mul_pow, hc, hc', zpow_add₀ h_ne]
-  ring
+    (hcf' : D.HasAbsUpToNormPower c' f') : D.HasAbsUpToNormPower (c * c') (f * f') :=
+  hasAbsUpToNormPower_iff.2 ((hasAbsUpToNormPower_iff.1 hcf).mul (hasAbsUpToNormPower_iff.1 hcf'))
 
 /-- A function of the twist whose squared norm is a constant times a power of the norm of `𝔪 = ϖᵉ Q`
 has absolute value `1` up to a norm power. -/
@@ -143,25 +144,21 @@ lemma HasAbsUpToNormPower.of_norm_sq_eq_mul_card_zpow (e : ℕ) (C : ℝ) (k : �
   refine ⟨C * (((∏ i, (D.chosenPlace i).q) ^ e : ℕ) : ℝ) ^ k, k, fun ϑ ↦ ?_⟩
   simp [hc, card_residueRing_twistModulus, mul_zpow, mul_assoc]
 
-lemma HasAbsUpToNormPower.one : D.HasAbsUpToNormPower 1 1 := ⟨1, 0, by simp⟩
+lemma HasAbsUpToNormPower.one : D.HasAbsUpToNormPower 1 1 :=
+  hasAbsUpToNormPower_iff.2 (.one normQP)
 
 lemma HasAbsUpToNormPower.const (a : ℂ) : D.HasAbsUpToNormPower (fun _ : D.MFoldTwist ↦ a) 1 :=
-  ⟨‖a‖ ^ 2, 0, by simp⟩
+  hasAbsUpToNormPower_iff.2 (.const normQP a)
 
-lemma HasAbsUpToNormPower.inv (h : D.HasAbsUpToNormPower c f) : D.HasAbsUpToNormPower c⁻¹ f⁻¹ := by
-  obtain ⟨C, k, hc⟩ := h
-  exact ⟨C⁻¹, -k, fun ϑ ↦ by simp [hc, zpow_neg, mul_comm]⟩
+lemma HasAbsUpToNormPower.inv (h : D.HasAbsUpToNormPower c f) : D.HasAbsUpToNormPower c⁻¹ f⁻¹ :=
+  hasAbsUpToNormPower_iff.2 (hasAbsUpToNormPower_iff.1 h).inv
 
 /-- If each `γ a` has absolute value `F a` up to a norm power, then the product of the `γ a` has as
 absolute value up to a norm power the product of the `F a`. -/
 lemma HasAbsUpToNormPower.prod {A : Type} {s : Finset A} {γ : A → D.MFoldTwist → ℂ}
     {F : A → D.MFoldTwist → ℝ} (h : ∀ a ∈ s, D.HasAbsUpToNormPower (γ a) (F a)) :
-    D.HasAbsUpToNormPower (∏ a ∈ s, γ a) (∏ a ∈ s, F a) := by
-  induction s using Finset.cons_induction with
-  | empty => simpa using HasAbsUpToNormPower.one
-  | cons a s ha ih =>
-    simpa only [prod_cons] using
-      (h a (mem_cons_self a s)).mul (ih fun b hb ↦ h b (mem_cons_of_mem hb))
+    D.HasAbsUpToNormPower (∏ a ∈ s, γ a) (∏ a ∈ s, F a) :=
+  hasAbsUpToNormPower_iff.2 (.prod fun a ha ↦ hasAbsUpToNormPower_iff.1 (h a ha))
 
 /-- Let `c` and `f` be a complex and a real function of the `m`-fold twist `ϑ`, and write
 `N(Q) = ϑ.normQ` for the norm of the modulus `Q` of `ϑ`. Suppose `c` has absolute value `f` up to a
@@ -172,16 +169,10 @@ lemma HasAbsUpToNormPower.exists_norm_div_eq {c : D.MFoldTwist → ℂ} {f : D.M
     (h_abs : D.HasAbsUpToNormPower c f) (hf_one : f 1 = 1) (hf : ∀ ϑ : D.MFoldTwist, 0 ≤ f ϑ)
     (hc : c 1 ≠ 0) :
     ∃ e : ℤ, ∀ ϑ : D.MFoldTwist, ‖c ϑ / c 1‖ = (ϑ.normQ : ℝ) ^ (e / 2 : ℝ) * f ϑ := by
-  obtain ⟨C, k, h_norm⟩ := h_abs
-  have hC : ‖c 1‖ ^ 2 = C := by simp [h_norm, hf_one, toAutChar_one_and_toTwist_one_and_Q_one]
-  refine ⟨k, fun ϑ ↦ ?_⟩
-  have h_sq : ((ϑ.normQ : ℝ) ^ (k / 2 : ℝ)) ^ 2 = (ϑ.normQ : ℝ) ^ k := by
-    rw [← Real.rpow_natCast, ← Real.rpow_mul (Nat.cast_nonneg _), Nat.cast_ofNat,
-      div_mul_cancel₀ _ two_ne_zero, Real.rpow_intCast]
-  refine (pow_left_inj₀ (norm_nonneg _) (mul_nonneg (by positivity) (hf ϑ)) two_ne_zero).1 ?_
-  rw [norm_div, div_pow, div_eq_iff (pow_ne_zero 2 (norm_ne_zero_iff.2 hc)), h_norm ϑ, mul_pow,
-    h_sq, hC]
-  ring
+  obtain ⟨e, he⟩ := (hasAbsUpToNormPower_iff.1 h_abs).exists_norm_div_eq
+    (Subtype.ext (by simp [normQP, TameChar.normQ, toAutChar_one_and_toTwist_one_and_Q_one]))
+    hf_one hc
+  exact ⟨e, fun ϑ ↦ by simpa [normQP, abs_of_nonneg (hf ϑ)] using he ϑ⟩
 
 /-- Let `p = (ν, z)` be a critical pair, `e ≠ 0`, and `c` a complex function of the `m`-fold twist
 `ϑ`. Write `Q` for the modulus of `ϑ` and `𝔪 = ϖᵉ Q`, with `(ϖ)` the product of the chosen places.

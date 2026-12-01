@@ -10,6 +10,7 @@ public import Lib.General.NumberTheory.CMFields
 public import Lib.ClassField.RelativeDifferent
 public import TauCeti.NumberTheory.ClassFieldTheory.ClassFields.KroneckerWeber
 import TauCeti.NumberTheory.NumberField.ComplexConjugation.MaximalRealOrCMSubfield
+import TauCeti.NumberTheory.NumberField.Index.Basic
 
 /-!
 # Galois CM Closure Field Setup
@@ -101,50 +102,35 @@ theorem fieldRange_le_galoisCM : (embC F).fieldRange ≤ galoisCM F :=
 
 theorem isCMField_galoisCM (h : IsTotallyReal F ∨ IsCMField F) : IsCMField (galoisCM F) := by
   open TauCeti.NumberField in
-  let Ω := AlgebraicClosure ℚ
-  let τ : galoisCM F →ₐ[ℚ] Ω := IsAlgClosed.lift
-  let S : IntermediateField ℚ ℂ :=
-    ((IntermediateField.fixedField (cmSubgroup Ω)).comap τ).map (galoisCM F).val
-  have hS : galoisCM F ≤ S := by
-    rw [galoisCM, normalClosure_def, iSup_le_iff]
+  let τ : galoisCM F →ₐ[ℚ] AlgebraicClosure ℚ := IsAlgClosed.lift
+  let M := maximalRealOrCMIntermediateField (galoisCM F)
+  have hmem {K : Type} [Field K] [CharZero K] (hK : IsTotallyReal K ∨ IsCMField K)
+      (f : K →ₐ[ℚ] galoisCM F) (x : K) : f x ∈ M :=
+    mem_maximalRealOrCMIntermediateField.2 <|
+      (mem_maximalRealOrCMSubfield_iff τ.toRingHom).2 fun c₁ hc₁ c₂ hc₂ ↦
+        (isTotallyReal_or_isCMField_iff (τ.comp f).toRingHom).1 hK c₁ hc₁ c₂ hc₂ x
+  have hS : galoisCM F ≤ M.map (galoisCM F).val := by
+    conv_lhs => rw [galoisCM, normalClosure_def]
+    rw [iSup_le_iff]
     intro σ
-    have hσ_le : σ.fieldRange ≤ galoisCM F :=
-      le_iSup (fun ρ : compositum F →ₐ[ℚ] ℂ ↦ ρ.fieldRange) σ
     let σ' : compositum F →ₐ[ℚ] galoisCM F :=
-      σ.codRestrict (galoisCM F).toSubalgebra fun x ↦ hσ_le ⟨x, rfl⟩
-    have h_comp : compositum F ≤
-        ((IntermediateField.fixedField (cmSubgroup Ω)).comap (τ.comp σ')).map (compositum F).val := by
-      refine sup_le ?_ ?_
-      · rintro _ ⟨a, rfl⟩
-        refine (IntermediateField.mem_map _).2
-          ⟨⟨embC F a, (le_sup_left : (embC F).fieldRange ≤ compositum F) ⟨a, rfl⟩⟩, ?_, rfl⟩
-        change τ (σ' ⟨embC F a, _⟩) ∈ IntermediateField.fixedField (cmSubgroup Ω)
-        rw [mem_fixedField_cmSubgroup_iff]
-        let f : F →+* Ω :=
-          (τ.comp (σ'.comp ((embC F).codRestrict (compositum F).toSubalgebra
-            fun x ↦ (le_sup_left : (embC F).fieldRange ≤ compositum F) ⟨x, rfl⟩))).toRingHom
-        exact fun c₁ hc₁ c₂ hc₂ ↦ (isTotallyReal_or_isCMField_iff f).mp h c₁ hc₁ c₂ hc₂ a
-      · intro z hz
-        refine (IntermediateField.mem_map _).2
-          ⟨⟨z, (le_sup_right : cyc 4 ≤ compositum F) hz⟩, ?_, rfl⟩
-        change τ (σ' ⟨z, _⟩) ∈ IntermediateField.fixedField (cmSubgroup Ω)
-        rw [mem_fixedField_cmSubgroup_iff]
-        let g : cyc 4 →+* Ω :=
-          (τ.comp (σ'.comp (IntermediateField.inclusion
-            (le_sup_right : cyc 4 ≤ compositum F)))).toRingHom
-        exact fun c₁ hc₁ c₂ hc₂ ↦
-          (isTotallyReal_or_isCMField_iff g).mp (.inr inferInstance) c₁ hc₁ c₂ hc₂ ⟨z, hz⟩
+      σ.codRestrict _ fun x ↦ le_iSup (fun ρ : compositum F →ₐ[ℚ] ℂ ↦ ρ.fieldRange) σ ⟨x, rfl⟩
+    have h₁ : (embC F).fieldRange ≤ compositum F := le_sup_left
+    have h₂ : cyc 4 ≤ compositum F := le_sup_right
+    have h_comp : compositum F ≤ (M.comap σ').map (compositum F).val :=
+      sup_le
+        (by rintro _ ⟨a, rfl⟩; exact ⟨⟨embC F a, h₁ ⟨a, rfl⟩⟩,
+          hmem h (σ'.comp ((embC F).codRestrict _ fun x ↦ h₁ ⟨x, rfl⟩)) a, rfl⟩)
+        (fun z hz ↦ ⟨⟨z, h₂ hz⟩,
+          hmem (.inr inferInstance) (σ'.comp (inclusion h₂)) ⟨z, hz⟩, rfl⟩)
     rintro _ ⟨x, rfl⟩
     obtain ⟨x', hx', hxx'⟩ := h_comp x.2
     exact ⟨σ' x', hx', congrArg σ (Subtype.ext hxx')⟩
-  have h_or : IsTotallyReal (galoisCM F) ∨ IsCMField (galoisCM F) := by
-    rw [TauCeti.NumberField.isTotallyReal_or_isCMField_iff τ.toRingHom]
-    intro c₁ hc₁ c₂ hc₂ x
-    obtain ⟨x', hx', hxx'⟩ := hS x.2
-    have hEq : x' = x := Subtype.ext hxx'
-    rw [← hEq]
-    exact TauCeti.NumberField.mem_fixedField_cmSubgroup_iff.mp hx' c₁ hc₁ c₂ hc₂
-  let _ : Algebra (cyc 4) (galoisCM F) := (IntermediateField.inclusion (cyc_le_galoisCM F)).toAlgebra
+  have h_or : IsTotallyReal (galoisCM F) ∨ IsCMField (galoisCM F) :=
+    maximalRealOrCMSubfield_eq_top_iff.1 <| eq_top_iff.2 fun x _ ↦ by
+      obtain ⟨x', hx', hxx'⟩ := hS x.2
+      exact Subtype.ext hxx' ▸ mem_maximalRealOrCMIntermediateField.1 hx'
+  let _ : Algebra (cyc 4) (galoisCM F) := (inclusion (cyc_le_galoisCM F)).toAlgebra
   have : IsTotallyComplex (galoisCM F) := isTotallyComplex_of_algebra (cyc 4) (galoisCM F)
   exact h_or.resolve_left IsTotallyComplex.not_isTotallyReal
 
@@ -158,24 +144,9 @@ def embGaloisCM : F →ₐ[ℚ] galoisCM F :=
 theorem exists_integral_primitive (M : Type) [Field M] [NumberField M] :
     ∃ α : 𝓞 M, IntermediateField.adjoin ℚ {(α : M)} = ⊤ ∧
       Algebra.adjoin ℚ {(α : M)} = ⊤ := by
-  obtain ⟨a, ha⟩ := Field.exists_primitive_element ℚ M
-  obtain ⟨y, hy0, hyall⟩ := exists_integral_multiples ℤ ℚ (L := M) {a}
-  have hy : IsIntegral ℤ (y • a) := hyall a (Finset.mem_singleton_self a)
-  let b : M := y • a
-  have hb_le : ℚ⟮a⟯ ≤ ℚ⟮b⟯ := by
-    rw [IntermediateField.adjoin_simple_le_iff]
-    have hb : b ∈ ℚ⟮b⟯ := IntermediateField.mem_adjoin_simple_self ℚ b
-    have hy' : (y : M) ≠ 0 := by exact_mod_cast hy0
-    have : a = (y : M)⁻¹ * b := by
-      simp only [b, zsmul_eq_mul]
-      field_simp
-    rw [this]
-    exact mul_mem (inv_mem (intCast_mem _ y)) hb
-  have htop : ℚ⟮b⟯ = ⊤ := top_le_iff.mp (ha ▸ hb_le)
-  refine ⟨⟨b, hy⟩, htop, ?_⟩
-  have hint : IsIntegral ℚ b := Algebra.IsIntegral.isIntegral b
-  change Algebra.adjoin ℚ {b} = ⊤
-  rw [← IntermediateField.adjoin_simple_toSubalgebra_of_isAlgebraic hint.isAlgebraic, htop,
+  obtain ⟨⟨α, hα⟩⟩ := (inferInstance : Nonempty (TauCeti.NumberField.IntegralPrimitiveElement M))
+  refine ⟨α, IntermediateField.toSubalgebra_injective ?_, hα⟩
+  rw [IntermediateField.adjoin_simple_toSubalgebra_of_isAlgebraic (IsAlgebraic.of_finite ℚ _), hα,
     IntermediateField.top_toSubalgebra]
 
 /-! ### The modulus `q₀` -/

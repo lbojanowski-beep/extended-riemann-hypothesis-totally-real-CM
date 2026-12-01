@@ -278,7 +278,7 @@ theorem rieszIdealSum_eq_rieszWeightedSum (K : Type) [Field K] [NumberField K]
       have him_zero : ∀ n,
           (TauCeti.normCoeff K (fun A : (Ideal (𝓞 K))⁰ ↦ (b (A : Ideal (𝓞 K)) : ℂ)) n).im = 0 := by
         intro n
-        rw [TauCeti.normCoeff_eq_sum_normFiber]
+        rw [TauCeti.normCoeff_eq_sum_absNormFiber]
         simp
       have hcoeff_eq : (fun n ↦ ((TauCeti.normCoeff K
           (fun A : (Ideal (𝓞 K))⁰ ↦ (b (A : Ideal (𝓞 K)) : ℂ)) n).re : ℂ)) =

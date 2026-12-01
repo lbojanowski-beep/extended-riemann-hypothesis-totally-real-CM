@@ -100,6 +100,10 @@ private lemma exists_short_vector_dilation (V : Space E n' t) (g : G E t) :
       form_eq_zero_of_norm_mul_lt_one hξ hη (by grw [hη_short.le, mul_one, hξ_short])]
     simp
   -- `y w` is within distance `1` of `1` and is a dilation along this space by the factor `2`.
+  have : Finite {ξ ∈ W.baseLattice | ‖W.archCoords ξ‖ < 1} :=
+    ((W.finite_latticeBall 1).subset
+      (show {ξ ∈ W.baseLattice | ‖W.archCoords ξ‖ < 1} ⊆ W.latticeBall 1 from
+        fun _ ⟨h₁, h₂⟩ ↦ ⟨h₁, h₂.le⟩)).to_subtype
   have h_dilation (w : InfinitePlace E) : ∃ z : USign t,
       dist (z : Matrix n' n' ℂ) 1 ≤ 1 ∧ ((z : GL n' ℂ) : Matrix n' n' ℂ) * A w = (2 : ℂ) • A w := by
     obtain ⟨z, hz_near, hz_dil, -⟩ := exists_conj_mem_dilationGroup (h_iso w) 1 one_pos

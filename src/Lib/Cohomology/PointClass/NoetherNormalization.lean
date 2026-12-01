@@ -8,6 +8,7 @@ import Mathlib.RingTheory.Henselian
 import Mathlib.RingTheory.Invariant.Galois
 import Mathlib.RingTheory.PicardGroup
 import TauCeti.RingTheory.MvPolynomial.Homogeneous
+import TauCeti.RingTheory.NoetherNormalization.Cone
 import TauCeti.AlgebraicGeometry.Morphisms.SchemeTheoreticallyDominant
 public import Lib.General.Geometry.ProjectiveSpace
 public import Lib.General.Geometry.EtaleCharts
@@ -201,87 +202,6 @@ lemma exists_galois_hull [Finite ι]
   exact ⟨.of A B, .ofEquiv _ (galRestrict A K N B).toEquiv, j, x, isInvariant_of_isGalois' A K N B,
     finite_algebraMap.mpr (finite A K N B), algebraMap_injective B L, rfl⟩
 
-/-- Elimination step of Noether normalisation. If the values of the linear forms `Λ` at `g` satisfy
-a homogeneous relation `f`, and `a` is a point with `f a ≠ 0` and `a 0 ≠ 0`, then on the cone of `g`
-a common zero with entries in a field `K` of the forms `Λ (j + 1) - (a (j + 1) / a 0) • Λ 0` is a
-common zero of `Λ`. -/
-lemma aeval_eq_zero_of_eliminated_forms {m : ℕ} {f : MvPolynomial (Fin (d + 1)) k}
-    (hf : f.IsHomogeneous m) (h_rel : aeval (evalForms Λ g) f = 0) {a : Fin (d + 1) → k}
-    (hfa : MvPolynomial.eval a f ≠ 0) (ha₀ : a 0 ≠ 0) {K : Type} [Field K] [Algebra k K] {x : ι → K}
-    (hx : IsHomogeneousSolution k g x)
-    (h_zero : ∀ j : Fin d, (Λ j.succ - (a j.succ / a 0) • Λ 0).val.aeval x = 0) (j : Fin (d + 1)) :
-    (Λ j).val.aeval x = 0 := by
-  -- the relation is a homogeneous equation of `g`, so it holds at `x`
-  have h_relx : aeval (evalForms Λ x) f = 0 := by
-    simpa [comp_aeval_apply, h_rel] using hx (hf.aeval _ fun j ↦ (Λ j).prop)
-  -- the values of `Λ` at `x` are proportional to `a`
-  obtain ⟨c, h_prop⟩ : ∃ c : K, evalForms Λ x = c • algebraMap k K ∘ a := by
-    refine ⟨(a 0)⁻¹ • evalForms Λ x 0, funext (forall_fin_succ.mpr ?_)⟩
-    simpa [ha₀, algebraMap_eq_smul_one, smul_smul, div_eq_mul_inv, sub_eq_zero] using h_zero
-  -- by homogeneity `c ^ m * f a = 0`, so `c = 0`
-  have h_pow : c ^ m * algebraMap k K (MvPolynomial.eval a f) = 0 := by
-    simpa [h_prop, aeval_smul_of_isHomogeneous hf, aeval_algebraMap_apply] using h_relx
-  have hc : c = 0 :=
-    eq_zero_of_pow_eq_zero ((mul_eq_zero.mp h_pow).resolve_right (by simpa using hfa))
-  simpa [hc] using congrFun h_prop j
-
-/-- If linear forms `Λ` have no non-trivial common zero on the cone of a finite tuple `g` over any
-field, then a point `v` of the cone with `Λ v = φ ∘ p` has coordinates integral over the image of
-`φ`. -/
-lemma isIntegralElem_of_no_common_zero [Finite ι]
-    (h_no_common_zero : ∀ {K : Type} [Field K] [Algebra k K] (v : ι → K),
-      IsHomogeneousSolution k g v →
-      (∀ j : Fin (d + 1), (Λ j).val.aeval v = (0 : K)) → v = 0)
-    {K R : Type} [Field K] [Algebra k K] [CommRing R] [Algebra k R] (φ : R →ₐ[k] K)
-    (p : Fin (d + 1) → R) (v : ι → K) (hv : IsHomogeneousSolution k g v)
-    (h_val : evalForms Λ v = φ ∘ p) (i : ι) :
-    φ.IsIntegralElem (v i) := by
-  -- Show `v i ∈ V` for each valuation ring `V` that contains the image of `φ`. Divide `v` by a
-  -- coordinate `v j` of largest valuation. If `v j ∉ V`, the quotient reduces to a common zero
-  -- of `Λ` over the residue field whose `j`-th coordinate is `1`, against `h_no_common_zero`.
-  refine (RingHom.isIntegralElem_iff_forall_valuationSubring _ _).2 fun V hV ↦ ?_
-  -- largest valuation says that each `v l` is a multiple of `v j` by some `x l ∈ V`
-  have h_nonempty : Nonempty ι := ⟨i⟩
-  obtain ⟨j, hj⟩ : ∃ j : ι, ∀ l : ι, ∃ x : V, x • v j = v l := exists_max (V.valuation ∘ v)
-  choose x hx using hj
-  algebraize [(φ.toRingHom.codRestrict V hV).comp (algebraMap k _)]
-  let incl : V →ₐ[k] K := AlgHom.mk V.subtype φ.commutes'
-  suffices h_vj_le : V.valuation (v j) ≤ 1 by
-    rw [← hx i]
-    exact mul_mem (x i).prop ((V.valuation_le_one_iff _).mp h_vj_le)
-  by_contra! h_big
-  have hvj : v j ≠ 0 := ne_zero_of_map h_big.ne_zero
-  have h_quot : incl ∘ x = (v j)⁻¹ • v :=
-    (eq_inv_smul_iff₀ hvj).mpr <| funext fun l ↦ (mul_comm _ _).trans (hx l)
-  let red : V →ₐ[k] IsLocalRing.ResidueField V :=
-    IsScalarTower.toAlgHom k V (IsLocalRing.ResidueField V)
-  have h_res {y : V} : red y = 0 ↔ V.valuation y < 1 := by simp [red, V.valuation_lt_one_iff]
-  -- the reduction of `x` lies on the cone, since `incl ∘ x` is a multiple of `v`
-  have h_ker (r : V) (hr : incl r = 0) : red r = 0 := by
-    rw [show r = 0 from Subtype.ext hr, map_zero]
-  have h_incl : IsHomogeneousSolution k g (incl ∘ x) := by
-    rw [h_quot]
-    exact hv.smul (AlgHom.id k K) (v j)⁻¹
-  have h_cone : IsHomogeneousSolution k g (red ∘ x) := .of_ker incl red h_ker h_incl
-  -- `Λ l x = (v j)⁻¹ * φ (p l)` has valuation less than one
-  have h_zero (l : Fin (d + 1)) : (Λ l).val.aeval (red ∘ x) = 0 := by
-    have h_incl_l : (((Λ l).val.aeval x : V) : K) = (v j)⁻¹ * φ (p l) := by
-      calc (((Λ l).val.aeval x : V) : K) = evalForms Λ (incl ∘ x) l :=
-            comp_aeval_apply x incl (Λ l).val
-        _ = ((v j)⁻¹ • evalForms Λ v) l := by rw [h_quot, evalForms_smul]
-        _ = (v j)⁻¹ * φ (p l) := by simp [h_val]
-    have h_le : V.valuation (φ (p l)) ≤ 1 := V.valuation_le_one ⟨φ (p l), hV (p l)⟩
-    have h_lt_one : V.valuation ((v j)⁻¹ * φ (p l)) < 1 := by
-      simpa [inv_mul_lt_one₀ h_big.pos] using h_le.trans_lt h_big
-    -- `Λ l (red ∘ x) = red (Λ l x)`
-    refine (comp_aeval_apply x red (Λ l).val).symm.trans ?_
-    rw [h_res, h_incl_l]
-    exact h_lt_one
-  have h_lt : V.valuation (x j) < 1 := h_res.mp (congrFun (h_no_common_zero _ h_cone h_zero) j)
-  -- but `x j = (v j)⁻¹ * v j = 1`
-  have h_xj : ((x j : V) : K) = 1 := (congrFun h_quot j).trans (inv_mul_cancel₀ hvj)
-  simp [h_xj] at h_lt
-
 /-- Noether normalisation. Let `g` be a non-zero tuple, indexed by a finite type `ι`, in a field `L`
 over a field `k` of characteristic zero. Then there are linear forms `Λ₀, …, Λ_d` over `k` with
 `Λ₀(g) ≠ 0` that form a Noether normalisation of `u • g` for every unit `u` of `L`. This means the
@@ -291,39 +211,30 @@ contains the values `Λ_j(v)`. -/
 lemma exists_isNoetherNormalization [CharZero k] [Finite ι] (hg : g ≠ 0) :
     ∃ (d : ℕ) (Λ : Fin (d + 1) → homogeneousSubmodule ι k 1),
       evalForms Λ g 0 ≠ 0 ∧ ∀ u : Lˣ, IsNoetherNormalization (k := k) (d := d) Λ (u • g) := by
-  -- Start from the coordinates, linear forms without a non-trivial common zero on the cone of
-  -- `g`. While the values at `g` satisfy a homogeneous relation, one form can be dropped; once
-  -- they satisfy none, the forms are a Noether normalisation.
-  obtain ⟨n, Λ, h_base⟩ :
-      ∃ (n : ℕ) (Λ : Fin n → homogeneousSubmodule ι k 1),
-        ∀ {K : Type} [Field K] [Algebra k K] (v : ι → K), IsHomogeneousSolution k g v →
-          (∀ j : Fin n, (Λ j).val.aeval v = (0 : K)) → v = 0 := by
-    refine ⟨Nat.card ι, fun j ↦ ⟨X ((equivFin ι).symm j), isHomogeneous_X k _⟩,
-      fun v _ h_zero ↦ funext fun i ↦ ?_⟩
-    simpa using h_zero (equivFin ι i)
-  induction n with
-  | zero => cases hg (h_base g .refl nofun)
-  | succ n ih =>
-    by_cases h_ind : IsHomogeneousSolution k (evalForms Λ g) (X (R := k))
-    · -- no relation: in particular `X 0` is none, so `Λ 0` does not vanish at `g`
-      have h_ne : evalForms Λ g 0 ≠ 0 := by simpa using h_ind (isHomogeneous_X k 0)
-      refine ⟨n, Λ, h_ne, fun u ↦ ⟨fun m F hF h_rel ↦ h_ind hF ?_, fun φ p v hv ↦ ?_⟩⟩
-      · -- no relation at `u • g` either: it would be one at `g`, up to a power of `u`
-        simpa [u.smul_def, aeval_smul_of_isHomogeneous hF] using h_rel
-      · -- a point of the cone of `u • g` lies on the cone of `g`
-        have hv_g : IsHomogeneousSolution k g v := by grind [IsHomogeneousSolution, Units.smul_def]
-        exact isIntegralElem_of_no_common_zero h_base φ p v hv_g
-    · obtain ⟨m, f, hf, h_rel, hf₀⟩ : ∃ (m : ℕ) (f : MvPolynomial (Fin (n + 1)) k),
-          f.IsHomogeneous m ∧ aeval (evalForms Λ g) f = 0 ∧ f ≠ 0 := by
-        simpa [IsHomogeneousSolution, aeval_X_left_apply] using h_ind
-      -- `k` is infinite, so the non-zero polynomial `f * X 0` has a non-zero value
-      obtain ⟨a, ha⟩ : ∃ a : Fin (n + 1) → k, MvPolynomial.eval a (f * X 0) ≠ 0 := by
-        by_contra! h_all
-        exact mul_ne_zero hf₀ (X_ne_zero 0) (MvPolynomial.funext fun a ↦ by simpa using h_all a)
-      obtain ⟨hfa, ha₀⟩ : MvPolynomial.eval a f ≠ 0 ∧ a 0 ≠ 0 := by simpa [not_or] using ha
-      -- eliminate `Λ 0`: the `n` new forms still have no non-trivial common zero on the cone
-      exact ih (fun j ↦ Λ j.succ - (a j.succ / a 0) • Λ 0) fun x hx h_zero ↦
-        h_base x hx (aeval_eq_zero_of_eliminated_forms hf h_rel hfa ha₀ hx h_zero)
+  have : Fintype ι := Fintype.ofFinite ι
+  obtain ⟨d, Λ, hΛ₀, hΛ⟩ := TauCeti.exists_isNoetherNormalization_of_charZero.{0} (k := k) hg
+  let Λ' (j : Fin (d + 1)) : homogeneousSubmodule ι k 1 :=
+    ⟨∑ i : ι, Λ j i • X i,
+      Submodule.sum_mem _ fun i _ ↦ Submodule.smul_mem _ _ (isHomogeneous_X k i)⟩
+  have h_eval {A : Type} [CommRing A] [Algebra k A] (v : ι → A) (j : Fin (d + 1)) :
+      evalForms Λ' v j = ∑ i : ι, Λ j i • v i := by
+    simp [evalForms, Λ', map_sum, map_smul, aeval_X]
+  refine ⟨d, Λ', by simpa [h_eval] using hΛ₀, fun u ↦ ?_⟩
+  obtain ⟨h_ind, h_int⟩ := TauCeti.isNoetherNormalization_iff.mp (hΛ (u : L) u.ne_zero)
+  refine ⟨fun n F hF h_rel ↦ ?_, fun {K R} _ _ _ _ φ p v hv h_val i ↦ ?_⟩
+  · simpa [aeval_X_left_apply] using h_ind F n hF <| by
+      rw [show (fun j ↦ ∑ i, Λ j i • ((u : L) • g) i) = evalForms Λ' (u • g) from
+        funext fun j ↦ (h_eval (u • g) j).symm]
+      exact h_rel
+  · have hv' : TauCeti.LiesOnCone k (u • g) v :=
+      TauCeti.liesOnCone_iff.mpr fun P n hP h ↦ hv hP h
+    have h_mem (j : Fin (d + 1)) : ∑ i : ι, Λ j i • v i ∈ φ.range :=
+      ⟨p j, by rw [← h_eval, h_val]; rfl⟩
+    algebraize [φ.toRingHom, φ.rangeRestrict.toRingHom]
+    have : IsScalarTower R φ.range K := IsScalarTower.of_algebraMap_eq fun _ ↦ rfl
+    have : Algebra.IsIntegral R φ.range :=
+      ⟨fun y ↦ by obtain ⟨r, rfl⟩ := φ.rangeRestrict_surjective y; exact isIntegral_algebraMap⟩
+    exact isIntegral_trans (v i) (h_int K v hv' φ.range h_mem i)
 
 /-- Let `A` be the ring of invariants of the finite group of `A`-automorphisms of `B`. Two maps
 of `k`-algebras from `B` to a field (`k` of characteristic zero) that agree on `A` differ by such an
