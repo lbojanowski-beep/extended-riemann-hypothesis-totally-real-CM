@@ -51,14 +51,6 @@ theorem differentiable_cpow_mul_gammaFactor_inv :
   ((differentiable_id.div_const 2).neg.const_cpow
     (Or.inl (ofReal_ne_zero.2 χ.discrNormConductor_pos.ne'))).mul χ.differentiable_gammaFactor_inv
 
-theorem exists_LFunction_continuation
-    (hχ : ¬ ∃ τ : ℝ, ∀ x : IdeleGroup K,
-      (χ.toIdele x : ℂ) = ((ideleModule K x : ℝ) : ℂ) ^ ((τ : ℂ) * I)) :
-    ∃ g : ℂ → ℂ, Differentiable ℂ g ∧ ∀ s : ℂ, 1 < s.re → g s = χ.LFunction s :=
-  ⟨fun s ↦ (χ.discrNormConductor : ℂ) ^ (-(s / 2)) * (χ.gammaFactor s)⁻¹ * χ.completedLFunction s,
-    χ.differentiable_cpow_mul_gammaFactor_inv.mul (χ.differentiable_completedLFunction hχ),
-    fun _ hs ↦ (χ.LFunction_eq_mul_completedLFunction hs).symm⟩
-
 theorem tendsto_const_mul_cpow_half (c : ℂ) :
     Tendsto (fun s : ℂ ↦ ((π : ℂ) ^ nrComplexPlaces K)⁻¹ * (χ.discrNormConductor : ℂ) ^ (s / 2))
       (𝓝[≠] c) (𝓝 (((π : ℂ) ^ nrComplexPlaces K)⁻¹ * (χ.discrNormConductor : ℂ) ^ (c / 2))) :=
@@ -104,7 +96,6 @@ theorem tendsto_mul_completedLFunction_one_sub_of_forall :
   rw [completedLFunction]
   ring
 
-
 omit hτ in
 theorem residue_one_sub_ne_zero :
     ((normOneClassMeasure K univ).toReal : ℂ) * ((π : ℂ) ^ nrComplexPlaces K)⁻¹ *
@@ -114,16 +105,6 @@ theorem residue_one_sub_ne_zero :
     (ofReal_ne_zero.2 (normOneClassMeasure_univ_toReal_ne_zero K))
     (inv_ne_zero pi_pow_nrComplexPlaces_ne_zero)) (χ.discrNormConductor_cpow_ne_zero _))
     (χ.fourierConst_ne_zero χ.toFractionalIdeal_conductorDifferentIdele)
-
-theorem completedLFunction_eq_rootNumber_mul_of_forall {s : ℂ} (hs₀ : s ≠ -((τ : ℂ) * I))
-    (hs₁ : s ≠ 1 - (τ : ℂ) * I) :
-    χ.completedLFunction s = χ.rootNumber * χ⁻¹.completedLFunction (1 - s) := by
-  refine χ.completedLFunction_eq_rootNumber_mul fun τ' hτ' ↦ ?_
-  have h : τ' = τ := by
-    rw [← archExponent_eq_of_forall hτ' (Classical.arbitrary _),
-      archExponent_eq_of_forall hτ (Classical.arbitrary _)]
-  subst h
-  exact ⟨hs₀, hs₁⟩
 
 theorem gammaFactor_neg_of_forall : χ.gammaFactor (-((τ : ℂ) * I)) = 0 := by
   refine Finset.prod_eq_zero (Finset.mem_univ (Classical.arbitrary (InfinitePlace K))) ?_

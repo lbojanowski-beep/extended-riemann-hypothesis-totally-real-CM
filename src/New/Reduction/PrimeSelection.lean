@@ -675,10 +675,6 @@ def toParametersCore {P₀ : FieldData} {η C_Q c_Q C_M c_M : ℝ} {x : ℕ}
   d_prime := gp.d_prime
   q₀_dvd_and_not_dvd := gp.q₀_dvd_and_not_dvd
 
-lemma odd_d {P₀ : FieldData} {η C_Q c_Q C_M c_M : ℝ} {x : ℕ}
-    (gp : GoodPrime P₀ η C_Q c_Q C_M c_M x) : Odd gp.d :=
-  gp.d_prime.odd_of_ne_two (by have := gp.d_mod_eight; omega)
-
 end GoodPrime
 
 /-- **Good-prime selection for fixed `FieldData`:**

@@ -60,7 +60,6 @@ theorem mem_unitsLevel {n : ℕ} {x : (v.adicCompletion K)ˣ} :
       Valued.v ((x : v.adicCompletion K) - 1) ≤ exp (-(n : ℤ)) :=
   Iff.rfl
 
-
 variable {v} in
 theorem mem_unitsLevel_of_one_le {n : ℕ} (hn : 1 ≤ n) {x : (v.adicCompletion K)ˣ} :
     x ∈ unitsLevel v n ↔ Valued.v ((x : v.adicCompletion K) - 1) ≤ exp (-(n : ℤ)) := by
@@ -97,29 +96,6 @@ theorem unitsLevel_antitone : Antitone (unitsLevel (K := K) v) := by
   rw [exp_le_exp]
   omega
 
-theorem isOpen_unitsLevel (n : ℕ) : IsOpen (unitsLevel (K := K) v n : Set (v.adicCompletion K)ˣ) := by
-  refine Subgroup.isOpen_of_mem_nhds (g := 1) _ ?_
-  obtain ⟨a, ha⟩ := HeightOneSpectrum.valuedAdicCompletion_surjective (K := K) (v := v)
-    (exp (-(n : ℤ)))
-  have ha0 : Valued.v a ≠ 0 := by simp [ha]
-  have h1 : {y : v.adicCompletion K | Valued.v y = 1} ∈ 𝓝 (1 : v.adicCompletion K) := by
-    simpa using Valued.locally_const (x := (1 : v.adicCompletion K)) (by simp)
-  have h2 : {y : v.adicCompletion K | Valued.v (y - 1) ≤ exp (-(n : ℤ))} ∈
-      𝓝 (1 : v.adicCompletion K) := by
-    have hc : Continuous fun y : v.adicCompletion K ↦ y - 1 + a :=
-      (continuous_id.sub continuous_const).add continuous_const
-    have h := hc.continuousAt.preimage_mem_nhds (x := (1 : v.adicCompletion K))
-      (by simpa using Valued.locally_const (x := a) ha0)
-    refine Filter.mem_of_superset h fun y hy ↦ ?_
-    have hy' : Valued.v (y - 1 + a) = exp (-(n : ℤ)) := by rw [← ha]; exact hy
-    have : y - 1 = (y - 1 + a) - a := by ring
-    change Valued.v (y - 1) ≤ exp (-(n : ℤ))
-    rw [this]
-    exact Valuation.map_sub_le _ hy'.le ha.le
-  have h3 := Units.continuous_val.continuousAt.preimage_mem_nhds (x := (1 : (v.adicCompletion K)ˣ))
-    (by rw [Units.val_one]; exact Filter.inter_mem h1 h2)
-  exact Filter.mem_of_superset h3 fun x hx ↦ hx
-
 theorem exists_unitsLevel_subset {t : Set (v.adicCompletion K)ˣ} (ht : t ∈ 𝓝 1) :
     ∃ n : ℕ, 1 ≤ n ∧ (unitsLevel (K := K) v n : Set (v.adicCompletion K)ˣ) ⊆ t := by
   rw [Units.isEmbedding_val₀.nhds_eq_comap, Units.val_one, mem_comap] at ht
@@ -147,11 +123,6 @@ theorem exists_unitsLevel_le_ker (hH : NoSmallSubgroups H) (χ : (v.adicCompleti
       obtain ⟨n, hn, h⟩ := exists_unitsLevel_subset v hW
       exact ⟨_, ⟨n, hn, rfl⟩, h⟩) hH χ hχ
   exact ⟨n, hn, hL⟩
-
-theorem isOpen_ker_of_continuous (hH : NoSmallSubgroups H) (χ : (v.adicCompletion K)ˣ →* H)
-    (hχ : Continuous χ) : IsOpen (χ.ker : Set (v.adicCompletion K)ˣ) := by
-  obtain ⟨n, -, hn⟩ := exists_unitsLevel_le_ker v hH χ hχ
-  exact Subgroup.isOpen_mono hn (isOpen_unitsLevel v n)
 
 def conductorExponent (χ : (v.adicCompletion K)ˣ →* H) : ℕ :=
   sInf {n : ℕ | unitsLevel v n ≤ χ.ker}

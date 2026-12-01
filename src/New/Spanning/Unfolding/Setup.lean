@@ -56,7 +56,7 @@ noncomputable section
 
 open Finset Set NumberField MeasureTheory Matrix Real Fintype Fin Complex Valued
 
-namespace New
+namespace New.Tower
 
 /-- The data of the filling theorem over the CM field `E`, for `ϱ` hyperbolic planes and a definite
 space `X₀` with basis `κ`: a prime `N = π π̄`, given by the finite idele `piN = π`; two primes p₀,
@@ -120,8 +120,30 @@ structure Filling (E : Type) [Field E] [CMType E] (𝔰 : Shape) where
   card_chosenPlaces (i : Fin 2) : Fintype.card (chosenPlaces i) = Core.numInfPlaces E
   /-- ϖ is purely imaginary. -/
   star_deltaE : star deltaE = -deltaE
-  /-- ϖ generates the different of E over ℚ. -/
-  span_deltaE : differentIdeal ℤ (𝓞 E) = Ideal.span {deltaE}
+  /-- ϖ is nonzero. -/
+  deltaE_ne_zero' : deltaE ≠ 0
+  /-- ϖ lies in the different ideal of E over ℚ. -/
+  deltaE_mem_different : deltaE ∈ differentIdeal ℤ (𝓞 E)
+  /-- The finite-adelic generator δ_f of the different of E over ℚ. -/
+  deltaFin : (𝔸f E)ˣ
+  /-- δ_f is purely imaginary. -/
+  star_deltaFin : star deltaFin.val = -deltaFin.val
+  /-- The generalised index of δ_f equals the absolute discriminant of E. -/
+  genIndex_deltaFin : genIndex deltaFin.val = (NumberField.discr E).natAbs
+  /-- The integral finite adeles Ô E are self-dual for x ↦ ψ_f(−δ_f⁻¹ x). -/
+  selfDual_deltaFin : ∀ a : 𝔸f E, (∀ r : Ô E, ψf E ((r : 𝔸f E) * (-(deltaFin⁻¹).val * a)) = 1) ↔ a ∈ Ô E
+  /-- The integral self-conjugate ratio idele u_f satisfying u_f · δ_f = ϖ. -/
+  uFin : (𝔸f E)ˣ
+  /-- u_f · δ_f = ϖ in the finite adeles. -/
+  uFin_mul_deltaFin : uFin.val * deltaFin.val = algebraMap E (𝔸f E) deltaE.val
+  /-- u_f lies in Ô E. -/
+  uFin_mem : (uFin : 𝔸f E) ∈ Ô E
+  /-- The global denominator bound c_W for u_f. -/
+  cW : ℕ
+  /-- c_W is positive. -/
+  cW_pos : 0 < cW
+  /-- u_f divides c_W in Ô E. -/
+  uFin_dvd_cW : (cW : 𝔸f E) * uFin⁻¹.val ∈ Ô E
   /-- 10⁵ ≤ ϱ. -/
   ten_pow_five_le_varrho : 10 ^ 5 ≤ 𝔰.ϱ
   /-- 2^(−ϱ) ≤ b^(−6). -/
@@ -157,6 +179,7 @@ structure Filling (E : Type) [Field E] [CMType E] (𝔰 : Shape) where
 variable {E : Type} [Field E] [CMType E] {𝔰 : Shape} (S : Filling E 𝔰)
 
 namespace Filling
+open New.Filling
 
 export Core (numInfPlaces)
 
@@ -266,37 +289,113 @@ lemma map_splitGram_ratMiddle (R : Type) [CommRing R] {R' : Type} [CommRing R'] 
   simp [splitGram, Floors.hyperbolicGram, middleGram, fromBlocks_map, fromCols_map, fromRows_map,
     ← Matrix.ext_iff]
 
-/-- The additive character x ↦ ψ_f(−x/ϖ) of the finite adeles of E, with values in ℂ. As ϖ
-generates the different of E, the ring Ô is its own dual for this character. -/
+/-- The additive character x ↦ ψ_f(−x/δ_f) of the finite adeles of E, with values in ℂ. Since
+(δ_f) is the different of E, the ring Ô is its own dual for this character. -/
 def selfDualChar : AddChar (𝔸f E) ℂ := (Circle.coeHom.compAddChar (ψf E)).mulShift
-  ↑(-S.deltaE.val⁻¹)
+  (-(S.deltaFin⁻¹).val)
 
-/-- The generator ϖ = `S.deltaE` of the different of `E` is nonzero. -/
+/-- The generator ϖ = `S.deltaE` of the different norm datum is nonzero. -/
 @[simp high]
-lemma deltaE_ne_zero : S.deltaE.val ≠ 0 := mod_cast ne_zero_of_differentIdeal_eq_span S.span_deltaE
+lemma deltaE_ne_zero : S.deltaE.val ≠ 0 := mod_cast S.deltaE_ne_zero'
 
-/-- The counts of the free entries of the unipotent rows, in reverse order, sum to `r (r + k)`. -/
-lemma sum_unipotent_row_exponents (r k : ℕ) :
-    ∑ a ∈ range r, (a + (k + 1) + a) = r * (r + k) := by
-  induction r with
-  | zero => simp
-  | succ r ih => grind [sum_range_succ]
+/-- The ratio idele `u_f` is self-conjugate. -/
+@[simp]
+lemma star_uFin : star S.uFin.val = S.uFin.val := by
+  have h_star_e : star (S.deltaE.val : E) = -S.deltaE.val := by
+    simp [← coe_star_ringOfIntegers, S.star_deltaE]
+  have h_star_af :
+      star (algebraMap E (𝔸f E) S.deltaE.val) = -algebraMap E (𝔸f E) S.deltaE.val := by
+    simp [← coe_star_ringOfIntegers, S.star_deltaE]
+  have h_prod : star S.uFin.val * S.deltaFin.val = S.uFin.val * S.deltaFin.val := by
+    calc
+      star S.uFin.val * S.deltaFin.val = -(star S.uFin.val * star S.deltaFin.val) := by
+        simp [S.star_deltaFin]
+      _ = -(star (S.uFin.val * S.deltaFin.val)) := by rw [star_mul']
+      _ = -(star (algebraMap E (𝔸f E) S.deltaE.val)) := by rw [S.uFin_mul_deltaFin]
+      _ = S.uFin.val * S.deltaFin.val := by rw [h_star_af, neg_neg, S.uFin_mul_deltaFin]
+  exact S.deltaFin.isUnit.mul_right_cancel h_prod
+
+private lemma one_le_genIndex_of_mem {x : 𝔸f E} (hx_mem : x ∈ Ô E) (hx_unit : IsUnit x) :
+    1 ≤ genIndex x := by
+  obtain ⟨u, rfl⟩ := hx_unit
+  have h_pos : 0 < genIndex u.val := genIndex_pos u
+  rw [genIndex_eq_card isOpen_Ô isCompact_Ô hx_mem u.isUnit] at h_pos ⊢
+  exact mod_cast Nat.succ_le_of_lt (Nat.cast_pos.1 h_pos)
+
+/-- Since `u_f ∈ Ô E`, its generalised index is at least `1`. -/
+lemma one_le_genIndex_uFin : 1 ≤ genIndex S.uFin.val :=
+  one_le_genIndex_of_mem S.uFin_mem S.uFin.isUnit
+
+/-- The per-place idele scale `μ = genIndex(u_f)^(1/(2 f))`. -/
+def mu : ℝ := (genIndex S.uFin.val : ℝ) ^ ((2 * numInfPlaces E : ℝ)⁻¹)
+
+lemma mu_pos : 0 < S.mu := Real.rpow_pos_of_pos (genIndex_pos S.uFin) _
+
+lemma one_le_mu : 1 ≤ S.mu :=
+  Real.one_le_rpow S.one_le_genIndex_uFin (by positivity)
+
+lemma mu_pow_two_mul : S.mu ^ (2 * numInfPlaces E) = genIndex S.uFin.val := by
+  have h_nonneg : 0 ≤ (genIndex S.uFin.val : ℝ) := (genIndex_pos S.uFin).le
+  have h_ne : (2 * numInfPlaces E : ℕ) ≠ 0 := by positivity
+  rw [mu, ← Real.rpow_natCast, ← Real.rpow_mul h_nonneg]
+  push_cast
+  rw [inv_mul_cancel₀ (by positivity), Real.rpow_one]
+
+/-- The per-place scale `μ` is bounded by `c_W`. -/
+lemma mu_le_cW : S.mu ≤ S.cW := by
+  have hcW_pos : (0 : ℝ) < S.cW := Nat.cast_pos.2 S.cW_pos
+  have hcW_unit : IsUnit (S.cW : 𝔸f E) :=
+    ⟨⟨(S.cW : 𝔸f E), algebraMap E (𝔸f E) (S.cW : E)⁻¹,
+        by rw [← map_natCast (algebraMap E (𝔸f E)), ← map_mul,
+            mul_inv_cancel₀ (by exact_mod_cast S.cW_pos.ne'), map_one],
+        by rw [← map_natCast (algebraMap E (𝔸f E)), ← map_mul,
+            inv_mul_cancel₀ (by exact_mod_cast S.cW_pos.ne'), map_one]⟩,
+      rfl⟩
+  have h_div_one : 1 ≤ genIndex ((S.cW : 𝔸f E) * S.uFin⁻¹.val) :=
+    one_le_genIndex_of_mem S.uFin_dvd_cW (hcW_unit.mul S.uFin⁻¹.isUnit)
+  have h_prod : S.uFin.val * ((S.cW : 𝔸f E) * S.uFin⁻¹.val) = (S.cW : 𝔸f E) := by
+    rw [mul_left_comm, S.uFin.mul_inv, mul_one]
+  have h_index_le : genIndex S.uFin.val ≤ (S.cW : ℝ) ^ (2 * numInfPlaces E) := by
+    calc
+      genIndex S.uFin.val ≤ genIndex S.uFin.val * genIndex ((S.cW : 𝔸f E) * S.uFin⁻¹.val) :=
+        le_mul_of_one_le_right (genIndex_pos S.uFin).le h_div_one
+      _ = genIndex (S.uFin.val * ((S.cW : 𝔸f E) * S.uFin⁻¹.val)) := (map_mul genIndex _ _).symm
+      _ = genIndex (S.cW : 𝔸f E) := by rw [h_prod]
+      _ = (S.cW : ℝ) ^ (2 * numInfPlaces E) := by
+        rw [genIndex_natCast, ← pow_mul, mul_comm (numInfPlaces E) 2]
+  exact le_of_pow_le_pow_left₀ (Nat.mul_ne_zero two_ne_zero Fintype.card_ne_zero) hcW_pos.le
+    (S.mu_pow_two_mul.symm ▸ h_index_le)
+
+/-- The rescaled number `κ̃_v = |κ_v| / μ`. -/
+def tildeRealM (v : InfinitePlace E) : ℝ := |S.realM v| / S.mu
 
 /-- The number κ_v^(2(ϱ−a))/N, the square of the scale of the frame vector of index a at v. -/
 def frameScaleSq (v : InfinitePlace E) (a : ℕ) : ℝ := S.realM v ^ (2 * (𝔰.ϱ - a)) / S.N
+
+/-- The rescaled squared frame scale `κ̃_v^(2(ϱ−a)) / N`. -/
+def tildeFrameScaleSq (v : InfinitePlace E) (a : ℕ) : ℝ := S.tildeRealM v ^ (2 * (𝔰.ϱ - a)) / S.N
 
 /-- The product Λ over infinite places v and a = 0,…,ϱ of (κ_v^(2(ϱ−a))/N)^(k+2(ϱ−a)), where k
 is the size of κ. -/
 def frameScaleProd : ℝ :=
   ∏ v : InfinitePlace E, ∏ a : Fin (𝔰.ϱ + 1), S.frameScaleSq v a ^ (𝔰.k + 2 * (𝔰.ϱ - a))
 
-/-- The number (M^(ϱ(2(ϱ+k)+1))/N^k)^f · vol(Ô)^(−ϱ(ϱ+k)) · |D_E|^(ϱ/4) / Λ, k = |κ|, f the number
-of infinite places; for every class c it serves as the covolume of 𝖴_c(M) (`classUnipotent c`) in
-𝖴_∞. -/
+/-- The rescaled product Λ_old over infinite places v and a = 0,…,ϱ of
+(κ̃_v^(2(ϱ−a))/N)^(k+2(ϱ−a)). -/
+def tildeFrameScaleProd : ℝ :=
+  ∏ v : InfinitePlace E, ∏ a : Fin (𝔰.ϱ + 1), S.tildeFrameScaleSq v a ^ (𝔰.k + 2 * (𝔰.ϱ - a))
+
+/-- The exponent `S₂ = ∑_{a < ϱ} (ϱ - a)(k + 2(ϱ - a))` governing the excess cancellation. -/
+def covolumeShiftExp (S : Filling E 𝔰) : ℕ :=
+  let _ := S
+  ∑ a : Fin 𝔰.ϱ, (𝔰.ϱ - a) * (𝔰.k + 2 * (𝔰.ϱ - a))
+
+/-- The number `(M^(ϱ(2(ϱ+k)+1))/N^k)^f · genIndex(u_f)^S₂ · vol(Ô)^(−ϱ(ϱ+k)) · |D_E|^(ϱ/4) / Λ`,
+equal (`unipotentCovolume_eq_tilde`) to `(M^(ϱ(2(ϱ+k)+1))/N^k)^f · vol(Ô)^(−ϱ(ϱ+k)) · |D_E|^(ϱ/4) / Λ_old`. -/
 def unipotentCovolume : ℝ :=
   let d : ℕ := ∑ a ∈ Finset.range 𝔰.ϱ, (a + (𝔰.k + 1) + a)
-  (S.M ^ (2 * d + 𝔰.ϱ) / S.N ^ 𝔰.k) ^ numInfPlaces E / volÔ E ^ d * √√|NumberField.discr E| ^ 𝔰.ϱ /
-    S.frameScaleProd
+  (S.M ^ (2 * d + 𝔰.ϱ) / S.N ^ 𝔰.k) ^ numInfPlaces E * genIndex S.uFin.val ^ S.covolumeShiftExp /
+      volÔ E ^ d * √√|NumberField.discr E| ^ 𝔰.ϱ / S.frameScaleProd
 
 /-- The constant `c_S = (π^k / ((k - 1)! N^k))^f · |disc E|^(1/4) · vol(Ô)^k`, where `k = |κ|`,
 `f` is the number of infinite places and `vol(Ô) = New.volÔ E`. With the root discriminant
@@ -338,6 +437,49 @@ lemma frameScaleSq_pos (v : InfinitePlace E) (a : ℕ) : 0 < S.frameScaleSq v a 
 lemma frameScaleProd_pos : 0 < S.frameScaleProd :=
   prod_pos fun v _ ↦ prod_pos fun a _ ↦ pow_pos (S.frameScaleSq_pos v a) _
 
+@[simp]
+lemma tildeRealM_pos (v : InfinitePlace E) : 0 < S.tildeRealM v :=
+  div_pos (abs_pos.2 (S.realM_ne_zero v)) S.mu_pos
+
+@[simp]
+lemma tildeFrameScaleSq_pos (v : InfinitePlace E) (a : ℕ) : 0 < S.tildeFrameScaleSq v a :=
+  div_pos (pow_pos (S.tildeRealM_pos v) _) (mod_cast S.N_prime.pos)
+
+lemma tildeFrameScaleProd_pos : 0 < S.tildeFrameScaleProd :=
+  prod_pos fun v _ ↦ prod_pos fun a _ ↦ pow_pos (S.tildeFrameScaleSq_pos v a) _
+
+lemma frameScaleSq_eq (v : InfinitePlace E) (a : ℕ) :
+    S.frameScaleSq v a = S.mu ^ (2 * (𝔰.ϱ - a)) * S.tildeFrameScaleSq v a := by
+  have h_abs : S.realM v ^ (2 * (𝔰.ϱ - a)) = |S.realM v| ^ (2 * (𝔰.ϱ - a)) := by
+    rw [pow_mul, pow_mul, sq_abs]
+  rw [frameScaleSq, tildeFrameScaleSq, tildeRealM, h_abs, div_pow]
+  field_simp [S.mu_pos.ne', S.N_prime.ne_zero]
+
+lemma frameScaleProd_eq :
+    S.frameScaleProd = (genIndex S.uFin.val : ℝ) ^ S.covolumeShiftExp * S.tildeFrameScaleProd := by
+  have h_place (v : InfinitePlace E) :
+      ∏ a : Fin (𝔰.ϱ + 1), S.frameScaleSq v a ^ (𝔰.k + 2 * (𝔰.ϱ - a)) =
+        S.mu ^ (2 * S.covolumeShiftExp) *
+          ∏ a : Fin (𝔰.ϱ + 1), S.tildeFrameScaleSq v a ^ (𝔰.k + 2 * (𝔰.ϱ - a)) := by
+    simp_rw [frameScaleSq_eq, mul_pow, prod_mul_distrib, ← pow_mul, prod_pow_eq_pow_sum]
+    congr 1
+    rw [Fin.sum_univ_castSucc]
+    simp [covolumeShiftExp, Finset.mul_sum, mul_assoc]
+  rw [frameScaleProd, tildeFrameScaleProd]
+  simp_rw [h_place, prod_mul_distrib, Finset.prod_const, card_univ]
+  rw [show Fintype.card (InfinitePlace E) = numInfPlaces E from rfl, ← pow_mul,
+    mul_right_comm 2 _ (numInfPlaces E), pow_mul, S.mu_pow_two_mul]
+
+lemma unipotentCovolume_eq_tilde :
+    S.unipotentCovolume =
+      let d : ℕ := ∑ a ∈ Finset.range 𝔰.ϱ, (a + (𝔰.k + 1) + a)
+      (S.M ^ (2 * d + 𝔰.ϱ) / S.N ^ 𝔰.k) ^ numInfPlaces E / volÔ E ^ d *
+        √√|NumberField.discr E| ^ 𝔰.ϱ / S.tildeFrameScaleProd := by
+  have h_uFin : (genIndex S.uFin.val : ℝ) ^ S.covolumeShiftExp ≠ 0 :=
+    (pow_pos (genIndex_pos S.uFin) _).ne'
+  rw [unipotentCovolume, frameScaleProd_eq]
+  field_simp [S.tildeFrameScaleProd_pos.ne', h_uFin]
+
 /-- All the scales of the normalised basis at v are nonzero. -/
 @[simp]
 lemma basisScale_ne_zero (v : InfinitePlace E) : ∀ i : 𝔰.BesselIndex, S.basisScale v i ≠ 0 := by
@@ -360,14 +502,62 @@ lemma conjTranspose_basisScaleGL_mul_splitGram_mul (v : InfinitePlace E) :
 
 /-! ### The maps between the groups, and terms -/
 
-/-- The invertible matrix over the finite adeles whose columns are the lattice basis of V
-(e_{k₀} replaced by e_{k₀}/π̄ + z/(π π̄), with π = `piN`) in the standard basis. -/
-abbrev latticeBasis : GL 𝔰.BesselIndex (𝔸f E) := besselLatticeBasis 𝔰 S.piN
+/-- The diagonal change-of-basis entries for `u_f`: `u_f^(ϱ - a)` on `e_a`, `1` on the middle block,
+and `u_f^(-(ϱ - a))` on `e*_a`. -/
+def diagEntries (S : Filling E 𝔰) : 𝔰.BesselIndex → (𝔸f E)ˣ :=
+  (fun a : Fin 𝔰.ϱ ↦ S.uFin ^ (𝔰.ϱ - a.val)) ⊕ᵥ
+    ((1 ⊕ᵥ 1) ⊕ᵥ (fun a : Fin 𝔰.ϱ ↦ S.uFin⁻¹ ^ (𝔰.ϱ - a.val)))
+
+/-- The invertible diagonal finite-adelic matrix `diag(u_f^(ϱ - a), 1_{X₀}, 1_z, u_f^(-(ϱ - a)))`. -/
+def diagU : GL 𝔰.BesselIndex (𝔸f E) :=
+  diagGL S.diagEntries
+
+lemma diagU_conjTranspose_mul_splitGram_mul :
+    S.diagU.valᴴ * (S.latticeMiddle (𝔸f E)).splitGram * S.diagU.val =
+      (S.latticeMiddle (𝔸f E)).splitGram := by
+  refine Matrix.ext fun i j ↦ ?_
+  have h_star_uFin_inv : star S.uFin⁻¹.val = S.uFin⁻¹.val := by
+    refine S.uFin.isUnit.mul_left_cancel ?_
+    calc
+      S.uFin.val * star S.uFin⁻¹.val = star S.uFin.val * star S.uFin⁻¹.val := by rw [S.star_uFin]
+      _ = star (S.uFin.val * S.uFin⁻¹.val) := (star_mul' _ _).symm
+      _ = 1 := by rw [S.uFin.mul_inv, star_one]
+      _ = S.uFin.val * S.uFin⁻¹.val := S.uFin.mul_inv.symm
+  have h_star (k : 𝔰.BesselIndex) : star (S.diagEntries k).val = (S.diagEntries k).val := by
+    rcases k with a | (k | ⟨⟩) | a <;> simp [diagEntries, star_pow, S.star_uFin, h_star_uFin_inv]
+  have h_diag : S.diagU.val = Matrix.diagonal (fun k ↦ (S.diagEntries k).val) := rfl
+  have h_diag_conj : S.diagU.valᴴ = Matrix.diagonal (fun k ↦ (S.diagEntries k).val) := by
+    refine Matrix.ext fun x y ↦ ?_
+    by_cases hxy : x = y
+    · subst hxy; simp [h_diag, h_star]
+    · simp [h_diag, Ne.symm hxy, hxy]
+  rw [h_diag_conj, h_diag, Matrix.mul_diagonal, Matrix.diagonal_mul]
+  rcases i with a | (i | ⟨⟩) | a <;> rcases j with b | (j | ⟨⟩) | b <;>
+    simp [diagEntries, splitGram, Floors.hyperbolicGram, Matrix.one_apply]
+  all_goals split_ifs with hab
+  all_goals try subst hab
+  all_goals simp [← mul_pow, S.uFin.mul_inv]
+
+/-- The invertible matrix over the finite adeles whose columns are the twisted lattice
+basis of V: `besselLatticeBasis 𝔰 S.piN * diagU`. -/
+def latticeBasis : GL 𝔰.BesselIndex (𝔸f E) := besselLatticeBasis 𝔰 S.piN * S.diagU
+
+lemma gram_latticeBasis :
+    S.latticeBasis.valᴴ * (S.ratMiddle (𝔸f E)).splitGram * S.latticeBasis.val =
+      (S.latticeMiddle (𝔸f E)).splitGram := by
+  calc
+    S.latticeBasis.valᴴ * (S.ratMiddle (𝔸f E)).splitGram * S.latticeBasis.val
+      = S.diagU.valᴴ * ((besselLatticeBasis 𝔰 S.piN).valᴴ * (S.ratMiddle (𝔸f E)).splitGram *
+          (besselLatticeBasis 𝔰 S.piN).val) * S.diagU.val := by
+        simp [latticeBasis, Matrix.mul_assoc]
+    _ = S.diagU.valᴴ * (S.latticeMiddle (𝔸f E)).splitGram * S.diagU.val := by
+        rw [gram_besselLatticeBasis S.piN S.N S.piN_mul_star]
+    _ = (S.latticeMiddle (𝔸f E)).splitGram := S.diagU_conjTranspose_mul_splitGram_mul
 
 /-- The isomorphism from the finite adelic unitary group in the standard basis to that in the
-lattice basis, given by conjugation with the change of basis matrix. -/
+lattice basis, given by conjugation with `S.latticeBasis`. -/
 def toLatticeBasis : S.G (𝔸f E) ≃* S.GFin :=
-  (U.conj (besselLatticeBasis 𝔰 S.piN) (gram_besselLatticeBasis S.piN S.N S.piN_mul_star)).symm
+  (U.conj S.latticeBasis S.gram_latticeBasis).symm
 
 /-- The homomorphism from the rational unitary group to the adelic unitary group induced
 entrywise by the diagonal map from E to its adeles. -/
@@ -431,21 +621,34 @@ def classUnipotent₀ (c : S.Classes) : Subgroup (S.G E) := S.classUnipotent c �
 are counted. -/
 def frameBoxRadius : ℝ := S.b ^ (37 * 𝔰.n)
 
-/-- The multiples `M x` of the level, for integers `x` of `E`, as tuples over the infinite
-places. -/
-def levelMultiples : AddSubgroup (InfinitePlace E → ℂ) :=
-  (AddMonoidHom.mk' (fun (x : 𝓞 E) (v : InfinitePlace E) ↦ Φ v (S.M * (x : E)))
-    fun x y ↦ by simp [funext_iff, mul_add]).range
+/-- The multiples `M x` of the level, for `x : E` with `x · u_f^(-d) ∈ Ô E`, as tuples over the
+infinite places. -/
+def levelMultiples (d : ℕ) : AddSubgroup (InfinitePlace E → ℂ) :=
+  AddSubgroup.map
+    (AddMonoidHom.mk' (fun (x : E) (v : InfinitePlace E) ↦ Φ v (S.M * x))
+      fun x y ↦ by simp [funext_iff, mul_add])
+    { carrier := {x : E | algebraMap E (𝔸f E) x * S.uFin⁻¹.val ^ d ∈ Ô E}
+      zero_mem' := by simp
+      add_mem' := fun hx hy ↦ by
+        show algebraMap E (𝔸f E) (_ + _) * S.uFin⁻¹.val ^ d ∈ Ô E
+        rw [map_add, add_mul]
+        exact add_mem hx hy
+      neg_mem' := fun hx ↦ by
+        show algebraMap E (𝔸f E) (-_) * S.uFin⁻¹.val ^ d ∈ Ô E
+        rw [map_neg, neg_mul]
+        exact neg_mem hx }
 
-/-- The set `D` is a measurable set of representatives for the tuples of complex numbers, one for
-each infinite place, modulo `M 𝓞_E`, and its points have modulus at most `b ^ 26` at all places. -/
-structure IsResidueDomain (D : Set (InfinitePlace E → ℂ)) : Prop where
-  /-- `D` is measurable. -/
-  measurableSet : MeasurableSet D
-  /-- The points of `D` have modulus at most `b ^ 26` at every place. -/
-  norm_le (w : InfinitePlace E → ℂ) (v : InfinitePlace E) : w ∈ D → ‖w v‖ ≤ S.b ^ 26
-  /-- Every tuple has exactly one translate by `M 𝓞_E` in `D`. -/
-  existsUnique_add_mem (w : InfinitePlace E → ℂ) : ∃! l : S.levelMultiples, l.val + w ∈ D
+/-- The family `D` is a measurable family of sets of representatives for the tuples of complex
+numbers modulo `M · u_f^d 𝓞_E`, and points of `D d` have modulus at most `c_W^d · b^26` at all
+places. -/
+structure IsResidueDomain (D : ℕ → Set (InfinitePlace E → ℂ)) : Prop where
+  /-- Each `D d` is measurable. -/
+  measurableSet (d : ℕ) : MeasurableSet (D d)
+  /-- The points of `D d` have modulus at most `c_W^d · b^26` at every place. -/
+  norm_le (d : ℕ) (w : InfinitePlace E → ℂ) (v : InfinitePlace E) :
+    w ∈ D d → ‖w v‖ ≤ (S.cW : ℝ) ^ d * S.b ^ 26
+  /-- Every tuple has exactly one translate by `levelMultiples d` in `D d`. -/
+  existsUnique_add_mem (d : ℕ) (w : InfinitePlace E → ℂ) : ∃! l : S.levelMultiples d, l.val + w ∈ D d
 
 /-- The entry `(a, b)` of the triangular matrices `New.gramSchmidtMatrix (y v)`, read in the
 rational frame in place of the normalised one, as a tuple over the infinite places. -/
@@ -453,10 +656,10 @@ def ratTriangle (y : InfinitePlace E → 𝔰.G₁) (a b : Fin (𝔰.ϱ + 1)) (v
   gramSchmidtMatrix (y v) a b * (S.basisScale v (𝔰.besselFrame a) / S.basisScale v
     (𝔰.besselFrame b))
 
-/-- The points `y` for which all entries of `New.Filling.ratTriangle y` above the diagonal lie in
-`D`. -/
-def reducedPoints (D : Set (InfinitePlace E → ℂ)) : Set (InfinitePlace E → 𝔰.G₁) :=
-  {y : InfinitePlace E → 𝔰.G₁ | ∀ a b : Fin (𝔰.ϱ + 1), a < b → S.ratTriangle y a b ∈ D}
+/-- The points `y` for which each entry `(a, b)` (`a < b`) of `New.Filling.ratTriangle y` lies in
+`D (b - a)`. -/
+def reducedPoints (D : ℕ → Set (InfinitePlace E → ℂ)) : Set (InfinitePlace E → 𝔰.G₁) :=
+  {y : InfinitePlace E → 𝔰.G₁ | ∀ a b : Fin (𝔰.ϱ + 1), a < b → S.ratTriangle y a b ∈ D (b.val - a.val)}
 
 /-- The indicator of the reduced points for a chosen set of representatives satisfying
 `New.Filling.IsResidueDomain` (arbitrary if there is none). -/
@@ -561,13 +764,22 @@ class IsAdmissible : Prop where
   le_relIndex :
       (S.N ^ 𝔰.k / S.b) ^ numInfPlaces E ≤ (S.latticeStabilizer.comap S.inclHFin).relIndex
         (stdLevel E 𝔰.κ)
+  /-- `c_W ≤ b`. -/
+  cW_le_b : (S.cW : ℝ) ≤ S.b
+  /-- `c_W ≤ |κ_v|` at every infinite place `v`. -/
+  cW_le_abs_realM (v : InfinitePlace E) : (S.cW : ℝ) ≤ |S.realM v|
   /-- `scaledSiegelConst` is at most (1 + b⁻⁹) times the product of `mainSecondMoment`,
   `besselDegree`, the f-th power of `openCellConst`, vol(Ô)^(−(ϱ+1)) and the square of the quotient
-  of `unipotentCovolume` · Λ by the number of Bessel coordinates. -/
+  of `unipotentCovolume` · Λ_old by the number of Bessel coordinates. -/
   scaledSiegelConst_le :
       S.scaledSiegelConst ≤
-        (1 + S.b⁻¹ ^ 9) * S.mainSecondMoment * S.besselDegree * 𝔰.openCellConst ^ numInfPlaces E /
-          volÔ E ^ 𝔰.n * (S.unipotentCovolume * S.frameScaleProd / Fintype.card S.BesselCoord) ^ 2
+        (1 + S.b⁻¹ ^ 9) * S.mainSecondMoment * S.besselDegree * 𝔰.towerOpenCellConst ^ numInfPlaces E /
+          volÔ E ^ 𝔰.n * (S.unipotentCovolume * S.tildeFrameScaleProd / Fintype.card S.BesselCoord) ^ 2
+
+lemma IsAdmissible.one_le_tildeRealM [S.IsAdmissible] (v : InfinitePlace E) :
+    1 ≤ S.tildeRealM v := by
+  rw [tildeRealM, one_le_div S.mu_pos]
+  exact S.mu_le_cW.trans (IsAdmissible.cW_le_abs_realM v)
 
 /-! ### Discreteness, cutoffs and amplitudes -/
 
@@ -759,6 +971,7 @@ lemma unipotentCovolume_pos : 0 < S.unipotentCovolume := by
   have h_discr : NumberField.discr E ≠ 0 := NumberField.discr_ne_zero E
   have h_Λ : 0 < S.frameScaleProd := S.frameScaleProd_pos
   have h_vol : volÔ E ≠ 0 := volÔ_ne_zero
+  have h_uFin : 0 < genIndex S.uFin.val := genIndex_pos S.uFin
   rw [unipotentCovolume]
   positivity
 
@@ -788,10 +1001,10 @@ def IsStable (T : Set (S.G E)) : Prop :=
 def termsOfLink (Λ : Submodule E (𝔰.MiddleIndex ⊕ 𝔰.MiddleIndex → E)) : Set (S.G E) :=
   {γ : S.G E | S.termDisc γ ≠ 0 ∧ link γ = Λ}
 
-export IsAdmissible (one_le_abs_realM abs_realM_le N_le)
+export IsAdmissible (one_le_abs_realM abs_realM_le N_le cW_le_b cW_le_abs_realM one_le_tildeRealM)
 
 end Filling
 
-end New
+end New.Tower
 
 end

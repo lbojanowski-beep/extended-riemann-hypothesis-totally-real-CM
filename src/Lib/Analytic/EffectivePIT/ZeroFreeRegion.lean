@@ -57,11 +57,6 @@ theorem one_le_landauConstant (n : ℕ) : 1 ≤ landauConstant n := by
   unfold landauConstant
   linarith [show (0 : ℝ) ≤ (n : ℝ) by positivity]
 
-theorem landauConstant_mono {m n : ℕ} (h : m ≤ n) : landauConstant m ≤ landauConstant n := by
-  unfold landauConstant
-  have : (m : ℝ) ≤ (n : ℝ) := Nat.cast_le.mpr h
-  linarith
-
 theorem zfrConstant_pos (n : ℕ) : 0 < zfrConstant n := by
   unfold zfrConstant
   have := landauConstant_pos n
@@ -72,13 +67,6 @@ theorem zfrConstant_le (n : ℕ) : zfrConstant n ≤ 1 / 2000 := by
   have h1 := one_le_landauConstant n
   rw [one_div, one_div]
   exact inv_anti₀ (by norm_num) (by linarith)
-
-theorem zfrConstant_anti {m n : ℕ} (h : m ≤ n) : zfrConstant n ≤ zfrConstant m := by
-  unfold zfrConstant
-  have hm := landauConstant_pos m
-  have hmn := landauConstant_mono h
-  rw [one_div, one_div]
-  exact inv_anti₀ (by positivity) (by linarith)
 
 /-- Standard logarithmic growth scale `log (|discr K| * (|t| + 3))`. -/
 def logScale (K : Type*) [Field K] [NumberField K] (t : ℝ) : ℝ :=
@@ -523,60 +511,6 @@ theorem sum_analyticOrderNatAt_real_zeros_le_one {n : ℕ} (hn : Module.finrank 
   rw [hcontra] at hcomb
   nlinarith
 
-/-- At most one real zero of `dedekindZetaC K` lies in
-`[1 - zfrConstant n / log (3 * |discr K|), 1)`. -/
-theorem dedekindZetaC_real_zero_unique {n : ℕ} (hn : Module.finrank ℚ K ≤ n)
-    {β₁ β₂ : ℝ}
-    (h1 : 1 - zfrConstant n / Real.log (3 * |(discr K : ℝ)|) ≤ β₁ ∧ β₁ < 1)
-    (h2 : 1 - zfrConstant n / Real.log (3 * |(discr K : ℝ)|) ≤ β₂ ∧ β₂ < 1)
-    (hz1 : dedekindZetaC K β₁ = 0) (hz2 : dedekindZetaC K β₂ = 0) :
-    β₁ = β₂ := by
-  by_contra hne
-  have hsum := sum_analyticOrderNatAt_real_zeros_le_one (K := K) hn {β₁, β₂} (fun β hβ ↦ by
-    simp only [Finset.mem_insert, Finset.mem_singleton] at hβ
-    rcases hβ with rfl | rfl <;> assumption)
-  rw [Finset.sum_pair hne] at hsum
-  have hord : ∀ β : ℝ, β < 1 → dedekindZetaC K β = 0 →
-      1 ≤ analyticOrderNatAt (dedekindZetaC K) (β : ℂ) := fun β hβ hzero ↦ by
-    have hβ1 : (β : ℂ) ≠ 1 := fun h ↦ by have := congrArg Complex.re h; simp at this; linarith
-    have han : AnalyticAt ℂ (dedekindZetaC K) (β : ℂ) := analyticAt_dedekindZetaC K hβ1
-    have hne_top : analyticOrderAt (dedekindZetaC K) (β : ℂ) ≠ ⊤ := by
-      have hm := meromorphicOrderAt_dedekindZetaC_ne_top K (β : ℂ)
-      rw [han.meromorphicOrderAt_eq] at hm
-      simpa using hm
-    have hpos : 0 < analyticOrderAt (dedekindZetaC K) (β : ℂ) := by
-      rw [pos_iff_ne_zero]
-      intro h0
-      exact han.analyticOrderAt_eq_zero.mp h0 hzero
-    rw [← Nat.cast_analyticOrderNatAt hne_top] at hpos
-    exact_mod_cast hpos
-  have := hord β₁ h1.2 hz1
-  have := hord β₂ h2.2 hz2
-  omega
-
-/-- Any real zero of `dedekindZetaC K` in `[1 - zfrConstant n / log (3 * |discr K|), 1)` is
-simple. -/
-theorem dedekindZetaC_real_zero_simple {n : ℕ} (hn : Module.finrank ℚ K ≤ n) {β : ℝ}
-    (hβ : 1 - zfrConstant n / Real.log (3 * |(discr K : ℝ)|) ≤ β ∧ β < 1)
-    (hz : dedekindZetaC K β = 0) :
-    analyticOrderNatAt (dedekindZetaC K) (β : ℂ) = 1 := by
-  have hsum := sum_analyticOrderNatAt_real_zeros_le_one (K := K) hn {β} (fun x hx ↦ by
-    simpa [Finset.mem_singleton.mp hx] using hβ)
-  rw [Finset.sum_singleton] at hsum
-  have hβ1 : (β : ℂ) ≠ 1 := fun h ↦ by have := congrArg Complex.re h; simp at this; linarith [hβ.2]
-  have han : AnalyticAt ℂ (dedekindZetaC K) (β : ℂ) := analyticAt_dedekindZetaC K hβ1
-  have hne_top : analyticOrderAt (dedekindZetaC K) (β : ℂ) ≠ ⊤ := by
-    have hm := meromorphicOrderAt_dedekindZetaC_ne_top K (β : ℂ)
-    rw [han.meromorphicOrderAt_eq] at hm
-    simpa using hm
-  have hpos : 0 < analyticOrderAt (dedekindZetaC K) (β : ℂ) := by
-    rw [pos_iff_ne_zero]
-    intro h0
-    exact han.analyticOrderAt_eq_zero.mp h0 hz
-  rw [← Nat.cast_analyticOrderNatAt hne_top] at hpos
-  have hge : 1 ≤ analyticOrderNatAt (dedekindZetaC K) (β : ℂ) := by exact_mod_cast hpos
-  omega
-
 /-- **Cases 2 & 3 (Non-real zeros)**:
 For every number field `K` of degree `[K : ℚ] ≤ n`, `dedekindZetaC K` has no non-real zero
 in `1 - zfrConstant n / log (|discr K| * (|Im ρ| + 3)) ≤ Re ρ`. -/
@@ -773,23 +707,6 @@ theorem entireDedekindZeta_ne_zero_of_im_ne_zero {n : ℕ} (hn : Module.finrank 
   have hρ1 : ρ ≠ 1 := fun h ↦ him (by simp [h])
   rw [ne_eq, entireDedekindZeta_eq_zero_iff hρ1]
   exact dedekindZetaC_ne_zero_of_im_ne_zero hn him hre
-
-/-- **Lagarias–Odlyzko (1977) Theorem 1.3 / Lemma 8.1 (bounded-degree Landau–Page ZFR)**:
-For every degree bound `n`, there exists `c > 0` such that for every number field `K` with
-`[K : ℚ] ≤ n`, `dedekindZetaC K` has no non-real zeros in
-`1 - c / log (|discr K| * (|Im ρ| + 3)) ≤ Re ρ` and at most one real zero (counted with
-multiplicity) in `[1 - c / log (3 * |discr K|), 1)`. -/
-theorem dedekindZeta_zeroFreeRegion (n : ℕ) :
-    ∃ c > 0, ∀ (K : Type*) [Field K] [NumberField K], Module.finrank ℚ K ≤ n →
-      (∀ ρ : ℂ, ρ.im ≠ 0 →
-          1 - c / Real.log (|(discr K : ℝ)| * (|ρ.im| + 3)) ≤ ρ.re →
-          dedekindZetaC K ρ ≠ 0) ∧
-      (∀ S : Finset ℝ,
-          (∀ β ∈ S, 1 - c / Real.log (3 * |(discr K : ℝ)|) ≤ β ∧ β < 1) →
-          ∑ β ∈ S, analyticOrderNatAt (dedekindZetaC K) (β : ℂ) ≤ 1) :=
-  ⟨zfrConstant n, zfrConstant_pos n, fun _ _ _ hn ↦
-    ⟨fun _ him hre ↦ dedekindZetaC_ne_zero_of_im_ne_zero hn him hre,
-     fun S hS ↦ sum_analyticOrderNatAt_real_zeros_le_one hn S hS⟩⟩
 
 end MainZFR
 

@@ -275,38 +275,7 @@ theorem integral_normOneMeasure_eq_setIntegral_tsum {E : Type*} [NormedAddCommGr
         simp only [he]
         exact (e.tsum_eq (fun γ ↦ f (γ • u))).symm
 
-theorem integral_ideleMeasure_eq_integral_fundamentalDomain {E : Type*} [NormedAddCommGroup E]
-    [NormedSpace ℝ E] [CompleteSpace E] (w : InfinitePlace K) {F : IdeleGroup K → E}
-    (hF : Integrable F (ideleMeasure K)) :
-    ∫ x, F x ∂ideleMeasure K =
-      ∫ t, ∫ u in normOneFundamentalDomain K,
-        ∑' ξ : Kˣ, F (diagonal K ξ * moduleSection w t * u) ∂normOneMeasure K
-        ∂posRealMeasure := by
-  rw [integral_ideleMeasure_eq_integral_normOne w hF]
-  have hg : Integrable (fun p : normOneSubgroup K × {r : ℝ // 0 < r} ↦
-      F ((p.1 : IdeleGroup K) * moduleSection w p.2))
-      ((normOneMeasure K).prod posRealMeasure) := by
-    rw [← map_normOneSplitting_eq_prod w]
-    refine (integrable_map_equiv (normOneSplitting w).toHomeomorph.toMeasurableEquiv _).2 ?_
-    convert hF using 1
-    funext x
-    exact congrArg F ((normOneSplitting w).symm_apply_apply x)
-  refine integral_congr_ae ?_
-  filter_upwards [hg.prod_left_ae] with t ht
-  rw [integral_normOneMeasure_eq_setIntegral_tsum ht]
-  refine integral_congr_ae (Filter.Eventually.of_forall fun u ↦ ?_)
-  simp only [Subgroup.coe_mul, coe_diagonalToNormOne]
-  congr 1
-  funext ξ
-  rw [mul_right_comm]
-
 end Unfolding
-
-section Volume
-
-variable {K : Type*} [Field K] [NumberField K]
-
-end Volume
 
 end
 

@@ -27,7 +27,7 @@ to prove:
 * `New.General.exists_data_uniform`: `d`-uniform admissible data at every sufficiently large `x : ℕ`
   over a fixed `P₀ : New.General.FieldData`, bundled with the `GoodPrime` remainder estimates `(5)`/`(6)`
   and `star_inequality`;
-* `New.General.natOSB_dedekindZetaRieszRemainder` (aliased as `New.General.natOSB_of_fieldData`):
+* `New.General.natOSB_dedekindZetaRieszRemainder`:
   `New.General.Analytic.NatOSB (New.General.Analytic.dedekindZetaRieszRemainder P₀.M'') (1 / 2)`.
 -/
 
@@ -427,9 +427,6 @@ theorem natOSB_dedekindZetaRieszRemainder (P₀ : FieldData) :
   have hexp_eq : (1 / 2 : ℝ) - 1 + ε_tgt = -(1 / 2 : ℝ) + ε_tgt := by ring
   rw [h_split_x, hexp_eq]
   linarith
-
-/-- Alias for `natOSB_dedekindZetaRieszRemainder`. -/
-abbrev natOSB_of_fieldData := @natOSB_dedekindZetaRieszRemainder
 
 end New.General
 

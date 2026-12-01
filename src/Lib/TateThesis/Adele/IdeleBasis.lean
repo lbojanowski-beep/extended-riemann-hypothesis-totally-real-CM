@@ -98,69 +98,6 @@ namespace IdeleGroup
 
 variable (K : Type*) [Field K] [NumberField K]
 
-theorem finiteProj_eq (v : HeightOneSpectrum (𝓞 K)) (x : IdeleGroup K) :
-    finiteProj v x = (prodRestrictedEquiv K x).2 v :=
-  Units.ext rfl
-
-theorem infiniteProj_eq (w : InfinitePlace K) (x : IdeleGroup K) :
-    infiniteProj w x = ContinuousMulEquiv.piUnits (prodRestrictedEquiv K x).1 w :=
-  Units.ext rfl
-
-theorem isTopologicalBasis :
-    IsTopologicalBasis {s : Set (IdeleGroup K) |
-      ∃ (U : ∀ w : InfinitePlace K, Set (w.Completion)ˣ)
-        (V : ∀ v : HeightOneSpectrum (𝓞 K), Set (v.adicCompletion K)ˣ),
-        (∀ w, IsOpen (U w)) ∧ (∀ v, IsOpen (V v)) ∧
-        (∀ᶠ v in cofinite, V v =
-          ((Submonoid.ofClass (v.adicCompletionIntegers K)).units : Set (v.adicCompletion K)ˣ)) ∧
-        s = {x | (∀ w, infiniteProj w x ∈ U w) ∧ ∀ v, finiteProj v x ∈ V v}} := by
-  set e := prodRestrictedEquiv K
-  set p := (ContinuousMulEquiv.piUnits :
-    (InfiniteAdeleRing K)ˣ ≃ₜ* ∀ w : InfinitePlace K, (w.Completion)ˣ)
-  refine isTopologicalBasis_of_isOpen_of_nhds ?_ ?_
-  · rintro _ ⟨U, V, hU, hV, hVO, rfl⟩
-    have h1 : IsOpen {x : IdeleGroup K | ∀ w, infiniteProj w x ∈ U w} := by
-      simp only [Set.ofPred_forall]
-      exact isOpen_iInter_of_finite fun w ↦ (hU w).preimage (continuous_infiniteProj w)
-    have h2 : IsOpen {x : IdeleGroup K | ∀ v, finiteProj v x ∈ V v} := by
-      simp only [finiteProj_eq]
-      exact (RestrictedProduct.isOpen_setOf_forall_mem
-        (fun v ↦ isOpen_units_adicCompletionIntegers K v) hV hVO).preimage
-          (continuous_snd.comp e.continuous)
-    exact h1.inter h2
-  · intro x u hxu hu
-    have hu' : IsOpen (e.symm ⁻¹' u) := hu.preimage e.symm.continuous
-    have hxu' : e x ∈ e.symm ⁻¹' u := by simpa using hxu
-    obtain ⟨a, b, ha, hb, hxa, hxb, hab⟩ := isOpen_prod_iff.1 hu' (e x).1 (e x).2 hxu'
-    obtain ⟨_, ⟨V, hV, hVO, rfl⟩, hxV, hVb⟩ :=
-      (RestrictedProduct.isTopologicalBasis
-        (fun v ↦ isOpen_units_adicCompletionIntegers K v)).exists_subset_of_mem_open hxb hb
-    have ha' : IsOpen (p.symm ⁻¹' a) := ha.preimage p.symm.continuous
-    have hxa' : p (e x).1 ∈ p.symm ⁻¹' a := by
-      change p.symm (p (e x).1) ∈ a
-      exact (congrArg (fun z : (InfiniteAdeleRing K)ˣ ↦ z ∈ a)
-        (p.symm_apply_apply (e x).1)).mpr hxa
-    obtain ⟨U, hU, hUa⟩ := isOpen_pi_iff'.1 ha' _ hxa'
-    refine ⟨{y | (∀ w, infiniteProj w y ∈ U w) ∧ ∀ v, finiteProj v y ∈ V v},
-      ⟨U, V, fun w ↦ (hU w).1, hV, hVO, rfl⟩, ⟨fun w ↦ ?_, fun v ↦ ?_⟩, ?_⟩
-    · rw [infiniteProj_eq]
-      exact (hU w).2
-    · rw [finiteProj_eq]
-      exact hxV v
-    · rintro y ⟨hyU, hyV⟩
-      have hya : (e y).1 ∈ a := by
-        have : p (e y).1 ∈ p.symm ⁻¹' a := hUa fun w _ ↦ by
-          rw [← infiniteProj_eq]
-          exact hyU w
-        change p.symm (p (e y).1) ∈ a at this
-        exact (congrArg (fun z : (InfiniteAdeleRing K)ˣ ↦ z ∈ a)
-          (p.symm_apply_apply (e y).1)).mp this
-      have hyb : (e y).2 ∈ b := hVb fun v ↦ by
-        rw [← finiteProj_eq]
-        exact hyV v
-      have := hab (Set.mk_mem_prod hya hyb)
-      simpa using this
-
 end IdeleGroup
 
 end GroundTheory.Global

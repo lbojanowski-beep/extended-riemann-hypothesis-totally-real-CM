@@ -6,7 +6,7 @@ import Mathlib.Algebra.Order.Star.Int
 import Mathlib.Dynamics.Ergodic.Action.Regular
 import Mathlib.MeasureTheory.Integral.Pi
 public import New.Spanning.Bessel.LargeFunction
-public import New.UpperBound.Objects.TowerRows
+public import New.UpperBound.Objects.Rows
 public import New.Spanning.Unfolding.Terms
 import Lib.DiscreteSeries.FlenstedJensen.PsiKTypes
 import New.Spanning.Unfolding.AmplitudeSums
@@ -87,7 +87,7 @@ structure Fits (S : Filling E 𝔰) (V : Space E 𝔰.BesselIndex ε)
   isDiscreteSeriesBessel (v : NumberField.InfinitePlace E) :
     IsDiscreteSeriesBessel (S.besselSystem v) (l v) (kw v)
   /-- The grading `Y` labels the basis of `V` in the standard way, by `besselIndexEquiv`. -/
-  index_eq : Y.indexEquiv = 𝔰.towerBesselIndexEquiv
+  index_eq : Y.indexEquiv = 𝔰.generalBesselIndexEquiv
   /-- The kernel `typeKernel l ε` is idempotent. -/
   isIdempotentKernel : IsIdempotentKernel (typeKernel l ε)
   /-- The finite part of the point of `V` is a finite idele times `toBesselH _ ↑S.N η` times
@@ -123,8 +123,8 @@ omit [HasPrimitiveRoot5040 E]
 /-- If V fits S, the Gram matrix of V is the rational Gram matrix of S. -/
 theorem J_eq_ratGram (X : S.Fits V l kw Y η) : V.J = S.ratGram := by
   -- Compare the two block matrices entry by entry; what is left is arithmetic of the indices.
-  simp [Y.gram_eq, X.index_eq, ← ext_iff, gradedGram, Shape.towerBesselIndexEquiv, splitGram, middleGram,
-    Fin.rev, Matrix.one_apply, Nat.Prime.ne_zero]
+  simp [Y.gram_eq, X.index_eq, ← ext_iff, gradedGram, Shape.generalBesselIndexEquiv, splitGram,
+    middleGram, Fin.rev, Matrix.one_apply, Nat.Prime.ne_zero]
   lia
 
 /-- The isomorphism from the rational points of the unitary group of S onto the discrete
@@ -460,6 +460,7 @@ theorem integral_typeKernel_mul_besselFn (x : GInf E ε) (i : S.BesselCoord) :
   have h_homeo (z : GInf E ε) (v : NumberField.InfinitePlace E) :
       X.realHomeomorph (x * z) v = X.realHomeomorph x v * DiscreteSeries.frameEquiv.symm (z v) := by
     simp [realHomeomorph, mul_assoc]
+    rfl
   -- The integrand is a product over the places, and the kernel at `v` fixes the local function.
   let F (v : NumberField.InfinitePlace E) (z : USign ε) : ℂ := (l v).dsKernel z *
     (S.besselSystem v).besselFn .full (X.realHomeomorph x v * DiscreteSeries.frameEquiv.symm z)
@@ -788,11 +789,11 @@ open Matrix in
 of length 2ϱ + 1 is the block matrix with m in the κ-block and the identity elsewhere. -/
 lemma _root_.New.Shape.submatrix_fromBlocks_besselIndexEquiv (𝔰 : Shape) {R : Type*} [Zero R] [One R]
     (m : Matrix 𝔰.κ 𝔰.κ R) :
-    (fromBlocks m 0 0 1).submatrix 𝔰.towerBesselIndexEquiv.symm 𝔰.towerBesselIndexEquiv.symm =
+    (fromBlocks m 0 0 1).submatrix 𝔰.generalBesselIndexEquiv.symm 𝔰.generalBesselIndexEquiv.symm =
       fromBlocks 1 0 0 (fromBlocks (fromBlocks m 0 0 1) 0 0 1) := by
   -- Compare entries block by block; what is left is arithmetic of the string indices.
   ext (i | (i | i) | i) (j | (j | j) | j) <;>
-    simp [towerBesselIndexEquiv, Matrix.one_apply, Fin.ext_iff] <;> lia
+    simp [generalBesselIndexEquiv, Matrix.one_apply, Fin.ext_iff] <;> lia
 
 open New New.Shape
 open Matrix in
@@ -819,7 +820,7 @@ variable {V : Space E 𝔰.BesselIndex ε} {Y : Grading V S.N 𝔰.κ (2 * 𝔰.
 lemma gradeOf_eq_two_mul_sub_level (X : S.Fits V l kw Y η) (i : 𝔰.BesselIndex) :
     Y.gradeOf i = 2 * (𝔰.ϱ - BesselIndex.level i) := by
   rcases i with i | (i | i) | i <;>
-    simp [X.index_eq, gradeOf, BesselIndex.level, Shape.towerBesselIndexEquiv] <;> lia
+    simp [X.index_eq, gradeOf, BesselIndex.level, Shape.generalBesselIndexEquiv] <;> lia
 
 /-- Under `X.adelicEquiv`, the unipotent group of the grading Y corresponds to the Bessel unipotent
 group `besselU` of the adelic group of S. -/
@@ -845,7 +846,7 @@ lemma mem_besselGroup_iff_mem_besselS (X : S.Fits V l kw Y η) {g : New.G E ε} 
           (Floors.FloorGroups.floorOf j < 𝔰.n ∧ BesselIndex.level j < 𝔰.n ∨ 𝔰.n < 𝔰.n) := by
     simp only [X.gradeOf_eq_two_mul_sub_level]
     rcases j with j | (j | j) | j <;>
-      simp [X.index_eq, BesselIndex.level, Shape.towerBesselIndexEquiv] <;> grind
+      simp [X.index_eq, BesselIndex.level, Shape.generalBesselIndexEquiv] <;> grind
   exact forall₂_congr fun i j ↦ imp_congr_left (h_entry i j)
 
 /-- The image of `Y.inclX a` under `X.adelicEquiv` is, as a matrix over the adeles, the block matrix

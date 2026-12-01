@@ -3,7 +3,7 @@ module
 public import Mathlib.Topology.Algebra.Group.Units
 import TauCeti.Analysis.Matrix.IndefiniteUnitaryGroup
 public import Lib.Adelic.Adeles.LocalFactors
-public import New.Spanning.Unfolding.TowerSetup
+public import New.Spanning.Unfolding.Setup
 public import Lib.DiscreteSeries.Bruhat.FloorMeasures
 import Lib.Adelic.Adeles.StrongApproximation
 import Lib.Shimura.HeckeTower.HeckeData
@@ -94,9 +94,6 @@ lemma _root_.Membership.mem.map_mem_agreeWithOneOn (f : R →+* R')
     {γ : H} (hγ : γ ∈ (agreeWithOneOn r R hr).subgroupOf H) :
     GeneralLinearGroup.map f γ.val ∈ agreeWithOneOn r R' hr := by
   aesop (add simp [Subgroup.mem_subgroupOf, Matrix.one_apply])
-
-variable (S) in
-lemma isUnit_natCast_N : IsUnit (S.N : E) := (Nat.cast_ne_zero.2 S.N_prime.ne_zero).isUnit
 
 /-- The rational Gram matrix `S.ratMiddle E` of the middle space is hermitian and invertible. -/
 instance : Floors.IsHermitianUnit (S.ratMiddle E) where
@@ -670,7 +667,6 @@ def invAdjoint : MulAut (Matrix 𝔰.BesselIndex 𝔰.BesselIndex F)ˣ :=
 identity; J is the Gram matrix in the lattice basis. -/
 def idOrInvAdjoint (b : Bool) : MulAut (Matrix 𝔰.BesselIndex 𝔰.BesselIndex F)ˣ :=
   if b then S.invAdjoint else 1
-
 
 lemma idOrInvAdjoint_true : S.idOrInvAdjoint (F := F) true = S.invAdjoint := rfl
 

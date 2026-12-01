@@ -124,9 +124,6 @@ theorem isCompact_adicCompletionIntegers :
       ⟨inferInstance, inferInstance, inferInstance⟩
   exact isCompact_iff_compactSpace.2 h
 
-instance : CompactSpace (v.adicCompletionIntegers K) :=
-  isCompact_iff_compactSpace.1 (isCompact_adicCompletionIntegers v)
-
 instance : LocallyCompactSpace (v.adicCompletion K) :=
   (isCompact_adicCompletionIntegers v).locallyCompactSpace_of_mem_nhds_of_addGroup
     ((isOpen_adicCompletionIntegers v).mem_nhds (v.adicCompletionIntegers K).zero_mem)

@@ -641,14 +641,6 @@ lemma two_pow_le (h_scale : P₀.IsLargeScale n y W) {P : Parameters} (hP : P.to
     (mul_pos (NeZero.pos _) P.d_prime.pos)
     (((pow_dvd_pow 2 s.le_succ).trans P.two_pow_dvd_q₁).mul_right P.d)
 
-/-- If `s ≤ 32 y`, `d ≤ exp (4 y)`, and `W ^ 6 ≤ L`, then `P.q₁ s * P.d ≤ exp L`. -/
-lemma q₁_mul_d_le_exp (h_scale : P₀.IsLargeScale n y W) {P : Parameters} (hP : P.toFieldData = P₀)
-    (hs : s ≤ 32 * y) (hd : (P.d : ℝ) ≤ exp (4 * y)) {L : ℝ} (hL : W ^ 6 ≤ L) :
-    (P.q₁ s * P.d : ℕ) ≤ exp L := by
-  have hW : 0 ≤ W := zero_le_one.trans h_scale.one_le
-  grw [h_scale.q₁_mul_d_le hP hs hd, ← hL,
-    ← pow_mul_exp_le_exp_pow_six h_scale.one_le h_scale.add_one_le, ← one_le_exp hW, mul_one]
-
 /-- If `s ≤ 32 y`, `d ≤ exp (4 y)`, and `W ^ 6 ≤ L`, then `P.n₀ * P.q₁ s * P.d ≤ exp L`: the factor
 `n₀ ≤ P.constantBound` is at most `exp W`. -/
 lemma n₀_mul_q₁_mul_d_le_exp (h_scale : P₀.IsLargeScale n y W) {P : Parameters}

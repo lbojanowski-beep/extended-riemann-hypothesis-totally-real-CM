@@ -10,7 +10,7 @@ public import Mathlib.RingTheory.Ideal.Norm.AbsNorm
 # Boundary Definitions and Elementary Lemmas for `Lib.DeligneRibet`
 
 Provides the self-contained Mathlib-only definitions (`CoprimeTo`, `RayRel`) and elementary
-helper lemmas (`exists_rel_of_class`, `norm_pos_of_pos_real`, `norm_cast_eq`,
+helper lemmas (`norm_pos_of_pos_real`, `norm_cast_eq`,
 `summable_absNorm_rpow_ideal`, and the periodic-sum shift lemma) needed by the ported
 `alpoge` Shintani / Deligne–Ribet closure.
 -/
@@ -40,62 +40,6 @@ namespace Formalism.L2.GlobalTheoryTheory.FiltrationCocycleLiftCriterion
 open Formalism.MainNotions.ShortIntervalPrimes
 
 variable {K0 : Type} [Field K0] [NumberField K0]
-
-omit [NumberField K0] in
-lemma exists_mem_sub_one_mem (qq I : Ideal (𝓞 K0)) (hI : CoprimeTo K0 qq I) :
-    ∃ b ∈ I, b ≠ 0 ∧ b - 1 ∈ qq := by
-  obtain ⟨i, hi, t, ht, hit⟩ := Submodule.mem_sup.1 (show (1 : 𝓞 K0) ∈ I ⊔ qq by rw [hI.2]; trivial)
-  by_cases h0 : i = 0
-  · subst h0
-    have ht1 : t = 1 := by simpa using hit
-    have hq : qq = ⊤ := (Ideal.eq_top_iff_one qq).2 (ht1 ▸ ht)
-    obtain ⟨b, hb, hb0⟩ := Submodule.exists_mem_ne_zero_of_ne_bot hI.1
-    exact ⟨b, hb, hb0, by rw [hq]; trivial⟩
-  · refine ⟨i, hi, h0, ?_⟩
-    have : i - 1 = -t := by rw [← hit]; ring
-    rw [this]
-    exact qq.neg_mem ht
-
-lemma exists_rel_of_class (qq I J : Ideal (𝓞 K0)) (hI : CoprimeTo K0 qq I) (hJ : CoprimeTo K0 qq J)
-    (x y : 𝓞 K0) (hx : x ≠ 0) (hy : y ≠ 0) (hxy : Ideal.span {x} * I = Ideal.span {y} * J) :
-    ∃ a b : 𝓞 K0, a ≠ 0 ∧ b ≠ 0 ∧ b - 1 ∈ qq ∧ Ideal.span {a} ⊔ qq = ⊤ ∧
-      Ideal.span {a} * I = Ideal.span {b} * J := by
-  obtain ⟨b, hbI, hb0, hb1⟩ := exists_mem_sub_one_mem qq I hI
-  have hxb : x * b ∈ Ideal.span {y} := by
-    have : x * b ∈ Ideal.span {x} * I := Ideal.mul_mem_mul (Ideal.mem_span_singleton_self x) hbI
-    rw [hxy] at this
-    exact Ideal.mul_le_left this
-  obtain ⟨a, ha⟩ := Ideal.mem_span_singleton'.1 hxb
-  have ha0 : a ≠ 0 := by
-    rintro rfl
-    rw [zero_mul] at ha
-    exact mul_ne_zero hx hb0 ha.symm
-  have hy' : Ideal.span {y} ≠ (0 : Ideal (𝓞 K0)) := by
-    rw [Ne, Ideal.zero_eq_bot, Ideal.span_singleton_eq_bot]
-    exact hy
-  have key : Ideal.span {a} * I = Ideal.span {b} * J := by
-    apply mul_left_cancel₀ hy'
-    calc Ideal.span {y} * (Ideal.span {a} * I) = Ideal.span {a * y} * I := by
-          rw [← mul_assoc, Ideal.span_singleton_mul_span_singleton, mul_comm y a]
-      _ = Ideal.span {b} * (Ideal.span {x} * I) := by
-          rw [ha, ← mul_assoc, Ideal.span_singleton_mul_span_singleton, mul_comm b x]
-      _ = Ideal.span {y} * (Ideal.span {b} * J) := by
-          rw [hxy, mul_left_comm]
-  have hbq : Ideal.span {b} ⊔ qq = ⊤ := by
-    rw [Ideal.eq_top_iff_one]
-    have : (1 : 𝓞 K0) = b - (b - 1) := by ring
-    rw [this]
-    exact Ideal.sub_mem _ (Ideal.mem_sup_left (Ideal.mem_span_singleton_self b)) (Ideal.mem_sup_right hb1)
-  have hcop : Ideal.span {b} * J ⊔ qq = ⊤ := by
-    have h1 : IsCoprime (Ideal.span {b}) qq := Ideal.isCoprime_iff_sup_eq.2 hbq
-    have h2 : IsCoprime J qq := Ideal.isCoprime_iff_sup_eq.2 hJ.2
-    exact Ideal.isCoprime_iff_sup_eq.1 (h1.mul_left h2)
-  have haq : Ideal.span {a} ⊔ qq = ⊤ := by
-    rw [← key] at hcop
-    refine top_unique ?_
-    calc (⊤ : Ideal (𝓞 K0)) = Ideal.span {a} * I ⊔ qq := hcop.symm
-      _ ≤ Ideal.span {a} ⊔ qq := sup_le_sup_right Ideal.mul_le_left qq
-  exact ⟨a, b, ha0, hb0, hb1, haq, key⟩
 
 end Formalism.L2.GlobalTheoryTheory.FiltrationCocycleLiftCriterion
 
@@ -236,12 +180,6 @@ theorem summable_idealZetaR (E : Type) [Field E] [NumberField E] {s : ℝ} (hs :
   simp only [Complex.ofReal_natCast] at this h2
   rw [h2] at this
   exact Complex.summable_ofReal.mp this
-
-theorem dedekindZeta_eq_idealZetaR (E : Type) [Field E] [NumberField E] {s : ℝ} (hs : 1 < s) :
-    dedekindZeta E (s : ℂ) = ((idealZetaR E s : ℝ) : ℂ) := by
-  unfold dedekindZeta LSeries idealZetaR
-  rw [Complex.ofReal_tsum]
-  exact tsum_congr fun n ↦ idealZetaR_term_eq E (zero_lt_one.trans hs) n
 
 theorem sum_le_idealZetaR (E : Type) [Field E] [NumberField E] {s : ℝ} (hs : 1 < s)
     (T : Finset (Ideal (𝓞 E))) :

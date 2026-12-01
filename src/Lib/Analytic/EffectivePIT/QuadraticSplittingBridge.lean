@@ -27,9 +27,7 @@ For any number field `H` and any prime `d ≡ 3 (mod 4)` unramified in `H`, let
    `χ_{-d}(n)` for every `n : ℕ`, including `n = 2` and `d ∣ n`).
 2. **`psiDiff_quadField_eq_sum_jacobiSym`**:
    `psiDiff H (quadField H 1 d) t = ∑ n ∈ Finset.Icc 1 ⌊t⌋₊, primeVonMangoldtCoeff H Set.univ n * (jacobiSym (n : ℤ) d : ℝ)`.
-3. **`limUnder_partialSum_jacobiSym`**:
-   `limUnder atTop (fun z : ℝ ↦ ∑ n ∈ Finset.Icc 1 ⌊z⌋₊, (primeVonMangoldtCoeff H Set.univ n * (jacobiSym (n : ℤ) d : ℝ)) * ((n : ℝ)⁻¹ - z⁻¹)) = -(logDeriv (quadLOf H _) 1).re`.
-4. **`lemma51_jacobiSym_PNT_input`**: packages the exact PNT hypothesis required by
+3. **`lemma51_jacobiSym_PNT_input`**: packages the exact PNT hypothesis required by
    `Lib.Analytic.PrimeSelection`: for all `Q ≥ Q₀`, at most one prime `d ≤ Q`
    (`d ≡ 3 (mod 4)`, unramified in `H`) is exceptional, and every non-exceptional prime
    `d ∈ [Q / 2, Q]` satisfies `|∑_{n ≤ t} a_H(n) * J(n | d)| ≤ C * t * exp (-c₀ * √(log t))`
@@ -1296,35 +1294,6 @@ theorem psiDiff_quadField_eq_sum_jacobiSym {d : ℕ} (hd : d.Prime) (hd3 : d % 4
   rw [psiDiff_eq_sum_Icc]
   refine Finset.sum_congr rfl fun n _ ↦ ?_
   exact primeVonMangoldtCoeff_quadField_sub H hd hd3 hunram n
-
-/-- `limUnder` bridge:
-`limUnder atTop (fun z ↦ ∑_{1 ≤ n ≤ z} (a_H(n) * J(n | d)) * (n⁻¹ - z⁻¹)) = -(logDeriv (quadLOf H _) 1).re`. -/
-theorem limUnder_partialSum_jacobiSym {d : ℕ} (hd : d.Prime) (hd3 : d % 4 = 3)
-    (hunram : ¬ (d : ℤ) ∣ discr H) :
-    limUnder atTop
-      (fun z : ℝ ↦ ∑ n ∈ Finset.Icc 1 ⌊z⌋₊,
-        (primeVonMangoldtCoeff H Set.univ n * (jacobiSym (n : ℤ) d : ℝ)) *
-          ((n : ℝ)⁻¹ - z⁻¹)) =
-      -(logDeriv (quadLOf H (not_isSquare_neg_prime_one H hd hunram)) 1).re := by
-  have hna := not_isSquare_neg_prime_one H hd hunram
-  have h := limUnder_partialSum_sub (H := H) (L := quadField H 1 d)
-    (differentiable_quadLOf H hna) (fun _ hs ↦ dedekindZetaC_quadFieldOf_eq_mul H hna hs)
-  convert h using 2
-  ext z
-  refine Finset.sum_congr rfl fun n _ ↦ ?_
-  rw [primeVonMangoldtCoeff_quadField_sub H hd hd3 hunram n]
-
-/-- Tail-sum bridge: identifies `tailSum` with `∑ a_H(n) J(n | d) (n⁻¹ - y⁻¹) + Re(L'/L(1))`. -/
-theorem tailSum_quadField_eq_jacobiSym {d : ℕ} (hd : d.Prime) (hd3 : d % 4 = 3)
-    (hunram : ¬ (d : ℤ) ∣ discr H) (y : ℝ) :
-    tailSum H (quadField H 1 d) (quadLOf H (not_isSquare_neg_prime_one H hd hunram)) y =
-      ∑ n ∈ Finset.Icc 1 ⌊y⌋₊,
-        (primeVonMangoldtCoeff H Set.univ n * (jacobiSym (n : ℤ) d : ℝ)) * ((n : ℝ)⁻¹ - y⁻¹) +
-        (logDeriv (quadLOf H (not_isSquare_neg_prime_one H hd hunram)) 1).re := by
-  unfold tailSum
-  congr 1
-  refine Finset.sum_congr rfl fun n _ ↦ ?_
-  rw [primeVonMangoldtCoeff_quadField_sub H hd hd3 hunram n]
 
 /-- **Exact PNT input for `Lib.Analytic.PrimeSelection`**:
 For any fixed number field `H`, there exist `c_H, C, c₀, C₀ > 0` and `Q₀ ≥ 3` such that for every

@@ -99,47 +99,6 @@ theorem measurePreserving_measurableEquivMixedSpace :
 def adeleMeasure : Measure 𝔸[K] :=
   (infiniteAdeleMeasure K).prod (finiteAdeleMeasure K)
 
-instance : (adeleMeasure K).IsAddHaarMeasure :=
-  inferInstanceAs ((infiniteAdeleMeasure K).prod (finiteAdeleMeasure K)).IsAddHaarMeasure
-
-theorem adeleMeasure_prod (A : Set (InfiniteAdeleRing K)) (B : Set (FiniteAdeleRing (𝓞 K) K)) :
-    adeleMeasure K (A ×ˢ B) = infiniteAdeleMeasure K A * finiteAdeleMeasure K B :=
-  Measure.prod_prod A B
-
-theorem measurableSet_fundamentalSet : MeasurableSet (fundamentalSet K) :=
-  ((homeomorphMixedSpace K).measurable (ZSpan.fundamentalDomain_measurableSet _)).prod
-    isOpen_integralFiniteAdeles.measurableSet
-
-theorem infiniteAdeleMeasure_fundamentalSetInfinite :
-    infiniteAdeleMeasure K (fundamentalSetInfinite K) = (NNReal.sqrt ‖discr K‖₊ : ℝ≥0∞) := by
-  change infiniteAdeleMeasure K ((measurableEquivMixedSpace K) ⁻¹'
-    ZSpan.fundamentalDomain (latticeBasis K)) = _
-  rw [(measurePreserving_measurableEquivMixedSpace K).measure_preimage_equiv, selfDualMeasure,
-    Measure.smul_apply, volume_fundamentalDomain_latticeBasis, smul_eq_mul, ← mul_assoc, ← mul_pow,
-    ENNReal.mul_inv_cancel two_ne_zero ENNReal.ofNat_ne_top, one_pow, one_mul]
-
-theorem adeleMeasure_fundamentalSet : adeleMeasure K (fundamentalSet K) = 1 := by
-  rw [fundamentalSet, adeleMeasure_prod, infiniteAdeleMeasure_fundamentalSetInfinite,
-    finiteAdeleMeasure_integralFiniteAdeles, ← ENNReal.coe_mul,
-    mul_inv_cancel₀ (sqrt_discr_ne_zero K), ENNReal.coe_one]
-
-theorem isAddFundamentalDomain_fundamentalSet :
-    IsAddFundamentalDomain (AdeleRing.principalSubgroup (𝓞 K) K) (fundamentalSet K)
-      (adeleMeasure K) := by
-  refine IsAddFundamentalDomain.mk' (measurableSet_fundamentalSet K).nullMeasurableSet fun x ↦ ?_
-  obtain ⟨k, hk, huniq⟩ := existsUnique_sub_mem_fundamentalSet K x
-  refine ⟨⟨algebraMap K 𝔸[K] (-k), -k, rfl⟩, ?_, ?_⟩
-  · change algebraMap K 𝔸[K] (-k) + x ∈ fundamentalSet K
-    rwa [map_neg, neg_add_eq_sub]
-  · rintro ⟨_, k', rfl⟩ h
-    change algebraMap K 𝔸[K] k' + x ∈ fundamentalSet K at h
-    have hk' : -k' = k := huniq (-k') (by
-      change x - algebraMap K 𝔸[K] (-k') ∈ fundamentalSet K
-      rwa [map_neg, sub_neg_eq_add, add_comm])
-    refine Subtype.ext ?_
-    change algebraMap K 𝔸[K] k' = algebraMap K 𝔸[K] (-k)
-    rw [← hk', neg_neg]
-
 end
 
 end GroundTheory.Global

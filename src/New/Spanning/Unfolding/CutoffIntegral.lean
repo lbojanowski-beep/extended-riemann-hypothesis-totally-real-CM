@@ -591,15 +591,6 @@ open scoped Classical
 
 variable [HasPrimitiveRoot5040 E]
 
-private lemma star_uFin_inv {E : Type} [Field E] [CMType E] {𝔰 : Shape} {S : Filling E 𝔰} :
-    star S.uFin⁻¹.val = S.uFin⁻¹.val := by
-  refine S.uFin.isUnit.mul_left_cancel ?_
-  calc
-    S.uFin.val * star S.uFin⁻¹.val = star S.uFin.val * star S.uFin⁻¹.val := by rw [S.star_uFin]
-    _ = star (S.uFin.val * S.uFin⁻¹.val) := (star_mul' _ _).symm
-    _ = 1 := by rw [S.uFin.mul_inv, star_one]
-    _ = S.uFin.val * S.uFin⁻¹.val := S.uFin.mul_inv.symm
-
 /-- The twisted free block: `u_f⁻¹^(ϱ - a)` times the transpose of the square block of
 `classBasis c` on the free columns (`IsFreeEntry`) of row `e_a`. -/
 noncomputable def freeBlock (c : S.Classes) (a : Fin 𝔰.ϱ) :

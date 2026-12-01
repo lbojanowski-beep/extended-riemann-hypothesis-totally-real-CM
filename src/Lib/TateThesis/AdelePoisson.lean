@@ -460,11 +460,6 @@ theorem summable_norm_smul_algebraMap (a : IdeleGroup K) {F : 𝔸[K] → ℂ}
   summable_norm_algebraMap_of_mem_schwartzBruhat (F := fun x ↦ F (a • x))
     (comp_smul_mem_schwartzBruhat a hF)
 
-theorem summable_norm_adelicFourier_smul_algebraMap (a : IdeleGroup K) {F : 𝔸[K] → ℂ}
-    (hF : F ∈ schwartzBruhat K) :
-    Summable fun ξ : K ↦ ‖adelicFourier K F (a⁻¹ • algebraMap K 𝔸[K] ξ)‖ :=
-  summable_norm_smul_algebraMap a⁻¹ (adelicFourier_mem_schwartzBruhat hF)
-
 theorem tsum_smul_algebraMap_eq (a : IdeleGroup K) {F : 𝔸[K] → ℂ} (hF : F ∈ schwartzBruhat K) :
     ∑' ξ : K, F (a • algebraMap K 𝔸[K] ξ) =
       ((IdeleGroup.ideleModule K a : ℝ)⁻¹ : ℂ) *

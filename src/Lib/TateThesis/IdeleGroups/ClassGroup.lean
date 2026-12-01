@@ -136,7 +136,6 @@ theorem ord_diagonal (v : HeightOneSpectrum (𝓞 K)) (a : Kˣ) :
     ord v (diagonal K a) = -log (v.valuation K a) := by
   rw [ord, ← coe_finiteProj, coe_finiteProj_diagonal, valuedAdicCompletion_eq_valuation']
 
-
 open Classical in
 theorem exists_ord_eq_ite (v : HeightOneSpectrum (𝓞 K)) :
     ∃ x : IdeleGroup K, ∀ w, ord w x = if w = v then 1 else 0 := by
@@ -183,7 +182,6 @@ theorem ker_toFractionalIdeal :
   ext x
   rw [MonoidHom.mem_ker, toFractionalIdeal_eq_iff, mem_standardOpenSubgroup_iff_ord]
   simp only [Units.val_one, count_one]
-
 
 open Classical in
 theorem primeIdealUnit_mem_range (v : HeightOneSpectrum (𝓞 K)) :
@@ -252,11 +250,6 @@ theorem ker_toClassGroup :
       rw [← ker_toFractionalIdeal, MonoidHom.mem_ker] at hx
       rw [MonoidHom.mem_ker, toClassGroup_apply, hx, map_one]
 
-def quotientEquivClassGroup :
-    IdeleGroup K ⧸ ((diagonal K).range ⊔ standardOpenSubgroup K) ≃* ClassGroup (𝓞 K) :=
-  (QuotientGroup.quotientMulEquivOfEq ker_toClassGroup.symm).trans
-    (QuotientGroup.quotientKerEquivOfSurjective _ toClassGroup_surjective)
-
 end IdeleGroup
 
 namespace IdeleClassGroup
@@ -271,9 +264,6 @@ def toClassGroup : IdeleClassGroup K →* ClassGroup (𝓞 K) :=
 theorem toClassGroup_mk (x : IdeleGroup K) :
     toClassGroup (mk K x) = IdeleGroup.toClassGroup x :=
   rfl
-
-instance : ((standardOpenSubgroup K).map (mk K)).Normal :=
-  ⟨fun n hn g ↦ by rwa [mul_comm g n, mul_inv_cancel_right]⟩
 
 end IdeleClassGroup
 

@@ -75,38 +75,12 @@ namespace IdeleGroup
 
 variable (K : Type*) [Field K] [NumberField K]
 
-theorem isOpen_units_adicCompletionIntegers (v : HeightOneSpectrum (𝓞 K)) :
-    IsOpen ((Submonoid.ofClass (v.adicCompletionIntegers K)).units :
-      Set (v.adicCompletion K)ˣ) :=
-  Submonoid.isOpen_units (Valued.isOpen_valuationSubring (v.adicCompletion K))
-
 def finiteUnitsEquiv :
     (FiniteAdeleRing (𝓞 K) K)ˣ ≃ₜ* Πʳ v : HeightOneSpectrum (𝓞 K),
       [(v.adicCompletion K)ˣ, (Submonoid.ofClass (v.adicCompletionIntegers K)).units] :=
   RestrictedProduct.continuousUnitsEquiv (R := fun v : HeightOneSpectrum (𝓞 K) ↦ v.adicCompletion K)
     (B := fun v ↦ v.adicCompletionIntegers K)
     (fun v ↦ Valued.isOpen_valuationSubring (v.adicCompletion K))
-
-def prodRestrictedEquiv :
-    𝔸[K]ˣ ≃ₜ* (InfiniteAdeleRing K)ˣ × Πʳ v : HeightOneSpectrum (𝓞 K),
-      [(v.adicCompletion K)ˣ, (Submonoid.ofClass (v.adicCompletionIntegers K)).units] :=
-  (ContinuousMulEquiv.prodUnits (InfiniteAdeleRing K) (FiniteAdeleRing (𝓞 K) K)).trans
-    { toMulEquiv := MulEquiv.prodCongr (MulEquiv.refl _) (finiteUnitsEquiv K).toMulEquiv
-      continuous_toFun :=
-        continuous_fst.prodMk ((finiteUnitsEquiv K).continuous.comp continuous_snd)
-      continuous_invFun :=
-        continuous_fst.prodMk ((finiteUnitsEquiv K).symm.continuous.comp continuous_snd) }
-
-@[simp]
-theorem prodRestrictedEquiv_apply_fst (x : 𝔸[K]ˣ) :
-    ((prodRestrictedEquiv K x).1 : InfiniteAdeleRing K) = (x : 𝔸[K]).1 :=
-  rfl
-
-@[simp]
-theorem prodRestrictedEquiv_apply_snd (x : 𝔸[K]ˣ) (v : HeightOneSpectrum (𝓞 K)) :
-    (((prodRestrictedEquiv K x).2 v : (v.adicCompletion K)ˣ) : v.adicCompletion K) =
-      (x : 𝔸[K]).2 v :=
-  rfl
 
 end IdeleGroup
 

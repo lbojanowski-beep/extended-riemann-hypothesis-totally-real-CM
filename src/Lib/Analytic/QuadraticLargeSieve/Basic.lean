@@ -20,8 +20,6 @@ This file collects the elementary tools used throughout the quadratic large siev
 * `New.General.sum_norm_sq_le_of_dual`: the **duality principle** (Montgomery, *Topics in
   multiplicative number theory*, Chapter 9): a mean-square bound for the transposed bilinear form
   implies the same bound for the form itself.
-* `New.General.sum_norm_sq_le_card_mul`: the trivial bound `∑_m |∑_n a_n c_{mn}|² ≤ #M · #N · ∑ |a_n|²`
-  for `|c_{mn}| ≤ 1` (Heath-Brown, (9)).
 * `New.General.norm_sum_Icc_jacobiSym_le`: Pólya–Vinogradov for `∑_{n ≤ X} (n/m)`, `m` odd and not a
   square.
 * `New.General.not_isSquare_mul_of_squarefree_of_ne`: the product of two distinct squarefree integers is
@@ -43,18 +41,6 @@ open scoped ComplexConjugate
 noncomputable section
 
 namespace New.General
-
-/-- The odd squarefree integers in `[1, N]`. -/
-def oddSquarefree (N : ℕ) : Finset ℕ :=
-  (Icc 1 N).filter fun n ↦ Odd n ∧ Squarefree n
-
-lemma mem_oddSquarefree {N n : ℕ} :
-    n ∈ oddSquarefree N ↔ (1 ≤ n ∧ n ≤ N) ∧ Odd n ∧ Squarefree n := by
-  simp [oddSquarefree]
-
-lemma card_oddSquarefree_le (N : ℕ) : #(oddSquarefree N) ≤ N := by
-  calc #(oddSquarefree N) ≤ #(Icc 1 N) := card_filter_le _ _
-    _ = N := by simp
 
 /-! ### Duality and the trivial bound -/
 
@@ -99,24 +85,6 @@ theorem sum_norm_sq_le_of_dual {ι κ : Type*} (s : Finset ι) (t : Finset κ) (
   rcases hS0.eq_or_lt with h0 | hpos
   · rw [← h0]; exact mul_nonneg hΛ hA0
   · exact le_of_mul_le_mul_right hsq hpos
-
-/-- **Trivial bound** (Heath-Brown, (9)): if `|c_{mn}| ≤ 1` then
-`∑_{m ∈ s} |∑_{n ∈ t} a_n c_{mn}|² ≤ #s · #t · ∑_{n ∈ t} |a_n|²`. -/
-theorem sum_norm_sq_le_card_mul {ι κ : Type*} (s : Finset ι) (t : Finset κ) (c : ι → κ → ℂ)
-    (hc : ∀ m ∈ s, ∀ n ∈ t, ‖c m n‖ ≤ 1) (a : κ → ℂ) :
-    ∑ m ∈ s, ‖∑ n ∈ t, a n * c m n‖ ^ 2 ≤ (#s * #t : ℝ) * ∑ n ∈ t, ‖a n‖ ^ 2 := by
-  have hone : ∀ m ∈ s, ‖∑ n ∈ t, a n * c m n‖ ^ 2 ≤ #t * ∑ n ∈ t, ‖a n‖ ^ 2 := by
-    intro m hm
-    have h1 : ‖∑ n ∈ t, a n * c m n‖ ≤ ∑ n ∈ t, ‖a n‖ := by
-      refine (norm_sum_le _ _).trans (sum_le_sum fun n hn ↦ ?_)
-      rw [norm_mul]
-      exact mul_le_of_le_one_right (norm_nonneg _) (hc m hm n hn)
-    calc ‖∑ n ∈ t, a n * c m n‖ ^ 2 ≤ (∑ n ∈ t, ‖a n‖) ^ 2 :=
-          pow_le_pow_left₀ (norm_nonneg _) h1 2
-      _ ≤ #t * ∑ n ∈ t, ‖a n‖ ^ 2 := sq_sum_le_card_mul_sum_sq
-  calc ∑ m ∈ s, ‖∑ n ∈ t, a n * c m n‖ ^ 2 ≤ ∑ _m ∈ s, (#t * ∑ n ∈ t, ‖a n‖ ^ 2 : ℝ) :=
-        sum_le_sum hone
-    _ = (#s * #t : ℝ) * ∑ n ∈ t, ‖a n‖ ^ 2 := by rw [sum_const, nsmul_eq_mul]; ring
 
 /-! ### Pólya–Vinogradov and the classical quadratic large sieve -/
 

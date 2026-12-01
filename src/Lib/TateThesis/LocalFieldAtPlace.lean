@@ -88,11 +88,6 @@ open ValuativeRel
 variable {R : Type*} [CommRing R] [IsDedekindDomain R] {K : Type*} [Field K] [Algebra R K]
   [IsFractionRing R K] (v : HeightOneSpectrum R)
 
-theorem mem_valuationInteger_iff (x : v.adicCompletion K) :
-    x ∈ 𝒪[v.adicCompletion K] ↔ x ∈ v.adicCompletionIntegers K := by
-  rw [Valuation.mem_integer_iff, mem_adicCompletionIntegers,
-    (ValuativeRel.isEquiv (ValuativeRel.valuation (v.adicCompletion K)) Valued.v).le_one_iff_le_one]
-
 end Bridge
 
 section NumberField

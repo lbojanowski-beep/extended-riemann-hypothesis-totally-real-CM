@@ -2,8 +2,8 @@ module
 
 public import New.UpperBound.Seesaw.NeighbourLattice
 public import Lib.Weil.DualPair.TwoEdges
-public import New.UpperBound.Objects.TowerColumns
-import New.UpperBound.Seesaw.TowerEdgePairEvaluation
+public import New.UpperBound.Objects.Columns
+import New.UpperBound.Seesaw.EdgePairEvaluation
 
 /-!
 # The vacuum of the neighbour lattice
@@ -44,6 +44,7 @@ See `New.UpperBound.Seesaw.SeesawIdentity` for related work.
 
 namespace New.Tower.Seesaw
 open New.Seesaw
+open _root_.New.General.Seesaw (poleColumn poleRow doubleLiftGluing)
 
 noncomputable section
 

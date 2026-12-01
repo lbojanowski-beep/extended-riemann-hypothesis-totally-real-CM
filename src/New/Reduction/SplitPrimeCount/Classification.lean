@@ -24,8 +24,6 @@ satisfies `χ ^ 2 = 1` lies in `{1, ψ₂, χ_d, ψ₂ * χ_d}`, where:
   `K(ζ_{2^{v+1}})/K` (`v = v₂(q₀) ≥ 4`, fixed independently of `d` and `s`);
 * `χ_d = alpogeDirichletBaseChange K ((New.chiK d).ringHomComp (algebraMap ℤ ℂ))` is the
   quadratic base-change of the Legendre symbol modulo `d` (which equals `χ_{-d}` when `d ≡ 7 (mod 8)`).
-
-We also record `kerBaseChangeCard_eq_totient` (`# {ξ mod Q_lev | ξ ∘ N_K = 1} = φ(q₀)`).
 -/
 
 @[expose] public section
@@ -388,55 +386,6 @@ theorem range_ideleClassNormMod_eq_ker (K : IntermediateField ℚ ℂ) [NumberFi
         (GroundTheory.Global.IdeleGroup.finiteEmbedding w ϖ), Units.ext ?_⟩
     rw [ideleClassNormMod_finiteEmbedding w hw_not_mem ϖ hϖ, hw_norm, ← hmod_a]
 
-/-- Equivalence between trivial base-change and factoring through `q₀`. -/
-lemma alpogeDirichletBaseChange_eq_one_iff (K : IntermediateField ℚ ℂ) [NumberField K]
-    [IsGalois ℚ K] {q₀ q : ℕ} [NeZero q₀] [NeZero q] (hq : q₀ ∣ q)
-    (hC_le_K : New.General.cycloField_ℂ q₀ ≤ K)
-    (hdisj : K ⊓ New.General.cycloField_ℂ q ≤ New.General.cycloField_ℂ q₀)
-    (ξ : DirichletCharacter ℂ q) :
-    New.General.alpogeDirichletBaseChange K ξ = 1 ↔ ξ.FactorsThrough q₀ := by
-  have hrange := range_ideleClassNormMod_eq_ker K hq hC_le_K hdisj
-  rw [DirichletCharacter.factorsThrough_iff_ker_unitsMap hq]
-  constructor
-  · intro h1 x hx
-    have hx' : x ∈ (ideleClassNormMod K q).range := hrange.symm ▸ hx
-    obtain ⟨c, rfl⟩ := hx'
-    have hc := congrArg (fun ψ : GroundTheory.Global.HeckeCharacter K ↦ ((ψ c : Circle) : ℂ)) h1
-    change ξ ((ideleClassNormMod K q c : (ZMod q)ˣ) : ZMod q) = 1 at hc
-    rw [MonoidHom.mem_ker, MulChar.toUnitHom_eq, Units.ext_iff]
-    exact hc
-  · intro hker
-    ext c
-    change ((New.General.alpogeDirichletBaseChange K ξ c : Circle) : ℂ) = 1
-    rw [coe_alpogeDirichletBaseChange_apply]
-    have hmem : ideleClassNormMod K q c ∈ (ZMod.unitsMap hq).ker := hrange ▸ ⟨c, rfl⟩
-    have h1 := hker hmem
-    rw [MonoidHom.mem_ker, MulChar.toUnitHom_eq, Units.ext_iff] at h1
-    exact h1
-
-/-- Exact count of Dirichlet characters mod `q` with trivial base-change to `K`: `φ(q₀)`. -/
-theorem kerBaseChangeCard_eq_totient (K : IntermediateField ℚ ℂ) [NumberField K] [IsGalois ℚ K]
-    {q₀ q : ℕ} [NeZero q₀] [NeZero q] (hq : q₀ ∣ q)
-    (hC_le_K : New.General.cycloField_ℂ q₀ ≤ K)
-    (hdisj : K ⊓ New.General.cycloField_ℂ q ≤ New.General.cycloField_ℂ q₀) :
-    (Finset.univ.filter fun ξ : DirichletCharacter ℂ q ↦
-        New.General.alpogeDirichletBaseChange K ξ = 1).card = q₀.totient := by
-  have hsub : (Finset.univ.filter fun ξ : DirichletCharacter ℂ q ↦
-      New.General.alpogeDirichletBaseChange K ξ = 1) =
-      Finset.univ.image (DirichletCharacter.changeLevel hq :
-        DirichletCharacter ℂ q₀ → DirichletCharacter ℂ q) := by
-    ext ξ
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_image,
-      alpogeDirichletBaseChange_eq_one_iff K hq hC_le_K hdisj]
-    constructor
-    · rintro ⟨_, ξ₀, rfl⟩
-      exact ⟨ξ₀, rfl⟩
-    · rintro ⟨ξ₀, rfl⟩
-      exact DirichletCharacter.changeLevel_factorsThrough ξ₀ hq
-  rw [hsub, Finset.card_image_of_injective _ (DirichletCharacter.changeLevel_injective hq),
-    Finset.card_univ, ← Nat.card_eq_fintype_card,
-    DirichletCharacter.card_eq_totient_of_hasEnoughRootsOfUnity ℂ q₀]
-
 /-! ### Fixed quadratic character `ψ₂` and 2-adic / prime-power reductions -/
 
 /-- Coprimality from `m ≡ 1 [MOD a]` and `b.Coprime a`. -/
@@ -760,61 +709,12 @@ private lemma one_add_q₀_mod_two_pow_succ {q₀ : ℕ} [NeZero q₀] (_hq2 : 2
   simpa only [add_zero] using
     Nat.ModEq.add_left (1 + 2 ^ v) (Nat.modEq_zero_iff_dvd.mpr (dvd_mul_right _ m))
 
-/-- `fixedQuadraticHecke K q₀` is nontrivial whenever `K ⊓ ℚ(ζ_{2 q₀}) ≤ ℚ(ζ_{q₀})`. -/
-theorem fixedQuadraticHecke_ne_one (K : IntermediateField ℚ ℂ) [NumberField K] [IsGalois ℚ K]
-    {q₀ : ℕ} [NeZero q₀] (hq2 : 2 ∣ q₀) (hC_le_K : New.General.cycloField_ℂ q₀ ≤ K)
-    (hdisj : K ⊓ New.General.cycloField_ℂ (2 * q₀) ≤ New.General.cycloField_ℂ q₀) :
-    fixedQuadraticHecke K q₀ ≠ 1 := by
-  set v := q₀.factorization 2
-  have h2vp1_dvd : 2 ^ (v + 1) ∣ 2 * q₀ := by
-    have h2v : 2 ^ v ∣ q₀ := Nat.ordProj_dvd q₀ 2
-    rw [pow_succ']
-    exact Nat.mul_dvd_mul_left 2 h2v
-  have hcop : Nat.Coprime (1 + q₀) (2 * q₀) := by
-    have h1 : Nat.Coprime (1 + q₀) q₀ := by simp
-    have h2 : Nat.Coprime (1 + q₀) 2 := h1.coprime_dvd_right hq2
-    exact h2.mul_right h1
-  let u₂ : (ZMod (2 * q₀))ˣ := ZMod.unitOfCoprime (1 + q₀) hcop
-  have hu₂_ker : u₂ ∈ (ZMod.unitsMap (dvd_mul_left q₀ 2)).ker := by
-    rw [MonoidHom.mem_ker, Units.ext_iff]
-    change ZMod.castHom (dvd_mul_left q₀ 2) (ZMod q₀) (u₂ : ZMod (2 * q₀)) = 1
-    rw [ZMod.coe_unitOfCoprime, map_natCast, Nat.cast_add, Nat.cast_one, ZMod.natCast_self,
-      add_zero]
-  have hrange := range_ideleClassNormMod_eq_ker K (dvd_mul_left q₀ 2) hC_le_K hdisj
-  obtain ⟨c, hc⟩ : u₂ ∈ (ideleClassNormMod K (2 * q₀)).range := hrange ▸ hu₂_ker
-  intro h1
-  have hc_val := congrArg (fun ψ : GroundTheory.Global.HeckeCharacter K ↦ ((ψ c : Circle) : ℂ)) h1
-  change ((fixedQuadraticHecke K q₀ c : Circle) : ℂ) = 1 at hc_val
-  dsimp only [fixedQuadraticHecke] at hc_val
-  rw [← alpogeDirichletBaseChange_changeLevel h2vp1_dvd (fixedQuadraticModChar q₀),
-    coe_alpogeDirichletBaseChange_apply, hc,
-    DirichletCharacter.changeLevel_eq_cast_of_dvd] at hc_val
-  have hcast : ((u₂ : ZMod (2 * q₀)).cast : ZMod (2 ^ (v + 1))) =
-      ((1 + 2 ^ v : ℕ) : ZMod (2 ^ (v + 1))) := by
-    rw [ZMod.coe_unitOfCoprime, ZMod.cast_natCast h2vp1_dvd, one_add_q₀_mod_two_pow_succ hq2]
-  rw [hcast, fixedQuadraticModChar_apply_one_add_two_pow hq2] at hc_val
-  norm_num at hc_val
-
 /-! ### `L-a1`: Quadratic classification modulo `Q_lev = d^2 * q₀^k` (`k ≥ 2`) and `(d * q₀^(s+6))^2` -/
 
 /-- The quadratic character `χ_d = alpogeDirichletBaseChange K (chiK_ℂ d)` on `K`. -/
 def chiKHecke (K : Type) [Field K] [NumberField K] (d : ℕ) [Fact d.Prime] :
     GroundTheory.Global.HeckeCharacter K :=
   New.General.alpogeDirichletBaseChange K ((New.chiK d).ringHomComp (algebraMap ℤ ℂ))
-
-theorem chiKHecke_sq_eq_one (K : Type) [Field K] [NumberField K] (d : ℕ) [Fact d.Prime] :
-    chiKHecke K d ^ 2 = 1 := by
-  have hsq1 : ((New.chiK d).ringHomComp (algebraMap ℤ ℂ)) ^ 2 = 1 := by
-    ext x
-    rw [sq, MulChar.mul_apply, MulChar.ringHomComp_apply, MulChar.one_apply_coe]
-    have hsq_z : (New.chiK d (x : ZMod d)) ^ 2 = 1 :=
-      quadraticChar_sq_one x.ne_zero
-    rw [eq_intCast, ← sq, ← Int.cast_pow, hsq_z, Int.cast_one]
-  ext c
-  change (((chiKHecke K d c : Circle) : ℂ) ^ 2) = 1
-  dsimp only [chiKHecke]
-  rw [coe_alpogeDirichletBaseChange_apply, sq, ← MulChar.mul_apply, ← sq, hsq1,
-    MulChar.one_apply_coe]
 
 private lemma chiK_gen_eq_neg_one (d : ℕ) [hd : Fact d.Prime] (hd_odd : Odd d)
     (g : (ZMod d)ˣ) (hg : ∀ x : (ZMod d)ˣ, x ∈ Subgroup.zpowers g) :
@@ -1304,34 +1204,5 @@ theorem sq_eq_one_alpogeDirichletBaseChange_classification
   have hcls := sq_eq_one_alpogeDirichletBaseChange_classification_pow K q₀ hq16 hC_le_K
     hK_inter d hd_odd hd_ndvd (2 * (s + 6)) (by omega) ξ' hsq'
   simpa only [hbc] using hcls
-
-/-! ### Explicit conductor bounds for the four exceptional-zero candidates -/
-
-theorem absNorm_conductor_fixedQuadraticHecke_le (K : Type) [Field K] [NumberField K]
-    (q₀ : ℕ) [NeZero q₀] :
-    Ideal.absNorm (fixedQuadraticHecke K q₀).conductor ≤
-      (2 ^ (q₀.factorization 2 + 1)) ^ Module.finrank ℚ K :=
-  New.General.absNorm_conductor_alpogeDirichletBaseChange_le K (fixedQuadraticModChar q₀)
-
-theorem absNorm_conductor_chiKHecke_le (K : Type) [Field K] [NumberField K]
-    (d : ℕ) [Fact d.Prime] :
-    Ideal.absNorm (chiKHecke K d).conductor ≤ d ^ Module.finrank ℚ K :=
-  New.General.absNorm_conductor_alpogeDirichletBaseChange_le K _
-
-theorem absNorm_conductor_fixedQuadratic_mul_chiK_le (K : Type) [Field K] [NumberField K]
-    (q₀ d : ℕ) [NeZero q₀] [Fact d.Prime] :
-    Ideal.absNorm (fixedQuadraticHecke K q₀ * chiKHecke K d).conductor ≤
-      (2 ^ (q₀.factorization 2 + 1) * d) ^ Module.finrank ℚ K := by
-  have heq : fixedQuadraticHecke K q₀ * chiKHecke K d =
-      New.General.alpogeDirichletBaseChange K
-        (DirichletCharacter.changeLevel (dvd_mul_right _ d) (fixedQuadraticModChar q₀) *
-          DirichletCharacter.changeLevel (dvd_mul_left d _)
-            ((New.chiK d).ringHomComp (algebraMap ℤ ℂ))) := by
-    rw [New.General.alpogeDirichletBaseChange_mul,
-      alpogeDirichletBaseChange_changeLevel (dvd_mul_right _ d),
-      alpogeDirichletBaseChange_changeLevel (dvd_mul_left d _)]
-    rfl
-  rw [heq]
-  exact New.General.absNorm_conductor_alpogeDirichletBaseChange_le K _
 
 end New.General.SplitPrimeCount

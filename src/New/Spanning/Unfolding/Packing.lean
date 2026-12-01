@@ -1,7 +1,7 @@
 module
 
 import Mathlib.Algebra.Order.Star.Int
-public import New.Spanning.RemainingTerms.TowerBox
+public import New.Spanning.RemainingTerms.Box
 import Lib.General.Analysis.PackingAndSobolev
 import Lib.General.NumberTheory.SUnitsAndClassNumber
 import New.Spanning.Unfolding.ReducedPoints

@@ -248,18 +248,6 @@ theorem ideleModule_surjective : Function.Surjective (ideleModule K) := fun t �
 
 def normOneSubgroup : Subgroup (IdeleClassGroup K) := (ideleModule K).ker
 
-theorem normOneSubgroup_eq_map :
-    normOneSubgroup K = (IdeleGroup.normOneSubgroup K).map (mk K) := by
-  ext c
-  obtain ⟨x, rfl⟩ := mk_surjective K c
-  constructor
-  · intro hx
-    exact ⟨x, hx, rfl⟩
-  · rintro ⟨y, hy, hyx⟩
-    change ideleModule K (mk K x) = 1
-    rw [← hyx]
-    exact hy
-
 end IdeleClassGroup
 
 end

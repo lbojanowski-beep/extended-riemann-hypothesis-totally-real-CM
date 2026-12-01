@@ -1709,13 +1709,6 @@ def relFrameVecP (p : ℕ) [Fact p.Prime] (hp_q₀ : ¬ p ∣ P.q₀) : P.relFra
 lemma not_dvd_relFrameBoundP (p : ℕ) [Fact p.Prime] (hp_q₀ : ¬ p ∣ P.q₀) : ¬ p ∣ P.relFrameBoundP p hp_q₀ :=
   (P.exists_rel_tightFrame_M''_not_dvd p hp_q₀).choose_spec.choose_spec.choose_spec.choose_spec.1
 
-lemma relFrameBoundP_pos (p : ℕ) [Fact p.Prime] (hp_q₀ : ¬ p ∣ P.q₀) : 0 < P.relFrameBoundP p hp_q₀ :=
-  (P.exists_rel_tightFrame_M''_not_dvd p hp_q₀).choose_spec.choose_spec.choose_spec.choose_spec.2.1
-
-lemma exists_relFrameVecP_eq_one (p : ℕ) [Fact p.Prime] (hp_q₀ : ¬ p ∣ P.q₀) :
-    ∃ i : P.relFrameIdxP p hp_q₀, P.relFrameVecP p hp_q₀ i = 1 :=
-  (P.exists_rel_tightFrame_M''_not_dvd p hp_q₀).choose_spec.choose_spec.choose_spec.choose_spec.2.2.1
-
 lemma sum_relFrameVecP_mul_conj (p : ℕ) [Fact p.Prime] (hp_q₀ : ¬ p ∣ P.q₀) (m' n' : P.M'' →ₐ[ℚ] ℂ)
     (hres : m'.comp (IsScalarTower.toAlgHom ℚ P.F₀ P.M'') =
       n'.comp (IsScalarTower.toAlgHom ℚ P.F₀ P.M'')) :
@@ -1723,7 +1716,6 @@ lemma sum_relFrameVecP_mul_conj (p : ℕ) [Fact p.Prime] (hp_q₀ : ¬ p ∣ P.q
       if m' = n' then (P.relFrameBoundP p hp_q₀ : ℂ) else 0 :=
   (P.exists_rel_tightFrame_M''_not_dvd p hp_q₀).choose_spec.choose_spec.choose_spec.choose_spec.2.2.2
     m' n' hres
-
 
 end RelativeTightFrame
 

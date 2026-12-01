@@ -80,11 +80,6 @@ def conjAutℚ : ℂ ≃ₐ[ℚ] ℂ where
 @[simp]
 lemma conjAutℚ_apply (z : ℂ) : conjAutℚ z = star z := rfl
 
-@[simp]
-lemma conjAutℚ_symm : conjAutℚ.symm = conjAutℚ := by
-  ext z
-  rfl
-
 /-- The primitive `n`-th root of unity `exp (2 π i / n)` in `ℂ`. -/
 def zetaℂ (n : ℕ) : ℂ := Complex.exp (2 * Real.pi * Complex.I / n)
 
@@ -853,7 +848,6 @@ def bigOmega : ℝ := Real.exp (chowlaSelbergConst P.d) * (2 * Real.pi / rootDis
 instance : FiniteDimensional ℚ P.M_gal := normalClosure.is_finiteDimensional ℚ P.M' ℂ
 instance : Normal ℚ P.M_gal := normal_normalClosure_complex P.M'
 instance : IsGalois ℚ P.M_gal := { }
-instance : NumberField P.M_gal where
 
 instance : FiniteDimensional ℚ (P.N_gal s) :=
   normalClosure.is_finiteDimensional ℚ (P.N_field s) ℂ
@@ -897,20 +891,10 @@ lemma N_field_eq_M''_sup_F₁ : P.N_field s = P.M'' ⊔ P.F₁ s := by
 instance : Algebra P.F₀ P.M'' := (IntermediateField.inclusion P.F₀_le_M'').toAlgebra
 instance : IsScalarTower ℚ P.F₀ P.M'' := IsScalarTower.of_algebraMap_eq' rfl
 
-instance : Algebra P.F₀ (P.F₁ s) := (IntermediateField.inclusion (P.F₀_le_F₁ s)).toAlgebra
-instance : IsScalarTower ℚ P.F₀ (P.F₁ s) := IsScalarTower.of_algebraMap_eq' rfl
-
-instance : Algebra P.F₀ (P.E₀ s) := (IntermediateField.inclusion (P.F₀_le_E₀ s)).toAlgebra
-instance : IsScalarTower ℚ P.F₀ (P.E₀ s) := IsScalarTower.of_algebraMap_eq' rfl
-
 instance : Algebra P.K (P.E₀ s) := (IntermediateField.inclusion le_sup_left).toAlgebra
 instance : IsScalarTower ℚ P.K (P.E₀ s) := IsScalarTower.of_algebraMap_eq' rfl
 
-instance : Algebra (P.F₁ s) (P.E₀ s) := (IntermediateField.inclusion (P.F₁_le_E₀ s)).toAlgebra
-instance : IsScalarTower ℚ (P.F₁ s) (P.E₀ s) := IsScalarTower.of_algebraMap_eq' rfl
-
 instance : Algebra P.M'' (P.N s) := (IntermediateField.inclusion (P.M''_le_N s)).toAlgebra
-instance : IsScalarTower ℚ P.M'' (P.N s) := IsScalarTower.of_algebraMap_eq' rfl
 
 instance : Algebra (P.N s) (P.E s) := (IntermediateField.inclusion (P.N_le_E s)).toAlgebra
 instance : IsScalarTower ℚ (P.N s) (P.E s) := IsScalarTower.of_algebraMap_eq' rfl
@@ -918,19 +902,11 @@ instance : IsScalarTower ℚ (P.N s) (P.E s) := IsScalarTower.of_algebraMap_eq' 
 instance : Algebra P.M'' (P.E s) := (IntermediateField.inclusion (P.M''_le_E s)).toAlgebra
 instance : IsScalarTower ℚ P.M'' (P.E s) := IsScalarTower.of_algebraMap_eq' rfl
 
-instance : Algebra P.F₀ (P.E s) :=
-  (IntermediateField.inclusion ((P.F₀_le_E₀ s).trans (P.E₀_le_E s))).toAlgebra
-instance : IsScalarTower ℚ P.F₀ (P.E s) := IsScalarTower.of_algebraMap_eq' rfl
-
 instance : Algebra (P.E₀ s) (P.E s) := (IntermediateField.inclusion (P.E₀_le_E s)).toAlgebra
 instance : IsScalarTower ℚ (P.E₀ s) (P.E s) := IsScalarTower.of_algebraMap_eq' rfl
 instance : IsScalarTower P.K (P.E₀ s) (P.E s) := IsScalarTower.of_algebraMap_eq' rfl
-instance : IsScalarTower P.F₀ (P.E₀ s) (P.E s) := IsScalarTower.of_algebraMap_eq' rfl
-instance : IsScalarTower P.F₀ P.M'' (P.E s) := IsScalarTower.of_algebraMap_eq' rfl
 
 instance : Algebra (P.E s) ℂ := (P.E_field s).val.toAlgebra
-instance : IsScalarTower ℚ (P.E s) ℂ := IsScalarTower.of_algebraMap_eq' rfl
-instance : IsScalarTower P.K (P.E s) ℂ := IsScalarTower.of_algebraMap_eq' rfl
 
 instance : Algebra (P.E s) (P.E_gal s) :=
   (IntermediateField.inclusion (IntermediateField.le_normalClosure (P.E_field s))).toAlgebra
@@ -938,7 +914,6 @@ instance : IsScalarTower ℚ (P.E s) (P.E_gal s) := IsScalarTower.of_algebraMap_
 
 instance : Algebra (P.N s) (P.N_gal s) :=
   (IntermediateField.inclusion (IntermediateField.le_normalClosure (P.N_field s))).toAlgebra
-instance : IsScalarTower ℚ (P.N s) (P.N_gal s) := IsScalarTower.of_algebraMap_eq' rfl
 
 lemma zetaℂ_four : zetaℂ 4 = Complex.I := by
   have harg : (2 * ↑Real.pi * Complex.I / (4 : ℕ) : ℂ) = ↑Real.pi / 2 * Complex.I := by
@@ -971,17 +946,9 @@ instance : IsCMField (P.N s) :=
   isCMField_of_forall_exists_conj P.M''
     (P.toParametersCore.hasGlobalConj_M'.sup (hasGlobalConj_cycloField_ℂ (P.q₁ s)))
 
-instance : IsCMField (P.E₀ s) :=
-  isCMField_of_forall_exists_conj P.K
-    ((hasGlobalConj_of_isCMField P.K).sup (hasGlobalConj_cycloField_ℂ (P.q₁ s)))
-
 instance : IsCMField (P.N_gal s) :=
   isCMField_of_forall_exists_conj (P.N s)
     ((P.toParametersCore.hasGlobalConj_M'.sup (hasGlobalConj_cycloField_ℂ (P.q₁ s))).normalClosure)
-
-instance : IsCMField (P.E_gal s) :=
-  isCMField_of_forall_exists_conj (P.E s)
-    (P.toParametersCore.hasGlobalConj_E_field s).normalClosure
 
 instance : IsTotallyComplex (P.E s) := isTotallyComplex_of_algebra P.K _
 
@@ -993,8 +960,6 @@ lemma isPrimitiveRoot_zeta₀ {P : Parameters} {s : ℕ} : IsPrimitiveRoot (P.ζ
 
 /-- A chosen primitive `q₁`-th root of unity `ζ` in `E`. -/
 def ζ : P.E s := algebraMap (P.E₀ s) (P.E s) (P.ζ₀ s)
-
-lemma coe_zeta : (P.ζ s : ℂ) = zetaℂ (P.q₁ s) := rfl
 
 lemma isPrimitiveRoot_zeta {P : Parameters} {s : ℕ} : IsPrimitiveRoot (P.ζ s) (P.q₁ s) :=
   IsPrimitiveRoot.coe_submonoidClass_iff.1 (isPrimitiveRoot_zetaℂ (P.q₁ s))
@@ -1140,11 +1105,6 @@ lemma totient_q₁ : (P.q₁ s).totient = P.q₀.totient * towerDeg s := by
   simp [← natDegree_cyclotomic _ ℂ, ← expand_towerDeg_cyclotomic (P := P) (s := s),
     natDegree_expand]
 
-lemma finrank_F₀_F₁ : Module.finrank P.F₀ (P.F₁ s) = towerDeg s := by
-  have hmul := Module.finrank_mul_finrank ℚ P.F₀ (P.F₁ s)
-  rw [finrank_cycloField_ℂ, finrank_cycloField_ℂ, P.totient_q₁ s] at hmul
-  exact Nat.eq_of_mul_eq_mul_left (Nat.totient_pos.2 (NeZero.pos P.q₀)) hmul
-
 lemma finrank_K_E₀ : Module.finrank P.K (P.E₀ s) = (P.q₁ s).totient :=
   IsCyclotomicExtension.finrank (P.E₀ s) (P.irreducible_cyclotomic s)
 
@@ -1254,12 +1214,6 @@ lemma finrank_N_over_Q : Module.finrank ℚ (P.N s) = towerDeg s * P.degM'' := b
   change Module.finrank ℚ (P.N s) = towerDeg s * Module.finrank ℚ P.M''
   exact Nat.eq_of_mul_eq_mul_right hpos (by linarith)
 
-lemma finrank_M''_N : Module.finrank P.M'' (P.N s) = towerDeg s := by
-  have : FiniteDimensional P.M'' (P.N s) := FiniteDimensional.right ℚ P.M'' (P.N s)
-  have hmul := Module.finrank_mul_finrank ℚ P.M'' (P.N s)
-  rw [P.finrank_N_over_Q s, degM''] at hmul
-  exact Nat.eq_of_mul_eq_mul_left (Module.finrank_pos (R := ℚ) (M := P.M'')) (by linarith)
-
 lemma finrank_K_E : Module.finrank P.K (P.E s) = towerDeg s * P.degM'' := by
   have h := finrank_sup_mul_finrank_inf_eq_of_isGalois (A := P.N_field s) (B := P.K) (C := ⊥)
     (by rw [inf_comm, P.K_inf_N_eq_bot s])
@@ -1272,59 +1226,6 @@ lemma finrank_K_E : Module.finrank P.K (P.E s) = towerDeg s * P.degM'' := by
   have hmul := Module.finrank_mul_finrank ℚ P.K (P.E s)
   rw [hK, h] at hmul
   omega
-
-lemma finrank_E₀_E : Module.finrank (P.E₀ s) (P.E s) = Module.finrank P.F₀ P.M'' := by
-  have h1 := Module.finrank_mul_finrank P.K (P.E₀ s) (P.E s)
-  have h2 := Module.finrank_mul_finrank ℚ P.F₀ P.M''
-  rw [P.finrank_K_E₀ s, P.finrank_K_E s, P.totient_q₁ s] at h1
-  rw [finrank_cycloField_ℂ, show Module.finrank ℚ P.M'' = P.degM'' from rfl] at h2
-  have hpos : 0 < P.q₀.totient * towerDeg s :=
-    Nat.mul_pos (Nat.totient_pos.2 (NeZero.pos P.q₀)) (NeZero.pos _)
-  have h1' : P.q₀.totient * towerDeg s * Module.finrank (P.E₀ s) (P.E s) =
-      P.q₀.totient * towerDeg s * Module.finrank P.F₀ P.M'' := by
-    calc P.q₀.totient * towerDeg s * Module.finrank (P.E₀ s) (P.E s)
-        = towerDeg s * P.degM'' := h1
-      _ = towerDeg s * (P.q₀.totient * Module.finrank P.F₀ P.M'') := by rw [← h2]
-      _ = P.q₀.totient * towerDeg s * Module.finrank P.F₀ P.M'' := by ring
-  exact Nat.eq_of_mul_eq_mul_left hpos h1'
-
-lemma sup_range_M''_E₀_eq_top :
-    (IsScalarTower.toAlgHom P.F₀ P.M'' (P.E s)).fieldRange ⊔
-      (IsScalarTower.toAlgHom P.F₀ (P.E₀ s) (P.E s)).fieldRange = ⊤ := by
-  rw [eq_top_iff]
-  intro x _
-  let A_E : IntermediateField P.F₀ (P.E s) := (IsScalarTower.toAlgHom P.F₀ P.M'' (P.E s)).fieldRange
-  let B_E : IntermediateField P.F₀ (P.E s) := (IsScalarTower.toAlgHom P.F₀ (P.E₀ s) (P.E s)).fieldRange
-  let S : IntermediateField ℚ ℂ := ((A_E ⊔ B_E).restrictScalars ℚ).map (P.E_field s).val
-  have hM : P.M'' ≤ S := fun m hm ↦
-    ⟨⟨m, P.M''_le_E s hm⟩, (le_sup_left : A_E ≤ A_E ⊔ B_E) ⟨⟨m, hm⟩, rfl⟩, rfl⟩
-  have hE₀ : P.E₀_field s ≤ S := fun y hy ↦
-    ⟨⟨y, P.E₀_le_E s hy⟩, (le_sup_right : B_E ≤ A_E ⊔ B_E) ⟨⟨y, hy⟩, rfl⟩, rfl⟩
-  have hE : P.E_field s ≤ S := by
-    rw [P.E_field_eq_M''_sup_E₀ s]
-    exact sup_le hM hE₀
-  obtain ⟨z, hz, hzx⟩ := hE x.2
-  exact Subtype.ext hzx ▸ hz
-
-/-- Linear disjointness of `M''` and `E₀` over `F₀` inside `E`. -/
-lemma linearDisjoint_M''_E₀ :
-    ((IsScalarTower.toAlgHom P.F₀ P.M'' (P.E s)).fieldRange).LinearDisjoint
-      ((IsScalarTower.toAlgHom P.F₀ (P.E₀ s) (P.E s)).fieldRange) := by
-  let A_E : IntermediateField P.F₀ (P.E s) := (IsScalarTower.toAlgHom P.F₀ P.M'' (P.E s)).fieldRange
-  let B_E : IntermediateField P.F₀ (P.E s) := (IsScalarTower.toAlgHom P.F₀ (P.E₀ s) (P.E s)).fieldRange
-  have heA : P.M'' ≃ₐ[P.F₀] A_E := AlgEquiv.ofInjectiveField (IsScalarTower.toAlgHom P.F₀ P.M'' (P.E s))
-  have heB : P.E₀ s ≃ₐ[P.F₀] B_E := AlgEquiv.ofInjectiveField (IsScalarTower.toAlgHom P.F₀ (P.E₀ s) (P.E s))
-  have : FiniteDimensional P.F₀ (P.E s) := FiniteDimensional.right ℚ P.F₀ (P.E s)
-  have : FiniteDimensional P.F₀ (P.E₀ s) := FiniteDimensional.right ℚ P.F₀ (P.E₀ s)
-  have : FiniteDimensional (P.E₀ s) (P.E s) := FiniteDimensional.right ℚ (P.E₀ s) (P.E s)
-  have : Module.Free P.F₀ (P.E₀ s) := Module.Free.of_divisionRing P.F₀ (P.E₀ s)
-  have : Module.Free (P.E₀ s) (P.E s) := Module.Free.of_divisionRing (P.E₀ s) (P.E s)
-  have : FiniteDimensional P.F₀ A_E := heA.toLinearEquiv.finiteDimensional
-  have : FiniteDimensional P.F₀ B_E := heB.toLinearEquiv.finiteDimensional
-  refine IntermediateField.LinearDisjoint.of_finrank_sup ?_
-  rw [P.sup_range_M''_E₀_eq_top s, IntermediateField.finrank_top',
-    heA.symm.toLinearEquiv.finrank_eq, heB.symm.toLinearEquiv.finrank_eq,
-    ← Module.finrank_mul_finrank P.F₀ (P.E₀ s) (P.E s), P.finrank_E₀_E s, mul_comm]
 
 /-- The number of infinite places of `E = K · M'(ζ_{q₁})` is `towerDeg s * [M'' : ℚ]`. -/
 lemma numInfPlaces_E (s : ℕ) : Core.numInfPlaces (P.E s) = towerDeg s * P.degM'' := by
@@ -1421,12 +1322,6 @@ lemma conjM''_ν₀''_ne : P.conjM'' P.ν₀'' ≠ P.ν₀'' := by
   have hI_eq := AlgHom.congr_fun h ⟨Complex.I, hi_mem⟩
   simp only [conjM''_apply, ν₀''_apply, Complex.star_def, Complex.conj_I] at hI_eq
   exact Complex.I_ne_zero (neg_eq_self.1 hI_eq)
-
-lemma resM''_tautPlace : P.resM'' s (P.tautPlace s) = P.ν₀'' := by
-  ext x
-  change Φ (P.tautPlace s) (algebraMap P.M'' (P.E s) x) = (x : ℂ)
-  rw [P.phi_tautPlace s]
-  rfl
 
 open scoped Classical in
 /-- The `a`-places of `E`: places restricting to `ν₀'' : M'' ↪ ℂ`. -/

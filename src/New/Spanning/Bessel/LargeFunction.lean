@@ -6,7 +6,7 @@ import TauCeti.Topology.Instances.Matrix
 public import New.Appendix.DiscreteSeries.PositionGroup
 public import New.Spanning.Bessel.Average
 public import Lib.GLn.SchurModule.Basic
-public import New.Spanning.Bessel.TowerBasic
+public import New.Spanning.Bessel.Basic
 import Lib.DiscreteSeries.Bessel.SchurBound
 import Lib.DiscreteSeries.Bessel.UnipotentHaarMeasure
 import Lib.DiscreteSeries.FlenstedJensen.PsiKTypes

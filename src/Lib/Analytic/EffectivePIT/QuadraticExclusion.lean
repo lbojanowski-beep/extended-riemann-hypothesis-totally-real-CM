@@ -1092,25 +1092,6 @@ theorem atMostOne_exceptional_prime_twist_explicit {β : 𝓞 H} (hβ0 : β ≠ 
       hz₁' hz₂'
   exact Bool.false_ne_true hfalse_eq_true
 
-/-- Existential packaging of `atMostOne_exceptional_prime_twist_explicit`. -/
-theorem atMostOne_exceptional_prime_twist (β : 𝓞 H) (hβ0 : β ≠ 0) :
-    ∃ c_H > 0, ∀ (Q : ℝ), 3 ≤ Q →
-      ∀ {d₁ d₂ : ℕ}
-        (hd₁ : d₁.Prime) (_ : d₁ ≠ 2) (_ : (d₁ : ℝ) ≤ Q)
-        (hunram₁ : ¬ (d₁ : ℤ) ∣ discr H) (hβ₁ : ¬ d₁ ∣ (Algebra.norm ℤ β).natAbs)
-        (hd₂ : d₂.Prime) (_ : d₂ ≠ 2) (_ : (d₂ : ℝ) ≤ Q)
-        (hunram₂ : ¬ (d₂ : ℤ) ∣ discr H) (hβ₂ : ¬ d₂ ∣ (Algebra.norm ℤ β).natAbs)
-        {r₁ r₂ : ℝ},
-        (1 - c_H / Real.log Q ≤ r₁ ∧ r₁ < 1) →
-        (1 - c_H / Real.log Q ≤ r₂ ∧ r₂ < 1) →
-        quadLOf H (not_isSquare_neg_prime_mul hd₁ hunram₁ hβ₁) (r₁ : ℂ) = 0 →
-        quadLOf H (not_isSquare_neg_prime_mul hd₂ hunram₂ hβ₂) (r₂ : ℂ) = 0 →
-        d₁ = d₂ :=
-  ⟨twistExclusionConst H β, twistExclusionConst_pos H hβ0,
-    fun _ hQ _ _ hd₁ hd₁_odd hd₁_Q hunram₁ hβ₁ hd₂ hd₂_odd hd₂_Q hunram₂ hβ₂ _ _ hr₁ hr₂ hz₁ hz₂ ↦
-      atMostOne_exceptional_prime_twist_explicit H hβ0 hQ hd₁ hd₁_odd hd₁_Q hunram₁ hβ₁
-        hd₂ hd₂_odd hd₂_Q hunram₂ hβ₂ hr₁ hr₂ hz₁ hz₂⟩
-
 /-- **Full complex-disk non-vanishing near `s = 1`**:
 If `quadLOf H _` has no real zero in `[1 - twistExclusionConst H β / Real.log Q, 1)`, then it has
 **no complex zero** in the entire disk `‖z - 1‖ ≤ twistExclusionConst H β / Real.log Q`. -/

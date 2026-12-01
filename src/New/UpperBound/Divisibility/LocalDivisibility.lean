@@ -120,18 +120,6 @@ lemma _root_.New.GaugeLe.smul {c : ℝ} {φ : AlgForm (E := E) n κ e} (hφ : Ga
   rw [Submodule.coe_smul, Pi.smul_apply, weylGauge_smul]
   exact mul_le_mul_of_nonneg_left (hφ g) (norm_nonneg _)
 
-/-- Let `p ^ r` bound, for a fixed adelic point `d` and every `g`, the `p`-adic gauge of the value
-`φ g` at `g * d` (`New.GaugeLe`), and let `β` be an integer with `β ≤ -r`. Then `p ^ (-β) • φ` has
-these gauges at most `1`. -/
-lemma _root_.New.GaugeLe.zpow_neg_smul {r : ℝ} {β : ℤ} {φ : AlgForm (E := E) n κ e} (hφ : GaugeLe d (p ^ r) φ)
-    (hβ : β ≤ -r) : GaugeLe d 1 ((p : ℂ) ^ (-β) • φ) := by
-  have hp_pos : (0 : ℝ) < p := mod_cast hp.out.pos
-  have h_norm : ‖ιₚ ((p : ℂ) ^ (-β))‖ = p ^ (β : ℝ) := by simp [norm_p_eq_inv]
-  have h_smul : GaugeLe d (p ^ (β + r)) ((p : ℂ) ^ (-β) • φ) := by
-    rw [rpow_add hp_pos, ← h_norm]
-    exact hφ.smul _
-  simpa using h_smul.rpow_mono (r' := 0) (by linarith)
-
 end New.General.GaugeLe
 
 namespace New.General.Data

@@ -10,17 +10,15 @@ import Lib.General.LinearAlgebra.HermiteForm
 import Lib.Weil.DualPair.WeilAction
 
 /-!
-# Graded lattices, integrality away from q and admissible combinations of translates
+# Integrality away from q and admissible combinations of translates
 
-This file provides tools for the computations at the finite places of the seesaw. A grading
-(`New.Grading`) presents a hermitian space `V` as `X` plus a string of `s` basis vectors, and
-`New.gradedLatticeBasis` is an explicit basis of a lattice in it, unimodular when `N = π π̄`.
-Integrality lemmas handle numbers integral away from `q` and `l`-adic units.
-`New.Seesaw.IsAdmissibleCombination v A n d p B z` says that `z = ∑ r(x) v(x)` with `r` finitely
-supported in `A`, denominator `d` away from `n`, and size `B` when `p` holds. Moved vacua
-(translates of the vacuum vector of the Weil representation, moved by a finite unitary element) and
-the values of the operators `V.schrodingerOp` attached to functions modulo `𝔪` are such
-combinations of translates.
+This file provides tools for the computations at the finite places of the seesaw, over the
+namespace `New.Seesaw`; the versions over `New.Tower.Seesaw`, together with graded lattices, are in
+`New.UpperBound.Seesaw.GeneralAdmissibleCombinations`. Integrality lemmas handle numbers integral
+away from `q` and `l`-adic units. `New.Seesaw.IsAdmissibleCombination v A n d p B z` says that
+`z = ∑ r(x) v(x)` with `r` finitely supported in `A`, denominator `d` away from `n`, and size `B`
+when `p` holds. The values of the operators `V.schrodingerOp` attached to functions modulo `𝔪` are
+such combinations of translates.
 
 ## Main definitions and results
 
@@ -28,21 +26,14 @@ combinations of translates.
   `n`, and finite families of coefficients with bounded denominator and, on demand, bounded size.
 * `New.Seesaw.weightedTranslations`, `New.Seesaw.translations`: finite adelic vectors with given
   denominators away from `q`. They index the translates that may occur in a combination.
-* `New.Seesaw.isUnimodular_gradedLatticeBasis_gram`: if `N = π π̄`, the Gram matrix of
-  `New.gradedLatticeBasis` is hermitian and invertible over every subring.
-* `New.Seesaw.exists_conjTranspose_mul_gradedGram_mul_eq_signMatrix`: for `N > 0` the form is
-  congruent over `ℂ` to a diagonal of signs, `(s + 1) / 2` of them negative.
 * `New.Seesaw.IsAdmissibleCombination.bind`: substitution; denominators and sizes multiply. The
-  rules for scalars, bilinear maps and pure tensors follow from it.
-* `New.Seesaw.isAdmissibleCombination_weil_vacElem`,
-  `New.Seesaw.isAdmissibleCombination_schrodingerOp`: moved vacua and the values of
-  `V.schrodingerOp` are admissible combinations of translates.
+  rules for scalars and linear maps follow from it.
+* `New.Seesaw.isAdmissibleCombination_schrodingerOp`: the values of `V.schrodingerOp` are
+  admissible combinations of translates.
 
 Notions from other files:
 * `New.Space`: a hermitian space with a point, given by a matrix J over E and x in GL_n(𝔸) with
   xᴴJx equal to the diagonal matrix of its signs at the infinite places and 1 at the finite places.
-* `New.gradedGram e N`: the Gram matrix of X plus a string of length s: the identity on X; string
-  vectors a, b with a + b = s − 1 pair to 1, or to −N if a = b.
 * `New.finMultiplier`: for g in the finite adelic unitary group `New.Gf`,
   Δ_f(g) = υ(det u)|det u|^(−1/2), with υ the splitting character of the Weil data and u a chosen
   invertible matrix with uÔⁿ = Ôⁿ ∩ g⁻¹Ôⁿ.
@@ -60,10 +51,7 @@ See `New.UpperBound.Seesaw.SeesawIdentity` for related work. See
 noncomputable section
 
 /-!
-## Lattices of graded spaces and admissible coefficients
-
-* `New.Seesaw.IsSplitSquarefree`: `N = π π̄`, where `π` is a uniformiser at the places of `P` and a
-  unit elsewhere, and no place of `P` has its conjugate in `P`.
+## Admissible coefficients and translations
 
 Valuations `v` are multiplicative: `v x ≤ 1` means integral, and `exp (-1)` is the value at a
 uniformiser.
@@ -77,26 +65,6 @@ namespace New
 
 variable {E R X' ι : Type*} [DecidableEq X'] [Field E] [CMType E] [Fintype ι]
   [DecidableEq ι] {ε : ι → ℤˣ} {s : ℕ} {N : E} [CommRing R] [StarRing R] {V : Space E ι ε}
-
-/-- A basis matrix (the basis vectors are its columns), for `X = X' ⊕ Unit` and a string of `s`
-vectors, indexed by `ι` through `e`; write `π̄ = star π` and `ā = star a`. For odd `s`: the vectors
-of `X'` are unchanged, the last vector `y` of `X` is replaced by `y / π̄ + u z / (π π̄)` with `z`
-the middle vector of the string, and each string vector is multiplied by `u`. For even `s`:
-diagonal, `1` on `X`, `u a⁻¹` on the first half of the string and `u ā` on the second half. -/
-def gradedLatticeBasis (e : (X' ⊕ Unit) ⊕ Fin s ≃ ι) (a π : Rˣ) (u : unitary R) : Matrix ι ι R :=
-  reindex e e
-    (fromBlocks (if Odd s then diagonal (1 ⊕ᵥ fun _ : Unit ↦ ((star π)⁻¹ : Rˣ).val) else 1) 0
-      (of fun b : Fin s ↦
-        0 ⊕ᵥ fun _ : Unit ↦ if b = b.rev then (u : R) * ((star π * π)⁻¹ : Rˣ).val else 0)
-      (diagonal fun b : Fin s ↦
-        (u : R) * if Odd s then 1 else if 2 * (b : ℕ) < s then (a⁻¹ : Rˣ).val else star (a : R)))
-
-/-- Let `Y` present the hermitian space `V` as `X' ⊕ Unit` plus a string of `s` vectors. The
-condition says that the finite frame `V.xFin` spans the same `Ô`-lattice as the basis
-`New.gradedLatticeBasis Y.indexEquiv a π u`: the two differ by some `k` in `GL(Ô)`. -/
-def Grading.SpansLattice (Y : Grading V N (X' ⊕ Unit) s) (a π : (𝔸f E)ˣ) (u : unitary (𝔸f E)) :
-    Prop :=
-  ∃ k ∈ intGL ι (Ô E), V.xFin.val = gradedLatticeBasis Y.indexEquiv a π u * k.val
 
 namespace Seesaw
 
@@ -143,497 +111,11 @@ abbrev translations (ι : Type*) (q : ℕ) (d : 𝔸f E) : AddSubgroup (ι → �
 
 end
 
-open scoped Classical in
-/-- The element `N` of `E` factors as `π π̄` for the finite idele `π`, which is a uniformiser at the
-places of `P` and a unit at all other places, and no place of `P` has its conjugate in `P`. -/
-structure IsSplitSquarefree (P : Finset (FinPlace E)) (N : E) (π : (𝔸f E)ˣ) : Prop where
-  /-- In the finite adeles `N = π π̄`. -/
-  algebraMap_eq_mul_star : algebraMap E (𝔸f E) N = π * star (π : 𝔸f E)
-  /-- The idele `π` is a uniformiser at the places of `P` and a unit at the others. -/
-  v_apply (w : FinPlace E) : v ((π : 𝔸f E) w) = if w ∈ P then WithZero.exp (-1) else 1
-  /-- No place of `P` has its conjugate in `P`. -/
-  star_notMem : ∀ w ∈ P, star w ∉ P
-
 end Seesaw
 
 end New
 
 end LatticeAndTorsionDefs
-
-/-!
-## A unimodular lattice basis and the signature of the graded Gram matrix
-
-`New.gradedGram e N` is the Gram matrix of `X ⊕ Unit` (identity) plus a string of length `s`
-(antidiagonal, with `-N` in the middle if `s` is odd), and `New.gradedLatticeBasis` is a basis of
-a lattice in this space.
--/
-
-namespace New.Seesaw
-
-open Matrix Fintype Exchange
-
-variable {R X ι : Type _} [DecidableEq X] {s N : ℕ} [CommRing R]
-
-/-- A form on `X ⊕ Unit` plus a string of `s` vectors, by blocks: identity on `X`; string vectors
-paired antidiagonally to `1`, with `-p` in the middle; for odd `s` the vector of `Unit` has norm
-`q` and pairs to `-1` with the middle vector (for even `s` it is a unit vector orthogonal to the
-string). -/
-def gluedGram {K : Type*} [CommRing K] (p q : K) :
-    Matrix ((X ⊕ Unit) ⊕ Fin s) ((X ⊕ Unit) ⊕ Fin s) K :=
-  let C : Matrix (X ⊕ Unit) (Fin s) K := of (0 ⊕ᵥ fun _ b ↦ if b = b.rev then -1 else 0)
-  fromBlocks (diagonal (1 ⊕ᵥ fun _ : Unit ↦ if Odd s then q else 1)) C Cᵀ
-    (of fun b c ↦ if b = c.rev then (if b = c then -p else 1) else 0)
-
-/-- For odd `s`, the reversal `c ↦ s - 1 - c` of `Fin s` fixes exactly the middle index. -/
-lemma eq_rev_iff_of_odd (hs : Odd s) (c : Fin s) : c = c.rev ↔ c = ⟨s / 2, by grind⟩ := by
-  rcases hs with ⟨k, rfl⟩
-  have hc : (c : ℕ) < 2 * k + 1 := c.isLt
-  rw [Fin.ext_iff, Fin.ext_iff, Fin.val_rev]
-  dsimp only
-  omega
-
-/-- For even `s`, the reversal `c ↦ s - 1 - c` of `Fin s` has no fixed point. -/
-lemma ne_rev_of_not_odd (hs : ¬ Odd s) (c : Fin s) : c ≠ c.rev := by
-  obtain ⟨k, rfl⟩ := Nat.not_odd_iff_even.mp hs
-  intro h
-  have hc : (c : ℕ) < k + k := c.isLt
-  rw [Fin.ext_iff, Fin.val_rev] at h
-  omega
-
-/-- A ring homomorphism carries `gluedGram p q` to the form with parameters `(f p, f q)`. -/
-lemma map_gluedGram {K L : Type*} [CommRing K] [CommRing L] (f : K →+* L) (p q : K) :
-    (gluedGram p q).map f = gluedGram (X := X) (s := s) (f p) (f q) := by
-  ext ((i | i) | b) ((j | j) | c) <;>
-    simp only [gluedGram, transpose_of, map_apply, fromBlocks_apply₁₁, fromBlocks_apply₁₂,
-      fromBlocks_apply₂₁, fromBlocks_apply₂₂, diagonal_apply, of_apply, Function.swap,
-      Sum.inl.injEq, Sum.elim_inl, Sum.elim_inr, Pi.one_apply, Pi.zero_apply, apply_ite f,
-      map_one, map_zero, map_neg, reduceCtorEq]
-
-/-- On the two middle coordinates of an odd string the Gram matrix acts by the block
-`[[q, -1], [-1, -p]]`. On the rest of the string it acts by reversal. -/
-private lemma gluedGram_mulVec_apply [Fintype X] {K : Type*} [CommRing K] (p q : K)
-    (v : ((X ⊕ Unit) ⊕ Fin s) → K) (i : (X ⊕ Unit) ⊕ Fin s) :
-    (gluedGram p q *ᵥ v) i = match i with
-      | .inl (.inl x) => v (.inl (.inl x))
-      | .inl (.inr _) => if h : Odd s then
-          q * v (.inl (.inr ())) - v (.inr ⟨s / 2, by obtain ⟨k, rfl⟩ := h; omega⟩)
-        else v (.inl (.inr ()))
-      | .inr b => if b = b.rev then -v (.inl (.inr ())) - p * v (.inr b) else v (.inr b.rev) := by
-  classical
-  rcases i with (x | ⟨⟩) | b
-  all_goals simp [gluedGram, mulVec_apply, dotProduct, sum_sum_type, Function.swap,
-    diagonal, ite_mul]
-  · by_cases hs : Odd s
-    · simp [hs, eq_rev_iff_of_odd hs, sub_eq_add_neg]
-    · simp [hs, ne_rev_of_not_odd hs]
-  · have rev (c : Fin s) : b = c.rev ↔ c = b.rev := by rw [eq_comm, Fin.rev_eq_iff]
-    by_cases h : b = b.rev
-    · simp [rev, ← h, sub_eq_add_neg]
-    · simp [rev, h]
-
-/-- The matrices `gluedGram p 0` and `gluedGram 0 p` multiply to `1`. -/
-lemma gluedGram_mul_eq_one [Fintype X] {K : Type*} [CommRing K] (p : K) :
-    gluedGram (X := X) (s := s) p 0 * gluedGram 0 p = 1 := by
-  classical
-  refine ext_iff_mulVec.2 fun v ↦ funext fun i ↦ ?_
-  rw [← mulVec_mulVec, one_mulVec]
-  rcases i with (x | ⟨⟩) | b
-  · simp only [gluedGram_mulVec_apply]
-  · by_cases hs : Odd s
-    · let m : Fin s := ⟨s / 2, by obtain ⟨k, rfl⟩ := hs; omega⟩
-      have hm : m = m.rev := (eq_rev_iff_of_odd hs m).2 rfl
-      simp only [gluedGram_mulVec_apply, dite_eq_left hs,
-        show (⟨s / 2, _⟩ : Fin s) = m from rfl, hm.symm,
-        ↓reduceIte, zero_mul, zero_sub, sub_zero, neg_neg]
-    · simp [gluedGram_mulVec_apply, hs]
-  · by_cases h : b = b.rev
-    · have hs : Odd s := by_contra fun hn ↦ ne_rev_of_not_odd hn b h
-      have hb := (eq_rev_iff_of_odd hs b).1 h
-      simp only [gluedGram_mulVec_apply, ite_eq_left h, dite_eq_left hs, ← hb, zero_mul, sub_zero]
-      ring
-    · simp [gluedGram_mulVec_apply, h, Ne.symm h]
-
-/-- A ring homomorphism carries the graded Gram matrix with parameter `r` to the one with `f r`. -/
-lemma map_gradedGram (e : (X ⊕ Unit) ⊕ Fin s ≃ ι) {S : Type*} [CommRing S] (f : S →+* R) (r : S) :
-    (gradedGram e r).map f = gradedGram e (f r) := by
-  simp only [gradedGram, ← ext_iff, map_apply, submatrix_apply, reindex_equiv e,
-    Equiv.symm_apply_apply, Sum.forall, fromBlocks_apply₁₁, Matrix.one_apply, apply_ite f,
-    map_one, map_zero, implies_true, and_self, fromBlocks_apply₁₂, Matrix.zero_apply,
-    fromBlocks_apply₂₁, fromBlocks_apply₂₂, of_apply, map_neg]
-
-/-- The image of the graded Gram matrix `New.gradedGram e N`, with `N` a natural number, under a
-ring homomorphism `f` into a star ring is hermitian. -/
-lemma isHermitian_map_gradedGram_natCast (e : (X ⊕ Unit) ⊕ Fin s ≃ ι) {S : Type*} [CommRing S]
-    [StarRing R] (f : S →+* R) :
-    ((gradedGram e (N : S)).map f).IsHermitian := by
-  -- The blocks are `1`, `0`, `0` and a symmetric matrix with entries fixed by `star`.
-  rw [map_gradedGram, map_natCast]
-  refine (isHermitian_one.fromBlocks (by simp) (.ext fun b c ↦ ?_)).submatrix e.symm
-  have h_rev : c = b.rev ↔ b = c.rev := by rw [eq_comm, Fin.rev_eq_iff]
-  have h_eq : c = b ↔ b = c := eq_comm
-  change star (if c = b.rev then (if c = b then -(N : R) else 1) else 0) =
-    if b = c.rev then (if b = c then -(N : R) else 1) else 0
-  simp only [h_rev, h_eq, apply_ite star, star_neg, star_natCast, star_one, star_zero]
-
-variable [Fintype X] [Fintype ι]
-
-omit [Fintype X] in
-/-- Let `e` index `X ⊕ Unit` and a string of `s` vectors by `ι`. Let `J = New.gradedGram e N` be the
-form that is the identity on `X ⊕ Unit` and pairs string vectors `b` and `s - 1 - b` to `1`, or to
-`-N` if they are equal, carried from `S` to the star ring `R` by `f`; write `π̄ = star π` and
-`ā = star a`. The columns of `B = New.gradedLatticeBasis e a π u` are the basis vectors, changed as
-follows. For odd `s`, the string vectors are multiplied by `u` and the vector `y` of `Unit` becomes
-`y / π̄ + u z / (π π̄)`, with `z` the middle string vector. For even `s`, the first half of the
-string is multiplied by `u a⁻¹` and the second half by `u ā`. If `N = π π̄` in `R`, then `Bᴴ J B`
-is `gluedGram N 0`, reindexed by `e`. It agrees with `J` except that, for odd `s`, the vector of
-`Unit` has norm `0` and pairs to `-1` with the middle vector. -/
-lemma gram_gradedLatticeBasis_eq_gluedGram
-    [Finite X] (e : (X ⊕ Unit) ⊕ Fin s ≃ ι) {S : Type*} [CommRing S]
-    [StarRing R] {f : S →+* R} (a : Rˣ) {π : Rˣ} (u : unitary R)
-    (hN : f (N : S) = π * star (π : R)) :
-    (gradedLatticeBasis e a π u)ᴴ * (gradedGram e (N : S)).map f * gradedLatticeBasis e a π u =
-      reindex e e (gluedGram (N : R) 0) := by
-  let := Fintype.ofFinite X
-  -- The blocks of the basis are `T`, `0`, `Z`, `D`; the form is `G` on the string.
-  let T : Matrix (X ⊕ Unit) (X ⊕ Unit) R :=
-    if Odd s then diagonal (1 ⊕ᵥ fun _ : Unit ↦ ((star π)⁻¹ : Rˣ).val) else 1
-  let Z : Matrix (Fin s) (X ⊕ Unit) R := of fun b : Fin s ↦
-    0 ⊕ᵥ fun _ : Unit ↦ if b = b.rev then (u : R) * ((star π * π)⁻¹ : Rˣ).val else 0
-  let D : Matrix (Fin s) (Fin s) R := diagonal fun b : Fin s ↦
-    (u : R) * if Odd s then 1 else if 2 * (b : ℕ) < s then (a⁻¹ : Rˣ).val else star (a : R)
-  let G : Matrix (Fin s) (Fin s) R :=
-    of fun b c ↦ f (if b = c.rev then (if b = c then -(N : S) else 1) else 0)
-  let C : Matrix (X ⊕ Unit) (Fin s) R := of (0 ⊕ᵥ fun _ b ↦ if b = b.rev then -1 else 0)
-  -- The unit `u` drops out as `ū u = 1`. For even `s` the factors `a⁻¹` and `ā` on partners in
-  -- the string cancel; for odd `s` the last vector of `X ⊕ Unit` is glued, by `π π̄ = N`.
-  have hu : star (u : R) * u = 1 := Unitary.coe_star_mul_self u
-  have hu : star (u : R) * u = 1 := Unitary.coe_star_mul_self u
-  have hπ1 : ((star π)⁻¹ : Rˣ).val * star (π : R) = 1 := (star π).inv_mul
-  have hπ2 : (π⁻¹ : Rˣ).val * (π : R) = 1 := π.inv_mul
-  have h_star_inv (z : Rˣ) : star (z⁻¹ : Rˣ).val = ((star z)⁻¹ : Rˣ).val := by
-    have h : star (z⁻¹ : Rˣ).val * star (z : R) = 1 := by rw [← star_mul, z.mul_inv, star_one]
-    calc star (z⁻¹ : Rˣ).val = star (z⁻¹ : Rˣ).val * 1 := (mul_one _).symm
-      _ = star (z⁻¹ : Rˣ).val * (star (z : R) * ((star z)⁻¹ : Rˣ).val) := by
-          rw [← (star z).mul_inv, Units.coe_star]
-      _ = (star (z⁻¹ : Rˣ).val * star (z : R)) * ((star z)⁻¹ : Rˣ).val := (mul_assoc _ _ _).symm
-      _ = ((star z)⁻¹ : Rˣ).val := by rw [h, one_mul]
-  -- The same unit cancellation controls the middle diagonal and the two mixed blocks.
-  have h_mid : star (u : R) * (((star π)⁻¹ : Rˣ).val * (π⁻¹ : Rˣ).val) *
-      -((π : R) * star (π : R)) * (u : R) = -1 := by
-    calc _ = -(star (u : R) * (u : R)) *
-          (((star π)⁻¹ : Rˣ).val * star (π : R)) * ((π⁻¹ : Rˣ).val * (π : R)) := by ring
-      _ = -1 := by rw [hu, hπ1, hπ2]; ring
-  have h_X : Tᴴ * T + Zᴴ * G * Z = diagonal (1 ⊕ᵥ fun _ ↦ if Odd s then 0 else 1) := by
-    by_cases hs : Odd s
-    · simp only [hs, ↓reduceIte, diagonal, Units.coe_star_inv, eq_rev_iff_of_odd hs,
-        _root_.mul_inv_rev, Units.val_mul, ← ext_iff, Matrix.add_apply, Matrix.mul_apply,
-        conjTranspose_apply, of_apply, apply_ite star, star_zero, mul_ite, ite_mul, zero_mul,
-        mul_zero, Finset.sum_ite_eq', Finset.mem_univ, Sum.forall, Sum.elim_inl, Pi.one_apply,
-        star_one, mul_one, Pi.zero_apply, Finset.sum_const_zero, add_zero, Sum.elim_inr,
-        star_star, Sum.inl.injEq, reduceCtorEq, implies_true, star_mul', forall_const,
-        true_and, T, Z, G]
-      refine ⟨fun a ↦ ⟨fun a1 ↦ by simp only [eq_comm], ?_⟩, ?_⟩
-      · trivial
-      · have hm : (⟨s / 2, by obtain ⟨k, rfl⟩ := hs; omega⟩ : Fin s).rev =
-            ⟨s / 2, by obtain ⟨k, rfl⟩ := hs; omega⟩ :=
-          ((eq_rev_iff_of_odd hs _).2 rfl).symm
-        simp only [map_neg, hN, h_star_inv π]
-        calc
-          _ = ((π⁻¹ : Rˣ).val * ((star π)⁻¹ : Rˣ).val) *
-              (1 + star (u : R) * (((star π)⁻¹ : Rˣ).val * (π⁻¹ : Rˣ).val) *
-                -((π : R) * star (π : R)) * (u : R)) := by ring
-          _ = 0 := by rw [h_mid, add_neg_cancel, mul_zero]
-    · simp only [hs, ↓reduceIte, conjTranspose_one, mul_one, ne_rev_of_not_odd hs, diagonal,
-        ← ext_iff, Matrix.add_apply, Matrix.one_apply, Matrix.mul_apply, conjTranspose_apply,
-        of_apply, Sum.forall, Sum.elim_inl, Pi.zero_apply, mul_zero, Finset.sum_const_zero,
-        add_zero, Sum.elim_inr, Sum.inl.injEq, Pi.one_apply, implies_true, reduceCtorEq,
-        and_self, T, Z, G]
-  have h_mixed : Zᴴ * G * D = C ∧ Dᴴ * G * Z = Cᵀ := by
-    by_cases hs : Odd s
-    · simp only [eq_rev_iff_of_odd hs, _root_.mul_inv_rev, Units.val_mul, Units.coe_star_inv,
-        diagonal, hs, ↓reduceIte, mul_one, ← ext_iff, Matrix.mul_apply, conjTranspose_apply,
-        of_apply, mul_ite, mul_zero, Finset.sum_ite_eq', Finset.mem_univ, Sum.forall,
-        Sum.elim_inl, Pi.zero_apply, star_zero, zero_mul, Finset.sum_const_zero, implies_true,
-        Sum.elim_inr, apply_ite star, star_mul', star_star, ite_mul, forall_const, true_and,
-        transpose_of, Function.swap, Z, G, D, C]
-      let m : Fin s := ⟨s / 2, by obtain ⟨k, rfl⟩ := hs; omega⟩
-      have hm : m.rev = m := ((eq_rev_iff_of_odd hs m).2 rfl).symm
-      dsimp only [m] at hm
-      have h_mid' : star (u : R) * -((π : R) * star (π : R)) *
-          ((u : R) * ((π⁻¹ : Rˣ).val * ((star π)⁻¹ : Rˣ).val)) = -1 := by
-        rw [← h_mid]
-        ring
-      refine ⟨fun j ↦ ?_, fun i ↦ ?_⟩
-      · simp only [h_star_inv π]
-        by_cases hj : j = m
-        · dsimp only [m] at hj; subst hj
-          simp only [↓reduceIte, hm, map_neg, hN, h_mid]
-        · dsimp only [m] at hj
-          have hjr : (⟨s / 2, by obtain ⟨k, rfl⟩ := hs; omega⟩ : Fin s) ≠ j.rev :=
-            fun h ↦ hj ((Fin.rev_eq_iff.mp h.symm).trans hm)
-          simp only [hj, hjr, ↓reduceIte, map_zero, mul_zero, zero_mul]
-      · simp only [h_star_inv π]
-        by_cases hi : i = m
-        · dsimp only [m] at hi; subst hi
-          simp only [↓reduceIte, hm, map_neg, hN, h_mid']
-        · dsimp only [m] at hi
-          have hir : i ≠ (⟨s / 2, by obtain ⟨k, rfl⟩ := hs; omega⟩ : Fin s).rev :=
-            fun h ↦ hi (h.trans hm)
-          simp only [hi, hir, ↓reduceIte, map_zero, mul_zero, zero_mul]
-    · simp only [ne_rev_of_not_odd hs, ↓reduceIte, ← ext_iff, Matrix.mul_apply,
-        conjTranspose_apply, of_apply, Sum.forall, Sum.elim_inl, Pi.zero_apply, star_zero,
-        zero_mul, Finset.sum_const_zero, implies_true, Sum.elim_inr, and_self, transpose_of,
-        Function.swap, mul_zero, Z, C]
-  have h_string : Dᴴ * G * D =
-      of fun b c ↦ if b = c.rev then (if b = c then -(N : R) else 1) else 0 := by
-    simp only [diagonal, mul_ite, mul_one, ← ext_iff, Matrix.mul_apply, conjTranspose_apply,
-      of_apply, apply_ite star, star_mul', star_star, star_zero, ite_mul, zero_mul,
-      Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte, mul_zero, D, G]
-    intro b c
-    by_cases hrev : b = c.rev
-    · simp only [hrev, ↓reduceIte]
-      by_cases hs : Odd s
-      · simp only [hs, ↓reduceIte, apply_ite f, map_neg, map_natCast, map_one]
-        calc star (u : R) * (if c.rev = c then -(N : R) else 1) * (u : R)
-            = (star (u : R) * (u : R)) * (if c.rev = c then -(N : R) else 1) := by ring
-          _ = if c.rev = c then -(N : R) else 1 := by rw [hu, one_mul]
-      · have hne : c.rev ≠ c := (ne_rev_of_not_odd hs c).symm
-        have hlt : 2 * (c.rev : ℕ) < s ↔ ¬ 2 * (c : ℕ) < s := by
-          obtain ⟨k, rfl⟩ := Nat.not_odd_iff_even.mp hs
-          have hc := c.isLt
-          rw [Fin.val_rev]; omega
-        simp only [hs, ↓reduceIte, hne, map_one, hlt]
-        by_cases hc : 2 * (c : ℕ) < s
-        · simp only [hc, ↓reduceIte, not_true_eq_false]
-          calc star (u : R) * (a : R) * 1 * ((u : R) * (a⁻¹ : Rˣ).val)
-              = (star (u : R) * (u : R)) * ((a : R) * (a⁻¹ : Rˣ).val) := by ring
-            _ = 1 := by rw [hu, a.mul_inv, one_mul]
-        · simp only [hc, ↓reduceIte, not_false_eq_true]
-          calc star (u : R) * star (a⁻¹ : Rˣ).val * 1 * ((u : R) * star (a : R))
-              = (star (u : R) * (u : R)) * star ((a : R) * (a⁻¹ : Rˣ).val) := by
-                rw [star_mul]; ring
-            _ = 1 := by rw [hu, a.mul_inv, star_one, mul_one]
-    · simp only [hrev, ↓reduceIte, map_zero, mul_zero, zero_mul, ite_self]
-  have h_basis : gradedLatticeBasis e a π u = reindex e e (fromBlocks T 0 Z D) := rfl
-  have h_form : (gradedGram e (N : S)).map f = reindex e e (fromBlocks 1 0 0 G) := by
-    simp only [gradedGram, apply_ite f, map_neg, map_natCast, map_one, map_zero,
-      reindex_apply, ← ext_iff, map_apply, submatrix_apply, reindex_equiv e,
-      Equiv.symm_apply_apply, Sum.forall, fromBlocks_apply₁₁, Matrix.one_apply,
-      implies_true, and_self, fromBlocks_apply₁₂, Matrix.zero_apply, fromBlocks_apply₂₁,
-      fromBlocks_apply₂₂, of_apply, G]
-  have h_blocks : (fromBlocks T 0 Z D)ᴴ * fromBlocks 1 0 0 G * fromBlocks T 0 Z D =
-      fromBlocks (Tᴴ * T + Zᴴ * G * Z) (Zᴴ * G * D) (Dᴴ * G * Z) (Dᴴ * G * D) := by
-    simp only [fromBlocks_conjTranspose, conjTranspose_zero, fromBlocks_multiply, mul_one,
-      Matrix.mul_zero, add_zero, zero_add, Matrix.mul_one, Matrix.zero_mul]
-  have h_gram : (fromBlocks T 0 Z D)ᴴ * fromBlocks 1 0 0 G * fromBlocks T 0 Z D =
-      gluedGram (N : R) 0 := by
-    simp only [h_blocks, h_X, h_mixed, h_string, gluedGram, C]
-  simp only [h_basis, h_form, reindex_apply, conjTranspose_submatrix, submatrix_mul_equiv,
-    ← h_gram]
-
-variable [DecidableEq ι]
-
-omit [Fintype X] in
-/-- Let `e` index `X ⊕ Unit` and a string of `s` vectors by `ι`. Let `J = New.gradedGram e N` be the
-form that is the identity on `X ⊕ Unit` and pairs string vectors `b` and `s - 1 - b` to `1`, or to
-`-N` if they are equal, carried from `S` to the star ring `R` by `f`. For units `a`, `π` and a
-unitary `u` of `R`, the columns of `B = New.gradedLatticeBasis e a π u` are the basis vectors,
-changed as follows. For odd `s`, the string vectors are multiplied by `u` and the vector `y` of
-`Unit` becomes `y / π̄ + u z / (π π̄)`, with `z` the middle string vector. For even `s`, the first
-half of the string is multiplied by `u a⁻¹` and the second half by `u ā`. If `N = π π̄` in `R`,
-then `Bᴴ J B` is unimodular over every subring `O` of `R`: it is hermitian and lies in `GL(O)`. -/
-lemma isUnimodular_gradedLatticeBasis_gram
-    [Finite X] {s N : ℕ} (e : (X ⊕ Unit) ⊕ Fin s ≃ ι) {S : Type*}
-    {O : Subring R} [CommRing S] [StarRing R] {f : S →+* R} {a π : Rˣ} {u : unitary R}
-    (hN : f (N : S) = π * star (π : R)) :
-    IsUnimodular O ((gradedLatticeBasis e a π u)ᴴ * (gradedGram e (N : S)).map f *
-      gradedLatticeBasis e a π u) := by
-  let := Fintype.ofFinite X
-  -- The Gram matrix is `gluedGram N 0`, reindexed by `e`; it and its inverse `gluedGram 0 N` have
-  -- entries in `O`.
-  let B : Matrix ι ι R := gradedLatticeBasis e a π u
-  let J : Matrix ι ι R := (gradedGram e (N : S)).map f
-  let H (p q : O) : Matrix ι ι O := reindex e e (gluedGram p q)
-  have h_hermitian : (Bᴴ * J * B).IsHermitian :=
-    isHermitian_conjTranspose_mul_mul B (isHermitian_map_gradedGram_natCast e f)
-  have h_inv : H N 0 * H 0 N = 1 := by
-    simp only [reindex_apply, submatrix_mul_equiv, gluedGram_mul_eq_one, submatrix_one_equiv, H]
-  have h_gram : (H N 0).map O.subtype = Bᴴ * J * B := by
-    simp only [B, J, H, gram_gradedLatticeBasis_eq_gluedGram e a u hN, reindex_apply,
-      ← submatrix_map, map_gluedGram, map_natCast, map_zero]
-  let w : GL ι O := .mkOfMulEqOne (H N 0) (H 0 N) h_inv
-  exact ⟨h_hermitian, GeneralLinearGroup.map O.subtype w, ⟨w, rfl⟩, h_gram⟩
-
-/-- The signs on a string of `s` vectors: `-1` at the first `⌊(s + 1) / 2⌋` indices and `1` at
-the others. -/
-def stringSign (s : ℕ) (b : Fin s) : ℤˣ := if (b : ℕ) < (s + 1) / 2 then -1 else 1
-
-/-- Show `stringSign s a` evaluates to `-1` in `ℂ` when `a` is a fixed point of `Fin.rev`. -/
-private lemma stringSign_mid {s : ℕ} (a : Fin s) (ha : a = a.rev) :
-    ((stringSign s a : ℤ) : ℂ) = -1 := by
-  rw [Fin.ext_iff, Fin.val_rev] at ha
-  have h : (a : ℕ) < (s + 1) / 2 := by omega
-  simp [stringSign, h]
-
-/-- For `a ≠ a.rev`, `a.rev` lies in the first half of `Fin s` exactly when `a` does not. -/
-private lemma rev_lt_half_iff {s : ℕ} (a : Fin s) (ha : a ≠ a.rev) :
-    (a.rev : ℕ) < (s + 1) / 2 ↔ ¬ (a : ℕ) < (s + 1) / 2 := by
-  have h_ne : (a : ℕ) ≠ s - 1 - a := fun h ↦ ha (Fin.ext (by rw [Fin.val_rev]; omega))
-  have hlt := a.isLt
-  rw [Fin.val_rev]
-  omega
-
-/-- A complex frame for a string of `s` vectors `e_b`, with `σ = stringSign s`. Column `b` is
-`(σ b • e_b + e_{s - 1 - b}) / √2`. At the middle index `b = s - 1 - b` these two terms cancel,
-as `σ b = -1`, and `e_b / √N` is added. -/
-def stringFrame (s N : ℕ) : Matrix (Fin s) (Fin s) ℂ :=
-  of fun a b : Fin s ↦
-    (if a = b then ((stringSign s b / √2 : ℝ) : ℂ) else 0) +
-      if a = b.rev then ((√2⁻¹ + if a = b then √N⁻¹ else 0 : ℝ) : ℂ) else 0
-
-/-- On a string of `s` vectors `e_b`, take the form that pairs `e_b` and `e_{s - 1 - b}` to `1`, or
-to `-N` if they are equal, with `N` a positive integer. Let `σ = stringSign s` be `-1` at the first
-`⌊(s + 1) / 2⌋` indices and `1` at the others. The frame `stringFrame s N` has column `b` equal to
-`(σ b • e_b + e_{s - 1 - b}) / √2`, or to `e_b / √N` if `b = s - 1 - b`. Its Gram matrix is the
-diagonal matrix `New.signMatrix σ` of the signs `σ b`. -/
-lemma gram_stringFrame_eq_signMatrix {s N : ℕ} (hN : 0 < N) :
-    (stringFrame s N)ᴴ *
-        (of fun a b : Fin s ↦ if a = b.rev then (if a = b then -(N : ℂ) else 1) else 0) *
-        stringFrame s N =
-      signMatrix (stringSign s) := by
-  -- Away from the middle, columns `a` and `a.rev` span a hyperbolic plane, are orthogonal as their
-  -- signs are opposite, and have norms `± 1`; the middle column has norm `-N / N = -1`.
-  let σ (b : Fin s) : ℂ := stringSign s b
-  let t : ℂ := (√2⁻¹ : ℝ)
-  let r : ℂ := (√N⁻¹ : ℝ)
-  have ht : t * t = 2⁻¹ := by
-    simp only [Real.sqrt_inv, Complex.ofReal_inv, ← mul_inv, ← Complex.ofReal_mul,
-      Nat.ofNat_nonneg, Real.mul_self_sqrt, Complex.ofReal_ofNat, t]
-  have hr : r * r * N = 1 := by
-    simp only [Real.sqrt_inv, Complex.ofReal_inv, ← mul_inv, ← Complex.ofReal_mul,
-      Nat.cast_nonneg, Real.mul_self_sqrt, Complex.ofReal_natCast, ne_eq, Nat.cast_eq_zero,
-      hN.ne', not_false_eq_true, inv_mul_cancel₀, r]
-  have hσ_rev (a : Fin s) (ha : a ≠ a.rev) : σ a * σ a.rev = -1 := by
-    simp only [σ, stringSign, rev_lt_half_iff a ha]
-    by_cases h_lt : (a : ℕ) < (s + 1) / 2
-    · simp only [h_lt, ↓reduceIte, Units.val_neg, Units.val_one, Int.reduceNeg, Int.cast_neg,
-        Int.cast_one, not_true_eq_false, mul_one]
-    · simp only [h_lt, ↓reduceIte, Units.val_one, Int.cast_one, not_false_eq_true,
-        Units.val_neg, Int.reduceNeg, Int.cast_neg, mul_neg, mul_one]
-  -- A column has two possible nonzero entries. At a fixed point of reversal they coincide.
-  let revCoeff (b : Fin s) : ℂ := t + if b = b.rev then r else 0
-  have h_col (b i : Fin s) : stringFrame s N i b =
-      (if i = b then σ b * t else 0) + if i = b.rev then revCoeff b else 0 := by
-    by_cases hi : i = b
-    · subst i
-      simp only [stringFrame, of_apply, revCoeff, σ, t, r, div_eq_mul_inv, Complex.ofReal_mul,
-        Complex.ofReal_intCast, Real.sqrt_inv, Complex.ofReal_inv]
-      split_ifs <;> simp only [Complex.ofReal_add, Complex.ofReal_inv, add_zero]
-    · by_cases hj : i = b.rev
-      · have hb : b ≠ b.rev := fun e ↦ hi (hj.trans e.symm)
-        simp only [stringFrame, of_apply, ite_eq_right hi, ite_eq_left hj, ite_eq_right hb,
-          revCoeff, t, add_zero]
-      · simp only [stringFrame, of_apply, ite_eq_right hi, ite_eq_right hj]
-  have h_star (i b : Fin s) : star (stringFrame s N i b) = stringFrame s N i b := by
-    simp only [stringFrame, Complex.ofReal_div, Complex.ofReal_intCast, Real.sqrt_inv,
-      Complex.ofReal_add, Complex.ofReal_inv, of_apply, star_add, apply_ite star, star_div₀,
-      star_intCast, Complex.star_def, Complex.conj_ofReal, star_zero, star_inv₀]
-  ext a b
-  suffices h_entry : ∑ i : Fin s, stringFrame s N i a *
-      ((if i = i.rev then -(N : ℂ) else 1) * stringFrame s N i.rev b) = if a = b then σ a else 0 by
-    rw [Matrix.mul_assoc]
-    simpa only [← Fin.rev_eq_iff, Matrix.mul_apply, conjTranspose_apply, h_star, of_apply,
-      ite_mul, neg_mul, one_mul, zero_mul, Finset.sum_ite_eq, Finset.mem_univ, ↓reduceIte,
-      mul_ite, mul_neg, signMatrix, diagonal_apply] using h_entry
-  simp only [h_col a, add_mul, Finset.sum_add_distrib, ite_mul, zero_mul,
-    Fintype.sum_ite_eq', Fin.rev_rev]
-  by_cases hab : a = b
-  · subst b
-    by_cases ha : a = a.rev
-    · simp only [h_col, ← ha, σ, stringSign_mid a ha, revCoeff, ↓reduceIte, neg_one_mul]
-      linear_combination -hr
-    · simp only [h_col, revCoeff, ha, Ne.symm ha, ↓reduceIte, add_zero, zero_add, one_mul]
-      linear_combination 2 * σ a * ht
-  · by_cases har : a = b.rev
-    · subst a
-      have hb : b ≠ b.rev := Ne.symm hab
-      simp only [h_col, revCoeff, hb, hab, Fin.rev_rev, ↓reduceIte, add_zero, zero_add, one_mul]
-      linear_combination t * t * hσ_rev b hb
-    · have hrb : a.rev ≠ b := fun h ↦ har (Fin.rev_eq_iff.mp h)
-      have hrr : a.rev ≠ b.rev := fun h ↦ hab (Fin.rev_inj.mp h)
-      simp only [h_col, hab, har, hrb, hrr, ↓reduceIte, ite_self, add_zero, mul_zero]
-
-/-- The signed reversal acts on each column of the unit frame by its string sign. -/
-private lemma signedReversal_mul_stringFrame_one :
-    (of fun i j : Fin s ↦ if i = j.rev then (if i = j then -(1 : ℂ) else 1) else 0) *
-        stringFrame s 1 = stringFrame s 1 * signMatrix (stringSign s) := by
-  ext i b
-  rw [signMatrix, Matrix.mul_diagonal]
-  simp only [Matrix.mul_apply, of_apply, ← Fin.rev_eq_iff, ite_mul, zero_mul,
-    Finset.sum_ite_eq, Finset.mem_univ, ite_true]
-  have h_mid (h : b = b.rev) : (b : ℕ) < (s + 1) / 2 := by
-    rw [Fin.ext_iff, Fin.val_rev] at h
-    omega
-  by_cases hi : i = b
-  · subst i
-    by_cases hb : b = b.rev
-    · simp [stringSign, h_mid hb, ← hb]
-    · simp [stringFrame, hb, Ne.symm hb, div_eq_mul_inv]
-      rw [mul_right_comm]
-      simp [← Int.cast_mul]
-  · by_cases hj : i = b.rev
-    · subst i
-      simp [stringFrame, hi, Ne.symm hi, div_eq_mul_inv, mul_comm]
-    · have hr : i.rev ≠ b := fun h ↦ hj (Fin.rev_eq_iff.mp h)
-      have hr' : i.rev ≠ b.rev := fun h ↦ hi (Fin.rev_inj.mp h)
-      simp only [stringFrame, of_apply, hi, hj, hr, hr', ↓reduceIte, add_zero, mul_zero,
-        ite_self, zero_mul]
-
-/-- For `N = 1` the frame `stringFrame s N` is unitary. -/
-lemma conjTranspose_stringFrame_one_mul_self : (stringFrame s 1)ᴴ * stringFrame s 1 = 1 := by
-  have h := gram_stringFrame_eq_signMatrix (s := s) (N := 1) Nat.zero_lt_one
-  rw [Matrix.mul_assoc, Nat.cast_one, signedReversal_mul_stringFrame_one, ← Matrix.mul_assoc] at h
-  simpa only [Matrix.mul_assoc, signMatrix_mul_self, Matrix.mul_one] using
-    congrArg (· * signMatrix (stringSign s)) h
-
-omit [Fintype X] in
-/-- Let `e` index `X ⊕ Unit` and a string of `s` vectors by `ι`, and let `N` be a positive integer.
-Let `J` be the image under `φ` of `New.gradedGram e N`, the form that is the identity on `X ⊕ Unit`
-and pairs string vectors `b` and `s - 1 - b` to `1`, or to `-N` if they are equal. If exactly
-`⌊(s + 1) / 2⌋` of the signs `ε i` are `-1`, then `yᴴ J y = diag(ε)` (`New.signMatrix ε`) for some
-complex matrix `y`, which is unitary if `N = 1`. -/
-lemma exists_conjTranspose_mul_gradedGram_mul_eq_signMatrix [Finite X] (e : (X ⊕ Unit) ⊕ Fin s ≃ ι)
-    (φ : R →+* ℂ) (hN : 0 < N) {ε : ι → ℤˣ} (hε : negCount ε = (s + 1) / 2) :
-    ∃ y : Matrix ι ι ℂ, yᴴ * (gradedGram e (N : R)).map φ * y = signMatrix ε ∧
-      (N = 1 → yᴴ * y = 1) := by
-  let := Fintype.ofFinite X
-  -- Up to a bijection `f` of the indices the signs are `1` on `X ⊕ Unit` and `stringSign s` on
-  -- the string. The frame is the identity on `X ⊕ Unit` and `stringFrame s N` on the string.
-  let σ : (X ⊕ Unit) ⊕ Fin s → ℤˣ := 1 ⊕ᵥ stringSign s
-  have h_card : negCount σ = (s + 1) / 2 := by
-    rw [negCount_sumElim]
-    simp only [negCount, Pi.one_apply, units_ne_neg_self, card_eq_zero, stringSign,
-      ite_eq_left_iff, not_lt, imp_false, not_le, card_fin_lt_of_le (show (s + 1) / 2 ≤ s by lia),
-      zero_add]
-  obtain ⟨f, rfl⟩ : ∃ f : ι ≃ (X ⊕ Unit) ⊕ Fin s, σ ∘ f = ε :=
-    exists_equiv_comp_eq_of_negCount_eq (card_congr e.symm) (hε.trans h_card.symm)
-  refine ⟨gradedBlocks e f.symm 1 (stringFrame s N), ?_, fun hN1 ↦ ?_⟩
-  · rw [map_gradedGram, map_natCast, gradedGram]
-    simp only [conjTranspose_submatrix, fromBlocks_conjTranspose, conjTranspose_one,
-      conjTranspose_zero, Equiv.symm_symm, submatrix_mul_equiv, fromBlocks_multiply, mul_one,
-      Matrix.mul_zero, add_zero, Matrix.zero_mul, Matrix.mul_one, zero_add,
-      gram_stringFrame_eq_signMatrix hN, signMatrix, Function.comp_apply, ← ext_iff,
-      submatrix_apply, diagonal_apply, reindex_equiv f.symm, Equiv.apply_symm_apply, Sum.forall,
-      EmbeddingLike.apply_eq_iff_eq, fromBlocks_apply₁₁, Matrix.one_apply, Sum.inl.injEq,
-      Sum.elim_inl, Pi.one_apply, Units.val_one, Int.cast_one, implies_true, and_self,
-      fromBlocks_apply₁₂, Matrix.zero_apply, reduceCtorEq, ↓reduceIte, fromBlocks_apply₂₁,
-      fromBlocks_apply₂₂, Sum.inr.injEq, Sum.elim_inr, σ]
-  · simp only [hN1, conjTranspose_submatrix, fromBlocks_conjTranspose, conjTranspose_one,
-      conjTranspose_zero, Equiv.symm_symm, submatrix_mul_equiv, fromBlocks_multiply, mul_one,
-      Matrix.mul_zero, add_zero, Matrix.zero_mul, Matrix.mul_one,
-      conjTranspose_stringFrame_one_mul_self, zero_add, fromBlocks_one, submatrix_one_equiv]
-
-end New.Seesaw
 
 /-! ## Integrality away from q and above a prime l -/
 
@@ -657,14 +139,6 @@ lemma Seesaw.div_mem_integralAway (h_dvd : c ∣ d * q ^ k) : (d / c : ℂ) ∈ 
   · simp only [map_div₀, map_natCast, norm_div, h_norm, ne_eq, norm_eq_zero,
       Nat.cast_eq_zero, hc, not_false_eq_true, mul_div_cancel_left₀,
       IsUltrametricDist.norm_natCast_le_one]
-
-omit [Fact l.Prime] in
-/-- If `l` is coprime to `q`, a finite adelic unitary point that is integral at all places not
-dividing `q` is integral at the places above `l`. -/
-lemma Seesaw.localLevel_le_integralAbove_of_coprime (hl : l.Coprime q) :
-    localLevel n {w : FinPlace E | ↑q ∉ w.asIdeal} ≤ integralAbove n l :=
-  -- A place above `l` is not above `q`.
-  fun _ hg w hw ↦ hg w (w.isPrime.notMem_of_isCoprime_of_mem hl.cast hw)
 
 /-- Let `E` be a CM field with Weil data, of which only the splitting character `υ` (a Hecke
 character of `E`) is used. For `g` in the finite adelic unitary group `New.Gf E n` of matrices
@@ -860,24 +334,6 @@ lemma of_eq_isOfFinOrder_smul {v' : α' → Z} (hz : IsAdmissibleCombination v A
   obtain ⟨ζ, hζ, y, hy, hxy⟩ := hv x hx
   simpa only [hxy] using (single y hy).smul_of_eq_zero_or_isOfFinOrder (.inr hζ)
 
-/-- Fix a natural number `n` and a proposition `p`. A vector is an admissible combination of the
-`v x`, `x ∈ A`, with denominator `d` and size `B` if it is a finite sum `∑ r x • v x` over points of
-`A` in which each `d * r x` is integral at the primes coprime to `n` and, if `p` holds,
-`∑ ‖σ (r x)‖ ≤ B` for all automorphisms `σ` of `ℂ`. Let `z` be such a combination, and let `z'` be
-one of the `v' y`, `y ∈ A'`, with denominator `d'` and size `B'`. For a bilinear map `b`, the value
-`b z z'` is an admissible combination of the `b (v x) (v' y)`, `(x, y) ∈ A × A'`, with denominator
-`d d'` and size `B |B'|`. -/
-lemma map_bilinear {v' : α' → Z'} {d' : ℕ} {B' : ℝ} {z' : Z'}
-    (hz : IsAdmissibleCombination v A n d p B z) {W : Type*} [AddCommGroup W] [Module ℂ W]
-    (b : Z →ₗ[ℂ] Z' →ₗ[ℂ] W) (hz' : IsAdmissibleCombination v' A' n d' p B' z') :
-    IsAdmissibleCombination (fun x : α × α' ↦ b (v x.1) (v' x.2)) (A ×ˢ A') n (d * d') p (B * |B'|)
-      (b z z') := by
-  -- Expand `z` in the first variable, then `z'` in the second.
-  have h_left : IsAdmissibleCombination (fun x ↦ b (v x) z') A n d p B (b z z') :=
-    hz.map (b.flip z')
-  refine h_left.bind d' B' (fun x hx ↦ ?_) dvd_rfl fun _ ↦ le_rfl
-  exact (hz'.map (b (v x))).bind_one fun y hy ↦ single (x, y) ⟨hx, hy⟩
-
 /-- Let `z` be an admissible combination of the `v x`, `x ∈ A`, with denominator `d` away from `n`,
 and let `l` be a prime coprime to `n`. Then `d z` lies in every module `M` that contains these `v x`
 over `New.embValRing`, the ring of complex numbers whose image under the chosen homomorphism
@@ -889,163 +345,9 @@ lemma smul_mem (hz : IsAdmissibleCombination v A n d p B z) {l : ℕ} [Fact l.Pr
   exact sum_mem fun x hx ↦
     M.smul_mem ⟨d * r x, hr.integral x l hl ιₚ⟩ (hv x (hr.support_subset x hx))
 
-/-- Let `d ≠ 0` and let `z` be an admissible combination of the `C • v x`, `x ∈ A`, with denominator
-`d` and size `B`. Then `a • z`, multiplied by `normUnit (a * C / d)` (which is `d / (a C)`, or `1`
-if `a C = 0`), is an admissible combination of the `v x`, `x ∈ A`, with denominator `1` and size
-`d B`. -/
-lemma normUnit_smul {C : ℂ} (a : ℂ) (hd : d ≠ 0)
-    (hz : IsAdmissibleCombination (fun x : α ↦ C • v x) A n d p B z) :
-    IsAdmissibleCombination v A n 1 p (d * B) ((normUnit (a * C / d)).val • a • z) := by
-  -- If `z` has coefficients `r`, the rescaled vector is `0` when `a * C = 0`, and otherwise the
-  -- combination of the `v x` with coefficients `d • r`.
-  obtain ⟨r, ⟨h_supp, h_int, h_size⟩, rfl⟩ := hz
-  let z₀ : Z := r.sum fun x c ↦ c • v x
-  have h_comb : IsAdmissibleCombination v A n 1 p (d * B) ((d : ℂ) • z₀) := by
-    refine ⟨d • r, ⟨fun x hx ↦ h_supp x (support_smul hx), fun x ↦ ?_, fun hp σ ↦ ?_⟩, ?_⟩
-    · simpa only [Nat.cast_one, coe_smul, Pi.smul_apply, nsmul_eq_mul, one_mul] using h_int x
-    · simpa only [map_zero, norm_zero, implies_true, sum_smul_index', nsmul_eq_mul, map_mul,
-        map_natCast, Complex.norm_mul, RCLike.norm_natCast, ← mul_sum, Nat.cast_pos, hd.pos,
-        mul_le_mul_iff_right₀] using h_size hp σ
-    · simp only [smul_sum, smul_smul, zero_smul, implies_true, sum_smul_index', nsmul_eq_mul,
-        z₀]
-  have h_vec : (normUnit (a * C / d)).val • a • (r.sum fun x c ↦ c • C • v x) =
-      ((normUnit (a * C / d)).val * (a * C)) • z₀ := by
-    simp only [mul_comm, smul_smul, smul_sum, mul_left_comm, mul_assoc, z₀]
-  rw [h_vec]
-  by_cases haC : a * C = 0
-  · simpa only [haC, zero_div, normUnit_zero, Units.val_one, mul_zero, zero_smul] using
-      h_comb.smul (zero_mem _) (c := 0) (by simp only [map_zero, norm_zero, zero_le_one,
-        implies_true])
-  · simpa only [normUnit, div_eq_zero_iff, haC, Nat.cast_eq_zero, hd, or_self, ↓reduceDIte,
-      Units.val_inv_eq_inv_val, Units.val_mk0, inv_div, isUnit_iff_ne_zero, ne_eq,
-      not_false_eq_true, IsUnit.div_mul_cancel] using h_comb
-
 end New.Seesaw.IsAdmissibleCombination
 
 end AdmissibleComb
-
-open Function in
-/-- Fix a natural number `n` and a proposition `p`. A vector is an admissible combination of vectors
-`w x`, over a set of indices `x`, with denominator `d` and size `B` if it is a finite sum
-`∑ r x • w x` over that set in which each `d * r x` is integral at the primes coprime to `n` and, if
-`p` holds, `∑ ‖σ (r x)‖ ≤ B` for all automorphisms `σ` of `ℂ`. Let each `f i`, `i < m`, be such a
-combination of the vectors `v i (s, t)` with `s ∈ A (2 i)` and `t ∈ A (2 i + 1)`. Then the pure
-tensor `f (m - 1) ⊗ ⋯ ⊗ f 0` is an admissible combination, over the families `y` with all
-`y j ∈ A j`, of the pure tensors of the `v i (y (2 i), y (2 i + 1))`, with denominator `d ^ m` and
-size `|B| ^ m`. -/
-lemma New.Seesaw.IsAdmissibleCombination.pure {n : ℕ} {p : Prop} {α : ℕ → Type*} {F : ℕ → Type}
-    [∀ j : ℕ, AddGroup (α j)] [∀ j : ℕ, AddCommGroup (F j)] [∀ j : ℕ, Module ℂ (F j)]
-    {v : ∀ i : ℕ, α (2 * i) × α (2 * i + 1) → F i} {A : ∀ j : ℕ, AddSubgroup (α j)}
-    {f : ∀ i : ℕ, F i} (d : ℕ) (B : ℝ) (m : ℕ)
-    (hf : ∀ i < m, IsAdmissibleCombination (v i) (A (2 * i) ×ˢ A (2 * i + 1)) n d p B (f i)) :
-    IsAdmissibleCombination
-      (fun y : ∀ j : ℕ, α j ↦ TensorChain.pure (fun i : ℕ ↦ v i (y (2 * i), y (2 * i + 1))) m)
-      {y : (j : ℕ) → α j | ∀ j : ℕ, y j ∈ A j} n (d ^ m) p (|B| ^ m) (TensorChain.pure f m) := by
-  induction m with
-  | zero =>
-    -- The empty tensor is `1` for every family, in particular for `y = 0`.
-    rw [pow_zero, pow_zero]
-    exact single 0 (fun j ↦ (A j).zero_mem)
-  | succ m ih =>
-    -- Tensor the first `m` factors with the last (`map_bilinear`), then merge a point `s` for the
-    -- former and a pair `t` for the latter by updating the coordinates `2 m`, `2 m + 1` of `s`.
-    let w (y : ∀ j : ℕ, α j) : TensorChain F m :=
-      TensorChain.pure (fun i : ℕ ↦ v i (y (2 * i), y (2 * i + 1))) m
-    have h_tensor : IsAdmissibleCombination
-        (fun x : (∀ j : ℕ, α j) × α (2 * m) × α (2 * m + 1) ↦ v m x.2 ⊗ₜ[ℂ] w x.1)
-        ({y | ∀ j : ℕ, y j ∈ A j} ×ˢ A (2 * m) ×ˢ A (2 * m + 1)) n (d ^ m * d) p (|B| ^ m * |B|)
-        (f m ⊗ₜ[ℂ] TensorChain.pure f m) :=
-      (ih fun i hi ↦ hf i (Nat.lt_succ_of_lt hi)).map_bilinear
-        (TensorProduct.mk ℂ _ _).flip (hf m (Nat.lt_succ_self m))
-    -- By definition, the pure tensor of length `m + 1` is `f m ⊗ₜ` the one of length `m`.
-    rw [pow_succ, pow_succ]
-    refine h_tensor.of_eq_isOfFinOrder_smul fun ⟨s, t⟩ ⟨hs, ht⟩ ↦ ?_
-    let y : ∀ j : ℕ, α j := update (update s (2 * m) t.1) (2 * m + 1) t.2
-    have h_init : w y = w s := TensorChain.pure_congr fun i hi ↦ by
-      have h1 : 2 * i ≠ 2 * m := by omega
-      have h2 : 2 * i ≠ 2 * m + 1 := by omega
-      have h3 : 2 * i + 1 ≠ 2 * m := by omega
-      have h4 : 2 * i + 1 ≠ 2 * m + 1 := by omega
-      simp only [y, Function.update_of_ne h2, Function.update_of_ne h1,
-        Function.update_of_ne h4, Function.update_of_ne h3]
-    have hy_mem : y ∈ {y | ∀ j : ℕ, y j ∈ A j} := fun j ↦ by
-      by_cases hj1 : j = 2 * m + 1
-      · subst hj1; simp only [y, update_self]; exact ht.2
-      · by_cases hj2 : j = 2 * m
-        · subst hj2; simp only [y, update_of_ne hj1, update_self]; exact ht.1
-        · simp only [y, update_of_ne hj1, update_of_ne hj2]; exact hs j
-    refine ⟨1, .one, y, hy_mem, ?_⟩
-    change v m t ⊗ₜ[ℂ] w s = (1 : ℂ) • v m (y (2 * m), y (2 * m + 1)) ⊗ₜ[ℂ] w y
-    simp only [ne_eq, Nat.left_eq_add, one_ne_zero, not_false_eq_true, update_of_ne,
-      update_self, Prod.mk.eta, h_init, one_smul, y]
-
-/-!
-## Moved vacua as admissible combinations
-
-A translate of the vacuum moved by a finite unitary element is a multiple of a sum, over lattice
-classes, of translates of the vacuum times roots of unity.
--/
-
-section MovedVacuumComb
-
-open Matrix Complex AddSubgroup Finset
-
-/-- Let `E` be a CM field with Weil data, `V` a hermitian space over `E` with coordinates `n` and
-signs `s`, and `ω` its Weil representation. Let `g` be a finite adelic unitary matrix, and factor as
-`c * C` its multiplier `finMultiplier g = υ(det u) |det u|^(-1/2)`, with `υ` the splitting character
-of the Weil data and `u Ôⁿ = Ôⁿ ∩ g⁻¹ Ôⁿ`. Translate the vacuum `vacElem` by `x`, with the
-Heisenberg operator `finHeisenbergOp x`, and apply `ω (1, g)`. The result is a finite sum
-`∑ r y • C • finHeisenbergOp y vacElem` over `y` in `A`, for any set `A` that contains all
-`g (x + z)` with `z` in the lattice `Ôⁿ`. If `d c / ‖finMultiplier g‖ ^ 2` is integral at the primes
-coprime to `q`, so is each `d * r y`. The proposition `p` is arbitrary: if under `p` all conjugates
-`σ c` have absolute value at most `1`, then under `p` all `∑ ‖σ (r y)‖ ≤ 1`. -/
-lemma New.Seesaw.isAdmissibleCombination_weil_vacElem {E n : Type} [Field E] [CMType E] [WeilData E]
-    [Fintype n] [DecidableEq n] {s : n → ℤˣ} (V : Space E n s) {q d : ℕ} {g : Gf E n} {x : n → 𝔸f E}
-    {A : Set (n → 𝔸f E)} {p : Prop} {C c : ℂ} (hcC : c * C = finMultiplier g)
-    (h_mem : ∀ z ∈ stdLattice E n, (g : Matrix n n (𝔸f E)) *ᵥ (x + z) ∈ A)
-    (h_int : (d : ℂ) * (c / (‖finMultiplier g‖ : ℂ) ^ 2) ∈ integralAway q)
-    (h_size : p → ∀ σ : ℂ ≃+* ℂ, ‖σ c‖ ≤ 1) :
-    IsAdmissibleCombination (fun y : n → 𝔸f E ↦ C • V.finHeisenbergOp y V.vacElem) A q d p 1
-      (V.ω (1, g) (V.finHeisenbergOp x V.vacElem)) := by
-  -- Let `H` be the group of lattice vectors that `g` keeps in the lattice. Its index is
-  -- `‖finMultiplier g‖ ^ 2`, and `ω g vacElem` is a multiple of the sum of the translates of
-  -- `vacElem` by `g z`, over representatives `z` of the classes modulo `H`.
-  let M : Matrix n n (𝔸f E) := g
-  let L : AddSubgroup (n → 𝔸f E) := stdLattice E n
-  let H : AddSubgroup L := (L.comap M.mulVecLin).addSubgroupOf L
-  have h_index : ‖finMultiplier g‖ ^ 2 = H.index := norm_finMultiplier_sq g
-  have h_index_ne : H.index ≠ 0 := fun h_zero ↦ by
-    simp only [h_zero, Nat.cast_zero, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true,
-      pow_eq_zero_iff, norm_eq_zero, finMultiplier_ne_zero] at h_index
-  let : Fintype (L ⧸ H) := fintypeOfIndexNeZero h_index_ne
-  -- `ζ z` is the root of unity in the product of the translations by `g x` and `g z`.
-  let ζ (z : L ⧸ H) : ℂ :=
-    stdLattice.selfDualAddChar E (star stdLattice.traceOneAdele * star (M *ᵥ z.out) ⬝ᵥ M *ᵥ x)
-  set a : ℂ := c / (‖finMultiplier g‖ : ℂ) ^ 2 with ha
-  have h_sum : V.ω (1, g) (V.finHeisenbergOp x V.vacElem) =
-      ∑ z : L ⧸ H, a • ζ z • C • V.finHeisenbergOp (M *ᵥ (x + z.out)) V.vacElem := by
-    rw [V.omega_finHeisenbergOp, V.omega_vacElem_sum, finsum_eq_sum_of_fintype, map_smul, map_sum,
-      smul_sum]
-    refine sum_congr rfl fun z _ ↦ ?_
-    rw [V.finHeisenbergOp_finHeisenbergOp, mulVec_add, smul_comm (ζ z), smul_smul _ C,
-      div_mul_eq_mul_div c, hcC]
-  -- There are `‖finMultiplier g‖ ^ 2` terms, so the absolute sum of the coefficients is `‖σ c‖`.
-  have h_total (hp : p) (σ : ℂ ≃+* ℂ) : ∑ _z : L ⧸ H, ‖σ a‖ ≤ 1 := by
-    calc ∑ _z : L ⧸ H, ‖σ a‖
-        = H.index * (‖σ c‖ / H.index) := by
-          simp only [ha, ← ofReal_pow, h_index, ofReal_natCast, map_div₀, map_natCast,
-            Complex.norm_div, RCLike.norm_natCast, sum_const, card_univ,
-            ← Nat.card_eq_fintype_card, ← H.index_eq_card, nsmul_eq_mul]
-      _ = ‖σ c‖ := mul_div_cancel₀ _ (Nat.cast_ne_zero.2 h_index_ne)
-      _ ≤ 1 := h_size hp σ
-  have h_comb : IsAdmissibleCombination
-      (fun z : L ⧸ H ↦ ζ z • C • V.finHeisenbergOp (M *ᵥ (x + z.out)) V.vacElem)
-      (univ : Finset (L ⧸ H)) q d p 1 (V.ω (1, g) (V.finHeisenbergOp x V.vacElem)) := by
-    simpa only [h_sum] using .of_sum (fun _ _ ↦ h_int) h_total
-  exact h_comb.of_eq_isOfFinOrder_smul fun z _ ↦
-    ⟨ζ z, isOfFinOrder_ψf _, M *ᵥ (x + z.out), h_mem _ z.out.property, rfl⟩
-
-end MovedVacuumComb
 
 /-!
 ## Values of `schrodingerOp` as admissible combinations

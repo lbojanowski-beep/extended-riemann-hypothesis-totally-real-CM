@@ -38,14 +38,6 @@ open NumberField IsDedekindDomain HeightOneSpectrum Ideal
 variable {P : Parameters} {s p : ℕ} [hp : Fact p.Prime]
 
 omit hp in
-/-- If `p` splits completely in `E`, every finite place `w` of `E` above `p` has absolute norm
-`w.q = p`. -/
-lemma q_eq_of_isSplitCompletely {w : FinPlace (P.E s)}
-    (hp_split : IsSplitCompletely (P.E s) p) (hp_mem : (p : 𝓞 (P.E s)) ∈ w.asIdeal) :
-    w.q = p :=
-  (hp_split w hp_mem).1
-
-omit hp in
 /-- If `p` splits completely in `E`, `w` lies above `p`, and `a * star a = p * c` with `p.Coprime c`,
 then `w` contains exactly one of `a` and `star a`. -/
 lemma star_mem_iff_notMem {w : FinPlace (P.E s)} (hp_split : IsSplitCompletely (P.E s) p)
@@ -187,70 +179,12 @@ open Ideal NumberField RingOfIntegers Polynomial IsDedekindDomain.HeightOneSpect
 namespace New.General
 open New
 
-/-- The multiplicative map `E → 𝔸f E` that puts `x` at the places of `S` and `1` at the other
-places. With `e` the idempotent of `S` it is `x ↦ e x + (1 - e)`. -/
-noncomputable def diagonalAtPlaces {E : Type*} [Field E] [NumberField E] (S : Set (FinPlace E)) :
-    E →* 𝔸f E where
-  toFun x := idem S * algebraMap E (𝔸f E) x + (1 - idem S)
-  map_one' := by simp
-  map_mul' x y := by
-    rw [map_mul]
-    linear_combination
-      -(algebraMap E (𝔸f E) x - 1) * (algebraMap E (𝔸f E) y - 1) * idem_mul_self S
-
-@[simp]
-lemma diagonalAtPlaces_eq {E : Type*} [Field E] [NumberField E] (S : Set (FinPlace E)) (x : E) :
-    diagonalAtPlaces S x = idem S * algebraMap E (𝔸f E) x + (1 - idem S) := rfl
-
-open scoped Classical in
-/-- The component of `diagonalAtPlaces S x` at `w` is `x` if `w ∈ S` and `1` otherwise. -/
-lemma diagonalAtPlaces_apply {E : Type*} [Field E] [NumberField E] (S : Set (FinPlace E)) (x : E)
-    (w : FinPlace E) :
-    diagonalAtPlaces S x w = if w ∈ S then algebraMap E (𝔸f E) x w else 1 := by
-  by_cases hw : w ∈ S <;> simp [hw]
-
 end New.General
 
 namespace New.General.Parameters
 open New
 
 variable {P : Parameters} {s : ℕ}
-
-/-- For every injective ring endomorphism `f` of `𝓞 (P.E s)` and every finite place `w` of
-`E = P.E s`, the elements `f (P.relDifferentGen s)` and `P.relDifferentGen s` have the same `w`-adic
-valuation. -/
-lemma valuation_map_relDifferentGen (f : 𝓞 (P.E s) →+* 𝓞 (P.E s)) (hf : Function.Injective f)
-    (w : FinPlace (P.E s)) :
-    w.valuation (P.E s) (f (P.relDifferentGen s)).val =
-      w.valuation (P.E s) (P.relDifferentGen s).val := by
-  have h_map : f (P.relDifferentGen s) =
-      (cyclotomic (P.q₁ s) (𝓞 (P.E s))).derivative.eval (f (P.zetaInt s)) := by
-    simp [← eval_map_apply, ← derivative_map]
-  have h_span : span {f (P.relDifferentGen s)} = span {P.relDifferentGen s} := by
-    rw [h_map, span_eval_derivative_cyclotomic_eq (isPrimitiveRoot_zetaInt.map_of_injective hf)]
-  simp only [coe_eq_algebraMap, valuation_of_algebraMap, intValuation_def, ← span_singleton_eq_bot,
-    h_span]
-
-/-- `relDifferentGen` has the same valuation at a finite place `w` and at its conjugate `w̄`. -/
-lemma valuation_star_relDifferentGen (w : FinPlace (P.E s)) :
-    (star w).valuation (P.E s) (P.relDifferentGen s).val =
-      w.valuation (P.E s) (P.relDifferentGen s).val := by
-  rw [← valuation_map_relDifferentGen (starRingEnd _) star_injective (star w)]
-  exact valuation_star w _
-
-/-- A finite place that divides `relDifferentGen` divides `betaKInE = (1 + √-d) / 2` or its
-conjugate. -/
-lemma betaKInE_mem_or_star_mem {w : FinPlace (P.E s)} (h_mem : P.relDifferentGen s ∈ w.asIdeal) :
-    P.betaKInE s ∈ w.asIdeal ∨ star (P.betaKInE s) ∈ w.asIdeal := by
-  have h_q₁_dvd : P.q₁ s ∣ ((P.d + 1) / 4) ^ P.q₁ s := by
-    have h_ne : (P.d + 1) / 4 ≠ 0 := by grind [P.sixty_four_lt_d]
-    refine (Nat.dvd_pow_self_iff (NeZero.ne _) h_ne).2 fun q hq ↦ ?_
-    obtain ⟨hq_prime, hq_dvd, -⟩ := mem_primeFactors.1 hq
-    exact hq_prime.mem_primeFactors (P.dvd_d_add_one_div_four_of_dvd_q₁ hq_prime hq_dvd) h_ne
-  have h_dvd : P.relDifferentGen s ∣ (P.betaKInE s * star (P.betaKInE s)) ^ P.q₁ s := by
-    rw [star_betaKInE, betaKInE_mul_one_sub, ← cast_pow]
-    exact relDifferentGen_dvd_q₁.trans (cast_dvd_cast h_q₁_dvd)
-  exact w.isPrime.mem_or_mem (w.isPrime.mem_of_pow_mem _ (mem_of_dvd _ h_dvd h_mem))
 
 /-- Every finite place `w` of `E` dividing `𝔇(E/K)` contains either `β_K` or `β̄_K`
 (unconditional). -/
@@ -378,26 +312,10 @@ lemma alphaLocal_apply (w : FinPlace (P.E s)) :
   by_cases hw : P.betaKInE s ∈ w.asIdeal <;> simp [alphaLocal, hw]
 
 open scoped Classical in
-/-- At each finite place `w` of `E`, the component of `α` is `(diffKIdele)⁻¹` if `betaKInE ∈ w`,
-and `1` otherwise. -/
-lemma alpha_apply (w : FinPlace (P.E s)) :
-    (P.α s).val w =
-      if P.betaKInE s ∈ w.asIdeal then (P.diffKIdele s)⁻¹.val w else 1 :=
-  alphaLocal_apply w
-
-open scoped Classical in
 lemma inv_alphaLocal_apply (w : FinPlace (P.E s)) :
     (P.alphaLocal s)⁻¹.val w =
       if P.betaKInE s ∈ w.asIdeal then (P.diffKIdele s).val w else 1 := by
   by_cases hw : P.betaKInE s ∈ w.asIdeal <;> simp [alphaLocal, hw]
-
-open scoped Classical in
-/-- At each finite place `w` of `E`, the component of `α⁻¹` is `diffKIdele` if `betaKInE ∈ w`,
-and `1` otherwise. -/
-lemma inv_alpha_apply (w : FinPlace (P.E s)) :
-    (P.α s)⁻¹.val w =
-      if P.betaKInE s ∈ w.asIdeal then (P.diffKIdele s).val w else 1 :=
-  inv_alphaLocal_apply w
 
 open scoped Classical in
 lemma v_alphaLocal_apply (w : FinPlace (P.E s)) :
@@ -655,14 +573,6 @@ lemma v_neg_inv_sqrtNegDInE_mul_alphaLocal_mul_star (w : FinPlace (P.E s)) :
   rw [IsDedekindDomain.FiniteAdeleRing.mul_apply, IsDedekindDomain.FiniteAdeleRing.mul_apply, map_mul, map_mul, mul_assoc, h_sqrt, h_prod,
     ← WithZero.exp_add, hmult_tot, Nat.cast_add, add_comm]
 
-/-- At every finite place `w` of `E`, the order of `(-1/√-d) α ᾱ` is minus the order of the
-different of `E/ℚ`: its multiplicative valuation is `exp (mult_w(𝔇(E/ℚ)))`. -/
-lemma v_neg_inv_sqrtNegDInE_mul_alpha_mul_star (w : FinPlace (P.E s)) :
-    Valued.v ((algebraMap (P.E s) (𝔸f (P.E s)) (-(P.sqrtNegDInE s).val⁻¹) * (P.α s).val *
-        star (P.α s).val) w) =
-      WithZero.exp (multiplicity w.asIdeal (differentIdeal ℤ (𝓞 (P.E s))) : ℤ) :=
-  v_neg_inv_sqrtNegDInE_mul_alphaLocal_mul_star w
-
 /-- Unconditional `WeilData (P.E s)` built from `alphaLocal`. -/
 @[instance_reducible]
 noncomputable def weilDataE (P : Parameters) (s : ℕ) : WeilData (P.E s) :=
@@ -693,13 +603,6 @@ lemma phi_weilData_j (τ : P.Φ s) : Φ τ (WeilData.j : P.E s) = Complex.I / �
 /-- The number `(1 - ȷ⁻¹) / 2` is the generator `(1 + √(-d)) / 2` of the integers of `K`. -/
 lemma traceOne_eq_betaKInE : (WeilData.traceOne : P.E s) = P.betaKInE s := by
   simp [WeilData.traceOne, weilData_j_eq, sqrtNegDInE, map_ofNat]
-
-/-- Let `𝔞₀` be the ideal of the idele `α`. Then `ȷ 𝔞₀ 𝔞̄₀` is the inverse different of `E`: at
-every finite place `w` the order of `ȷ α ᾱ` is minus the order of the different. -/
-lemma v_weilData_j_mul_alpha_mul_star (w : FinPlace (P.E s)) :
-    Valued.v ((algebraMap (P.E s) (𝔸f (P.E s)) WeilData.j * (P.α s).val * star (P.α s).val) w) =
-      WithZero.exp (multiplicity w.asIdeal (differentIdeal ℤ (𝓞 (P.E s))) : ℤ) :=
-  WeilData.self_dual w
 
 /-- Exact finite-idele norm squared of `WeilData.α` for ANY `WeilData (P.E s)`:
 `finIdeleAbs α ^ 2 = |N_{E/ℚ}(j)| * |discr E|`. -/
@@ -837,13 +740,6 @@ lemma finIdeleAbs_alpha_sq :
     finIdeleAbs (WeilData.α (E := P.E s)) ^ 2 =
       |(Algebra.norm ℚ (WeilData.j (E := P.E s)) : ℝ)| * |(NumberField.discr (P.E s) : ℝ)| :=
   finIdeleAbs_alpha_sq_of_weilData inferInstance
-
-/-- Specialization of `finIdeleAbs_alpha_sq_of_weilData` to `weilDataE`. -/
-lemma finIdeleAbs_alphaLocal_sq :
-    finIdeleAbs (P.alphaLocal s) ^ 2 =
-      |(Algebra.norm ℚ (-(P.sqrtNegDInE s).val⁻¹ : P.E s) : ℝ)| *
-        |(NumberField.discr (P.E s) : ℝ)| :=
-  finIdeleAbs_alpha_sq_of_weilData (P.weilDataE s)
 
 end New.General.Parameters
 

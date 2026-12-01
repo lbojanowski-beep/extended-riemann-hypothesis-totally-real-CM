@@ -53,27 +53,6 @@ theorem coe_toTauCetiHecke_apply {K : Type} [Field K] [NumberField K]
     ((toTauCetiHecke χ hχ c : ℂˣ) : ℂ) = χ c :=
   rfl
 
-theorem toTauCetiHecke_eq_one_iff {K : Type} [Field K] [NumberField K]
-    (χ : NumberField.HeckeCharacter (𝓞 K) K) (hχ : HeckeCharacterIsFiniteOrder χ) :
-    toTauCetiHecke χ hχ = 1 ↔ χ = 1 := by
-  constructor
-  · intro h
-    ext c
-    have hc := congrArg (fun ψ : TauCeti.GlobalNumberFields.HeckeCharacter K ↦ ((ψ c : ℂˣ) : ℂ)) h
-    simpa using hc
-  · intro h
-    ext c
-    simp [h]
-
-theorem isFiniteOrder_toTauCetiHecke {K : Type} [Field K] [NumberField K]
-    (χ : NumberField.HeckeCharacter (𝓞 K) K) (hχ : HeckeCharacterIsFiniteOrder χ) :
-    (toTauCetiHecke χ hχ).IsFiniteOrder := by
-  rw [TauCeti.GlobalNumberFields.HeckeCharacter.isFiniteOrder_iff]
-  obtain ⟨n, hn, hpow⟩ := hχ
-  refine ⟨n, hn, fun c ↦ Units.ext ?_⟩
-  rw [Units.val_pow_eq_pow_val, Units.val_one]
-  exact hpow c
-
 /-- At any real place `w`, `χ_w(-1) = 1` iff the TauCeti real parity at `w` is `0`. -/
 theorem apply_ofCompletion_neg_one_eq_one_iff_realParity {K : Type} [Field K] [NumberField K]
     (χ : NumberField.HeckeCharacter (𝓞 K) K) (hχ : HeckeCharacterIsFiniteOrder χ)
@@ -104,49 +83,5 @@ theorem apply_ofCompletion_neg_one_eq_neg_one_iff_realParity {K : Type} [Field K
     · intro h; exact absurd h (by decide)
   · change (-1 : ℂ) ^ (1 : ZMod 2).val = -1 ↔ (1 : ZMod 2) = 1
     simp only [ZMod.val_one, pow_one]
-
-/-- For a totally real field `F`, `HeckeCharacterIsTotallyEvenOrOdd χ` is equivalent to the TauCeti
-real parity of `toTauCetiHecke χ hχ` being constant (`0` everywhere or `1` everywhere). -/
-theorem isTotallyEvenOrOdd_iff_realParity {F : Type} [Field F] [NumberField F]
-    [NumberField.IsTotallyReal F]
-    (χ : NumberField.HeckeCharacter (𝓞 F) F) (hχ : HeckeCharacterIsFiniteOrder χ) :
-    HeckeCharacterIsTotallyEvenOrOdd χ ↔
-      (∀ w : {w : InfinitePlace F // w.IsReal},
-        (toTauCetiHecke χ hχ).infinityType.realParity w = 0) ∨
-      (∀ w : {w : InfinitePlace F // w.IsReal},
-        (toTauCetiHecke χ hχ).infinityType.realParity w = 1) := by
-  unfold HeckeCharacterIsTotallyEvenOrOdd
-  constructor
-  · rintro (heven | hodd)
-    · exact Or.inl fun w ↦
-        (apply_ofCompletion_neg_one_eq_one_iff_realParity χ hχ w).mp (heven w.val)
-    · exact Or.inr fun w ↦
-        (apply_ofCompletion_neg_one_eq_neg_one_iff_realParity χ hχ w).mp (hodd w.val)
-  · rintro (h0 | h1)
-    · exact Or.inl fun v ↦
-        (apply_ofCompletion_neg_one_eq_one_iff_realParity χ hχ
-          ⟨v, NumberField.IsTotallyReal.isReal v⟩).mpr (h0 ⟨v, NumberField.IsTotallyReal.isReal v⟩)
-    · exact Or.inr fun v ↦
-        (apply_ofCompletion_neg_one_eq_neg_one_iff_realParity χ hχ
-          ⟨v, NumberField.IsTotallyReal.isReal v⟩).mpr (h1 ⟨v, NumberField.IsTotallyReal.isReal v⟩)
-
-/-- Sanity check at `F = ℚ`: every finite-order Hecke character of `ℚ` is totally even or totally
-odd (since `ℚ` has a unique infinite place and `χ_∞(-1)^2 = 1`). -/
-theorem isTotallyEvenOrOdd_rat (χ : NumberField.HeckeCharacter (𝓞 ℚ) ℚ)
-    (hχ : HeckeCharacterIsFiniteOrder χ) : HeckeCharacterIsTotallyEvenOrOdd χ := by
-  rw [isTotallyEvenOrOdd_iff_realParity χ hχ]
-  have hsub : Subsingleton {w : InfinitePlace ℚ // w.IsReal} :=
-    ⟨fun a b ↦ Subtype.ext (Subsingleton.elim a.1 b.1)⟩
-  obtain ⟨w₀⟩ : Nonempty {w : InfinitePlace ℚ // w.IsReal} :=
-    ⟨⟨Classical.choice inferInstance, NumberField.IsTotallyReal.isReal _⟩⟩
-  have hε := (toTauCetiHecke χ hχ).infinityType.realParity w₀
-  rcases (show (toTauCetiHecke χ hχ).infinityType.realParity w₀ = 0 ∨
-      (toTauCetiHecke χ hχ).infinityType.realParity w₀ = 1 by
-    generalize (toTauCetiHecke χ hχ).infinityType.realParity w₀ = e
-    fin_cases e
-    · exact Or.inl rfl
-    · exact Or.inr rfl) with h0 | h1
-  · exact Or.inl fun w ↦ by rw [Subsingleton.elim w w₀, h0]
-  · exact Or.inr fun w ↦ by rw [Subsingleton.elim w w₀, h1]
 
 end New.Tower

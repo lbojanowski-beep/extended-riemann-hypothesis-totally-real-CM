@@ -7,7 +7,7 @@ import TauCeti.MeasureTheory.Integral.Pi
 import TauCeti.Topology.Algebra.Group.Units
 import TauCeti.Topology.Instances.Matrix
 public import Lib.DiscreteSeries.Bessel.UnipotentHaarMeasure
-public import New.Spanning.Unfolding.TowerSetup
+public import New.Spanning.Unfolding.Setup
 import Lib.Cohomology.Etale.Basic
 import New.Spanning.Bessel.Orthonormality
 import New.Spanning.Unfolding.CutoffIntegral

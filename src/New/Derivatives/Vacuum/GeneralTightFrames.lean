@@ -177,46 +177,6 @@ lemma finiteImage_id_eq_inv_alpha_mul (x : P.E s) :
     finiteImage id x = (P.α s)⁻¹.val * algebraMap (P.E s) (𝔸f (P.E s)) x := rfl
 
 omit [PadicPlace p] in
-/-- If `z P'(ζ)` is integral, where `P'(ζ) = relDifferentGen` lies over `𝔇(E/K)`
-(`𝔇(E/K) ≤ (P'(ζ))`), then the trace of `z` from `E` to `K` is an integer of `K`. -/
-lemma exists_coe_eq_trace_of_isIntegral {z : P.E s}
-    (hz : IsIntegral ℤ (z * (P.relDifferentGen s).val)) :
-    ∃ c : 𝓞 P.K, (c : P.K) = Algebra.trace P.K (P.E s) z := by
-  have hD_bot : differentIdeal (𝓞 P.K) (𝓞 (P.E s)) ≠ ⊥ := differentIdeal_ne_bot
-  have h_le : differentIdeal (𝓞 P.K) (𝓞 (P.E s)) ≤ Ideal.span {P.relDifferentGen s} :=
-    P.differentIdeal_K_E_le_span_relDifferentGen
-  have h_dvd : Ideal.span {P.relDifferentGen s} ∣ differentIdeal (𝓞 P.K) (𝓞 (P.E s)) :=
-    Ideal.dvd_iff_le.2 h_le
-  have hz_Ô : algebraMap (P.E s) (𝔸f (P.E s)) (z * (P.relDifferentGen s).val) ∈ Ô (P.E s) :=
-    algebraMap_mem_Ô.2 hz
-  refine exists_coe_eq_trace_of_mul_diffKIdele_mem (mem_Ô.2 fun w ↦ ?_)
-  have h_mult : multiplicity w.asIdeal (Ideal.span {P.relDifferentGen s}) ≤
-      multiplicity w.asIdeal (differentIdeal (𝓞 P.K) (𝓞 (P.E s))) :=
-    (Ideal.finiteMultiplicity w.isPrime.ne_top hD_bot).pow_dvd_iff_le_multiplicity.1
-      ((pow_multiplicity_dvd _ _).trans h_dvd)
-  have hv_rel : Valued.v (algebraMap (P.E s) (𝔸f (P.E s)) (P.relDifferentGen s).val w) =
-      WithZero.exp (-(multiplicity w.asIdeal (Ideal.span {P.relDifferentGen s}) : ℤ)) := by
-    have hv1 : Valued.v (algebraMap (P.E s) (𝔸f (P.E s)) (P.relDifferentGen s).val w) =
-        w.valuation (P.E s) (P.relDifferentGen s).val := by simp
-    rw [hv1, NumberField.RingOfIntegers.coe_eq_algebraMap,
-      IsDedekindDomain.HeightOneSpectrum.valuation_of_algebraMap,
-      w.intValuation_eq_exp_neg_multiplicity
-        (fun h ↦ P.relDifferentGen_ne_zero s (congrArg Subtype.val h))]
-  have hv_le : Valued.v ((P.diffKIdele s).val w) ≤
-      Valued.v (algebraMap (P.E s) (𝔸f (P.E s)) (P.relDifferentGen s).val w) := by
-    rw [v_diffKIdele_apply, hv_rel, WithZero.exp_le_exp]
-    omega
-  calc Valued.v ((algebraMap (P.E s) (𝔸f (P.E s)) z * (P.diffKIdele s).val) w)
-      = Valued.v (algebraMap (P.E s) (𝔸f (P.E s)) z w) * Valued.v ((P.diffKIdele s).val w) := by
-          rw [IsDedekindDomain.FiniteAdeleRing.mul_apply, map_mul]
-    _ ≤ Valued.v (algebraMap (P.E s) (𝔸f (P.E s)) z w) *
-          Valued.v (algebraMap (P.E s) (𝔸f (P.E s)) (P.relDifferentGen s).val w) :=
-          mul_le_mul' le_rfl hv_le
-    _ = Valued.v (algebraMap (P.E s) (𝔸f (P.E s)) (z * (P.relDifferentGen s).val) w) := by
-          rw [map_mul, IsDedekindDomain.FiniteAdeleRing.mul_apply, map_mul]
-    _ ≤ 1 := mem_Ô.1 hz_Ô w
-
-omit [PadicPlace p] in
 /-- Let `x`, `y` in the CM field `E = P.E s` lie in `𝔞₀ = E ∩ α Ô`: the finite adeles
 `finiteImage id x = α⁻¹ x` and `finiteImage id y = α⁻¹ y`, with `α = P.α s`, lie in the ring `Ô E`
 of integral adeles. Then the hermitian product `∑ τ, Φ τ x * conj (Φ τ y)` lies in `quadInt d`, the

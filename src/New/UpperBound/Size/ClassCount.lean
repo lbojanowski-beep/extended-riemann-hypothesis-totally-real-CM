@@ -2,7 +2,8 @@ module
 
 public import Lib.Adelic.Reduction.DefiniteClassSums
 import Lib.Adelic.Adeles.SemilocalProducts
-import New.Spanning.RemainingTerms.Box
+import Lib.General.NumberTheory.EmbeddingsAndDifferent
+import TauCeti.NumberTheory.NumberField.RingOfIntegers.BoundedConjugates
 
 /-!
 # Explicit bound for the number of classes in the genus
@@ -35,6 +36,36 @@ See `New.UpperBound.Size.Estimates` for related work.
 @[expose] public section
 
 noncomputable section
+
+open NumberField Set in
+/-- Few integral vectors have bounded conjugates. If `f` maps `A` injectively to vectors in `E^ι`
+whose entries are algebraic integers of absolute value at most `r` under the embedding `Φ v` of
+every infinite place `v` (chosen by the instance `PlaceEmbedding E`), then `A` has at most
+`(1 + 2 r) ^ (2 |ι| m)` elements, where `m = Core.numInfPlaces E` is the number of infinite
+places. -/
+lemma New.Filling.encard_le_of_isIntegral_norm_le {α ι E : Type*} [Fintype ι] {A : Set α}
+    [Field E] [NumberField E] [PlaceEmbedding E] {r : ℝ} (f : α → ι → E)
+    (hf : ∀ a ∈ A, ∀ i : ι, IsIntegral ℤ (f a i) ∧ ∀ v : InfinitePlace E, ‖Φ v (f a i)‖ ≤ r)
+    (h_inj : InjOn f A) :
+    A.encard ≤ ENNReal.ofReal ((1 + 2 * r) ^ (Fintype.card ι * Core.numInfPlaces E * 2)) := by
+  classical
+  let S : Set (ι → 𝓞 E) := {v | ∀ i (w : InfinitePlace E), w (v i) ≤ r}
+  have hS : ∀ v ∈ S, ∀ i (w : InfinitePlace E), w (v i) ≤ r := fun _ hv ↦ hv
+  let g : α → ι → 𝓞 E := fun a i ↦ if ha : a ∈ A then ⟨f a i, (hf a ha i).1⟩ else 0
+  have h_maps : MapsTo g A S := fun a ha i w ↦ by
+    simp only [g, ha, ↓reduceDIte]
+    rw [← PlaceEmbedding.norm_apply]
+    exact (hf a ha i).2 w
+  have h_inj_g : InjOn g A := fun a ha b hb h_eq ↦ h_inj ha hb <| funext fun i ↦ by
+    simpa [g, ha, hb] using congrArg Subtype.val (congrFun h_eq i)
+  have hfin : S.Finite := NumberField.RingOfIntegers.finite_of_forall_infinitePlace_le hS
+  have h_enc : A.encard ≤ S.ncard :=
+    (Set.encard_le_encard_of_injOn h_maps h_inj_g).trans_eq hfin.cast_ncard_eq.symm
+  have h_real : (S.ncard : ℝ) ≤ (1 + 2 * r) ^ (Fintype.card ι * Core.numInfPlaces E * 2) := by
+    simpa only [Nat.card_eq_fintype_card, Core.numInfPlaces, mul_comm, mul_left_comm, mul_assoc]
+      using NumberField.RingOfIntegers.ncard_le_one_add_two_mul_pow hS
+  exact (ENat.toENNReal_le.mpr h_enc).trans <| by
+    simpa [ENat.toENNReal_coe, ENNReal.ofReal_natCast] using ENNReal.ofReal_le_ofReal h_real
 
 section ClassCountBound
 
