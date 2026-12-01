@@ -48,8 +48,13 @@ jobs:
         # Mathlib's oleans, the project's build and the cache archives need ~20 GB.
         run: |
           df -h /
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
-          df -h /
+          avail_kb=$(df -Pk / | awk 'NR == 2 { print $4 }')
+          if [ "$avail_kb" -lt $((45 * 1024 * 1024)) ]; then
+            sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+            df -h /
+          else
+            echo "Sufficient disk space available (>= 45 GB); skipping SDK cleanup."
+          fi
 
       - uses: actions/checkout@v7
         with:
@@ -106,7 +111,7 @@ jobs:
           # Marker for "did this run compile anything?" (see check-built below).
           touch "$RUNNER_TEMP/build-start"
           set -o pipefail
-          lake build 2>&1 | tee "$RUNNER_TEMP/build.log"
+          lake build --no-ansi 2>&1 | tee "$RUNNER_TEMP/build.log"
           # Lake replays the saved messages of modules it did not recompile, so this covers
           # restored modules too.
           if grep -n -e 'declaration uses `sorry`' -e "declaration uses 'sorry'" "$RUNNER_TEMP/build.log"; then
@@ -116,7 +121,7 @@ jobs:
 
       - name: Challenge.lean compiles
         # Its theorems are stated with `sorry` on purpose (Comparator's challenge side).
-        run: lake build Challenge
+        run: lake build --no-ansi Challenge
 
       - name: Theorems and axioms match comparator.json
         run: python3 scripts/check-axioms.py

@@ -2,8 +2,10 @@
 """Check the theorems listed in comparator.json against its permitted axioms.
 
 A lightweight stand-in for part of a Comparator run, driven entirely by comparator.json, so it
-needs no change when the checked theorems or the permitted axioms change. With `lake env lean`
-(which builds nothing, so run `lake build` and `lake build Challenge` first) it checks that:
+needs no change when the checked theorems or the permitted axioms change. With
+`lake --no-build --no-ansi --log-level=error lean` (which builds nothing, so run `lake build` and
+`lake build Challenge` first; works both with `.lake/build` and with `LAKE_ARTIFACT_CACHE=true`)
+it checks that:
 
 1. every name in `theorem_names` is a theorem (`ConstantInfo.thmInfo`) in the environment of the
    challenge module (`Challenge`) and in that of the solution module (`Main`);
@@ -52,10 +54,16 @@ def run_lean(root, source):
     with tempfile.TemporaryDirectory(prefix="check-axioms-") as temporary:
         path = Path(temporary) / "Check.lean"
         path.write_text(source, encoding="utf-8")
-        result = subprocess.run(["lake", "env", "lean", str(path)], cwd=root, capture_output=True, text=True)
-    output = result.stdout + result.stderr
-    print(output, end="" if output.endswith("\n") or not output else "\n")
-    return result.returncode, output
+        result = subprocess.run(
+            ["lake", "--no-build", "--no-ansi", "--log-level=error", "lean", str(path)],
+            cwd=root,
+            capture_output=True,
+            text=True,
+        )
+    for stream, text in ((sys.stdout, result.stdout), (sys.stderr, result.stderr)):
+        if text:
+            print(text, end="" if text.endswith("\n") else "\n", file=stream)
+    return result.returncode, result.stdout
 
 
 def main():
@@ -77,7 +85,7 @@ def main():
         code, output = run_lean(root, lean_source(module, names, print_axioms))
         outputs[module] = output
         if code:
-            errors.append(f"`lake env lean` on a file importing {module} exited {code}"
+            errors.append(f"`lake --no-build --no-ansi --log-level=error lean` on a file importing {module} exited {code}"
                           f" (are `lake build` and `lake build {challenge}` up to date?)")
         kinds = {name: kind for kind, name in KIND.findall(output)}
         for name in names:

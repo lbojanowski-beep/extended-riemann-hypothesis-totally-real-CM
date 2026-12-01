@@ -74,7 +74,9 @@ Run `lake exe cache get` before editing `src`, `lakefile.toml`, `lake-manifest.j
   if there is none yet, the community cache, see Build cache below), runs `lake build`, fails on any `sorry`,
   builds `Challenge`, and runs `scripts/check-axioms.py`. It saves `.lake/build` whenever the run
   compiled something, even after a failed or timed-out build, so that the next run resumes. Limits: 4 vCPU, 16 GB RAM, 6 h per job,
-  10 GB of Actions cache per repository (oldest entries evicted first). A cold build of ~800
+  10 GB of Actions cache per repository (oldest entries evicted first;
+  [`.github/workflows/cleanup-pr-cache.yml`](.github/workflows/cleanup-pr-cache.yml) deletes a PR's
+  Actions caches when the PR closes). A cold build of ~800
   modules takes 1–2 h there; a tree twice that size with most modules changed may need a rerun.
 
 ## Layout
