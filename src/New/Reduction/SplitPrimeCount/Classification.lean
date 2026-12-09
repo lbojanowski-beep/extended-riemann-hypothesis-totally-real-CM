@@ -307,7 +307,10 @@ theorem range_ideleClassNormMod_eq_ker (K : IntermediateField ℚ ℂ) [NumberFi
     have hσC' : ∀ c : C, (σ_B ⟨c.1, hCB c.2⟩ : ℂ) = c.1 := fun c ↦ by
       have h1 := AlgEquiv.restrictNormal_commutes σ_B C c
       rw [hσC, AlgEquiv.one_apply] at h1
-      exact congrArg Subtype.val h1.symm
+      -- state the inclusion `C → B` explicitly, so that the kernel does not have to find it by unfolding `σ_B`
+      have h2 : (algebraMap C B c : B) = ⟨c.1, hCB c.2⟩ := rfl
+      rw [h2] at h1
+      exact (congrArg Subtype.val h1).symm
     obtain ⟨τ, hτK_pt, hτB_pt⟩ := exists_algEquiv_sup_restrictNormal hC_le_K hCB hdisj σ_B hσC'
     let L := ↥(K ⊔ B)
     let : Algebra K L := (IntermediateField.inclusion le_sup_left).toAlgebra
